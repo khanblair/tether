@@ -1209,6 +1209,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_answer_question(
     ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_answer_questions(
+    ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_pending_questions(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_discard_interrupted(
@@ -1238,6 +1240,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_sessionruntime_open_session_with_workspace(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_transcript(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_environment_report(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_new_session_preview(
     ): Int
@@ -1785,6 +1789,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_answer_question(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`toolCallId`: RustBuffer.ByValue,`answer`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_tether_core_fn_method_sessionruntime_answer_questions(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`toolCallId`: RustBuffer.ByValue,`answers`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_pending_questions(`ptr`: Long,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_discard_interrupted(`ptr`: Long,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1814,6 +1820,8 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_sessionruntime_open_session_with_workspace(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`workspacesRoot`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_method_sessionruntime_transcript(`ptr`: Long,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_environment_report(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_new_session_preview(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2492,6 +2500,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_answer_question() and 0xFFFF) != 34253) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_answer_questions() and 0xFFFF) != 59800) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pending_questions() and 0xFFFF) != 24499) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2535,6 +2546,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_transcript() and 0xFFFF) != 42069) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_environment_report() and 0xFFFF) != 50492) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_new_session_preview() and 0xFFFF) != 56785) {
@@ -11873,6 +11887,14 @@ public interface SessionRuntimeInterface {
     fun `answerQuestion`(`sessionId`: kotlin.String, `toolCallId`: kotlin.String, `answer`: kotlin.String)
     
     /**
+     * Answers all questions in one pending form.
+     *
+     * # Errors
+     * Returns an error when the answer does not match the pending questions.
+     */
+    fun `answerQuestions`(`sessionId`: kotlin.String, `toolCallId`: kotlin.String, `answers`: List<QuestionAnswerView>)
+    
+    /**
      * Lists questions currently waiting for a session answer.
      *
      * # Errors
@@ -11991,6 +12013,14 @@ public interface SessionRuntimeInterface {
      * Returns an error when the session is absent or the database is unreadable.
      */
     fun `transcript`(`sessionId`: kotlin.String): List<MessageView>
+    
+    /**
+     * Returns the live capabilities and missing setup for one project.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown project or `Unavailable` when the store cannot be read.
+     */
+    fun `environmentReport`(`projectId`: kotlin.String): EnvironmentReportView
     
     /**
      * Returns the data shown before a new session starts in one project.
@@ -13112,6 +13142,28 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
 
     
     /**
+     * Answers all questions in one pending form.
+     *
+     * # Errors
+     * Returns an error when the answer does not match the pending questions.
+     */
+    @Throws(SessionRuntimeException::class)override fun `answerQuestions`(`sessionId`: kotlin.String, `toolCallId`: kotlin.String, `answers`: List<QuestionAnswerView>)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_answer_questions(
+        it,
+        
+        FfiConverterString.lower(`sessionId`),
+        FfiConverterString.lower(`toolCallId`),
+        FfiConverterSequenceTypeQuestionAnswerView.lower(`answers`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Lists questions currently waiting for a session answer.
      *
      * # Errors
@@ -13420,6 +13472,27 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
         it,
         
         FfiConverterString.lower(`sessionId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Returns the live capabilities and missing setup for one project.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown project or `Unavailable` when the store cannot be read.
+     */
+    @Throws(SessionRuntimeException::class)override fun `environmentReport`(`projectId`: kotlin.String): EnvironmentReportView {
+            return FfiConverterTypeEnvironmentReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_environment_report(
+        it,
+        
+        FfiConverterString.lower(`projectId`),_status)
 }
     }
     )
@@ -17657,6 +17730,196 @@ public object FfiConverterTypeEffectiveConfigView: FfiConverterRustBuffer<Effect
 
 
 /**
+ * One readiness issue and the words needed to fix it.
+ */
+data class EnvironmentIssueView (
+    /**
+     * Stable issue category.
+     */
+    var `kind`: EnvironmentIssueKindView
+    , 
+    /**
+     * Short explanation.
+     */
+    var `text`: kotlin.String
+    , 
+    /**
+     * Suggested fix.
+     */
+    var `fix`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEnvironmentIssueView: FfiConverterRustBuffer<EnvironmentIssueView> {
+    override fun read(buf: ByteBuffer): EnvironmentIssueView {
+        return EnvironmentIssueView(
+            FfiConverterTypeEnvironmentIssueKindView.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EnvironmentIssueView) = (
+            FfiConverterTypeEnvironmentIssueKindView.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterString.allocationSize(value.`fix`)
+    )
+
+    override fun write(value: EnvironmentIssueView, buf: ByteBuffer) {
+            FfiConverterTypeEnvironmentIssueKindView.write(value.`kind`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterString.write(value.`fix`, buf)
+    }
+}
+
+
+
+/**
+ * The live capabilities and missing setup for one project.
+ */
+data class EnvironmentReportView (
+    /**
+     * Display name of the project.
+     */
+    var `projectName`: kotlin.String
+    , 
+    /**
+     * Whether the project folder resolved.
+     */
+    var `workspaceOpen`: kotlin.Boolean
+    , 
+    /**
+     * Programs supplied by installed sandbox packs.
+     */
+    var `sandboxPrograms`: List<kotlin.String>
+    , 
+    /**
+     * Linux mode state.
+     */
+    var `linux`: LinuxStateView
+    , 
+    /**
+     * Linux project network switch.
+     */
+    var `linuxNetwork`: kotlin.Boolean?
+    , 
+    /**
+     * Whether the workspace is a Git repository.
+     */
+    var `repository`: kotlin.Boolean
+    , 
+    /**
+     * Current branch, when available.
+     */
+    var `branch`: kotlin.String?
+    , 
+    /**
+     * Sanitized remote name, when available.
+     */
+    var `remote`: kotlin.String?
+    , 
+    /**
+     * Signed-in GitHub login, when available.
+     */
+    var `githubUser`: kotlin.String?
+    , 
+    /**
+     * Whether a usable commit identity is saved.
+     */
+    var `identitySet`: kotlin.Boolean
+    , 
+    /**
+     * Permission mode label.
+     */
+    var `mode`: kotlin.String
+    , 
+    /**
+     * Number of visible skills.
+     */
+    var `skills`: kotlin.UInt
+    , 
+    /**
+     * Actionable missing setup.
+     */
+    var `issues`: List<EnvironmentIssueView>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEnvironmentReportView: FfiConverterRustBuffer<EnvironmentReportView> {
+    override fun read(buf: ByteBuffer): EnvironmentReportView {
+        return EnvironmentReportView(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterTypeLinuxStateView.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeEnvironmentIssueView.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EnvironmentReportView) = (
+            FfiConverterString.allocationSize(value.`projectName`) +
+            FfiConverterBoolean.allocationSize(value.`workspaceOpen`) +
+            FfiConverterSequenceString.allocationSize(value.`sandboxPrograms`) +
+            FfiConverterTypeLinuxStateView.allocationSize(value.`linux`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`linuxNetwork`) +
+            FfiConverterBoolean.allocationSize(value.`repository`) +
+            FfiConverterOptionalString.allocationSize(value.`branch`) +
+            FfiConverterOptionalString.allocationSize(value.`remote`) +
+            FfiConverterOptionalString.allocationSize(value.`githubUser`) +
+            FfiConverterBoolean.allocationSize(value.`identitySet`) +
+            FfiConverterString.allocationSize(value.`mode`) +
+            FfiConverterUInt.allocationSize(value.`skills`) +
+            FfiConverterSequenceTypeEnvironmentIssueView.allocationSize(value.`issues`)
+    )
+
+    override fun write(value: EnvironmentReportView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`projectName`, buf)
+            FfiConverterBoolean.write(value.`workspaceOpen`, buf)
+            FfiConverterSequenceString.write(value.`sandboxPrograms`, buf)
+            FfiConverterTypeLinuxStateView.write(value.`linux`, buf)
+            FfiConverterOptionalBoolean.write(value.`linuxNetwork`, buf)
+            FfiConverterBoolean.write(value.`repository`, buf)
+            FfiConverterOptionalString.write(value.`branch`, buf)
+            FfiConverterOptionalString.write(value.`remote`, buf)
+            FfiConverterOptionalString.write(value.`githubUser`, buf)
+            FfiConverterBoolean.write(value.`identitySet`, buf)
+            FfiConverterString.write(value.`mode`, buf)
+            FfiConverterUInt.write(value.`skills`, buf)
+            FfiConverterSequenceTypeEnvironmentIssueView.write(value.`issues`, buf)
+    }
+}
+
+
+
+/**
  * Current executor readiness shown by the platform.
  */
 data class ExecutorAvailabilityView (
@@ -19255,6 +19518,11 @@ data class PendingQuestionView (
      * Whether typed answers are accepted.
      */
     var `allowFreeText`: kotlin.Boolean
+    , 
+    /**
+     * The structured questions in this request.
+     */
+    var `questions`: List<QuestionView>
     
 ){
     
@@ -19275,6 +19543,7 @@ public object FfiConverterTypePendingQuestionView: FfiConverterRustBuffer<Pendin
             FfiConverterString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeQuestionView.read(buf),
         )
     }
 
@@ -19282,7 +19551,8 @@ public object FfiConverterTypePendingQuestionView: FfiConverterRustBuffer<Pendin
             FfiConverterString.allocationSize(value.`toolCallId`) +
             FfiConverterString.allocationSize(value.`question`) +
             FfiConverterSequenceString.allocationSize(value.`options`) +
-            FfiConverterBoolean.allocationSize(value.`allowFreeText`)
+            FfiConverterBoolean.allocationSize(value.`allowFreeText`) +
+            FfiConverterSequenceTypeQuestionView.allocationSize(value.`questions`)
     )
 
     override fun write(value: PendingQuestionView, buf: ByteBuffer) {
@@ -19290,6 +19560,7 @@ public object FfiConverterTypePendingQuestionView: FfiConverterRustBuffer<Pendin
             FfiConverterString.write(value.`question`, buf)
             FfiConverterSequenceString.write(value.`options`, buf)
             FfiConverterBoolean.write(value.`allowFreeText`, buf)
+            FfiConverterSequenceTypeQuestionView.write(value.`questions`, buf)
     }
 }
 
@@ -20181,6 +20452,179 @@ public object FfiConverterTypeQuarantineView: FfiConverterRustBuffer<QuarantineV
             FfiConverterTypeScanReportView.write(value.`scan`, buf)
             FfiConverterBoolean.write(value.`canInstall`, buf)
             FfiConverterString.write(value.`sourceLabel`, buf)
+    }
+}
+
+
+
+/**
+ * One answer returned for a structured question.
+ */
+data class QuestionAnswerView (
+    /**
+     * Labels selected from the available options.
+     */
+    var `choices`: List<kotlin.String>
+    , 
+    /**
+     * Text entered through the Other field.
+     */
+    var `text`: kotlin.String?
+    , 
+    /**
+     * Whether the user asked the agent to decide.
+     */
+    var `skipped`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeQuestionAnswerView: FfiConverterRustBuffer<QuestionAnswerView> {
+    override fun read(buf: ByteBuffer): QuestionAnswerView {
+        return QuestionAnswerView(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: QuestionAnswerView) = (
+            FfiConverterSequenceString.allocationSize(value.`choices`) +
+            FfiConverterOptionalString.allocationSize(value.`text`) +
+            FfiConverterBoolean.allocationSize(value.`skipped`)
+    )
+
+    override fun write(value: QuestionAnswerView, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`choices`, buf)
+            FfiConverterOptionalString.write(value.`text`, buf)
+            FfiConverterBoolean.write(value.`skipped`, buf)
+    }
+}
+
+
+
+/**
+ * One answer option exposed to the platform.
+ */
+data class QuestionOptionView (
+    /**
+     * The label shown in the choice row.
+     */
+    var `label`: kotlin.String
+    , 
+    /**
+     * Optional supporting text shown below the label.
+     */
+    var `description`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeQuestionOptionView: FfiConverterRustBuffer<QuestionOptionView> {
+    override fun read(buf: ByteBuffer): QuestionOptionView {
+        return QuestionOptionView(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: QuestionOptionView) = (
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterOptionalString.allocationSize(value.`description`)
+    )
+
+    override fun write(value: QuestionOptionView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterOptionalString.write(value.`description`, buf)
+    }
+}
+
+
+
+/**
+ * One structured question exposed to the platform.
+ */
+data class QuestionView (
+    /**
+     * Optional short heading shown as a chip.
+     */
+    var `header`: kotlin.String?
+    , 
+    /**
+     * The question text.
+     */
+    var `question`: kotlin.String
+    , 
+    /**
+     * Whether more than one option may be chosen.
+     */
+    var `multiSelect`: kotlin.Boolean
+    , 
+    /**
+     * The available answer options.
+     */
+    var `options`: List<QuestionOptionView>
+    , 
+    /**
+     * Whether the user may enter a custom answer.
+     */
+    var `allowOther`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeQuestionView: FfiConverterRustBuffer<QuestionView> {
+    override fun read(buf: ByteBuffer): QuestionView {
+        return QuestionView(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeQuestionOptionView.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: QuestionView) = (
+            FfiConverterOptionalString.allocationSize(value.`header`) +
+            FfiConverterString.allocationSize(value.`question`) +
+            FfiConverterBoolean.allocationSize(value.`multiSelect`) +
+            FfiConverterSequenceTypeQuestionOptionView.allocationSize(value.`options`) +
+            FfiConverterBoolean.allocationSize(value.`allowOther`)
+    )
+
+    override fun write(value: QuestionView, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`header`, buf)
+            FfiConverterString.write(value.`question`, buf)
+            FfiConverterBoolean.write(value.`multiSelect`, buf)
+            FfiConverterSequenceTypeQuestionOptionView.write(value.`options`, buf)
+            FfiConverterBoolean.write(value.`allowOther`, buf)
     }
 }
 
@@ -22658,7 +23102,11 @@ sealed class CoreEventView {
         /**
          * Whether typed answers are accepted.
          */
-        val `allowFreeText`: kotlin.Boolean) : CoreEventView()
+        val `allowFreeText`: kotlin.Boolean, 
+        /**
+         * The structured questions in this request.
+         */
+        val `questions`: List<app.tether.core.generated.QuestionView>) : CoreEventView()
         
     {
         
@@ -23043,6 +23491,7 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 FfiConverterString.read(buf),
                 FfiConverterSequenceString.read(buf),
                 FfiConverterBoolean.read(buf),
+                FfiConverterSequenceTypeQuestionView.read(buf),
                 )
             14 -> CoreEventView.PlanReady(
                 FfiConverterString.read(buf),
@@ -23224,6 +23673,7 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 + FfiConverterString.allocationSize(value.`question`)
                 + FfiConverterSequenceString.allocationSize(value.`options`)
                 + FfiConverterBoolean.allocationSize(value.`allowFreeText`)
+                + FfiConverterSequenceTypeQuestionView.allocationSize(value.`questions`)
             )
         }
         is CoreEventView.PlanReady -> {
@@ -23435,6 +23885,7 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 FfiConverterString.write(value.`question`, buf)
                 FfiConverterSequenceString.write(value.`options`, buf)
                 FfiConverterBoolean.write(value.`allowFreeText`, buf)
+                FfiConverterSequenceTypeQuestionView.write(value.`questions`, buf)
                 Unit
             }
             is CoreEventView.PlanReady -> {
@@ -23531,6 +23982,69 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Stable issue categories shown by the readiness screen.
+ */
+
+enum class EnvironmentIssueKindView {
+    
+    /**
+     * Linux mode has not been installed.
+     */
+    LINUX_NOT_SET_UP,
+    /**
+     * Linux mode needs repair.
+     */
+    LINUX_NEEDS_REPAIR,
+    /**
+     * Linux mode cannot use the project network.
+     */
+    NETWORK_OFF,
+    /**
+     * No GitHub account is saved.
+     */
+    GIT_HUB_SIGNED_OUT,
+    /**
+     * No commit identity is saved.
+     */
+    IDENTITY_NOT_SET,
+    /**
+     * The workspace is not a Git repository.
+     */
+    NO_REPOSITORY,
+    /**
+     * The project workspace could not be opened.
+     */
+    WORKSPACE_UNAVAILABLE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEnvironmentIssueKindView: FfiConverterRustBuffer<EnvironmentIssueKindView> {
+    override fun read(buf: ByteBuffer) = try {
+        EnvironmentIssueKindView.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: EnvironmentIssueKindView) = 4UL
+
+    override fun write(value: EnvironmentIssueKindView, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 
@@ -24249,6 +24763,53 @@ public object FfiConverterTypeImportMode: FfiConverterRustBuffer<ImportMode> {
     override fun allocationSize(value: ImportMode) = 4UL
 
     override fun write(value: ImportMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Linux mode state shown by the readiness screen.
+ */
+
+enum class LinuxStateView {
+    
+    /**
+     * Linux mode is not installed.
+     */
+    NOT_SET_UP,
+    /**
+     * Linux mode can run commands.
+     */
+    READY,
+    /**
+     * Linux mode needs repair.
+     */
+    NEEDS_REPAIR;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLinuxStateView: FfiConverterRustBuffer<LinuxStateView> {
+    override fun read(buf: ByteBuffer) = try {
+        LinuxStateView.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: LinuxStateView) = 4UL
+
+    override fun write(value: LinuxStateView, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -28177,6 +28738,38 @@ public object FfiConverterOptionalLong: FfiConverterRustBuffer<kotlin.Long?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -28771,6 +29364,34 @@ public object FfiConverterSequenceTypeDayUsageView: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeDayUsageView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeEnvironmentIssueView: FfiConverterRustBuffer<List<EnvironmentIssueView>> {
+    override fun read(buf: ByteBuffer): List<EnvironmentIssueView> {
+        val len = buf.getInt()
+        return List<EnvironmentIssueView>(len) {
+            FfiConverterTypeEnvironmentIssueView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<EnvironmentIssueView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEnvironmentIssueView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<EnvironmentIssueView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEnvironmentIssueView.write(it, buf)
         }
     }
 }
@@ -29387,6 +30008,90 @@ public object FfiConverterSequenceTypeQuarantineFileView: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeQuarantineFileView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeQuestionAnswerView: FfiConverterRustBuffer<List<QuestionAnswerView>> {
+    override fun read(buf: ByteBuffer): List<QuestionAnswerView> {
+        val len = buf.getInt()
+        return List<QuestionAnswerView>(len) {
+            FfiConverterTypeQuestionAnswerView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<QuestionAnswerView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeQuestionAnswerView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<QuestionAnswerView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeQuestionAnswerView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeQuestionOptionView: FfiConverterRustBuffer<List<QuestionOptionView>> {
+    override fun read(buf: ByteBuffer): List<QuestionOptionView> {
+        val len = buf.getInt()
+        return List<QuestionOptionView>(len) {
+            FfiConverterTypeQuestionOptionView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<QuestionOptionView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeQuestionOptionView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<QuestionOptionView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeQuestionOptionView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeQuestionView: FfiConverterRustBuffer<List<QuestionView>> {
+    override fun read(buf: ByteBuffer): List<QuestionView> {
+        val len = buf.getInt()
+        return List<QuestionView>(len) {
+            FfiConverterTypeQuestionView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<QuestionView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeQuestionView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<QuestionView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeQuestionView.write(it, buf)
         }
     }
 }

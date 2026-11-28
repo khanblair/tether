@@ -29,7 +29,8 @@ impl RunTools {
         let request = tether_linux::RunRequest {
             command: RunCommand::Shell(command.clone()),
             cwd: guest_cwd(&cwd),
-            extra_env: super::environment::extra_env(&self.git_identity),
+            extra_env: super::environment::extra_env(&self.git_identity, None),
+            environment: tether_linux::GuestEnvironment::Default,
             timeout: None,
             // OutputRing is the only limit on retained output.
             // A per-run cap would stop log forwarding once reached.
@@ -49,7 +50,7 @@ impl RunTools {
         })?
         .map_err(|error| self.hinted(error, RunErrorKind::BackgroundFailed, network))?;
         self.add_network_hint(&mut result.first_output, network);
-        add_git_login_hint(&mut result.first_output, &command);
+        add_git_login_hint(&mut result.first_output, &command, false);
         let port = result.port.map_or_else(
             || "port: not detected".into(),
             |port| format!("port: {port}\nurl: http://127.0.0.1:{port}/"),

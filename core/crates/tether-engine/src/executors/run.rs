@@ -1,33 +1,31 @@
 //! The model-facing `run` tool and executor adapters.
-
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use super::{BackgroundProcesses, CiExecutor, CiRunRequest, LinuxRunnerLike, RunReport};
 use crate::ToolHandler;
-use crate::executors::hints::{
-    Failure, HintContext, RunErrorKind, add_git_login_hint, next_step, run_failure, with_hint,
-};
+use crate::executors::hints::{Failure, HintContext, RunErrorKind, run_failure, with_hint};
 use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolOutput};
 use serde_json::{Value, json};
-use tether_linux::{LinuxRunner, RunCommand, RunRequest};
+use tether_linux::LinuxRunner;
 use tether_providers::{BoxFuture, ToolSpec};
 use tether_sandbox::{ModuleCache, installed_programs};
 use tether_types::{Executor, ProjectId, SessionId};
 use tokio_util::sync::CancellationToken;
-
 const OUTPUT_HEAD: usize = 4_000;
 const OUTPUT_TAIL: usize = 12_000;
-
 mod background;
 mod dispatch;
 mod environment;
+mod git_auth;
+mod linux;
+mod report;
 mod run_support;
 pub use environment::GitIdentityProvider;
+pub use git_auth::GitCredentialProvider;
 pub use run_support::{ParsedRun, RunOutcome, parse_run_result};
-use run_support::{format_result, guest_cwd, run_blocking, string};
+use run_support::{format_result, string};
 /// Dependencies used by the `run` tool.
 pub struct RunTools {
     packs_root: PathBuf,
@@ -39,10 +37,11 @@ pub struct RunTools {
     project_default: Option<Executor>,
     network_allowed: Arc<dyn Fn(&SessionId) -> bool + Send + Sync>,
     git_identity: GitIdentityProvider,
+    git_credentials: Option<Arc<dyn GitCredentialProvider>>,
+    git_baseline: Option<Arc<dyn Fn() -> Result<(), String> + Send + Sync>>,
     project_id: Arc<dyn Fn(&SessionId) -> ProjectId + Send + Sync>,
     background: Option<Arc<BackgroundProcesses>>,
 }
-
 /// The Linux runners for projects with network access on or off.
 #[derive(Clone)]
 pub struct LinuxRunners {
@@ -51,7 +50,6 @@ pub struct LinuxRunners {
     /// Runner with the project network enabled.
     pub network_on: Arc<dyn LinuxRunnerLike>,
 }
-
 /// Supplies Linux runners and rereads readiness for each tool call.
 pub type LinuxRunnersProvider = Arc<dyn Fn() -> Option<LinuxRunners> + Send + Sync>;
 
@@ -62,9 +60,12 @@ struct RunContext<'a> {
     sink: Option<&'a dyn crate::EventSink>,
     workspace: PathBuf,
 }
-
-type PreparedRun = (Value, String, String, Option<u64>, bool, super::Route);
-
+#[derive(Clone, Copy)]
+pub(super) struct LinuxRunOptions {
+    timeout: Option<u64>,
+    git_auth: bool,
+}
+type PreparedRun = (Value, String, String, Option<u64>, bool, bool, super::Route);
 impl RunTools {
     /// Creates a sandbox-only handler with CI left unconfigured.
     ///
@@ -85,6 +86,8 @@ impl RunTools {
             project_default: None,
             network_allowed: Arc::new(|_| false),
             git_identity: Arc::new(|| None),
+            git_credentials: None,
+            git_baseline: None,
             project_id: Arc::new(|session| ProjectId::new(session.as_str())),
             background: None,
         })
@@ -113,7 +116,6 @@ impl RunTools {
             network_allowed,
         )
     }
-
     /// Adds a live Linux provider, CI, project-default, and network dependencies.
     #[must_use]
     pub fn with_linux_provider(
@@ -130,7 +132,6 @@ impl RunTools {
         self.network_allowed = network_allowed;
         self
     }
-
     /// Adds separate Linux runners for network-off and network-on projects.
     #[must_use]
     pub fn with_network_runners(
@@ -155,7 +156,6 @@ impl RunTools {
             network_allowed,
         )
     }
-
     /// Supplies the project lookup used by remote executor requests.
     #[must_use]
     pub fn with_project_id(
@@ -165,11 +165,25 @@ impl RunTools {
         self.project_id = project_id;
         self
     }
-
     /// Attaches the process table owned by the current session.
     #[must_use]
     pub fn with_background_manager(mut self, background: Arc<BackgroundProcesses>) -> Self {
         self.background = Some(background);
+        self
+    }
+    /// Supplies the vault-backed GitHub credential provider.
+    #[must_use]
+    pub fn with_git_credentials(mut self, provider: Arc<dyn GitCredentialProvider>) -> Self {
+        self.git_credentials = Some(provider);
+        self
+    }
+    /// Supplies the host-side Linux Git baseline check.
+    #[must_use]
+    pub fn with_git_baseline(
+        mut self,
+        checker: Arc<dyn Fn() -> Result<(), String> + Send + Sync>,
+    ) -> Self {
+        self.git_baseline = Some(checker);
         self
     }
 
@@ -188,7 +202,7 @@ impl ToolHandler for RunTools {
     fn specs(&self) -> Vec<ToolSpec> {
         vec![ToolSpec {
             name: "run".into(),
-            description: "Run a command through the router. Programs from installed runtime packs use the sandbox; npm, pip, cargo, git, shell pipelines, and background servers use Linux mode. For git use the git tools or run git in Linux mode, for GitHub use github_api, for a web page use web_fetch.".into(),
+            description: "Run a command through the router. Programs from installed runtime packs use the sandbox; npm, pip, cargo, git, shell pipelines, and background servers use Linux mode. For git use the git tools or run git in Linux mode, for GitHub use github_api, for a web page use web_fetch. git_auth: true lets a single git push, pull, fetch, clone, or ls-remote use the person's GitHub login after they approve it.".into(),
             input_schema_json: json!({
                 "type":"object",
                 "properties": {
@@ -196,7 +210,8 @@ impl ToolHandler for RunTools {
                     "executor":{"type":"string","enum":["sandbox","linux","ci"]},
                     "cwd":{"type":"string"},
                     "timeout_seconds":{"type":"integer","minimum":1,"maximum":600},
-                    "background":{"type":"boolean"}
+                    "background":{"type":"boolean"},
+                    "git_auth":{"type":"boolean"}
                 },
                 "required":["command"],
                 "additionalProperties":false
@@ -210,7 +225,7 @@ impl ToolHandler for RunTools {
         args_json: &str,
         context: &PrepareContext<'_>,
     ) -> Result<PreparedCall, String> {
-        let (mut payload, command, cwd, timeout, background, route) =
+        let (mut payload, command, cwd, timeout, background, git_auth, route) =
             self.prepare_payload(name, args_json, context)?;
         let target_command = route
             .argv
@@ -234,14 +249,22 @@ impl ToolHandler for RunTools {
         payload_object.insert("_argv".into(), json!(route.argv));
         payload_object.insert("_reason".into(), Value::String(route.reason.clone()));
         payload_object.insert("_background".into(), Value::Bool(background));
+        payload_object.insert("_git_auth".into(), Value::Bool(git_auth));
+        let target = if git_auth {
+            format!("{target_command}{}", git_auth::APPROVAL_SUFFIX)
+        } else {
+            target_command
+        };
         Ok(PreparedCall {
             tool: "run".into(),
-            effect: if route.executor == Executor::Sandbox {
+            effect: if git_auth {
+                Effect::Login
+            } else if route.executor == Executor::Sandbox {
                 Effect::RunSandbox
             } else {
                 Effect::RunHost
             },
-            target: target_command,
+            target,
             executor: Some(route.executor),
             payload,
         })
@@ -296,6 +319,11 @@ impl RunTools {
             .get("_background")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let git_auth = call
+            .payload
+            .get("_git_auth")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let output = match executor {
             Executor::Sandbox => self.run_sandbox(&call, cwd, timeout, &run_context).await?,
             Executor::Linux if background => {
@@ -303,54 +331,20 @@ impl RunTools {
                     .run_background(command.to_owned(), cwd.to_owned(), &run_context)
                     .await;
             }
-            Executor::Linux => self.run_linux(command, cwd, timeout, &run_context).await?,
+            Executor::Linux => {
+                self.run_linux(
+                    command,
+                    cwd,
+                    LinuxRunOptions { timeout, git_auth },
+                    &run_context,
+                )
+                .await?
+            }
             Executor::Ci => self.run_ci(command, &run_context).await?,
         };
         Ok(ToolOutput {
             text: format_result(executor, &call, &output),
         })
-    }
-
-    async fn run_linux(
-        &self,
-        command: &str,
-        cwd: &str,
-        timeout: Option<u64>,
-        context: &RunContext<'_>,
-    ) -> Result<RunReport, String> {
-        let network = (self.network_allowed)(&context.session_id);
-        let runners = self.current_linux_runners().ok_or_else(|| {
-            self.hinted(
-                "Linux mode is not set up",
-                RunErrorKind::LinuxNotSetUp,
-                network,
-            )
-        })?;
-        let runner = if network {
-            runners.network_on
-        } else {
-            runners.network_off
-        };
-        let request = RunRequest {
-            command: RunCommand::Shell(command.into()),
-            cwd: guest_cwd(cwd),
-            extra_env: environment::extra_env(&self.git_identity),
-            timeout: Some(Duration::from_secs(timeout.unwrap_or(120))),
-            output_cap_bytes: 1024 * 1024,
-        };
-        let cancel = context.cancel.clone();
-        let result = run_blocking(move |sink| runner.run(&request, sink, &cancel), context)
-            .await
-            .map_err(|error| self.hinted(error, RunErrorKind::LinuxFailed, network))?;
-        let mut result = result;
-        add_git_login_hint(&mut result.output, command);
-        if !network && tether_linux::classify_network_failure(&result.output) {
-            result.output.push('\n');
-            result
-                .output
-                .push_str(&next_step(&Failure::NetworkOff, self.hint_context(network)));
-        }
-        Ok(result)
     }
 
     async fn run_ci(&self, command: &str, context: &RunContext<'_>) -> Result<RunReport, String> {
@@ -396,7 +390,10 @@ impl RunTools {
         with_hint(message, failure, self.hint_context(network_allowed))
     }
 }
+
 #[cfg(test)]
 mod environment_tests;
+#[cfg(test)]
+mod git_auth_tests;
 #[cfg(test)]
 mod tests;

@@ -1,10 +1,12 @@
 //! Shared parsing, output, and report helpers for the run handler.
 
 use serde_json::Value;
-use tether_sandbox::{OutputSink, RunOutcome as SandboxRunOutcome};
+use tether_sandbox::OutputSink;
+use tether_secrets::{Redactor, StreamingRedactor};
 use tether_types::Executor;
 use tokio::sync::mpsc;
 
+use super::report::{IntoRunReport, report_from_runner};
 use super::{OUTPUT_HEAD, OUTPUT_TAIL, PreparedCall, RunContext, RunReport};
 use crate::executors::RunStatus;
 use crate::executors::hints::{HintContext, RunErrorKind, run_failure, with_hint};
@@ -289,24 +291,36 @@ pub(super) fn trim_output(output: &str) -> (String, usize) {
 /// Collects executor output and forwards each chunk to the async loop.
 pub(super) struct OutputForwarder {
     tx: mpsc::UnboundedSender<String>,
-    output: Vec<u8>,
+    output: String,
+    redactor: Option<StreamingRedactor>,
 }
 
 impl OutputSink for OutputForwarder {
     fn stdout(&mut self, bytes: &[u8]) {
-        self.output.extend_from_slice(bytes);
-        drop(self.tx.send(String::from_utf8_lossy(bytes).into_owned()));
+        self.forward(bytes);
     }
 
     fn stderr(&mut self, bytes: &[u8]) {
-        self.output.extend_from_slice(bytes);
-        drop(self.tx.send(String::from_utf8_lossy(bytes).into_owned()));
+        self.forward(bytes);
+    }
+}
+
+impl OutputForwarder {
+    fn forward(&mut self, bytes: &[u8]) {
+        let text = String::from_utf8_lossy(bytes);
+        let safe = self
+            .redactor
+            .as_mut()
+            .map_or_else(|| text.to_string(), |redactor| redactor.push(&text));
+        self.output.push_str(&safe);
+        drop(self.tx.send(safe));
     }
 }
 
 pub(super) async fn run_blocking<T, E, F>(
     run: F,
     context: &RunContext<'_>,
+    redactor: Option<std::sync::Arc<Redactor>>,
 ) -> Result<RunReport, String>
 where
     F: FnOnce(&mut OutputForwarder) -> Result<T, E> + Send + 'static,
@@ -317,9 +331,15 @@ where
     let join = tokio::task::spawn_blocking(move || {
         let mut sink = OutputForwarder {
             tx,
-            output: Vec::new(),
+            output: String::new(),
+            redactor: redactor.as_ref().map(Redactor::stream),
         };
         let result = run(&mut sink);
+        if let Some(redactor) = sink.redactor.take() {
+            let safe = redactor.finish();
+            sink.output.push_str(&safe);
+            drop(sink.tx.send(safe));
+        }
         (result, sink.output)
     });
     while let Some(chunk) = rx.recv().await {
@@ -335,50 +355,5 @@ where
         .await
         .map_err(|_| "executor thread stopped".to_owned())?;
     let raw = result.map_err(|error| format!("{error:?}"))?;
-    Ok(report_from_runner(raw, &output))
-}
-
-fn report_from_runner<T: IntoRunReport>(report: T, output: &[u8]) -> RunReport {
-    let mut converted = report.into_run_report();
-    converted.output = String::from_utf8_lossy(output).into_owned();
-    converted
-}
-
-/// Converts a native runner report to the common run report.
-pub(super) trait IntoRunReport {
-    fn into_run_report(self) -> RunReport;
-}
-
-impl IntoRunReport for tether_sandbox::RunReport {
-    fn into_run_report(self) -> RunReport {
-        RunReport {
-            status: match self.outcome {
-                SandboxRunOutcome::Exited(code) => RunStatus::Exited(code),
-                SandboxRunOutcome::TimedOut => RunStatus::TimedOut,
-                SandboxRunOutcome::Cancelled => RunStatus::Cancelled,
-                SandboxRunOutcome::OutOfMemory => RunStatus::OutOfMemory,
-                SandboxRunOutcome::Trapped(_) => RunStatus::Exited(1),
-            },
-            output: String::new(),
-            duration: self.elapsed,
-            output_truncated: self.output_truncated,
-        }
-    }
-}
-
-impl IntoRunReport for tether_linux::LinuxRunReport {
-    fn into_run_report(self) -> RunReport {
-        RunReport {
-            status: match self.outcome {
-                tether_linux::RunOutcome::Exited(code) | tether_linux::RunOutcome::Killed(code) => {
-                    RunStatus::Exited(code)
-                }
-                tether_linux::RunOutcome::TimedOut => RunStatus::TimedOut,
-                tether_linux::RunOutcome::Cancelled => RunStatus::Cancelled,
-            },
-            output: String::new(),
-            duration: self.elapsed,
-            output_truncated: self.output_truncated,
-        }
-    }
+    Ok(report_from_runner(raw, output))
 }

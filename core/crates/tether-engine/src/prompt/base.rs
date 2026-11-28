@@ -3,6 +3,8 @@ use tether_providers::ToolSpec;
 
 use tether_types::PermissionMode;
 
+use crate::environment::mode_label;
+
 pub(super) fn render(mode: PermissionMode, tools: &[ToolSpec]) -> String {
     let names: std::collections::HashSet<&str> =
         tools.iter().map(|tool| tool.name.as_str()).collect();
@@ -69,14 +71,4 @@ fn conditional_lines(names: &HashSet<&str>) -> Vec<String> {
         lines.push("When the user asks to add or change a skill, use skill_manage and keep the standard SKILL.md format; when the user types /<skill name>, load that skill with skill_view.".to_owned());
     }
     lines
-}
-
-fn mode_label(mode: PermissionMode) -> &'static str {
-    match mode {
-        PermissionMode::Plan => "Plan",
-        PermissionMode::Ask => "Ask",
-        PermissionMode::AcceptEdits => "Accept edits",
-        PermissionMode::Auto => "Automatic",
-        PermissionMode::Bypass => "fully automatic",
-    }
 }

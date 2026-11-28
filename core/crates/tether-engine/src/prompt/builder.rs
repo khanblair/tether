@@ -65,21 +65,7 @@ fn mode_note(inputs: &PromptInputs<'_>) -> String {
 }
 
 fn environment(inputs: &PromptInputs<'_>) -> String {
-    let executors = if inputs.executors.is_empty() {
-        "none".to_owned()
-    } else {
-        inputs
-            .executors
-            .iter()
-            .map(|executor| executor.as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let branch = inputs.branch.unwrap_or("unknown");
-    format!(
-        "Project: {}\nPlatform: Android\nAvailable executors: {executors}\nCurrent branch: {branch}",
-        inputs.project_name
-    )
+    inputs.environment.render_block()
 }
 
 fn instructions(inputs: &PromptInputs<'_>) -> String {

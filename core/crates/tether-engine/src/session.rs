@@ -14,8 +14,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::commands::{MentionResolution, resolve_mentions};
 use crate::{
-    Approver, EventSink, RewindError, RewindScope, ToolLoop, prompt::PromptSources,
-    tool_loop::ToolLoopContext,
+    Approver, EnvironmentSource, EventSink, RewindError, RewindScope, ToolLoop,
+    prompt::PromptSources, tool_loop::ToolLoopContext,
 };
 
 mod compact;
@@ -60,6 +60,8 @@ pub struct SessionActorOptions {
     pub prompt_sources: PromptSources,
     /// Optional platform network state.
     pub network: Option<Arc<crate::network::NetworkControl>>,
+    /// Live environment source used to build each turn prompt.
+    pub environment: Arc<dyn EnvironmentSource>,
 }
 
 /// A session command could not be accepted or the session could not open.
@@ -106,8 +108,8 @@ pub struct SessionActor {
     tools: Option<ToolRuntime>,
     prompt_sources: PromptSources,
     prompt_snapshot: Option<tether_store::PromptSnapshot>,
-    project_name: String,
     network: Option<Arc<crate::network::NetworkControl>>,
+    environment: Arc<dyn EnvironmentSource>,
     announced_skills: HashSet<String>,
 }
 

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use tether_providers::ToolSpec;
 use tether_store::PromptSnapshot;
-use tether_types::{Executor, PermissionMode};
+use tether_types::PermissionMode;
 use thiserror::Error;
 
 mod base;
@@ -35,10 +35,6 @@ pub struct PromptSources {
     pub vault_root: Option<PathBuf>,
     /// Global instructions file.
     pub global_instructions_path: Option<PathBuf>,
-    /// Executors available to the session.
-    pub executors: Vec<Executor>,
-    /// Current repository branch, when known.
-    pub branch: Option<String>,
     /// Pre-built skill index, when discovery is available.
     pub skills_index: Option<String>,
     /// Test or platform supplied date.
@@ -48,12 +44,8 @@ pub struct PromptSources {
 /// Values used to assemble one deterministic system prompt.
 #[derive(Debug, Clone)]
 pub struct PromptInputs<'a> {
-    /// Display name of the active project.
-    pub project_name: &'a str,
-    /// Available executors.
-    pub executors: &'a [Executor],
-    /// Current branch, when known.
-    pub branch: Option<&'a str>,
+    /// Live environment report for this turn.
+    pub environment: crate::environment::EnvironmentReport,
     /// Permission mode for this turn.
     pub mode: PermissionMode,
     /// Tools registered for this session.

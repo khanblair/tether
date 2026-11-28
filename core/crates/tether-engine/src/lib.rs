@@ -7,6 +7,9 @@ mod checkpoint_capture;
 pub mod commands;
 pub mod config;
 pub mod context;
+pub mod environment;
+#[cfg(test)]
+mod environment_tests;
 pub mod executors;
 pub mod network;
 pub mod notify;
@@ -35,6 +38,7 @@ pub mod updates;
 mod usage;
 
 pub use checkpoint_capture::capture_checkpoint;
+pub use environment::{EnvironmentReport, EnvironmentSource, NoEnvironment};
 pub use executors::{
     BackgroundProcesses, BackgroundStart, LinuxRunnerLike, ProcessSnapshot, ProcessTools,
     detect_port,

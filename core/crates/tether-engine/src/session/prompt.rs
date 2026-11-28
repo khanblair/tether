@@ -50,6 +50,7 @@ impl SessionActor {
                 tools: None,
                 prompt_sources,
                 network: None,
+                environment: Arc::new(crate::environment::NoEnvironment),
             },
         )
     }
@@ -66,10 +67,6 @@ impl SessionActor {
         options: SessionActorOptions,
     ) -> Result<(Self, SessionHandle), SessionActorError> {
         let session = store.load_session(id)?.ok_or(SessionActorError::NotFound)?;
-        let project_name = store.load_project(&session.project_id)?.map_or_else(
-            || session.project_id.as_str().to_owned(),
-            |project| project.name,
-        );
         let prompt_snapshot = load_snapshot(&store, id, &options.prompt_sources)?;
         let (tx, rx) = mpsc::channel(8);
         let active = Arc::new(Mutex::new(None));
@@ -93,8 +90,8 @@ impl SessionActor {
                 tools: options.tools,
                 prompt_sources: options.prompt_sources,
                 prompt_snapshot,
-                project_name,
                 network: options.network,
+                environment: options.environment,
                 announced_skills: std::collections::HashSet::new(),
             },
             handle,
@@ -121,6 +118,7 @@ impl SessionActor {
                 tools: Some(tools),
                 prompt_sources: PromptSources::default(),
                 network: None,
+                environment: Arc::new(crate::environment::NoEnvironment),
             },
         )
     }

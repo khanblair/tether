@@ -1,23 +1,32 @@
 package app.tether.memory
 
 import app.tether.core.generated.MemoryRuntime
+import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.SkillsRuntime
 import app.tether.core.generated.VaultRuntime
 import java.io.File
 
-/** The three gateways of the skills and memory area. The app module creates one set for the app. */
+/** The gateways of the skills and memory area. The app module creates one set for the app. */
 class MemoryAreaGateways(
     val memory: MemoryGateway,
     val skills: SkillsGateway,
     val vault: VaultGateway,
+    val knowledge: KnowledgeSettingsGateway,
 )
 
-/** Creates the memory, skills, and vault gateways over the app's files folder. */
-fun createMemoryAreaGateways(filesDir: File): MemoryAreaGateways =
+/**
+ * Creates the memory, skills, vault, and approval gateways over the app's files folder.
+ * [sessionRuntime] is the app's shared session runtime, which holds the approval switches.
+ */
+fun createMemoryAreaGateways(
+    filesDir: File,
+    sessionRuntime: Lazy<SessionRuntime>,
+): MemoryAreaGateways =
     MemoryAreaGateways(
         memory = createMemoryGateway(filesDir),
         skills = createSkillsGateway(filesDir),
         vault = createVaultGateway(filesDir),
+        knowledge = CoreKnowledgeSettingsGateway(sessionRuntime),
     )
 
 /**
@@ -35,8 +44,17 @@ fun createSkillsGateway(filesDir: File): SkillsGateway {
     return CoreSkillsGateway(lazy { SkillsRuntime(dir) })
 }
 
-/** The vault gateway over `<filesDir>/vault`. The folder is created here. */
-fun createVaultGateway(filesDir: File): VaultGateway {
-    val dir = filesDir.resolve("vault").apply { mkdirs() }.absolutePath
-    return CoreVaultGateway(lazy { VaultRuntime(dir) })
-}
+/**
+ * The vault gateway over `<filesDir>/memory/vault`, the folder the agent uses. The first call
+ * moves any notes left in the old `<filesDir>/vault` folder, then opens the runtime. The lazy
+ * block runs on the first call, which is off the main thread, so `onCreate` does not wait.
+ */
+fun createVaultGateway(filesDir: File): VaultGateway =
+    CoreVaultGateway(
+        lazy {
+            migrateLegacyVault(filesDir)
+            val folder = filesDir.resolve("memory").resolve("vault")
+            folder.mkdirs()
+            VaultRuntime(folder.absolutePath)
+        },
+    )

@@ -191,6 +191,8 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `AgentChangesSwitches` | The three Agent changes switches on the Skills and memory hub | `viewModel` | loading, off, on, failed and reverted | P11 | Built |
 | `SampleSkillsScreen` | The sample skills gallery: one row per bundled skill with Install, Installing, or Installed, and a Sources and licenses row | `viewModel`, `onBack` | loading, list, installing, installed, failed, licenses open | P11 | Built |
 | `RunsFilterChips` | Executor filter row for All, Sandbox, Linux mode, and CI | `selected`, `onSelect` | each selected, horizontal overflow | P6 | In progress |
+| `ReadinessScreen` | Live agent capabilities and missing setup for one project | `viewModel`, `projectName`, `onBack`, `onOpenProjectPicker`, `canFix`, `onFix` | loading skeletons, no project, failed with Try again, ready, issues, project picker, pull to refresh | C15 | In progress |
+| `ReadinessIssueRow` | One readiness problem with its fix text and an optional setup action | `issue`, `fixable`, `onFix` | fixable, no route, light, dark, 200% font | C15 | In progress |
 | `LinuxSetupCard` | Linux mode setup and status | `state`, `source`, `onInstall`, `onRepair`, `onRemove` | not installed, each setup step, ready, broken, unavailable in `play` | P7 | Built |
 | `LinuxBackgroundSettingRow` | Chooses when the Linux foreground notification keeps Linux running | `mode`, `onClick` | while running, whenever installed, 200% font, 320 dp | C14 | In progress |
 | `LinuxBackgroundPickSheet` | Two-choice picker for the Linux foreground notification rule | `current`, `onPick`, `onDismiss` | each choice selected, light, dark, 200% font, 320 dp | C14 | In progress |

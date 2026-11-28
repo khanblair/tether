@@ -34,12 +34,14 @@ private const val HTML_LANGUAGE = "html"
 /**
  * Renders one message part: fenced code as a sunken block, prose with inline code, emphasis,
  * links, headings and lists. Thinking and tool output never pass through here. [onPreviewHtml]
- * adds a Preview button under each HTML code block; null adds none.
+ * adds a Preview button under each HTML code block; null adds none. [onLink] makes links tappable
+ * and receives each link's URL; null keeps links as plain underlined text.
  */
 @Composable
 internal fun MarkdownBlocks(
     source: String,
     onPreviewHtml: ((String) -> Unit)? = null,
+    onLink: ((String) -> Unit)? = null,
 ) {
     val colors = TetherTheme.colors
     val styles =
@@ -50,6 +52,7 @@ internal fun MarkdownBlocks(
                     background = colors.surfaceSunken,
                 ),
             link = SpanStyle(textDecoration = TextDecoration.Underline),
+            onLink = onLink,
         )
     splitMarkdown(source).forEach { block ->
         if (block.code) {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
+import app.tether.session.MarkdownBlocks
 import app.tether.shell.BackButton
 
 /** The skill list: a search field, then one row per skill. An invalid skill shows its error. */
@@ -215,17 +217,13 @@ private fun SkillFields(detail: SkillDetail) {
         ) + detail.metadata.map { (key, value) -> key to value }
     fields.forEach { (label, value) -> FieldLine(label = label, value = value) }
     SectionTitle(text = stringResource(R.string.skills_body_title))
-    Text(
-        text = detail.body,
-        style = TetherTheme.mono,
-        color = TetherTheme.colors.text,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(TetherRadius.md))
-                .background(TetherTheme.colors.surfaceSunken)
-                .padding(TetherSpace.space3),
-    )
+    if (detail.body.isNotBlank()) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
+                MarkdownBlocks(source = detail.body)
+            }
+        }
+    }
 }
 
 @Composable

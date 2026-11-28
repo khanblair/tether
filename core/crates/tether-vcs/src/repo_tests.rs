@@ -1,5 +1,6 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
 
 use super::test_support::{TempDir, add_commit, git_ok, identity, init_repo, write};
 use super::{DiffSpec, FileState, RepoError};
@@ -251,4 +252,70 @@ fn create_branch_works_when_no_committer_is_configured() {
         names.contains(&"feature/no-identity".to_owned()),
         "{names:?}"
     );
+}
+
+#[test]
+fn github_origin_accepts_only_safe_https_urls() {
+    let (_dir, repo) = init_repo("origin-url");
+    assert_eq!(repo.github_origin_url().expect("origin"), None);
+
+    repo.add_remote("origin", "https://github.com/acme/repo.git")
+        .expect("valid origin");
+    assert_eq!(
+        repo.github_origin_url().expect("origin"),
+        Some("https://github.com/acme/repo.git".into())
+    );
+
+    for url in [
+        "https://user:secret@github.com/acme/repo.git",
+        "https://git.example.com/acme/repo.git",
+        "http://github.com/acme/repo.git",
+    ] {
+        repo.add_remote("origin", url).expect("origin config");
+        assert_eq!(repo.github_origin_url().expect("origin"), None, "{url}");
+    }
+}
+
+#[test]
+fn gix_repositories_interoperate_with_real_git() {
+    let Ok(version) = Command::new("git").arg("--version").output() else {
+        eprintln!("skipping real git interop test: git is not on PATH");
+        return;
+    };
+    if !version.status.success() {
+        eprintln!("skipping real git interop test: git is not on PATH");
+        return;
+    }
+
+    let (dir, repo) = init_repo("real-git-interop");
+    write(&dir.path().join("first.txt"), b"first\n");
+    let status = repo.status().expect("status");
+    assert!(status.iter().any(|entry| entry.path == "first.txt"));
+    git_ok(dir.path(), &["add", "first.txt"]);
+    git_ok(
+        dir.path(),
+        &[
+            "-c",
+            "user.name=Real Git",
+            "-c",
+            "user.email=real@example.test",
+            "commit",
+            "-m",
+            "real git commit",
+        ],
+    );
+    let reopened = super::Repo::open(dir.path()).expect("reopen after real git commit");
+    assert_eq!(
+        reopened.log(1, None).expect("gix log")[0].subject,
+        "real git commit"
+    );
+
+    write(&dir.path().join("second.txt"), b"second\n");
+    reopened.stage(&["second.txt"]).expect("stage second file");
+    reopened
+        .commit("gix commit", &identity())
+        .expect("gix commit");
+    let log = String::from_utf8(git_ok(dir.path(), &["log", "-1", "--format=%s"]))
+        .expect("git log is utf8");
+    assert_eq!(log.trim(), "gix commit");
 }

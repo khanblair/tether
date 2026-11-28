@@ -170,6 +170,7 @@ mod diff;
 mod helpers;
 mod log;
 mod ops;
+mod remote;
 mod stageable;
 
 #[cfg(test)]

@@ -16,6 +16,7 @@ mod ci_service;
 #[path = "ci_types.rs"]
 mod ci_types;
 use crate::git::GitRuntime;
+use crate::git::current_project_remote;
 pub use ci_types::{
     CiFailureView, CiLogView, CiRunView, CiRuntimeError, CiStatusView, WorkflowProposalView,
 };
@@ -79,16 +80,11 @@ impl CiRuntime {
         &self,
         project: &ProjectRecord,
     ) -> Result<(CiClient, String, String), CiRuntimeError> {
-        let remote = self
-            .store()?
-            .project_remote(&project.id)
+        let store = self.store()?;
+        let remote_url = current_project_remote(&store, &self.root(project), &project.id)
             .map_err(|_| CiRuntimeError::Unavailable)?
             .ok_or(CiRuntimeError::NoRemote)?;
-        let (owner, repo) = remote
-            .remote_url
-            .as_deref()
-            .and_then(parse_github_url)
-            .ok_or(CiRuntimeError::NoRemote)?;
+        let (owner, repo) = parse_github_url(&remote_url).ok_or(CiRuntimeError::NoRemote)?;
         let http = Arc::new(
             tether_vcs::ReqwestHttpClient::new().map_err(|_| CiRuntimeError::Unavailable)?,
         );
@@ -141,11 +137,9 @@ impl CiRuntime {
             });
         };
         let signed_in = self.token().is_ok();
-        let github_remote = self
-            .store()?
-            .project_remote(&project.id)
+        let store = self.store()?;
+        let github_remote = current_project_remote(&store, &self.root(&project), &project.id)
             .map_err(|_| CiRuntimeError::Unavailable)?
-            .and_then(|remote| remote.remote_url)
             .and_then(|url| parse_github_url(&url))
             .is_some();
         let content = self.workflow_content(&project);

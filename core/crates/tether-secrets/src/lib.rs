@@ -13,7 +13,7 @@ mod store;
 
 pub use error::SecretsError;
 pub use platform::{PlatformError, SecretsPlatform};
-pub use redaction::Redactor;
+pub use redaction::{Redactor, StreamingRedactor};
 pub use reference::SecretRef;
 pub use secret::Secret;
 pub use store::SecretStore;

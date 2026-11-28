@@ -19,6 +19,8 @@ pub enum Effect {
     Push,
     /// Force pushes or performs an equivalent destructive remote action.
     ForcePush,
+    /// Uses the person's stored login for one command.
+    Login,
     /// Changes only state inside the current session.
     Internal,
     /// Is not owned by a registered handler.
@@ -138,6 +140,10 @@ fn table_decision(mode: PermissionMode, effect: Effect) -> Decision {
         },
         Effect::ForcePush => match mode {
             PermissionMode::Plan => block(mode, "force pushes"),
+            _ => Decision::Ask,
+        },
+        Effect::Login => match mode {
+            PermissionMode::Plan => block(mode, "logins"),
             _ => Decision::Ask,
         },
     }

@@ -38,6 +38,10 @@ pub enum Failure {
     GitNeedsLinux,
     /// A Linux Git command could not find a GitHub login.
     GitLogin,
+    /// A credentialed Git command was rejected by GitHub.
+    GitAuthLogin,
+    /// The host-side Linux Git baseline did not verify.
+    GitBaseline,
     /// The caller supplied an invalid argument or an internal value was missing.
     BadArgument,
     /// A sandbox run failed after routing.
@@ -67,6 +71,13 @@ pub(crate) enum RunErrorKind {
     TimeoutOutOfRange,
     InvalidBackgroundArgument,
     BackgroundNeedsLinux,
+    GitLogin,
+    GitAuthNetworkOff,
+    GitAuthBackground,
+    GitAuthExecutor,
+    GitAuthCommand,
+    GitBaseline,
+    InvalidGitAuthArgument,
     RunExecutorMissing,
     SandboxArgvNotPrepared,
     SandboxArgvInvalid,
@@ -87,7 +98,7 @@ pub(crate) enum RunErrorKind {
 impl RunErrorKind {
     /// Every run error kind, used by the contract test.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 27] = [
+    pub(crate) const ALL: [Self; 34] = [
         Self::UnknownTool,
         Self::InvalidJson,
         Self::ArgumentsNotObject,
@@ -100,6 +111,13 @@ impl RunErrorKind {
         Self::TimeoutOutOfRange,
         Self::InvalidBackgroundArgument,
         Self::BackgroundNeedsLinux,
+        Self::GitLogin,
+        Self::GitAuthNetworkOff,
+        Self::GitAuthBackground,
+        Self::GitAuthExecutor,
+        Self::GitAuthCommand,
+        Self::GitBaseline,
+        Self::InvalidGitAuthArgument,
         Self::RunExecutorMissing,
         Self::SandboxArgvNotPrepared,
         Self::SandboxArgvInvalid,
@@ -132,8 +150,15 @@ pub(crate) fn run_failure(kind: RunErrorKind) -> Failure {
         | RunErrorKind::InvalidTimeoutArgument
         | RunErrorKind::TimeoutOutOfRange
         | RunErrorKind::InvalidBackgroundArgument
-        | RunErrorKind::RunExecutorMissing => Failure::BadArgument,
+        | RunErrorKind::RunExecutorMissing
+        | RunErrorKind::GitAuthBackground
+        | RunErrorKind::GitAuthExecutor
+        | RunErrorKind::GitAuthCommand
+        | RunErrorKind::InvalidGitAuthArgument => Failure::BadArgument,
+        RunErrorKind::GitBaseline => Failure::GitBaseline,
         RunErrorKind::BackgroundNeedsLinux => Failure::BackgroundNeedsLinux,
+        RunErrorKind::GitLogin => Failure::GitLogin,
+        RunErrorKind::GitAuthNetworkOff => Failure::NetworkOff,
         RunErrorKind::SandboxArgvNotPrepared
         | RunErrorKind::SandboxArgvInvalid
         | RunErrorKind::SandboxCommandEmpty
@@ -169,7 +194,13 @@ pub fn next_step(failure: &Failure, context: HintContext) -> String {
             "Next: the project network is off. Ask the person to turn on Allow network access for this project in Settings, Executors, then run the command again.".into()
         }
         Failure::GitLogin => {
-            "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. They use the person's GitHub login.".into()
+            "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. If you must use the command line, run the same single git command again with git_auth: true and the person will be asked.".into()
+        }
+        Failure::GitAuthLogin => {
+            "Next: the GitHub login was rejected or has expired. Tell the person to sign in again in Settings, GitHub.".into()
+        }
+        Failure::GitBaseline => {
+            "Next: ask the person to repair Linux mode in Settings, Executors.".into()
         }
         Failure::GitNeedsLinux
         | Failure::BadArgument
@@ -182,12 +213,17 @@ pub fn next_step(failure: &Failure, context: HintContext) -> String {
 }
 
 /// Adds the command-line Git login advice when Linux output reports an auth failure.
-pub(crate) fn add_git_login_hint(output: &mut String, command: &str) {
+pub(crate) fn add_git_login_hint(output: &mut String, command: &str, git_auth: bool) {
     if !is_git_command(command) || !has_git_login_failure(output) {
         return;
     }
     output.push('\n');
-    output.push_str(&next_step(&Failure::GitLogin, HintContext::default()));
+    let failure = if git_auth {
+        Failure::GitAuthLogin
+    } else {
+        Failure::GitLogin
+    };
+    output.push_str(&next_step(&failure, HintContext::default()));
 }
 
 fn is_git_command(command: &str) -> bool {

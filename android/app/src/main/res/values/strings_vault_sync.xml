@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Export and sync screen. -->
+    <string name="vault_sync_title">Export and sync</string>
+    <string name="vault_sync_export_title">Export a zip</string>
+    <string name="vault_sync_export_body">Save all your notes as one zip file. Open it in Obsidian or keep it as a backup.</string>
+    <string name="vault_sync_export_button">Export</string>
+    <string name="vault_sync_export_file_name">tether-vault.zip</string>
+    <string name="vault_sync_import_title">Import a zip</string>
+    <string name="vault_sync_import_body">Add notes from a zip file. Notes you already have are kept; a changed note is saved beside the old one as a conflict copy.</string>
+    <string name="vault_sync_import_button">Import</string>
+    <string name="vault_sync_folder_title">Sync with a folder</string>
+    <string name="vault_sync_folder_none">No folder chosen</string>
+    <string name="vault_sync_folder_unnamed">Chosen folder</string>
+    <string name="vault_sync_folder_body">Notes are copied both ways. If both sides changed a note, both copies are kept.</string>
+    <string name="vault_sync_folder_choose">Choose folder</string>
+    <string name="vault_sync_folder_sync">Sync now</string>
+    <string name="vault_sync_folder_stop">Stop syncing</string>
+    <string name="vault_sync_exported">Notes saved to the zip file.</string>
+    <string name="vault_sync_imported">Imported %1$s, skipped %2$d, %3$s.</string>
+    <string name="vault_sync_synced">Copied %1$s to this phone and %2$d to the folder. %3$s.</string>
+    <string name="vault_sync_conflicts_heading">These notes changed on both sides. Both copies are kept:</string>
+    <string name="vault_sync_rejected_heading">These notes were skipped because they look unsafe:</string>
+    <string name="vault_sync_problem_unavailable">Could not read or write the files on this phone. Try again.</string>
+    <string name="vault_sync_problem_invalid_archive">This zip is not a vault export, or one of its notes cannot be read. Choose another file.</string>
+    <string name="vault_sync_problem_vault_not_empty">The vault already has notes, so this zip cannot replace them.</string>
+    <string name="vault_sync_problem_folder">The shared folder is not available. Choose it again.</string>
+    <string name="vault_sync_problem_cancelled">The action was stopped before it finished.</string>
+
+    <plurals name="vault_sync_note_count">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="vault_sync_conflict_count">
+        <item quantity="one">%d conflict</item>
+        <item quantity="other">%d conflicts</item>
+    </plurals>
+</resources>

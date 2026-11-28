@@ -1,15 +1,13 @@
 package app.tether.nav
 
 import android.net.Uri
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import app.tether.R
+import app.tether.memory.KnowledgeSettingsViewModel
 import app.tether.memory.MemoryAreaGateways
 import app.tether.memory.MemoryScreen
 import app.tether.memory.MemoryViewModel
@@ -30,8 +28,8 @@ import app.tether.memory.VaultMapScreen
 import app.tether.memory.VaultMapViewModel
 import app.tether.memory.VaultNoteScreen
 import app.tether.memory.VaultNoteViewModel
+import app.tether.memory.VaultSyncRoute
 import app.tether.memory.VaultTab
-import app.tether.shell.PlaceholderScreen
 
 /** The Memory screen. */
 const val MEMORY_ROUTE = "skills-memory/memory"
@@ -63,7 +61,7 @@ const val VAULT_MAP_ROUTE = "skills-memory/vault/map/{start}"
 /** The vault's Lint tab. */
 const val VAULT_LINT_ROUTE = "skills-memory/vault/lint"
 
-/** Vault sync and export. Not available until the core exposes sync. */
+/** Vault export, import, and folder sync. */
 const val VAULT_SYNC_ROUTE = "skills-memory/vault-sync"
 
 /** The note the map starts from when the vault's Map tab is opened. */
@@ -103,6 +101,13 @@ private fun NavGraphBuilder.hubAndMemoryRoutes(
             onSkills = { nav.open(SKILLS_ROUTE) },
             onVault = { nav.open(VAULT_ROUTE) },
             onBack = nav::back,
+            knowledgeViewModel =
+                viewModel(
+                    factory =
+                        viewModelFactory {
+                            initializer { KnowledgeSettingsViewModel(gateways.knowledge) }
+                        },
+                ),
         )
     }
     composable(MEMORY_ROUTE) {
@@ -183,7 +188,7 @@ private fun NavGraphBuilder.vaultRoutes(
         )
     }
     composable(VAULT_SYNC_ROUTE) {
-        NotAvailable(nav, R.string.vault_sync_na_title, R.string.vault_sync_na_body)
+        VaultSyncRoute(onBack = nav::back)
     }
     composable(VAULT_NEW_ROUTE) {
         VaultEditScreen(
@@ -228,6 +233,7 @@ private fun NavGraphBuilder.vaultToolRoutes(
             onOpen = { nav.open(vaultNotePath(it)) },
             onOpenTab = { openVaultTab(it, nav) },
             onBack = nav::back,
+            onRepair = { nav.open(vaultEditPath(it)) },
         )
     }
     composable(VAULT_MAP_ROUTE) { entry ->
@@ -310,16 +316,3 @@ private fun openVaultTab(
 }
 
 private fun NavBackStackEntry.argument(name: String): String = arguments?.getString(name).orEmpty()
-
-@Composable
-private fun NotAvailable(
-    nav: TetherNav,
-    titleRes: Int,
-    explanationRes: Int,
-) {
-    PlaceholderScreen(
-        title = stringResource(titleRes),
-        explanation = stringResource(explanationRes),
-        onBack = nav::back,
-    )
-}

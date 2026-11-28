@@ -342,6 +342,82 @@ fn renders_all_structured_answer_forms_and_cancelled() {
 }
 
 #[test]
+fn answer_text_gives_each_question_an_equal_budget() {
+    let questions = (1..=4)
+        .map(|number| QuestionItem {
+            header: Some(format!("Question {number}")),
+            question: format!("Question {number}?"),
+            multi_select: false,
+            options: Vec::new(),
+            allow_other: true,
+        })
+        .collect::<Vec<_>>();
+    let output = answer_text(
+        Answer::Answers(
+            (0..4)
+                .map(|_| QuestionAnswer {
+                    choices: Vec::new(),
+                    text: Some("x".repeat(4_000)),
+                    skipped: false,
+                })
+                .collect(),
+        ),
+        &questions,
+    );
+    let blocks = output.split("\n\n").collect::<Vec<_>>();
+    assert_eq!(blocks.len(), 4);
+    for (number, block) in blocks.iter().enumerate() {
+        assert!(block.starts_with(&format!("Question {}", number + 1)));
+        assert!(block.ends_with("[cut]"));
+    }
+    assert!(blocks.iter().all(|block| block.chars().count() <= 4_000));
+}
+
+#[test]
+fn answer_text_keeps_a_short_question_whole_when_other_answers_are_long() {
+    let questions = (1..=4)
+        .map(|number| QuestionItem {
+            header: Some(format!("Question {number}")),
+            question: format!("Question {number}?"),
+            multi_select: false,
+            options: Vec::new(),
+            allow_other: true,
+        })
+        .collect::<Vec<_>>();
+    let output = answer_text(
+        Answer::Answers(vec![
+            QuestionAnswer {
+                choices: Vec::new(),
+                text: Some("short".into()),
+                skipped: false,
+            },
+            QuestionAnswer {
+                choices: Vec::new(),
+                text: Some("y".repeat(4_000)),
+                skipped: false,
+            },
+            QuestionAnswer {
+                choices: Vec::new(),
+                text: Some("z".repeat(4_000)),
+                skipped: false,
+            },
+            QuestionAnswer {
+                choices: Vec::new(),
+                text: Some("w".repeat(4_000)),
+                skipped: false,
+            },
+        ]),
+        &questions,
+    );
+    let blocks = output.split("\n\n").collect::<Vec<_>>();
+    assert_eq!(blocks.len(), 4);
+    assert_eq!(blocks[0], "Question 1 (single choice): answered: short");
+    assert!(blocks[1].starts_with("Question 2"));
+    assert!(blocks[2].starts_with("Question 3"));
+    assert!(blocks[3].starts_with("Question 4"));
+}
+
+#[test]
 fn validates_plan_paths_and_advertising() {
     let root = tempfile::tempdir().unwrap();
     let handler = handler();

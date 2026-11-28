@@ -62,3 +62,139 @@ fn github_stream_redaction_covers_a_split_token() {
     output.push_str(&stream.finish());
     assert_eq!(output, "prefix *** suffix");
 }
+
+#[test]
+fn github_stream_redaction_keeps_every_token_whole_at_chunk_boundaries() {
+    const TOKEN: &str = "ghp_test_token_value_1234567890";
+    let tail = TOKEN.chars().count();
+    for padding_len in [0, 1, tail - 1, tail, tail + 1, 1_000] {
+        let padding = "P".repeat(padding_len);
+        let input = format!("{padding}{TOKEN}{padding}");
+        let expected = format!("{padding}***{padding}");
+        let redactor = std::sync::Arc::new({
+            let mut redactor = Redactor::default();
+            redactor.register_github_token(&Secret::from_text(TOKEN));
+            redactor
+        });
+        assert_streamed(&redactor, &expected, TOKEN, &[input.as_str()]);
+        for split in 1..input.len() {
+            assert_streamed(
+                &redactor,
+                &expected,
+                TOKEN,
+                &[&input[..split], &input[split..]],
+            );
+        }
+        let boundaries = split_boundaries(&input, padding_len, tail);
+        let case = StreamCase {
+            redactor: &redactor,
+            input: &input,
+            expected: &expected,
+            token: TOKEN,
+        };
+        assert_three_chunk_splits(&case, &boundaries);
+        assert_streamed(
+            &redactor,
+            &expected,
+            TOKEN,
+            &input
+                .chars()
+                .map(|character| character.to_string())
+                .collect::<Vec<_>>()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+        );
+    }
+}
+
+#[test]
+fn github_stream_redaction_covers_base64_and_adjacent_secrets() {
+    const TOKEN: &str = "ghp_test_token_value_1234567890";
+    const TOKEN_BASE64: &str = "Z2hwX3Rlc3RfdG9rZW5fdmFsdWVfMTIzNDU2Nzg5MA==";
+    let first = Secret::from_text(TOKEN);
+    let second = Secret::from_text("private-value-12345");
+    let mut redactor = Redactor::default();
+    redactor.register_github_token(&first);
+    redactor.register(&second);
+    let redactor = std::sync::Arc::new(redactor);
+    let input = format!("{TOKEN}{TOKEN_BASE64}{}", second.expose_text().unwrap());
+    let mut stream = redactor.stream();
+    let mut pieces = vec![stream.push(&input[..17])];
+    pieces.push(stream.push(&input[17..53]));
+    pieces.push(stream.push(&input[53..]));
+    pieces.push(stream.finish());
+    assert_eq!(pieces.concat(), "*********");
+    assert!(pieces.iter().all(|piece| !piece.contains(&TOKEN[..6])));
+}
+
+#[test]
+fn github_stream_redaction_handles_multibyte_cut_and_split_shape() {
+    const TOKEN: &str = "ghp_test_token_value_1234567890";
+    let input = format!("é{}{}é", "P".repeat(20), TOKEN);
+    let mut redactor = Redactor::default();
+    redactor.register_github_token(&Secret::from_text(TOKEN));
+    let redactor = std::sync::Arc::new(redactor);
+    let mut stream = redactor.stream();
+    let token_start = input.find(TOKEN).unwrap();
+    let mut output = stream.push(&input[..token_start + 5]);
+    output.push_str(&stream.push(&input[token_start + 5..]));
+    output.push_str(&stream.finish());
+    assert_eq!(output, format!("é{}***é", "P".repeat(20)));
+}
+
+fn assert_streamed(
+    redactor: &std::sync::Arc<Redactor>,
+    expected: &str,
+    token: &str,
+    chunks: &[&str],
+) {
+    let mut stream = redactor.stream();
+    let mut pieces = chunks
+        .iter()
+        .map(|chunk| stream.push(chunk))
+        .collect::<Vec<_>>();
+    pieces.push(stream.finish());
+    assert_eq!(pieces.concat(), expected);
+    assert!(pieces.iter().all(|piece| !piece.contains(&token[..6])));
+}
+
+fn split_boundaries(input: &str, padding_len: usize, token_len: usize) -> Vec<usize> {
+    if padding_len <= token_len + 1 {
+        return (1..input.len()).collect();
+    }
+    let start = padding_len.saturating_sub(1);
+    let end = (padding_len + token_len + 1).min(input.len() - 1);
+    (start..=end).collect()
+}
+
+struct StreamCase<'a> {
+    redactor: &'a std::sync::Arc<Redactor>,
+    input: &'a str,
+    expected: &'a str,
+    token: &'a str,
+}
+
+fn assert_three_chunk_splits(case: &StreamCase<'_>, boundaries: &[usize]) {
+    for first in boundaries.iter().copied() {
+        for second in boundaries.iter().copied() {
+            assert_three_chunk_split(case, first, second);
+        }
+    }
+}
+
+fn assert_three_chunk_split(case: &StreamCase<'_>, first: usize, second: usize) {
+    if second <= first {
+        return;
+    }
+    assert_streamed(
+        case.redactor,
+        case.expected,
+        case.token,
+        &[
+            &case.input[..first],
+            &case.input[first..second],
+            &case.input[second..],
+        ],
+    );
+}

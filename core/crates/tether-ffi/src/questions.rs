@@ -277,7 +277,11 @@ fn validate_answers(
         if answer.text.is_some() && !question.allow_other && !text_is_choice {
             return Err(SessionRuntimeError::EmptyInput);
         }
-        if !answer.skipped && answer.choices.is_empty() && answer.text.is_none() {
+        let has_nonblank_text = answer
+            .text
+            .as_deref()
+            .is_some_and(|text| !text.trim().is_empty());
+        if !answer.skipped && answer.choices.is_empty() && !has_nonblank_text {
             return Err(SessionRuntimeError::EmptyInput);
         }
     }

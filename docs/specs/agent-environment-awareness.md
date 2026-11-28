@@ -1,6 +1,6 @@
 # Agent environment awareness: scope
 
-Status: proposed, written 28 Nov 2026. Decisions answered by Blair on 28 Nov 2026 (section 9). Nothing here is built. Base: `main` plus open pull request #225.
+Status: built on branch `feat/agent-environment` on 28 Nov 2026 (see section 10); review pending. Written 28 Nov 2026. Decisions answered by Blair on 28 Nov 2026 (section 8). Base: `main` plus open pull request #225.
 
 ## 1. Why this exists
 
@@ -145,7 +145,7 @@ The command line in Linux mode needs four things:
 3. **Network.** `git push`, `fetch`, `clone`, and `pull` need the project network switch on. The failure hint and the environment block say so (the network hint today skips background runs).
 4. **Credentials for GitHub over HTTPS, in two steps (decided).** Anything the guest can read, the model can read, because it runs commands there as root. So the token is never there by default.
    - **Step 1, the default: no credentials in the guest.** Local git works (commit, branch, merge, rebase, stash, log, diff). Git runs with `GIT_TERMINAL_PROMPT=0` so a missing login fails at once instead of hanging. When a guest `git push`, `pull`, `fetch`, or `clone` fails with a login error ("could not read Username", "Authentication failed", "terminal prompts disabled"), the result gets a hint: "Use `git_push` (it uses the person's GitHub login). If you must use the command line, run the command again with `git_auth: true` and the person will be asked."
-   - **Step 2, after step 1 failed: a login for one command, with the person's approval.** The `run` tool gets a boolean argument `git_auth`. It is accepted only when the program is `git` and the project network is on. The approval bar says "Use your GitHub login for this git command" and shows the exact command; the choice is Allow once or Deny (no "always allow"). When allowed, the token is given only to that process, through `GIT_ASKPASS` (a small script in the rootfs that answers for `github.com` only), and the token is replaced with `***` in the tool result and in the saved transcript. This is how CI systems treat `GITHUB_TOKEN`. Residual risk: a command that sends the token to another host with network on is not caught, which is why it needs the person's approval each time.
+   - **Step 2, after step 1 failed: a login for one command, with the person's approval.** The `run` tool gets a boolean argument `git_auth`. It is accepted only when the program is `git` and the project network is on. The command uses an exact option allow-list for each supported subcommand. It runs `/usr/bin/git` with `PATH=/usr/bin:/bin`. Before the token is read, the host checks the baseline of Git, its helpers, the loader, certificates, and the listed shared libraries. The approval bar says "Use your GitHub login for this git command" and shows the exact command. The choice is Allow once or Deny. There is no "always allow" choice. When allowed, the token is given only to that process through `GIT_ASKPASS`, a small script in the rootfs that answers for `github.com` only. The token is replaced with `***` in the tool result and in the saved transcript. The guest runs as root and the token reaches one process, so a guest that was compromised before the baseline was first recorded, or a library that is not in the baseline list, can still read it. The approval shows the exact command. The baseline is recorded at setup and repair.
 5. **One remote.** `git_push` should read the remote from `.git/config`, or the database copy should be refreshed after a command line `git remote` change, so the two cannot drift.
 
 ### 6.5 Asking the person questions
@@ -217,3 +217,12 @@ Answered by Blair on 28 Nov 2026:
 - Changing how memory and vault snapshots work (the freeze is deliberate).
 - A skills hub, a new tool for the agent to install skills from a URL (tracked separately).
 - Telemetry that leaves the phone.
+
+## 10. What was built, and what differs from the plan
+
+Tasks 1 to 9 of section 7 are built. Differences:
+
+- Task 5 came in two parts. The first part (identity, no prompts, `safe.directory`, one remote, `curl`) landed first. The `git_auth` login came with its own review, which led to a second round: an exact option allow-list instead of a deny-list, git run by its absolute path with `PATH=/usr/bin:/bin`, and a host side baseline of git and its libraries that is checked before the token is read.
+- The failure streak hint, the `environment` tool, `/doctor`, the readiness screen, project profile detection, and the `ask_user` form follow sections 6.3 and 6.5. The Android text cap for the Other row is 500 characters; the core allows 4,000.
+- Not built: a CI executor (the report says "CI not configured"), a `git` shim that moves network commands into the core, and any change to the frozen memory and vault snapshots.
+- Not verified on a device: the `git_auth` flow against GitHub from Linux mode, `safe.directory` under PRoot, the real `curl` after a Linux mode setup, and the screens.

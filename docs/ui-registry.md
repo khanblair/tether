@@ -100,7 +100,7 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `DiffCard` | Summary of an edit batch | `summary: DiffSummary`, `quality`, `onOpen`, `onReview` | clean, warnings, blocking | P2 | Planned |
 | `PlanCard` | Plan from Plan mode | `plan`, `started`, `editing`, `onRun`, `onChooseMode` | default, editing | P3 | Built |
 | `ChecklistPin` | Pinned todo list | `items`, `current`, `expanded`, `onToggleExpanded`, `onDismiss` | collapsed, expanded, all done | P3 | Built |
-| `AskUserCard` | Agent's question with options | `question`, `answer`, `draft`, `onOption`, `onSend` | open, answered | P3 | Built |
+| `AskUserCard` | Agent's questions as a form: up to 4 questions, radio or checkbox rows, an Other row, Submit and Decide for me | `question`, `answers`, `selections`, `busy`, `failure`, `onOption`, `onOther`, `onOtherText`, `onSubmit`, `onDecide` | open, busy, failed, answered | P3 | Built |
 | `RunCard` | Command run with live output | `call: ToolCallUi`, `expanded`, `onToggle`, `onRunElsewhere` | running, succeeded, failed, killed at limit | P5 | Built |
 | `CiRunCard` | CI run status in the transcript | `run: CiRunView`, `onOpenGitHub` | queued, in progress, succeeded, failed, cancelled | P6 | Planned |
 | `QualityReportCard` | Findings from the quality gate | `report`, `onOpenFinding` | none, info, warnings, blocking | P8 | Built |

@@ -129,6 +129,16 @@ Status: at P0 the app shell is an exception to the rule that composables never c
 - **Streaming text:** the core batches text deltas every 32 ms or 64 characters, whichever comes first, so Compose recomposes at most about 30 times a second.
 - **Inside the core:** tokio channels. Each session has one actor task that owns its state; commands arrive on an `mpsc` channel, which serializes all changes to a session.
 
+### The agent's view of its environment
+
+The system prompt is built again on every turn. Its environment block comes from an `EnvironmentReport` that the core reads fresh each turn through an `EnvironmentSource` (`tether-engine/src/environment.rs`, the live source is `tether-ffi/src/sessions/environment.rs`): the project and its working folder, the installed sandbox packs, whether Linux mode is ready, not set up, or needs repair, whether CI is configured (it is not yet), the project network switch, the git repository state and remote, the GitHub login, the saved identity, the permission mode, the skill count, and the project type and its build and test commands when they can be told from the manifests (only script names are used). When a state changes between two turns, the next request carries a short "Environment changed" note on the last user message; the note uses fixed wording and sanitized names, is never saved, and the first turn of an actor has none. The `environment` tool returns the same report and what is missing, and `/doctor` and Settings, Agent readiness show it to the person through `environment_report(project_id)`.
+
+Run errors go through one hint table (`executors/hints.rs`) and end with a `Next:` line that names the next move. Linux mode readiness and the skill catalog are read when a tool runs, not when the session opens. The prompt snapshot (memory, vault slice, skills index) stays frozen on purpose.
+
+Command line `git` in Linux mode gets the saved identity, `GIT_TERMINAL_PROMPT=0`, and `safe.directory` for `/workspace`, and no credentials. A single `git push`, `pull`, `fetch`, `clone`, or `ls-remote` can use the person's GitHub login when the run carries `git_auth: true` and the person approves that exact command (the effect always asks, in every mode, and is never remembered). See `docs/specs/agent-environment-awareness.md` section 6.4 for the hardening and the residual risk.
+
+`ask_user` takes up to four questions per call, each single or multiple choice with an Other answer, and the answers come back as a structured list (`answer_questions`).
+
 ## 5. Key flows
 
 ### 5.1 One turn
@@ -479,7 +489,7 @@ Locations, in order of precedence: project skills in `<workspace>/.tether/skills
 
 A skill added mid-session is announced in the next user message instead of rewriting the system prompt, so the prompt cache stays valid.
 
-**The agent writes skills.** `skill_manage` supports `create`, `patch` (targeted find and replace, preferred), `rewrite`, `delete`, `write_file`, and `remove_file`. The system prompt tells the agent to save a skill after a multi-step workflow worth repeating, after an error it had to work around, and after the user corrects it. Rule for content: lessons, not logs. An advisory check warns when a skill body passes 24,000 characters or it has more than 60 reference files.
+**The agent writes skills.** `skill_manage` supports `create`, `patch` (targeted find and replace, preferred), `rewrite`, `delete`, `write_file`, and `remove_file`. The system prompt does not yet tell the agent when to save a skill; a nudge after a multi-step workflow worth repeating, after an error it had to work around, and after the user corrects it is planned. Rule for content: lessons, not logs. An advisory check warns when a skill body passes 24,000 characters or it has more than 60 reference files.
 
 **Writes need approval by default.** Unlike Hermes, Tether stages agent-authored skill writes and shows them as a diff in the approval flow (principle: show before doing). A setting turns this off.
 
@@ -493,7 +503,7 @@ Two small files plus search.
 
 - **`MEMORY.md`** holds the agent's notes: environment facts, conventions, lessons. Capped at 2,200 characters. **`USER.md`** holds the user profile and preferences. Capped at 1,375 characters. Entries are separated by a section sign.
 - **The `memory` tool** has `add`, `patch`, and `remove`, each with a target of `memory` or `user`. P11-08 adds the file store and validation; engine tool dispatch remains to be wired. There is no read action, because the content is already in the prompt. A write over the cap returns an error, and the agent must trim entries in the same turn. Exact duplicates are skipped. Every write is scanned for prompt-injection phrases, credential patterns, and invisible Unicode, and rejected on a hit.
-- **Frozen snapshot.** P11-09 adds an immutable snapshot and labeled system block; the session actor does not yet use it. The target flow reads files once at session start and places them in the system prompt. Writes reach disk at once but enter the prompt only at the next session. This keeps the cached prompt prefix stable, which lowers cost on every provider that caches.
+- **Frozen snapshot.** The session actor loads an immutable snapshot of memory, the vault slice, and the skills index when it opens (`session_prompt_snapshot`, written once and reused for the life of the session). The target flow reads files once at session start and places them in the system prompt. Writes reach disk at once but enter the prompt only at the next session. This keeps the cached prompt prefix stable, which lowers cost on every provider that caches.
 - **Session search.** Every message is indexed in SQLite FTS5 (`message_fts`). `session_search` returns the matching messages, not model summaries, and the agent can read around a hit. No model call is involved.
 
 There is no external user-modeling service. Tether keeps no server, and extra model passes would cost the user tokens.

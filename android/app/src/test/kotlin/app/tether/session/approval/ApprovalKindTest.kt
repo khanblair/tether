@@ -19,6 +19,10 @@ class ApprovalKindTest {
         assertEquals(ApprovalKind.Move, approvalKind("move_file", "a -> b"))
         assertEquals(ApprovalKind.Network, approvalKind("web_fetch", "https://example.test"))
         assertEquals(ApprovalKind.Push, approvalKind("git_push", "push main to origin"))
+        assertEquals(
+            ApprovalKind.GitLogin,
+            approvalKind("run", "[linux] git push origin main (uses your GitHub login)"),
+        )
         assertEquals(ApprovalKind.PullRequest, approvalKind("pr_create", "open a pull request"))
         assertEquals(
             ApprovalKind.GithubRepoCreate,
@@ -68,5 +72,10 @@ class ApprovalKindTest {
             "npm run dev",
             approvalTarget("run", "[linux] npm run dev (keeps running until stopped)"),
         )
+    }
+
+    @Test
+    fun a_github_login_title_resource_exists() {
+        assertEquals(app.tether.R.string.approval_kind_git_login, ApprovalKind.GitLogin.labelRes())
     }
 }

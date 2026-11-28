@@ -8,6 +8,25 @@ import app.tether.session.agent.AgentLoopFailure
 /** The summary string of an approval kind, such as "Run command". */
 internal fun ApprovalKind.labelRes(): Int =
     when (this) {
+        ApprovalKind.Command,
+        ApprovalKind.Server,
+        ApprovalKind.ProcessStop,
+        ApprovalKind.Edit,
+        ApprovalKind.Delete,
+        ApprovalKind.Move,
+        ApprovalKind.Network,
+        ApprovalKind.Push,
+        ApprovalKind.ForcePush,
+        ApprovalKind.GitLogin,
+        -> actionApprovalLabelRes()
+        ApprovalKind.PullRequest -> R.string.approval_kind_pull_request
+        ApprovalKind.GithubRepoCreate -> R.string.approval_kind_github_repo_create_private
+        ApprovalKind.GithubApi -> R.string.approval_kind_github_api
+        ApprovalKind.Other -> R.string.approval_kind_other
+    }
+
+private fun ApprovalKind.actionApprovalLabelRes(): Int =
+    when (this) {
         ApprovalKind.Command -> R.string.approval_kind_command
         ApprovalKind.Server -> R.string.approval_kind_server
         ApprovalKind.ProcessStop -> R.string.approval_kind_process_stop
@@ -17,10 +36,8 @@ internal fun ApprovalKind.labelRes(): Int =
         ApprovalKind.Network -> R.string.approval_kind_network
         ApprovalKind.Push -> R.string.approval_kind_push
         ApprovalKind.ForcePush -> R.string.approval_kind_force_push
-        ApprovalKind.PullRequest -> R.string.approval_kind_pull_request
-        ApprovalKind.GithubRepoCreate -> R.string.approval_kind_github_repo_create_private
-        ApprovalKind.GithubApi -> R.string.approval_kind_github_api
-        ApprovalKind.Other -> R.string.approval_kind_other
+        ApprovalKind.GitLogin -> R.string.approval_kind_git_login
+        else -> R.string.approval_kind_other
     }
 
 /** The repository visibility wording for a GitHub repository approval. */
@@ -42,6 +59,7 @@ internal fun ApprovalKind.icon(): ImageVector =
         ApprovalKind.Move -> TetherIcons.FileText
         ApprovalKind.Network -> TetherIcons.Globe
         ApprovalKind.Push, ApprovalKind.ForcePush -> TetherIcons.Upload
+        ApprovalKind.GitLogin -> TetherIcons.Upload
         ApprovalKind.PullRequest -> TetherIcons.GitBranch
         ApprovalKind.GithubRepoCreate -> TetherIcons.GitBranch
         ApprovalKind.GithubApi -> TetherIcons.Globe

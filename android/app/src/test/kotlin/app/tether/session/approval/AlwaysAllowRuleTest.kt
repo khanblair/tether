@@ -30,6 +30,12 @@ class AlwaysAllowRuleTest {
             Case("network", "web_fetch", "https://example.test/docs", null),
             Case("mcp tool", "mcp__docs__read", "docs: read {}", null),
             Case("empty command", "run", "", null),
+            Case(
+                "GitHub login",
+                "run",
+                "[linux] git push origin main (uses your GitHub login)",
+                null,
+            ),
         )
 
     @Test

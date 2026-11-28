@@ -1,21 +1,64 @@
 //! UniFFI configuration for local command executors.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tether_engine::config;
 use tether_engine::executors::{
-    CiExecutor, LinuxRunners, LinuxRunnersProvider, NotConfigured, RunTools,
+    CiExecutor, GitCredentialProvider, LinuxRunners, LinuxRunnersProvider, NotConfigured, RunTools,
 };
 use tether_linux::{LinuxRunner, NetworkPolicy, ProotConfig, RootfsManager, RootfsStatus};
 use tether_sandbox::installed_programs;
+use tether_secrets::{Secret, SecretRef};
 use tether_store::{Store, project_dir};
 use tether_types::{ProjectId, SessionId};
 use tether_vcs::Identity;
 
+use crate::SecretVault;
 use crate::{LinuxShellSession, LinuxShellSink, SessionRuntime};
+
+static GIT_CREDENTIAL_PROVIDERS: OnceLock<Mutex<HashMap<PathBuf, Arc<dyn GitCredentialProvider>>>> =
+    OnceLock::new();
+
+struct VaultGitCredentialProvider {
+    vault: Arc<SecretVault>,
+}
+
+impl GitCredentialProvider for VaultGitCredentialProvider {
+    fn has_token(&self) -> bool {
+        self.vault.has("github-oauth").unwrap_or(false)
+    }
+
+    fn token(&self) -> Result<Secret, String> {
+        self.vault
+            .store
+            .get(
+                &SecretRef::new("github-oauth")
+                    .map_err(|_| "GitHub token is unavailable".to_owned())?,
+            )
+            .map_err(|_| "GitHub token is unavailable".to_owned())?
+            .ok_or_else(|| "GitHub is not signed in".to_owned())
+    }
+}
+
+pub(crate) fn register_git_credential_provider(database_path: &Path, vault: Arc<SecretVault>) {
+    let providers = GIT_CREDENTIAL_PROVIDERS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(mut providers) = providers.lock() {
+        providers.insert(
+            database_path.to_owned(),
+            Arc::new(VaultGitCredentialProvider { vault }),
+        );
+    }
+}
+
+fn git_credential_provider(database_path: &Path) -> Option<Arc<dyn GitCredentialProvider>> {
+    GIT_CREDENTIAL_PROVIDERS
+        .get()
+        .and_then(|providers| providers.lock().ok()?.get(database_path).cloned())
+}
 
 #[path = "executors_download.rs"]
 mod downloads;
@@ -259,13 +302,24 @@ pub(crate) fn session_run_tools(
             })
     });
     let linux_provider = live_linux_provider(&files_root, project_root);
+    let baseline_root = files_root.clone();
+    let git_baseline = Arc::new(move || {
+        let paths =
+            read_paths(&baseline_root).map_err(|_| String::from("Linux paths are unavailable"))?;
+        tether_linux::verify_or_create(&paths.linux_root).map_err(|error| error.to_string())
+    });
     let packs_root = read_paths(&files_root)
         .map_or_else(|_| files_root.join("runtimes"), |paths| paths.packs_root);
     RunTools::new(packs_root).map(|tools| {
-        tools
+        let tools = tools
             .with_linux_provider(linux_provider, ci_executor(), project_default, network)
             .with_git_identity(identity_provider)
-            .with_project_id(Arc::new(move |_| remote_project.clone()))
+            .with_git_baseline(git_baseline)
+            .with_project_id(Arc::new(move |_| remote_project.clone()));
+        match git_credential_provider(database_path) {
+            Some(provider) => tools.with_git_credentials(provider),
+            None => tools,
+        }
     })
 }
 

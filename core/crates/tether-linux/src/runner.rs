@@ -8,7 +8,7 @@ use tether_sandbox::{CappedOutput, OutputSink};
 use tokio_util::sync::CancellationToken;
 
 use crate::LinuxError;
-use crate::proot::{ProotConfig, SessionKind};
+use crate::proot::{CommandOptions, GuestEnvironment, ProotConfig, SessionKind};
 
 /// A command expressed as a shell string or an argument vector.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +28,8 @@ pub struct RunRequest {
     pub cwd: String,
     /// Additional safe guest environment variables.
     pub extra_env: Vec<(String, String)>,
+    /// The trusted environment mode selected by the caller inside the engine.
+    pub environment: GuestEnvironment,
     /// Optional wall time limit. The default is 120 seconds.
     pub timeout: Option<Duration>,
     /// Combined stdout and stderr cap.
@@ -46,6 +48,7 @@ impl Default for RunRequest {
             command: RunCommand::Argv(Vec::new()),
             cwd: "/workspace".into(),
             extra_env: Vec::new(),
+            environment: GuestEnvironment::Default,
             timeout: None,
             output_cap_bytes: 1024 * 1024,
         }
@@ -103,11 +106,14 @@ impl LinuxRunner {
     ) -> Result<LinuxRunReport, LinuxError> {
         self.ensure_ready()?;
         let argv = request_argv(request)?;
-        let mut command = self.config.command(
+        let mut command = self.config.command_with_options(
             &argv,
             &request.extra_env,
             &request.cwd,
-            SessionKind::Command,
+            CommandOptions {
+                kind: SessionKind::Command,
+                environment: request.environment,
+            },
         )?;
         command
             .stdin(Stdio::null())

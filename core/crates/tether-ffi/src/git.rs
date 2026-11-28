@@ -113,7 +113,7 @@ impl GitRuntime {
             .enable_all()
             .build()
             .map_err(|_| GitRuntimeError::Unavailable)?;
-        Ok(Arc::new(Self {
+        let runtime = Arc::new(Self {
             database_path: database_path.into(),
             workspaces_root: workspaces_root.into(),
             vault,
@@ -122,7 +122,12 @@ impl GitRuntime {
             device_grant: Mutex::new(None),
             active_clone: Mutex::new(None),
             http: Mutex::new(Arc::new(http)),
-        }))
+        });
+        crate::executors::register_git_credential_provider(
+            Path::new(database_path),
+            Arc::clone(&runtime.vault),
+        );
+        Ok(runtime)
     }
 
     /// Sets a manual Git commit identity.

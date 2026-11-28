@@ -53,6 +53,7 @@ pub fn install_base_packages(
         command: RunCommand::Argv(command),
         cwd: "/".into(),
         extra_env: Vec::new(),
+        environment: crate::GuestEnvironment::Default,
         timeout: Some(PACKAGE_INSTALL_TIMEOUT),
         // The tail buffer is the bound, so the output is not capped.
         output_cap_bytes: usize::MAX,
@@ -62,7 +63,8 @@ pub fn install_base_packages(
     if let Some(error) = package_failure(report.outcome, &tail.text()) {
         return Err(error);
     }
-    manager.mark_ready()
+    manager.mark_ready()?;
+    manager.rewrite_git_baseline()
 }
 
 /// Maps the apk process outcome to an error, or `None` when apk succeeded.

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use tempfile::tempdir;
-use tether_linux::{NetworkPolicy, ProotConfig, SessionKind};
+use tether_linux::{CommandOptions, GuestEnvironment, NetworkPolicy, ProotConfig, SessionKind};
 
 fn command_args(command: &std::process::Command) -> Vec<String> {
     command
@@ -345,4 +345,122 @@ fn command_builder_rejects_empty_guest_command() {
     );
 
     assert!(config.command(&[], &[], "/", SessionKind::Command).is_err());
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "The askpass contract keeps every prompt and output assertion together."
+)]
+fn git_auth_binds_and_tests_the_github_only_askpass_script() {
+    let folder = tempdir().unwrap();
+    let linux = folder.path().join("linux");
+    let config = fixtures::config(
+        &linux,
+        None,
+        fixtures::fake_proot(folder.path(), folder.path()),
+    );
+    let environment = vec![
+        ("GIT_ASKPASS".into(), "/usr/local/bin/tether-askpass".into()),
+        ("TETHER_GIT_TOKEN".into(), "github-token-12345".into()),
+    ];
+    let command = config
+        .command(
+            &["git".into(), "push".into()],
+            &environment,
+            "/",
+            SessionKind::Command,
+        )
+        .unwrap();
+    assert!(command_args(&command).contains(&format!(
+        "{}:/usr/local/bin/tether-askpass",
+        linux.join("etc/tether-askpass").display()
+    )));
+    let script = linux.join("etc/tether-askpass");
+    for (prompt, expected) in [
+        ("Username for https://github.com", "x-access-token\n"),
+        ("Password for https://github.com", "github-token-12345\n"),
+    ] {
+        let output = std::process::Command::new("sh")
+            .arg(&script)
+            .arg(prompt)
+            .env("TETHER_GIT_TOKEN", "github-token-12345")
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+    }
+    for prompt in ["Password for https://example.com", "unknown prompt"] {
+        let output = std::process::Command::new("sh")
+            .arg(&script)
+            .arg(prompt)
+            .env("TETHER_GIT_TOKEN", "github-token-12345")
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert_eq!(output.stdout, Vec::<u8>::new());
+    }
+    let empty = std::process::Command::new("sh")
+        .arg(&script)
+        .arg("Password for https://github.com")
+        .env("TETHER_GIT_TOKEN", "")
+        .output()
+        .unwrap();
+    assert!(empty.status.success());
+    assert_eq!(empty.stdout, b"\n");
+}
+
+#[test]
+fn guest_environment_uses_the_default_or_minimal_path() {
+    let folder = tempdir().unwrap();
+    let linux = folder.path().join("linux");
+    let config = fixtures::config(
+        &linux,
+        None,
+        fixtures::fake_proot(folder.path(), folder.path()),
+    );
+    for (kind, expected) in [
+        (
+            GuestEnvironment::Default,
+            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        ),
+        (GuestEnvironment::GitAuth, "/usr/bin:/bin"),
+    ] {
+        let command = config
+            .command_with_options(
+                &["git".into()],
+                &[],
+                "/",
+                CommandOptions {
+                    kind: SessionKind::Command,
+                    environment: kind,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            environment(&command).get("PATH").map(String::as_str),
+            Some(expected)
+        );
+    }
+}
+
+#[test]
+fn caller_path_override_remains_rejected() {
+    let folder = tempdir().unwrap();
+    let linux = folder.path().join("linux");
+    let config = fixtures::config(
+        &linux,
+        None,
+        fixtures::fake_proot(folder.path(), folder.path()),
+    );
+    let result = config.command_with_options(
+        &["git".into()],
+        &[(String::from("PATH"), String::from("/tmp/attacker"))],
+        "/",
+        CommandOptions {
+            kind: SessionKind::Command,
+            environment: GuestEnvironment::GitAuth,
+        },
+    );
+    assert!(result.is_err());
 }

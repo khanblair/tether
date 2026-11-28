@@ -57,7 +57,7 @@ The goal: an agent always knows what it can do right now in this phone, this pro
 | | Built-in git tools | `git` command in Linux mode |
 |---|---|---|
 | Needs Linux mode | No | Yes, plus the project network switch on for anything remote |
-| Repository engine | gix, inside the core | The real `git` (installed in the rootfs: `bash git nodejs npm python3 py3-pip build-base`; no `curl`, no `gh`) |
+| Repository engine | gix, inside the core | The real `git` (installed in the rootfs: `bash curl git nodejs npm python3 py3-pip build-base`; no `gh`) |
 | Identity | Saved identity (from GitHub sign-in or Settings) | None. A guest `git commit` has no name or email |
 | Credentials | The GitHub token from the vault, added per call, never shown to the model | None. A guest `git push` over HTTPS cannot authenticate |
 | Push target | `projects.remote_url` in the database | `.git/config` origin. The two can drift apart |

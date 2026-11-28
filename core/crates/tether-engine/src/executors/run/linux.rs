@@ -18,7 +18,7 @@ impl RunTools {
         options: LinuxRunOptions,
         context: &RunContext<'_>,
     ) -> Result<RunReport, String> {
-        let network = (self.network_allowed)(&context.session_id);
+        let mut network = (self.network_allowed)(&context.session_id);
         let runners = self.current_linux_runners().ok_or_else(|| {
             self.hinted(
                 "Linux mode is not set up",
@@ -31,13 +31,24 @@ impl RunTools {
         } else {
             runners.network_off
         };
-        if options.git_auth {
+        let repository = if options.git_auth {
             self.verify_git_baseline(network)?;
-        }
+            let info = super::git_config::check(&context.workspace, cwd, command)
+                .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
+            network = (self.network_allowed)(&context.session_id);
+            require_network_for_login(network)?;
+            Some(info.repository)
+        } else {
+            None
+        };
         let token = self.git_token(options.git_auth, network)?;
         let redactor = github_redactor(token.as_ref());
         let request_command = self.request_command(command, options.git_auth, network)?;
-        let request = self.run_request(cwd, request_command, token.as_ref(), options);
+        let mut extra_env = super::environment::extra_env(&self.git_identity, token.as_ref());
+        if let Some(repository) = &repository {
+            extra_env.extend(super::environment::repository_env(repository));
+        }
+        let request = run_request(cwd, request_command, extra_env, options);
         let cancel = context.cancel.clone();
         let result = run_blocking(
             move |sink| runner.run(&request, sink, &cancel),
@@ -66,27 +77,6 @@ impl RunTools {
                 .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network));
         }
         Ok(RunCommand::Shell(command.into()))
-    }
-
-    fn run_request(
-        &self,
-        cwd: &str,
-        command: RunCommand,
-        token: Option<&Secret>,
-        options: LinuxRunOptions,
-    ) -> RunRequest {
-        RunRequest {
-            command,
-            cwd: guest_cwd(cwd),
-            extra_env: super::environment::extra_env(&self.git_identity, token),
-            environment: if options.git_auth {
-                GuestEnvironment::GitAuth
-            } else {
-                GuestEnvironment::Default
-            },
-            timeout: Some(Duration::from_secs(options.timeout.unwrap_or(120))),
-            output_cap_bytes: 1024 * 1024,
-        }
     }
 
     fn git_token(&self, git_auth: bool, network: bool) -> Result<Option<Secret>, String> {
@@ -141,6 +131,37 @@ impl RunTools {
                 .push_str(&next_step(&Failure::NetworkOff, self.hint_context(network)));
         }
         result
+    }
+}
+
+fn run_request(
+    cwd: &str,
+    command: RunCommand,
+    extra_env: Vec<(String, String)>,
+    options: LinuxRunOptions,
+) -> RunRequest {
+    RunRequest {
+        command,
+        cwd: guest_cwd(cwd),
+        extra_env,
+        environment: if options.git_auth {
+            GuestEnvironment::GitAuth
+        } else {
+            GuestEnvironment::Default
+        },
+        timeout: Some(Duration::from_secs(options.timeout.unwrap_or(120))),
+        output_cap_bytes: 1024 * 1024,
+    }
+}
+
+fn require_network_for_login(network: bool) -> Result<(), String> {
+    if network {
+        Ok(())
+    } else {
+        Err(
+            "The project network is off. Turn it on in Executors, then run the command again."
+                .into(),
+        )
     }
 }
 

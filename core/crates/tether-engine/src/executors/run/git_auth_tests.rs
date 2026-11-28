@@ -13,6 +13,11 @@ use tether_secrets::Secret;
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
 
+fn write_config(root: &std::path::Path, config: &str) {
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::write(root.join(".git/config"), config).unwrap();
+}
+
 struct TestCi;
 
 impl CiExecutor for TestCi {
@@ -62,6 +67,21 @@ impl LinuxRunnerLike for CaptureRunner {
 }
 
 fn tools(
+    root: &std::path::Path,
+    runner: Arc<dyn LinuxRunnerLike>,
+    credentials: Arc<dyn GitCredentialProvider>,
+    baseline: Arc<dyn Fn() -> Result<(), String> + Send + Sync>,
+) -> (RunTools, PathGuard) {
+    if !root.join(".git").exists() {
+        write_config(
+            root,
+            "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+        );
+    }
+    wire_tools(root, runner, credentials, baseline)
+}
+
+fn wire_tools(
     root: &std::path::Path,
     runner: Arc<dyn LinuxRunnerLike>,
     credentials: Arc<dyn GitCredentialProvider>,
@@ -169,4 +189,397 @@ async fn authenticated_runs_use_absolute_git_and_git_auth_environment() {
         ])
     );
     assert_eq!(request.environment, GuestEnvironment::GitAuth);
+}
+
+#[test]
+fn git_auth_refuses_repository_config_that_can_change_git_execution() {
+    for (key, config) in [
+        (
+            "core.sshCommand",
+            "[core]\n\tsshCommand = /workspace/script\n",
+        ),
+        (
+            "url",
+            "[url \"https://github.com/\"]\n\tinsteadOf = https://example.test/\n",
+        ),
+        (
+            "http.https://github.com/.sslVerify",
+            "[http \"https://github.com/\"]\n\tsslVerify = false\n",
+        ),
+        ("http.proxy", "[http]\n\tproxy = http://proxy.test\n"),
+        ("credential.helper", "[credential]\n\thelper = store\n"),
+        ("core.pager", "[core]\n\tpager = less\n"),
+        ("alias.co", "[alias]\n\tco = checkout\n"),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        write_config(root.path(), config);
+        let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let (tools, guard) = tools(
+            root.path(),
+            runner,
+            Arc::new(CountingCredentials {
+                reads: Arc::new(AtomicUsize::new(0)),
+            }),
+            Arc::new(|| Ok(())),
+        );
+        let error = tools
+            .prepare(
+                "run",
+                r#"{"command":"git push origin main","git_auth":true}"#,
+                &PrepareContext { guard: &guard },
+            )
+            .unwrap_err();
+        assert!(error.contains(key), "{key}: {error}");
+        assert!(error.contains("Remove it from .git/config, or run the command without git_auth."));
+    }
+}
+
+#[test]
+fn git_auth_refuses_invalid_github_remotes_and_unsafe_config() {
+    for config in [
+        "[include]\n\tpath = /workspace/config\n",
+        "[remote \"origin\"]\n\turl = git@github.com:o/r.git\n",
+        "[remote \"origin\"]\n\turl = ssh://git@github.com/o/r.git\n",
+        "[remote \"origin\"]\n\turl = https://evil.example/o/r\n",
+        "[remote \"origin\"]\n\turl = https://github.com@evil.example/o/r\n",
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        write_config(root.path(), config);
+        let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let (tools, guard) = tools(
+            root.path(),
+            runner,
+            Arc::new(CountingCredentials {
+                reads: Arc::new(AtomicUsize::new(0)),
+            }),
+            Arc::new(|| Ok(())),
+        );
+        assert!(
+            tools
+                .prepare(
+                    "run",
+                    r#"{"command":"git push origin main","git_auth":true}"#,
+                    &PrepareContext { guard: &guard },
+                )
+                .is_err(),
+            "{config}"
+        );
+    }
+}
+
+#[test]
+fn git_auth_requires_a_real_repository_folder() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join(".git"), "not a directory").unwrap();
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+        requests: Arc::new(Mutex::new(Vec::new())),
+    });
+    let (tools, guard) = tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    assert!(
+        tools
+            .prepare(
+                "run",
+                r#"{"command":"git push origin main","git_auth":true}"#,
+                &PrepareContext { guard: &guard },
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn git_auth_refuses_a_config_line_that_ends_with_a_backslash() {
+    let root = tempfile::tempdir().unwrap();
+    write_config(
+        root.path(),
+        "# comment\n[Core]\n\trepositoryformatversion = 0\n[REMOTE \"origin\"]\n\turl = \"https://github.com/o/r.git\" # comment\n\tfetch = +refs/heads/*:refs/remotes/origin/*\\\n\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n",
+    );
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+        requests: Arc::new(Mutex::new(Vec::new())),
+    });
+    let (tools, guard) = tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    let error = tools
+        .prepare(
+            "run",
+            r#"{"command":"git push origin main","git_auth":true}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap_err();
+    assert!(error.contains("ends with a backslash"), "{error}");
+}
+
+#[test]
+fn git_auth_accepts_a_clean_config_with_comments_and_quotes() {
+    let root = tempfile::tempdir().unwrap();
+    write_config(
+        root.path(),
+        "# comment\n[Core]\n\trepositoryformatversion = 0\n[REMOTE \"origin\"]\n\turl = \"https://github.com/o/r.git\" # comment\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n",
+    );
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+        requests: Arc::new(Mutex::new(Vec::new())),
+    });
+    let (tools, guard) = tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    assert!(
+        tools
+            .prepare(
+                "run",
+                r#"{"command":"git push origin main","git_auth":true}"#,
+                &PrepareContext { guard: &guard },
+            )
+            .is_ok()
+    );
+}
+
+#[test]
+fn git_auth_approval_names_the_root_repository_and_remote() {
+    let root = tempfile::tempdir().unwrap();
+    write_config(
+        root.path(),
+        "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+    );
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+        requests: Arc::new(Mutex::new(Vec::new())),
+    });
+    let (tools, guard) = tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    let call = tools
+        .prepare(
+            "run",
+            r#"{"command":"git push origin main","git_auth":true}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    assert_eq!(
+        call.display_target(),
+        "[linux] git push origin main (uses your GitHub login)\nin .\nremote: https://github.com/o/r.git"
+    );
+}
+
+#[test]
+fn git_auth_approval_names_a_child_repository_and_its_remote() {
+    let root = tempfile::tempdir().unwrap();
+    let child = root.path().join("nested");
+    std::fs::create_dir_all(child.join(".git")).unwrap();
+    std::fs::write(
+        child.join(".git/config"),
+        "[remote \"origin\"]\n\turl = https://github.com/child/repo.git\n",
+    )
+    .unwrap();
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+        requests: Arc::new(Mutex::new(Vec::new())),
+    });
+    let (tools, guard) = tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    let call = tools
+        .prepare(
+            "run",
+            r#"{"command":"git push origin main","git_auth":true,"cwd":"nested"}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    assert_eq!(
+        call.display_target(),
+        "[linux] git push origin main (uses your GitHub login)\nin nested\nremote: https://github.com/child/repo.git"
+    );
+}
+
+#[tokio::test]
+async fn network_turning_off_after_prepare_does_not_read_token_or_run() {
+    let root = tempfile::tempdir().unwrap();
+    write_config(
+        root.path(),
+        "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+    );
+    let reads = Arc::new(AtomicUsize::new(0));
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+        requests: Arc::clone(&requests),
+    });
+    let network = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let network_for_provider = Arc::clone(&network);
+    let runners = LinuxRunners {
+        network_off: Arc::clone(&runner),
+        network_on: runner,
+    };
+    let guard = PathGuard::new(root.path()).unwrap();
+    let tools = RunTools::new(root.path().join("packs"))
+        .unwrap()
+        .with_linux_provider(
+            Arc::new(move || Some(runners.clone())),
+            Arc::new(TestCi),
+            None,
+            Arc::new(move |_| network_for_provider.load(Ordering::SeqCst)),
+        )
+        .with_git_credentials(Arc::new(CountingCredentials {
+            reads: Arc::clone(&reads),
+        }))
+        .with_git_baseline(Arc::new(|| Ok(())));
+    let call = tools
+        .prepare(
+            "run",
+            r#"{"command":"git push origin main","git_auth":true}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    network.store(false, Ordering::SeqCst);
+    let error = execute(&tools, call, &guard).await.unwrap_err();
+    assert!(error.contains(
+        "The project network is off. Turn it on in Executors, then run the command again."
+    ));
+    assert_eq!(reads.load(Ordering::SeqCst), 0);
+    assert!(requests.lock().unwrap().is_empty());
+}
+
+fn capture_runner() -> (Arc<dyn LinuxRunnerLike>, Arc<Mutex<Vec<RunRequest>>>) {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(CaptureRunner {
+        requests: Arc::clone(&requests),
+    });
+    (runner, requests)
+}
+
+fn has_env(request: &RunRequest, name: &str, value: &str) -> bool {
+    request
+        .extra_env
+        .iter()
+        .any(|(key, found)| key == name && found == value)
+}
+
+#[tokio::test]
+async fn login_run_pins_git_to_the_repository_the_host_checked() {
+    let root = tempfile::tempdir().unwrap();
+    write_config(
+        root.path(),
+        "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+    );
+    std::fs::create_dir_all(root.path().join("nested")).unwrap();
+    let (runner, requests) = capture_runner();
+    let (tools, guard) = tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    let call = tools
+        .prepare(
+            "run",
+            r#"{"command":"git push origin main","git_auth":true,"cwd":"nested"}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    execute(&tools, call, &guard).await.unwrap();
+    let request = requests.lock().unwrap().pop().unwrap();
+    assert!(
+        has_env(&request, "GIT_DIR", "/workspace/.git"),
+        "{:?}",
+        request.extra_env
+    );
+    assert!(
+        has_env(&request, "GIT_WORK_TREE", "/workspace"),
+        "{:?}",
+        request.extra_env
+    );
+    assert!(
+        !request
+            .extra_env
+            .iter()
+            .any(|(key, _)| key == "GIT_CEILING_DIRECTORIES")
+    );
+}
+
+#[tokio::test]
+async fn clone_without_a_repository_runs_with_the_no_repository_ceiling() {
+    let root = tempfile::tempdir().unwrap();
+    let (runner, requests) = capture_runner();
+    let (tools, guard) = wire_tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    let call = tools
+        .prepare(
+            "run",
+            r#"{"command":"git clone https://github.com/o/r.git dest","git_auth":true}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    execute(&tools, call, &guard).await.unwrap();
+    let request = requests.lock().unwrap().pop().unwrap();
+    assert!(
+        has_env(&request, "GIT_CEILING_DIRECTORIES", "/"),
+        "{:?}",
+        request.extra_env
+    );
+    assert!(!request.extra_env.iter().any(|(key, _)| key == "GIT_DIR"));
+}
+
+#[test]
+fn model_cannot_set_git_dir_for_a_login_run() {
+    let root = tempfile::tempdir().unwrap();
+    write_config(
+        root.path(),
+        "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+    );
+    let (runner, _requests) = capture_runner();
+    let (tools, guard) = tools(
+        root.path(),
+        runner,
+        Arc::new(CountingCredentials {
+            reads: Arc::new(AtomicUsize::new(0)),
+        }),
+        Arc::new(|| Ok(())),
+    );
+    for arguments in [
+        r#"{"command":"git push origin main","git_auth":true,"GIT_DIR":"/x"}"#,
+        r#"{"command":"GIT_DIR=/x git push origin main","git_auth":true}"#,
+        r#"{"command":"git --git-dir=/x push origin main","git_auth":true}"#,
+    ] {
+        assert!(
+            tools
+                .prepare("run", arguments, &PrepareContext { guard: &guard })
+                .is_err(),
+            "{arguments}"
+        );
+    }
 }

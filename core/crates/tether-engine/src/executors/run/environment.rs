@@ -3,6 +3,8 @@ use std::sync::Arc;
 use tether_secrets::Secret;
 use tether_vcs::Identity;
 
+use super::git_config::{GuestRepository, NO_REPOSITORY_CEILING};
+
 /// Reads the saved Git identity when a Linux command starts.
 pub type GitIdentityProvider = Arc<dyn Fn() -> Option<Identity> + Send + Sync>;
 
@@ -45,6 +47,9 @@ pub(super) fn extra_env(
             ("core.fsmonitor", ""),
         ];
         environment.extend([
+            ("GIT_ALLOW_PROTOCOL".into(), "https".into()),
+            ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),
+            ("GIT_CONFIG_GLOBAL".into(), "/dev/null".into()),
             ("GIT_ASKPASS".into(), "/usr/local/bin/tether-askpass".into()),
             ("TETHER_GIT_TOKEN".into(), token.into()),
         ]);
@@ -60,6 +65,24 @@ pub(super) fn extra_env(
     environment
 }
 
+/// Tells Git which repository to use, so a folder the model made cannot replace it.
+///
+/// The host has already checked the config of the repository it pins to. A
+/// `clone` or `ls-remote` without a repository gets a ceiling instead, so Git
+/// does not search above the workspace.
+pub(super) fn repository_env(repository: &GuestRepository) -> Vec<(String, String)> {
+    match repository {
+        GuestRepository::Pinned { git_dir, work_tree } => vec![
+            ("GIT_DIR".into(), git_dir.clone()),
+            ("GIT_WORK_TREE".into(), work_tree.clone()),
+        ],
+        GuestRepository::NoRepository | GuestRepository::Discovered => vec![(
+            "GIT_CEILING_DIRECTORIES".into(),
+            NO_REPOSITORY_CEILING.into(),
+        )],
+    }
+}
+
 fn valid_identity(identity: &Identity) -> bool {
     valid_identity_value(&identity.name) && valid_identity_value(&identity.email)
 }
@@ -73,7 +96,8 @@ fn valid_identity_value(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{GitIdentityProvider, extra_env};
+    use super::super::git_config::GuestRepository;
+    use super::{GitIdentityProvider, extra_env, repository_env};
     use tether_vcs::Identity;
 
     fn env_value<'a>(environment: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -81,6 +105,44 @@ mod tests {
             .iter()
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.as_str())
+    }
+
+    #[test]
+    fn pinned_repository_sets_git_dir_and_work_tree() {
+        let environment = repository_env(&GuestRepository::Pinned {
+            git_dir: "/workspace/.git".into(),
+            work_tree: "/workspace".into(),
+        });
+
+        assert_eq!(
+            environment,
+            [
+                ("GIT_DIR".to_owned(), "/workspace/.git".to_owned()),
+                ("GIT_WORK_TREE".to_owned(), "/workspace".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_repository_sets_only_the_ceiling() {
+        let environment = repository_env(&GuestRepository::NoRepository);
+
+        assert_eq!(
+            environment,
+            [("GIT_CEILING_DIRECTORIES".to_owned(), "/".to_owned())]
+        );
+    }
+
+    #[test]
+    fn a_discovered_repository_gets_only_the_ceiling() {
+        let environment = repository_env(&GuestRepository::Discovered);
+
+        assert_eq!(env_value(&environment, "GIT_DIR"), None);
+        assert_eq!(env_value(&environment, "GIT_WORK_TREE"), None);
+        assert_eq!(
+            env_value(&environment, "GIT_CEILING_DIRECTORIES"),
+            Some("/")
+        );
     }
 
     #[test]

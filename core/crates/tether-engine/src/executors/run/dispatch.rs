@@ -10,9 +10,17 @@ use super::run_support::{
 };
 use super::{PreparedRun, RunContext, RunTools};
 use crate::tool_loop::{PrepareContext, PreparedCall};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tether_sandbox::{ExtraMount, RunLimits, RunSpec, SandboxRunner, program_for};
 use tether_types::Executor;
+
+/// The parts of a run request that decide whether the GitHub login may be used.
+struct GitAuthRequest<'a> {
+    command: &'a str,
+    background: bool,
+    requested: Option<Executor>,
+    cwd: &'a str,
+}
 
 impl RunTools {
     pub(super) fn prepare_payload(
@@ -30,9 +38,17 @@ impl RunTools {
         let timeout = parse_timeout(object)?;
         let background = self.parse_background(object)?;
         let git_auth = self.parse_git_auth(object)?;
-        if git_auth {
-            self.validate_git_auth(&command, background, requested)?;
-        }
+        let git_config = if git_auth {
+            let request = GitAuthRequest {
+                command: &command,
+                background,
+                requested,
+                cwd: &cwd,
+            };
+            Some(self.validate_git_auth(&request, context.guard)?)
+        } else {
+            None
+        };
         self.validate_background(background, requested)?;
         let route = if git_auth {
             Route {
@@ -44,6 +60,13 @@ impl RunTools {
             self.route(&command, requested)?
         };
         self.validate_background_route(background, route.executor)?;
+        let mut value = value;
+        if let Some(config) = git_config {
+            value
+                .as_object_mut()
+                .expect("run arguments were checked as an object")
+                .insert("_git_auth_remotes".into(), json!(config.remotes));
+        }
         Ok((value, command, cwd, timeout, background, git_auth, route))
     }
 
@@ -128,10 +151,36 @@ impl RunTools {
 
     fn validate_git_auth(
         &self,
-        command: &str,
-        background: bool,
-        requested: Option<Executor>,
-    ) -> Result<(), String> {
+        request: &GitAuthRequest<'_>,
+        guard: &tether_workspace::PathGuard,
+    ) -> Result<super::git_config::GitConfigInfo, String> {
+        let network = self.check_git_auth_mode(request)?;
+        let GitAuthRequest { command, cwd, .. } = *request;
+        super::git_auth::validate_command(command)
+            .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
+        let config = super::git_config::check(guard.root(), cwd, command)
+            .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
+        if !self
+            .git_credentials
+            .as_ref()
+            .is_some_and(|provider| provider.has_token())
+        {
+            return Err(self.hinted(
+                "Sign in to GitHub in Settings first",
+                RunErrorKind::GitLogin,
+                network,
+            ));
+        }
+        Ok(config)
+    }
+
+    /// Checks the mode, network and executor rules for a login run. Returns whether the network is on.
+    fn check_git_auth_mode(&self, request: &GitAuthRequest<'_>) -> Result<bool, String> {
+        let GitAuthRequest {
+            background,
+            requested,
+            ..
+        } = *request;
         if !self.availability().linux_ready {
             return Err(self.hinted(
                 "Linux mode is not set up",
@@ -161,20 +210,7 @@ impl RunTools {
                 network,
             ));
         }
-        super::git_auth::validate_command(command)
-            .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
-        if !self
-            .git_credentials
-            .as_ref()
-            .is_some_and(|provider| provider.has_token())
-        {
-            return Err(self.hinted(
-                "Sign in to GitHub in Settings first",
-                RunErrorKind::GitLogin,
-                network,
-            ));
-        }
-        Ok(())
+        Ok(network)
     }
 
     fn validate_background(

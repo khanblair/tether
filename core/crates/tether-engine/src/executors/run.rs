@@ -19,6 +19,8 @@ mod background;
 mod dispatch;
 mod environment;
 mod git_auth;
+mod git_config;
+mod git_config_parse;
 mod linux;
 mod report;
 mod run_support;
@@ -202,7 +204,7 @@ impl ToolHandler for RunTools {
     fn specs(&self) -> Vec<ToolSpec> {
         vec![ToolSpec {
             name: "run".into(),
-            description: "Run a command through the router. Programs from installed runtime packs use the sandbox; npm, pip, cargo, git, shell pipelines, and background servers use Linux mode. For git use the git tools or run git in Linux mode, for GitHub use github_api, for a web page use web_fetch. git_auth: true lets a single git push, pull, fetch, clone, or ls-remote use the person's GitHub login after they approve it.".into(),
+            description: "Run a command through the router. Simple commands use the sandbox only when an installed runtime pack provides the program. Host toolchains and shell pipelines use Linux mode when it is ready, then CI when configured. Background servers need Linux mode. For git use the git tools or run git in Linux mode, for GitHub use github_api, for a web page use web_fetch. git_auth: true lets a single git push, pull, fetch, clone, or ls-remote use the person's GitHub login after they approve it.".into(),
             input_schema_json: json!({
                 "type":"object",
                 "properties": {
@@ -397,5 +399,7 @@ mod background_tests;
 mod environment_tests;
 #[cfg(test)]
 mod git_auth_tests;
+#[cfg(test)]
+mod git_config_tests;
 #[cfg(test)]
 mod run_tests;

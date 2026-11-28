@@ -2,12 +2,34 @@ use std::sync::{Arc, Mutex};
 
 use super::super::{BackgroundProcesses, LinuxRunnerLike};
 use super::RunTools;
+use super::environment::extra_env;
 use super::run_tests::{CaptureEnvironmentRunner, assert_git_environment, run_tools_with_runner};
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolOutput};
 use tether_types::{SessionId, ToolCallId};
 use tether_vcs::Identity;
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
+
+fn env_value<'a>(environment: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    environment
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.as_str())
+}
+
+#[test]
+fn git_auth_environment_pins_transport_and_config_sources() {
+    let provider: super::environment::GitIdentityProvider = Arc::new(|| None);
+    let token = tether_secrets::Secret::from_text("ghp_test_token_value");
+    let environment = extra_env(&provider, Some(&token));
+
+    assert_eq!(env_value(&environment, "GIT_ALLOW_PROTOCOL"), Some("https"));
+    assert_eq!(env_value(&environment, "GIT_CONFIG_NOSYSTEM"), Some("1"));
+    assert_eq!(
+        env_value(&environment, "GIT_CONFIG_GLOBAL"),
+        Some("/dev/null")
+    );
+}
 
 async fn execute_call(
     tools: &mut RunTools,

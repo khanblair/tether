@@ -183,7 +183,13 @@ fn run_description_names_executor_choices_and_cross_references() {
     let tools = RunTools::new(root.path().join("packs")).unwrap();
     let description = tools.specs()[0].description.clone();
 
-    assert!(description.contains("npm, pip, cargo, git"));
+    assert!(description.contains(
+        "Simple commands use the sandbox only when an installed runtime pack provides the program."
+    ));
+    assert!(description.contains(
+        "Host toolchains and shell pipelines use Linux mode when it is ready, then CI when configured."
+    ));
+    assert!(description.contains("Background servers need Linux mode."));
     assert!(description.contains("github_api"));
     assert!(description.contains("web_fetch"));
     assert!(description.len() < 600);
@@ -361,6 +367,14 @@ fn git_auth_tools(
     runner: Arc<dyn LinuxRunnerLike>,
     signed_in: bool,
 ) -> (RunTools, PathGuard) {
+    if !root.join(".git").exists() {
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::write(
+            root.join(".git/config"),
+            "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+        )
+        .unwrap();
+    }
     let guard = PathGuard::new(root).unwrap();
     let network_runner = Arc::clone(&runner);
     let provider = Arc::new(move || {
@@ -392,7 +406,7 @@ fn git_auth_prepare_accepts_one_approved_command_and_marks_the_login() {
     assert_eq!(call.executor, Some(tether_types::Executor::Linux));
     assert_eq!(
         call.display_target(),
-        "[linux] git push origin main (uses your GitHub login)"
+        "[linux] git push origin main (uses your GitHub login)\nin .\nremote: https://github.com/o/r.git"
     );
     assert!(!call.payload.to_string().contains("github-token-12345"));
 }

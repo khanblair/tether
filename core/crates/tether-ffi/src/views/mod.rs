@@ -28,7 +28,7 @@ pub use new_session::NewSessionPreviewView;
 pub use plan::PlanView;
 pub use process::ProcessView;
 pub use project::{ProjectView, WorkspaceLocationView};
-pub use question::PendingQuestionView;
+pub use question::{PendingQuestionView, QuestionAnswerView, QuestionOptionView, QuestionView};
 pub use session::{
     ModelView, PromptSectionView, ReasoningEffortView, SessionRecordView, SessionUsageView,
     SupportView, TranscriptHitView,

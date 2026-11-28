@@ -73,7 +73,7 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
         Arc::new(PlainPlatform),
     );
     let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
-    let (runtime, _background) = session_tool_runtime(
+    let (runtime, _background, _environment) = session_tool_runtime(
         &store,
         &session,
         ToolWiring {
@@ -87,6 +87,12 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
         },
     )
     .unwrap();
+    assert!(runtime.handlers.iter().any(|handler| {
+        handler
+            .specs()
+            .iter()
+            .any(|spec| spec.name == "environment")
+    }));
     let run = runtime
         .handlers
         .iter()

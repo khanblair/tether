@@ -11,9 +11,46 @@ use tether_engine::environment::{
 use tether_linux::{RootfsManager, RootfsStatus};
 use tether_sandbox::installed_programs;
 use tether_store::Store;
+use tether_store::project_dir;
 use tether_types::{PermissionMode, ProjectId};
 
+use crate::EnvironmentReportView;
+use crate::git::current_project_remote;
+
 use super::open::skill_catalog;
+use super::{SessionRuntime, SessionRuntimeError};
+
+#[uniffi::export]
+impl SessionRuntime {
+    /// Returns the live capabilities and missing setup for one project.
+    ///
+    /// # Errors
+    /// Returns `NotFound` for an unknown project or `Unavailable` when the store cannot be read.
+    pub fn environment_report(
+        &self,
+        project_id: &str,
+    ) -> Result<EnvironmentReportView, SessionRuntimeError> {
+        let store = self.store()?;
+        let id = ProjectId::new(project_id);
+        let project = store
+            .load_project(&id)
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .ok_or(SessionRuntimeError::NotFound)?;
+        let root = project_dir(&self.files_root.join("workspaces"), &project);
+        let workspace_open = root.is_dir();
+        let mode = Arc::new(Mutex::new(
+            project.default_mode.unwrap_or(PermissionMode::Ask),
+        ));
+        let source = LiveEnvironment::new(
+            Path::new(&self.database_path),
+            &self.files_root,
+            id,
+            workspace_open.then_some(root.as_path()),
+            mode,
+        );
+        Ok(source.report().into())
+    }
+}
 
 /// Reads the project and device state used by the prompt environment block.
 pub(super) struct LiveEnvironment {
@@ -56,7 +93,11 @@ impl EnvironmentSource for LiveEnvironment {
         let linux_network = store
             .as_ref()
             .and_then(|store| store.project_network(&self.project_id).ok());
-        let (remote, identity_set) = git_settings(store.as_ref(), &self.project_id);
+        let (remote, identity_set) = git_settings(
+            self.project_root.as_deref(),
+            store.as_ref(),
+            &self.project_id,
+        );
         let github_user = github_user(&self.database_path);
         let git = git_state(
             self.project_root.as_deref(),
@@ -148,11 +189,21 @@ fn read_executor_paths(files_root: &Path) -> Option<ExecutorPaths> {
     })
 }
 
-fn git_settings(store: Option<&Store>, project_id: &ProjectId) -> (Option<String>, bool) {
-    let remote = store
-        .and_then(|store| store.project_remote(project_id).ok().flatten())
-        .and_then(|remote| remote.remote_url)
-        .and_then(|url| remote_name(&url));
+fn git_settings(
+    project_root: Option<&Path>,
+    store: Option<&Store>,
+    project_id: &ProjectId,
+) -> (Option<String>, bool) {
+    let remote = match (project_root, store) {
+        (Some(root), Some(store)) => current_project_remote(store, root, project_id)
+            .ok()
+            .flatten()
+            .and_then(|url| remote_name(&url)),
+        _ => store
+            .and_then(|store| store.project_remote(project_id).ok().flatten())
+            .and_then(|remote| remote.remote_url)
+            .and_then(|url| remote_name(&url)),
+    };
     let identity_set = store
         .and_then(|store| store.git_identity().ok().flatten())
         .is_some_and(|identity| {

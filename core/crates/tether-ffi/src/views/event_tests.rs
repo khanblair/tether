@@ -1,6 +1,7 @@
 use tether_types::{
-    ConnectionStatus, CoreError, CoreEvent, MessageId, Plan, Provider, SessionId, SessionStatus,
-    TodoItem, TodoStatus, ToolCallId, ToolCallStatus, UsageSnapshot,
+    ConnectionStatus, CoreError, CoreEvent, MessageId, Plan, Provider, QuestionItem,
+    QuestionOption, SessionId, SessionStatus, TodoItem, TodoStatus, ToolCallId, ToolCallStatus,
+    UsageSnapshot,
 };
 
 use super::*;
@@ -308,6 +309,22 @@ fn session_control_events_convert_every_field() {
         question: "Pick".into(),
         options: vec!["A".into(), "B".into()],
         allow_free_text: false,
+        questions: vec![QuestionItem {
+            header: Some("Pick".into()),
+            question: "Pick".into(),
+            multi_select: false,
+            options: vec![
+                QuestionOption {
+                    label: "A".into(),
+                    description: None,
+                },
+                QuestionOption {
+                    label: "B".into(),
+                    description: Some("Second".into()),
+                },
+            ],
+            allow_other: false,
+        }],
     });
     assert_eq!(
         question,
@@ -317,6 +334,22 @@ fn session_control_events_convert_every_field() {
             question: "Pick".into(),
             options: vec!["A".into(), "B".into()],
             allow_free_text: false,
+            questions: vec![crate::views::QuestionView {
+                header: Some("Pick".into()),
+                question: "Pick".into(),
+                multi_select: false,
+                options: vec![
+                    crate::views::QuestionOptionView {
+                        label: "A".into(),
+                        description: None,
+                    },
+                    crate::views::QuestionOptionView {
+                        label: "B".into(),
+                        description: Some("Second".into()),
+                    },
+                ],
+                allow_other: false,
+            }],
         }
     );
 }

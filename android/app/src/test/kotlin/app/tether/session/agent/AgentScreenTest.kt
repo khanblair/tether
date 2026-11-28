@@ -27,7 +27,11 @@ class AgentScreenTest {
         skipped = 0,
     )
 
-    private val question = QuestionUi("q1", "Which?", listOf("A"), false)
+    private val question =
+        QuestionUi(
+            "q1",
+            listOf(QuestionItemUi(null, "Which?", false, listOf(OptionUi("A", null)), false)),
+        )
     private val plan = PlanUi(null, "Plan", emptyList(), emptyList(), emptyList(), emptyList())
 
     @Test

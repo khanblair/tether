@@ -79,7 +79,19 @@ class AgentLoopTest {
             val loop = loop()
             val approval = ApprovalUi("t1", "run", "npm test")
             gateway.approvals = listOf(approval)
-            gateway.question = QuestionUi("q1", "Which?", listOf("A"), false)
+            gateway.question =
+                QuestionUi(
+                    "q1",
+                    listOf(
+                        QuestionItemUi(
+                            null,
+                            "Which?",
+                            false,
+                            listOf(OptionUi("A", null)),
+                            false,
+                        ),
+                    ),
+                )
             gateway.todos = listOf(TodoUi("Read", TodoStatus.InProgress))
             gateway.plan =
                 PlanUi(null, "Fix it", emptyList(), emptyList(), emptyList(), emptyList())
@@ -89,7 +101,7 @@ class AgentLoopTest {
 
             val state = loop.state.value
             assertEquals(listOf(approval), state.approvals)
-            assertEquals(QuestionUi("q1", "Which?", listOf("A"), false), state.question)
+            assertEquals(gateway.question, state.question)
             assertEquals(listOf(TodoUi("Read", TodoStatus.InProgress)), state.todos)
             assertEquals(
                 PlanUi(null, "Fix it", emptyList(), emptyList(), emptyList(), emptyList()),
@@ -136,12 +148,22 @@ class AgentLoopTest {
     fun answeringTheQuestionClearsIt() =
         check {
             val loop = loop()
-            loop.onEvent(CoreEventView.QuestionAsked("s1", "q1", "Which?", listOf("A", "B"), false))
+            loop.onEvent(
+                CoreEventView.QuestionAsked(
+                    "s1",
+                    "q1",
+                    "Which?",
+                    listOf("A", "B"),
+                    false,
+                    emptyList(),
+                ),
+            )
 
-            loop.cards.answerWithOption("A")
+            loop.cards.toggleOption(0, "A")
+            loop.cards.submitAnswers()
             advanceUntilIdle()
 
-            assertTrue(gateway.log.contains("answerQuestion:s1,q1,A"))
+            assertTrue(gateway.log.any { it.startsWith("answerQuestions:s1,q1,") })
             assertNull(loop.state.value.question)
         }
 

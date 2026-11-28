@@ -33,6 +33,7 @@ import app.tether.linux.createLinuxSetup
 import app.tether.linux.linuxBackgroundStore
 import app.tether.memory.MemoryAreaGateways
 import app.tether.memory.createMemoryAreaGateways
+import app.tether.memory.migrateLegacyVault
 import app.tether.messages.AppMessages
 import app.tether.preview.InlinePreviews
 import app.tether.preview.PreviewFilesGateway
@@ -145,8 +146,15 @@ class AppModule(
         CoreSessionLoadsGateway(executorSessionRuntime)
     }
 
-    /** Memory, skills, and vault for the Skills and memory screens. */
-    val memoryArea: MemoryAreaGateways = createMemoryAreaGateways(context.filesDir)
+    /**
+     * Memory, skills, vault, and approval switches for the Skills and memory screens. An old vault
+     * folder is moved into the one the agent uses first, before any session can create files in it.
+     */
+    val memoryArea: MemoryAreaGateways =
+        run {
+            migrateLegacyVault(context.filesDir)
+            createMemoryAreaGateways(context.filesDir, lazy { executorSessionRuntime.value })
+        }
 
     /** GitHub sign-in, the Git identity, and cloning. The runtime opens on the first call. */
     val githubGateway: GithubGateway by lazy {

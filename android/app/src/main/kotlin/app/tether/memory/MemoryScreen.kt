@@ -90,6 +90,10 @@ private fun MemoryBody(
                 text = stringResource(R.string.memory_read_failed),
                 tone = BannerTone.Danger,
             )
+            TetherTextButton(
+                label = stringResource(R.string.memory_read_retry),
+                onClick = viewModel::retry,
+            )
         }
         state.problem?.let {
             InlineBanner(text = stringResource(it.messageRes()), tone = BannerTone.Danger)

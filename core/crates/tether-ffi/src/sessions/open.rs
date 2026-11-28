@@ -8,6 +8,7 @@ use tether_store::{BlobStore, SessionRecord, Store, project_dir};
 use tether_types::SessionId;
 use tether_workspace::PathGuard;
 
+use super::environment::LiveEnvironment;
 use super::{
     ApprovalBroker, SessionRunner, SessionRuntime, SessionRuntimeError, provider_key,
     session_provider_factory,
@@ -68,6 +69,13 @@ impl SessionRuntime {
                 Some(tools.guard.root().to_owned()),
                 Some(skills_index(&catalog, 6_000)),
             );
+            let environment = Arc::new(LiveEnvironment::new(
+                Path::new(&self.database_path),
+                &self.files_root,
+                session.project_id.clone(),
+                Some(tools.guard.root()),
+                Arc::clone(&tools.mode),
+            ));
             self.project_roots
                 .lock()
                 .map_err(|_| SessionRuntimeError::Unavailable)?
@@ -81,6 +89,7 @@ impl SessionRuntime {
                     tools: Some(tools),
                     prompt_sources: sources,
                     network: Some(Arc::clone(&self.network)),
+                    environment,
                 },
             )
             .map(|(actor, handle)| (actor, handle, Some(background)))
@@ -92,6 +101,14 @@ impl SessionRuntime {
             let catalog = skill_catalog(&store, None, &self.files_root, &session.project_id)?;
             let sources =
                 self.prompt_sources(&project.name, None, Some(skills_index(&catalog, 6_000)));
+            let mode = Arc::new(Mutex::new(session.mode));
+            let environment = Arc::new(LiveEnvironment::new(
+                Path::new(&self.database_path),
+                &self.files_root,
+                session.project_id.clone(),
+                None,
+                mode,
+            ));
             SessionActor::new_with_options(
                 store,
                 &id,
@@ -101,6 +118,7 @@ impl SessionRuntime {
                     tools: None,
                     prompt_sources: sources,
                     network: Some(Arc::clone(&self.network)),
+                    environment,
                 },
             )
             .map(|(actor, handle)| (actor, handle, None))

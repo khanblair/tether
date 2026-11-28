@@ -62,6 +62,9 @@ fn conditional_lines(names: &HashSet<&str>) -> Vec<String> {
         lines.push("Use github_api for anything on GitHub. It acts as the account the user signed in with in Settings, so never ask for a token.".to_owned());
         lines.push("If github_api says GitHub is not signed in, tell the user to sign in under Settings, GitHub.".to_owned());
     }
+    if names.contains("git_push") {
+        lines.push("For git, use the git tools (git_status, git_commit, git_push, and the others) and github_repo_create, not the git command line: they need no Linux mode.".to_owned());
+    }
     lines
 }
 

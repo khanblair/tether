@@ -100,6 +100,17 @@ fn base_mentions_github_api_only_when_it_is_available() {
 }
 
 #[test]
+fn base_mentions_git_tools_only_when_git_push_is_available() {
+    let without_tool = PromptBuilder::build(&inputs(&[], "today"));
+    let line = "For git, use the git tools (git_status, git_commit, git_push, and the others) and github_repo_create, not the git command line: they need no Linux mode.";
+    assert!(!without_tool.text.contains(line));
+
+    let tools = [spec("git_push")];
+    let with_tool = PromptBuilder::build(&inputs(&tools, "today"));
+    assert!(with_tool.text.contains(line));
+}
+
+#[test]
 fn changing_only_today_changes_only_the_last_line() {
     let tools: [ToolSpec; 0] = [];
     let first = PromptBuilder::build(&inputs(&tools, "first"));

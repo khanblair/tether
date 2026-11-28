@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -23,15 +24,30 @@ class VaultLintViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun lint_lists_the_orphan_notes_from_the_core() =
+    fun lint_maps_the_orphans_the_unresolved_links_and_the_invalid_notes() =
         runTest(dispatcher) {
-            val vm =
-                VaultLintViewModel(
-                    FakeVaultGateway(orphanPaths = listOf("old-deploy.md")),
-                    dispatcher,
+            val lint =
+                VaultLint(
+                    orphans = listOf("old-deploy.md"),
+                    unresolved = listOf(UnresolvedLink(from = "auth.md", target = "Missing")),
+                    invalid = listOf(InvalidNote(path = "broken.md", reason = "No description")),
                 )
+            val vm = VaultLintViewModel(FakeVaultGateway(lintResult = lint), dispatcher)
             advanceUntilIdle()
             assertEquals(listOf("old-deploy.md"), vm.state.value.orphans)
+            assertEquals(lint.unresolved, vm.state.value.unresolved)
+            assertEquals(lint.invalid, vm.state.value.invalid)
+            assertFalse(vm.state.value.loading)
+        }
+
+    @Test
+    fun a_vault_with_no_problems_has_three_empty_groups() =
+        runTest(dispatcher) {
+            val vm = VaultLintViewModel(FakeVaultGateway(), dispatcher)
+            advanceUntilIdle()
+            assertEquals(emptyList<String>(), vm.state.value.orphans)
+            assertEquals(emptyList<UnresolvedLink>(), vm.state.value.unresolved)
+            assertEquals(emptyList<InvalidNote>(), vm.state.value.invalid)
         }
 
     @Test

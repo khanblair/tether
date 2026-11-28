@@ -27,7 +27,7 @@ impl CiExecutor for TestCi {
     }
 }
 
-struct TestSink;
+pub(super) struct TestSink;
 
 impl crate::EventSink for TestSink {
     fn on_event(&self, _event: tether_types::CoreEvent) {}
@@ -75,6 +75,49 @@ impl LinuxRunnerLike for NetworkBackgroundRunner {
             output_bytes: 24,
             output_truncated: false,
         })
+    }
+}
+
+pub(super) struct CaptureEnvironmentRunner {
+    pub(super) environments: CapturedEnvironments,
+    pub(super) output: Option<String>,
+}
+
+type CapturedEnvironments = Arc<Mutex<Vec<Vec<(String, String)>>>>;
+
+impl LinuxRunnerLike for CaptureEnvironmentRunner {
+    fn run(
+        &self,
+        request: &RunRequest,
+        sink: &mut dyn OutputSink,
+        cancel: &CancellationToken,
+    ) -> Result<LinuxRunReport, LinuxError> {
+        self.environments
+            .lock()
+            .unwrap()
+            .push(request.extra_env.clone());
+        if let Some(output) = &self.output {
+            sink.stderr(output.as_bytes());
+        }
+        if request.timeout.is_none() {
+            wait_for_cancel(cancel);
+        }
+        Ok(LinuxRunReport {
+            outcome: if request.timeout.is_none() {
+                RunOutcome::Cancelled
+            } else {
+                RunOutcome::Exited(1)
+            },
+            elapsed: Duration::from_millis(1),
+            output_bytes: 1,
+            output_truncated: false,
+        })
+    }
+}
+
+fn wait_for_cancel(cancel: &CancellationToken) {
+    while !cancel.is_cancelled() {
+        std::thread::park_timeout(Duration::from_millis(1));
     }
 }
 
@@ -337,7 +380,7 @@ fn run_tools(root: &std::path::Path) -> (RunTools, PathGuard) {
     (tools, guard)
 }
 
-fn run_tools_with_runner(
+pub(super) fn run_tools_with_runner(
     root: &std::path::Path,
     runner: Arc<dyn LinuxRunnerLike>,
 ) -> (RunTools, PathGuard) {
@@ -352,6 +395,43 @@ fn run_tools_with_runner(
         .unwrap()
         .with_linux_provider(provider, Arc::new(TestCi), None, Arc::new(|_| false));
     (tools, guard)
+}
+
+pub(super) fn env_value<'a>(environment: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    environment
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.as_str())
+}
+
+pub(super) fn assert_git_environment(
+    environment: &[(String, String)],
+    identity: Option<(&str, &str)>,
+) {
+    assert_eq!(env_value(environment, "GIT_TERMINAL_PROMPT"), Some("0"));
+    assert_eq!(env_value(environment, "GIT_CONFIG_COUNT"), Some("1"));
+    assert_eq!(
+        env_value(environment, "GIT_CONFIG_KEY_0"),
+        Some("safe.directory")
+    );
+    assert_eq!(
+        env_value(environment, "GIT_CONFIG_VALUE_0"),
+        Some("/workspace")
+    );
+    match identity {
+        Some((name, email)) => {
+            assert_eq!(env_value(environment, "GIT_AUTHOR_NAME"), Some(name));
+            assert_eq!(env_value(environment, "GIT_AUTHOR_EMAIL"), Some(email));
+            assert_eq!(env_value(environment, "GIT_COMMITTER_NAME"), Some(name));
+            assert_eq!(env_value(environment, "GIT_COMMITTER_EMAIL"), Some(email));
+        }
+        None => assert!(env_value(environment, "GIT_AUTHOR_NAME").is_none()),
+    }
+    assert!(
+        environment
+            .iter()
+            .all(|(name, _)| !name.contains("TOKEN") && !name.contains("PASSWORD"))
+    );
 }
 
 fn live_run_tools(ready: Arc<Mutex<bool>>) -> (RunTools, PathGuard) {

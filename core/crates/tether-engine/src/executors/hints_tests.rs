@@ -71,6 +71,10 @@ fn each_advice_has_the_exact_next_move() {
         "Next: the project network is off. Ask the person to turn on Allow network access for this project in Settings, Executors, then run the command again."
     );
     assert_eq!(next_step(&Failure::GitNeedsLinux, ctx), "");
+    assert_eq!(
+        next_step(&Failure::GitLogin, ctx),
+        "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. They use the person's GitHub login."
+    );
     assert_eq!(next_step(&Failure::BadArgument, ctx), "");
 }
 

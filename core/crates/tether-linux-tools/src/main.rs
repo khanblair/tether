@@ -10,8 +10,9 @@ use ed25519_dalek::{Signer, SigningKey};
 use sha2::{Digest, Sha256};
 use tether_linux::{RootfsImage, RootfsManifest, verify_rootfs_manifest};
 
-const BASE_PACKAGES: [&str; 7] = [
+const BASE_PACKAGES: [&str; 8] = [
     "bash",
+    "curl",
     "git",
     "nodejs",
     "npm",
@@ -252,4 +253,15 @@ fn hex(bytes: &[u8]) -> String {
             ]
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BASE_PACKAGES;
+
+    #[test]
+    fn base_packages_include_curl() {
+        assert_eq!(BASE_PACKAGES.len(), 8);
+        assert!(BASE_PACKAGES.contains(&"curl"));
+    }
 }

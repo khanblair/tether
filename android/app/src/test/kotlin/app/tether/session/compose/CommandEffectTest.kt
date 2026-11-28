@@ -51,6 +51,10 @@ class CommandEffectTest {
             commandEffectOf(resolved("memory", "open")),
         )
         assertEquals(OpenScreen(CommandScreen.Help, ""), commandEffectOf(resolved("help", "open")))
+        assertEquals(
+            OpenScreen(CommandScreen.Doctor, ""),
+            commandEffectOf(resolved("doctor", "open")),
+        )
     }
 
     @Test fun skillsAndVaultKeepTheirArguments() {
@@ -141,6 +145,7 @@ class CommandEffectTest {
                 Row("skills", "open", OpenScreen(CommandScreen.Skills, "")),
                 Row("memory", "open", OpenScreen(CommandScreen.Memory, "")),
                 Row("vault", "open", OpenScreen(CommandScreen.Vault, "")),
+                Row("doctor", "open", OpenScreen(CommandScreen.Doctor, "")),
                 Row("help", "open", OpenScreen(CommandScreen.Help, "")),
                 Row("commit", "prompt", SendPrompt("Commit prompt.")),
                 Row("push", "prompt", SendPrompt("Push prompt.")),
@@ -148,7 +153,7 @@ class CommandEffectTest {
                 Row("review", "prompt", SendPrompt("Review prompt.")),
                 Row("init", "prompt", SendPrompt("Init prompt.")),
             )
-        assertEquals(21, rows.size)
+        assertEquals(22, rows.size)
         for (row in rows) {
             val prompt = (row.effect as? SendPrompt)?.text
             assertEquals(row.effect, commandEffectOf(resolved(row.name, row.kind, prompt = prompt)))

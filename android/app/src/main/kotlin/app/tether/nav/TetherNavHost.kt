@@ -92,7 +92,12 @@ fun TetherNavHost(module: AppModule) {
     SnackbarMessages(module = module, snackbars = snackbars, toasts = toasts)
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = currentRoute == Route.Home.path || currentRoute == Route.Projects.path,
+        // Swipe to open only on Home and Projects. Gestures also cover tapping the dimmed area and
+        // swiping the open drawer away, so they stay on while it is open, on every screen.
+        gesturesEnabled =
+            drawerState.isOpen ||
+                currentRoute == Route.Home.path ||
+                currentRoute == Route.Projects.path,
         drawerContent = {
             DrawerHost(
                 module = module,

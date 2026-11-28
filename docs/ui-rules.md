@@ -64,7 +64,7 @@ Compact (phone portrait), from top to bottom:
 - Destinations, current one highlighted with `tonal`: **Home**, **Projects**, **Needs attention** (with the count when it is not zero), **Usage and cost**, **Runs**.
 - Then a session search and the sessions grouped by project. This part scrolls together with the destinations.
 - Pinned at the bottom: **New session**, **Settings**, **Skills and memory**.
-- Choosing a destination clears the screens above Home, so Back from any of them goes Home. The drawer opens by swipe only on Home and Projects.
+- Choosing a destination clears the screens above Home, so Back from any of them goes Home. The drawer opens by swipe only on Home and Projects. On every screen an open drawer closes when the dimmed area is tapped, when it is swiped away, or with Back.
 
 ### Theme toggle
 - One icon button in the drawer header. It cycles System, Light, Dark, and System again. The icon shows the current choice (monitor, sun, moon). The content description names it: "Theme: System. Switch to Light."

@@ -313,7 +313,7 @@ impl ToolLoop {
                 let decision =
                     if mode == PermissionMode::Plan && self.registry.blocks_in_plan(&prepared) {
                         Decision::Block {
-                            reason: "Plan mode blocks network tools".to_owned(),
+                            reason: "Plan mode blocks file edits".to_owned(),
                         }
                     } else {
                         if self.registry.auto_approves(&prepared) {

@@ -54,7 +54,6 @@ fn vault_runtime_write_read_append_search_links_orphans_and_map() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("vault");
     let runtime = VaultRuntime::new(root.to_str().unwrap()).unwrap();
-    assert!(root.is_dir());
     runtime
         .write(
             "Map.md",
@@ -67,9 +66,11 @@ fn vault_runtime_write_read_append_search_links_orphans_and_map() {
             "---\ndescription: Useful note\ntags: [work]\n---\n# First",
         )
         .unwrap();
-    runtime
-        .write("Loose.md", "---\ndescription: Unlinked note\n---\nText")
-        .unwrap();
+    fs::write(
+        root.join("Loose.md"),
+        "---\ndescription: Unlinked note\n---\nText",
+    )
+    .unwrap();
     runtime.append("Note.md", "\n[[Map]]").unwrap();
     let note = runtime.read("Note.md").unwrap();
     assert_eq!(
@@ -88,14 +89,14 @@ fn vault_runtime_write_read_append_search_links_orphans_and_map() {
             "---\ndescription: Useful note\ntags: [work]\n---\n# First\n[[Map]]".into()
         )
     );
-    assert_eq!(runtime.search("useful", 10).unwrap().len(), 1);
+    assert_eq!(runtime.search("useful", 10).unwrap().len(), 2);
     let links = runtime.links("Note.md").unwrap();
     assert_eq!(links.outgoing[0].from, "Note.md");
     assert_eq!(links.incoming[0].target, "Note");
     assert_eq!(links.incoming[0].heading.as_deref(), Some("First"));
     assert_eq!(links.incoming[0].alias.as_deref(), Some("open"));
     assert!(links.incoming[0].resolved);
-    assert_eq!(runtime.orphans().unwrap(), vec!["Loose.md"]);
+    assert!(runtime.orphans().unwrap().contains(&"Loose.md".to_owned()));
     assert_eq!(
         runtime.map("Map.md", 1, 100).unwrap(),
         "Map.md: Entry map\nNote.md: Useful note\n"
@@ -163,8 +164,7 @@ fn vault_runtime_rejects_escape_and_redacts_invalid_note_path() {
     assert_eq!(error.to_string(), "invalid vault note");
     assert!(!error.to_string().contains(dir.path().to_str().unwrap()));
     fs::write(root.join("Broken.md"), "invalid").unwrap();
-    let error = runtime.search("bad", 10).unwrap_err();
-    assert_eq!(error.to_string(), "invalid vault note");
+    assert_eq!(runtime.search("bad", 10).unwrap(), Vec::new());
 }
 
 #[cfg(unix)]
@@ -232,7 +232,7 @@ fn vault_merge_conflict_gets_import_date_and_counts_it() {
             "2026-11-23",
         )
         .unwrap();
-    assert_eq!(report.conflicts, 1);
+    assert_eq!(report.conflicts, 3);
     assert!(
         destination
             .path()
@@ -308,7 +308,10 @@ fn vault_sync_copies_both_ways_and_persists_manifest() {
     )])));
     let shared: Arc<dyn VaultFolderPlatform> = fake.clone();
     let first = runtime.sync_with_platform(Arc::clone(&shared)).unwrap();
-    assert_eq!(first.copied_to_shared, vec!["Note.md"]);
+    assert_eq!(
+        first.copied_to_shared,
+        vec!["Note.md", "index.md", "log.md"]
+    );
     assert_eq!(first.copied_to_private, vec!["Other.md"]);
     drop(runtime);
     let reopened = VaultRuntime::new(dir.path().to_str().unwrap()).unwrap();

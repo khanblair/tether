@@ -44,6 +44,7 @@ impl KnowledgeTools {
         vault_root: PathBuf,
         store: Arc<Mutex<Store>>,
     ) -> Self {
+        drop(tether_memory::vault::VaultStore::new(&vault_root).ensure_seeded());
         Self {
             catalog,
             user_dir,
@@ -99,6 +100,8 @@ impl ToolHandler for KnowledgeTools {
 
     fn blocks_in_plan(&self, call: &PreparedCall) -> bool {
         call.tool == SKILL_MANAGE
+            || call.tool == MEMORY
+            || matches!(call.tool.as_str(), "vault_write" | "vault_append")
     }
 }
 
@@ -200,11 +203,7 @@ impl KnowledgeTools {
         if matches!(name, "vault_orphans" | "vault_search") {
             return Ok((name.into(), Effect::Read));
         }
-        let path = value
-            .get("path")
-            .or_else(|| value.get("start"))
-            .and_then(Value::as_str)
-            .ok_or("vault path is required")?;
+        let path = vault_path(name, value)?;
         valid_vault_path(path)?;
         if name == "vault_map"
             && value
@@ -231,6 +230,21 @@ impl KnowledgeTools {
     }
     fn setting(&self, key: &str) -> Result<bool, String> {
         support::setting(&self.store, key)
+    }
+}
+
+fn vault_path<'a>(name: &str, value: &'a Value) -> Result<&'a str, String> {
+    if name == "vault_map" {
+        value.get("start").map_or(Ok("index.md"), |start| {
+            start
+                .as_str()
+                .ok_or_else(|| "start must be a string".into())
+        })
+    } else {
+        value
+            .get("path")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "vault path is required".into())
     }
 }
 
@@ -301,7 +315,7 @@ fn vault_specs() -> Vec<ToolSpec> {
             "vault_map",
             "Render a bounded neighborhood around a vault note.",
             &json!({"start":"string","depth":"integer","token_budget":"integer"}),
-            &["start"],
+            &[],
         ),
         spec(
             "vault_orphans",

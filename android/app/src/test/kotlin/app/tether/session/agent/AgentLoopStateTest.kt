@@ -169,11 +169,19 @@ class AgentLoopStateTest {
     }
 
     @Test fun questionAskedSetsTheQuestion() {
-        val event = CoreEventView.QuestionAsked("s1", "q1", "Which?", listOf("A", "B"), false)
+        val event =
+            CoreEventView.QuestionAsked(
+                "s1",
+                "q1",
+                "Which?",
+                listOf("A", "B"),
+                false,
+                emptyList(),
+            )
 
         val state = AgentLoopState().onEvent(event)
 
-        assertEquals(QuestionUi("q1", "Which?", listOf("A", "B"), false), state.question)
+        assertEquals(legacyQuestion("q1", listOf("A", "B"), false), state.question)
     }
 
     @Test fun planReadySetsThePlanWithItsCallId() {
@@ -318,7 +326,7 @@ class AgentLoopStateTest {
             AgentLoopState(
                 calls = listOf(call("t1", ToolStatus.Succeeded)),
                 approvals = listOf(approval("t1")),
-                question = QuestionUi("q1", "Which?", emptyList(), true),
+                question = legacyQuestion("q1", emptyList(), true),
                 todos = listOf(TodoUi("Read", TodoStatus.Pending)),
                 plan = PlanUi("p1", "Plan", emptyList(), emptyList(), emptyList(), emptyList()),
                 quality = listOf(quality("t1")),
@@ -361,14 +369,14 @@ class AgentLoopStateTest {
         val restored =
             AgentLoopState().hydrate(
                 approvals = listOf(approval("t1"), approval("t1")),
-                question = QuestionUi("q1", "Which?", emptyList(), false),
+                question = legacyQuestion("q1", emptyList(), false),
                 todos = listOf(TodoUi("Read", TodoStatus.Completed)),
                 plan = PlanUi(null, "Plan", emptyList(), emptyList(), emptyList(), emptyList()),
             )
 
         assertEquals(listOf(approval("t1")), restored.approvals)
         assertEquals(listOf(call("t1", ToolStatus.AwaitingApproval)), restored.calls)
-        assertEquals(QuestionUi("q1", "Which?", emptyList(), false), restored.question)
+        assertEquals(legacyQuestion("q1", emptyList(), false), restored.question)
         assertEquals(listOf(TodoUi("Read", TodoStatus.Completed)), restored.todos)
         assertNull(restored.plan?.toolCallId)
     }
@@ -381,12 +389,38 @@ class AgentLoopStateTest {
         assertEquals(listOf(call("t1", ToolStatus.Running)), restored.calls)
     }
 
+    private fun legacyQuestion(
+        id: String,
+        options: List<String>,
+        allowOther: Boolean,
+    ) = QuestionUi(
+        id,
+        listOf(
+            QuestionItemUi(
+                header = null,
+                question = "Which?",
+                multiSelect = false,
+                options = options.map { OptionUi(it, null) },
+                allowOther = allowOther,
+            ),
+        ),
+    )
+
     private fun emptyPlan() = PlanView("S", emptyList(), emptyList(), emptyList(), emptyList())
 
     private fun busyState(): AgentLoopState =
         AgentLoopState()
             .onEvent(approvalFor("t1"))
-            .onEvent(CoreEventView.QuestionAsked("s1", "q1", "Which?", emptyList(), true))
+            .onEvent(
+                CoreEventView.QuestionAsked(
+                    "s1",
+                    "q1",
+                    "Which?",
+                    emptyList(),
+                    true,
+                    emptyList(),
+                ),
+            )
 
     private fun qualityEvent(id: String) =
         CoreEventView.QualityReport("s1", id, QualityCountsView(0u, 0u, 0u), emptyList(), 0u)

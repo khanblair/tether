@@ -55,6 +55,12 @@ class FakeAgentLoopGateway : AgentLoopGateway {
         answer: String,
     ) = record("answerQuestion:$sessionId,$toolCallId,$answer")
 
+    override fun answerQuestions(
+        sessionId: String,
+        toolCallId: String,
+        answers: List<QuestionAnswerUi>,
+    ) = record("answerQuestions:$sessionId,$toolCallId,$answers")
+
     override fun todos(sessionId: String): List<TodoUi> {
         record("todos:$sessionId")
         return todos

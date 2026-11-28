@@ -4,7 +4,10 @@ import app.tether.core.generated.PermissionModeView
 import app.tether.session.agent.AgentLoopException
 import app.tether.session.agent.AgentLoopFailure
 import app.tether.session.agent.FakeAgentLoopGateway
+import app.tether.session.agent.OptionUi
 import app.tether.session.agent.PlanUi
+import app.tether.session.agent.QuestionAnswerUi
+import app.tether.session.agent.QuestionItemUi
 import app.tether.session.agent.QuestionUi
 import app.tether.session.agent.TodoStatus
 import app.tether.session.agent.TodoUi
@@ -23,6 +26,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+
+private const val MAX_GATEWAY_TEXT_CHARS = 4_000
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CardsViewModelTest {
@@ -51,15 +56,14 @@ class CardsViewModelTest {
         )
 
     @Test
-    fun answerWithOptionSendsItAndKeepsTheAnswerAfterTheSourceClears() =
+    fun submitSendsStructuredAnswersAndKeepsThemAfterTheSourceClears() =
         runTest(dispatcher) {
             val vm = model()
-            vm.answerWithOption("Fix the code to match the test")
+            vm.toggleOption(0, "Fix the code to match the test")
+            vm.submitAnswers()
             advanceUntilIdle()
-            assertEquals(
-                listOf("answerQuestion:s1,call-1,Fix the code to match the test"),
-                gateway.log,
-            )
+            assertTrue(gateway.log.single().startsWith("answerQuestions:s1,call-1,"))
+            assertTrue(gateway.log.single().contains("Fix the code to match the test"))
             assertEquals(1, answeredCalls)
 
             // The session clears the question after the callback. The card keeps the answer.
@@ -67,41 +71,60 @@ class CardsViewModelTest {
             advanceUntilIdle()
             val state = vm.state.value
             assertEquals(sampleQuestion, state.question)
-            assertEquals("Fix the code to match the test", state.answer)
+            assertEquals(
+                listOf(QuestionAnswerUi(listOf("Fix the code to match the test"), null, false)),
+                state.answers,
+            )
         }
 
     @Test
     fun freeTextIsTrimmedBeforeItIsSent() =
         runTest(dispatcher) {
             val vm = model()
-            vm.setDraft("  hi there  ")
-            vm.sendDraft()
+            vm.toggleOther(0)
+            vm.setOtherText(0, "  hi there  ")
+            vm.submitAnswers()
             advanceUntilIdle()
-            assertEquals(listOf("answerQuestion:s1,call-1,hi there"), gateway.log)
-            assertEquals("", vm.state.value.ui.draft)
+            assertTrue(gateway.log.single().contains("text=hi there"))
+            assertEquals(
+                "hi there",
+                vm.state.value.answers
+                    ?.single()
+                    ?.text,
+            )
         }
 
     @Test
     fun freeTextIsCappedAtTheLimit() =
         runTest(dispatcher) {
             val vm = model()
-            vm.setDraft("x".repeat(600))
-            advanceUntilIdle()
-            assertEquals(ANSWER_MAX_CHARS, vm.state.value.ui.draft.length)
-            vm.sendDraft()
+            vm.toggleOther(0)
+            vm.setOtherText(0, "x".repeat(ANSWER_MAX_CHARS + 100))
             advanceUntilIdle()
             assertEquals(
-                listOf("answerQuestion:s1,call-1,${"x".repeat(ANSWER_MAX_CHARS)}"),
-                gateway.log,
+                ANSWER_MAX_CHARS,
+                vm.state.value.ui.selections
+                    .single()
+                    .otherText.length,
             )
+            vm.submitAnswers()
+            advanceUntilIdle()
+            val sentText =
+                gateway.log
+                    .single()
+                    .substringAfter("text=")
+                    .substringBefore(", skipped=")
+            assertEquals(ANSWER_MAX_CHARS, sentText.length)
+            assertTrue(sentText.length <= MAX_GATEWAY_TEXT_CHARS)
         }
 
     @Test
-    fun blankFreeTextIsNotSent() =
+    fun blankOtherTextIsNotSent() =
         runTest(dispatcher) {
             val vm = model()
-            vm.setDraft("   ")
-            vm.sendDraft()
+            vm.toggleOther(0)
+            vm.setOtherText(0, "   ")
+            vm.submitAnswers()
             advanceUntilIdle()
             assertTrue(gateway.log.isEmpty())
             assertEquals(0, answeredCalls)
@@ -151,19 +174,23 @@ class CardsViewModelTest {
         runTest(dispatcher) {
             gateway.failNext = AgentLoopException(AgentLoopFailure.Busy)
             val vm = model()
-            vm.answerWithOption("Fix the test to match the docs")
+            vm.toggleOption(0, "Fix the test to match the docs")
+            vm.submitAnswers()
             advanceUntilIdle()
             val state = vm.state.value
-            assertNull(state.answer)
+            assertNull(state.answers)
             assertEquals(sampleQuestion, state.question)
             assertEquals(AgentLoopFailure.Busy, state.askFailure)
             assertFalse(state.ui.busy)
             assertEquals(0, answeredCalls)
 
             // The next try goes through and clears the failure.
-            vm.answerWithOption("Fix the test to match the docs")
+            vm.submitAnswers()
             advanceUntilIdle()
-            assertEquals("Fix the test to match the docs", vm.state.value.answer)
+            assertEquals(
+                listOf(QuestionAnswerUi(listOf("Fix the test to match the docs"), null, false)),
+                vm.state.value.answers,
+            )
             assertNull(vm.state.value.askFailure)
             assertEquals(1, answeredCalls)
         }
@@ -186,11 +213,13 @@ class CardsViewModelTest {
     fun answerIsSentOnlyOnce() =
         runTest(dispatcher) {
             val vm = model()
-            vm.answerWithOption("Fix the code to match the test")
+            vm.toggleOption(0, "Fix the code to match the test")
+            vm.submitAnswers()
             advanceUntilIdle()
-            vm.answerWithOption("Fix the test to match the docs")
+            vm.toggleOption(0, "Fix the test to match the docs")
+            vm.submitAnswers()
             advanceUntilIdle()
-            assertEquals(1, gateway.log.count { it.startsWith("answerQuestion") })
+            assertEquals(1, gateway.log.count { it.startsWith("answerQuestions") })
             assertEquals(1, answeredCalls)
         }
 
@@ -286,13 +315,20 @@ class CardsViewModelTest {
         private val sampleQuestion =
             QuestionUi(
                 toolCallId = "call-1",
-                question = "Which should change?",
-                options =
+                questions =
                     listOf(
-                        "Fix the code to match the test",
-                        "Fix the test to match the docs",
+                        QuestionItemUi(
+                            header = null,
+                            question = "Which should change?",
+                            multiSelect = false,
+                            options =
+                                listOf(
+                                    OptionUi("Fix the code to match the test", null),
+                                    OptionUi("Fix the test to match the docs", null),
+                                ),
+                            allowOther = true,
+                        ),
                     ),
-                allowFreeText = true,
             )
 
         private val samplePlan =

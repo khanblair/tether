@@ -372,7 +372,7 @@ Background runs use the same Linux-mode approval as other host runs. The approva
 **How.**
 - `MEMORY.md` holds the agent's notes (up to 2,200 characters). `USER.md` holds the user's profile and preferences (up to 1,375 characters).
 - The `memory` tool adds, patches, and removes entries. A write over the cap fails, and the agent trims in the same turn. Writes are scanned for prompt injection, credentials, and invisible characters.
-- The files load once at session start as a frozen snapshot. Writes land on disk at once and take effect next session. This keeps the cached prompt stable.
+- In Plan mode the agent cannot change memory or the vault. The files load once at session start as a frozen snapshot. Writes land on disk at once and take effect next session. This keeps the cached prompt stable.
 - `session_search` finds past messages with SQLite full-text search and returns the messages themselves. No model call is made.
 - `/memory` shows both files and lets the user edit them. Everything is plain text on the device.
 
@@ -385,12 +385,12 @@ Background runs use the same Linux-mode approval as other host runs. The approva
 **How.**
 - Each note has frontmatter with a required `description`, and optional `type`, `tags`, `aliases`, `created`, and `updated`. Links use `[[Note]]`, `[[Note#Heading]]`, and `[[Note|alias]]`.
 - `index.md` lists every note by category in one line each. `log.md` is an append-only record; a correction is a new entry. Map notes (`type: moc`) group the links for one area, such as a project.
-- Tether indexes notes and links into SQLite. The index is rebuilt from the files, so the folder is the source of truth.
+- The core builds its view of notes and links from the files on every read, so the folder is the source of truth. The SQLite index tables (`vault_notes`, `vault_links`) are deferred until a vault is large enough to need them. A note that fails to parse is skipped and listed by `/vault lint`, so one bad note never blocks the rest.
 - Tools: `vault_search`, `vault_read`, `vault_write`, `vault_append`, `vault_links` (outlinks and backlinks), `vault_orphans`, and `vault_map` (the neighborhood of a note within a token budget).
 - At session start a small slice goes into the prompt: the top of `index.md`, the active project's map note, and recent log entries. Full notes are fetched on demand.
-- Every write is checked: a `description` must exist, links to missing notes are recorded as unresolved, and size is capped. `/vault lint` lists notes that nothing links to.
-- The Vault screen shows notes, backlinks, and a list-style map. There is no force-directed graph.
-- The vault lives in app storage. The user can export or import it as a zip, or pick a shared folder to sync with. Sync copies changed files both ways, so Obsidian for Android can open the same notes. See architecture.md section 14 for why the core cannot use the shared folder directly.
+- Every write is checked: a `description` must exist, links to missing notes are recorded as unresolved, size is capped, and the text is scanned for prompt injection, credentials, and invisible characters like memory writes (imports and folder sync skip a note that fails the scan and report it). `index.md` and `log.md` are created when the vault opens; a new note adds a line to `index.md` and a dated line to `log.md`, and `log.md` can only be added to. `/vault lint` lists notes that nothing links to, links to missing notes, and notes that do not parse.
+- The Vault screen lists every note (the index and the log first), searches them, shows a note as Markdown with tappable wiki links and its backlinks, edits a note (an invalid note opens as raw text so it can be repaired), and shows a list-style map and the lint report. There is no force-directed graph. The app and the agent use the same folder.
+- The vault lives in app storage. The user can export or import it as a zip, or pick a shared folder to sync with (Vault, Export and sync). Sync copies changed files both ways, so Obsidian for Android can open the same notes. See architecture.md section 14 for why the core cannot use the shared folder directly.
 
 **Why.** Two capped files cannot hold project history, decisions, or conventions. A linked folder of notes can, and because the format is plain Markdown the user owns it, can read it, and can open it in a tool they already use. The link map gives the agent a bounded way in, so it reads three relevant notes instead of searching the whole vault.
 

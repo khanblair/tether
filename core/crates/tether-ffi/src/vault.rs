@@ -7,6 +7,8 @@ use std::sync::Arc;
 use tether_memory::vault::{NoteLinks, VaultError, VaultLink, VaultNote, VaultStore};
 
 use crate::memory::checked_directory;
+pub use crate::vault_views::{VaultImportReportView, VaultSyncReportView};
+use crate::vault_views::{VaultInvalidNoteView, VaultLintView, VaultUnresolvedLinkView};
 use crate::{vault_archive, vault_sync};
 
 /// Controls whether vault import merges into or replaces an empty vault.
@@ -16,17 +18,6 @@ pub enum ImportMode {
     Merge,
     /// Import only when the vault contains no notes or attachments.
     ReplaceEmpty,
-}
-
-/// Counts the files handled by a vault import.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Record)]
-pub struct VaultImportReportView {
-    /// Number of new files written.
-    pub imported: u64,
-    /// Number of identical or unsupported files skipped.
-    pub skipped: u64,
-    /// Number of changed files saved beside an existing file.
-    pub conflicts: u64,
 }
 
 /// A shared-folder platform operation failed.
@@ -55,17 +46,6 @@ pub trait VaultFolderPlatform: Send + Sync {
     /// # Errors
     /// Returns a platform error when writing fails.
     fn write(&self, path: String, bytes: Vec<u8>) -> Result<(), VaultFolderPlatformError>;
-}
-
-/// Changes made by a shared-folder sync.
-#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
-pub struct VaultSyncReportView {
-    /// Paths copied into the private vault.
-    pub copied_to_private: Vec<String>,
-    /// Paths copied into the shared folder.
-    pub copied_to_shared: Vec<String>,
-    /// Original paths with two different edits.
-    pub conflicts: Vec<String>,
 }
 
 /// A parsed vault note and its original Markdown.
@@ -146,6 +126,12 @@ pub enum VaultRuntimeError {
     /// Replace mode was requested for a non-empty vault.
     #[error("vault is not empty")]
     VaultNotEmpty,
+    /// The existing log can only be changed with append.
+    #[error("log.md is append-only")]
+    AppendOnly,
+    /// The note contains prompt injection or a secret-shaped value.
+    #[error("the note was rejected because it looks like a prompt injection or a secret")]
+    UnsafeContent,
 }
 
 /// Reads and writes notes inside one private vault directory.
@@ -165,10 +151,63 @@ impl VaultRuntime {
     pub fn new(vault_dir: &str) -> Result<Arc<Self>, VaultRuntimeError> {
         let root = checked_directory(vault_dir).ok_or(VaultRuntimeError::InvalidPath)?;
         fs::create_dir_all(root).map_err(|_| VaultRuntimeError::Unavailable)?;
+        let store = VaultStore::new(root);
+        store.ensure_seeded().map_err(|error| map_error(&error))?;
         Ok(Arc::new(Self {
             root: root.to_path_buf(),
-            store: VaultStore::new(root),
+            store,
         }))
+    }
+
+    /// Lists every valid note in path order.
+    ///
+    /// # Errors
+    /// Returns a vault storage error.
+    pub fn list_notes(&self) -> Result<Vec<VaultNoteView>, VaultRuntimeError> {
+        self.store
+            .list()
+            .map(|notes| notes.into_iter().map(Into::into).collect())
+            .map_err(|error| map_error(&error))
+    }
+
+    /// Reads the original file text, including an invalid note.
+    ///
+    /// # Errors
+    /// Returns an invalid path, a missing note, a size error, or a storage error.
+    pub fn read_raw(&self, path: &str) -> Result<String, VaultRuntimeError> {
+        self.store
+            .read_raw(path)
+            .map_err(|error| map_error(&error))?
+            .ok_or(VaultRuntimeError::NotFound)
+    }
+
+    /// Reports orphan notes, unresolved links, and invalid notes.
+    ///
+    /// # Errors
+    /// Returns a vault storage error.
+    pub fn lint(&self) -> Result<VaultLintView, VaultRuntimeError> {
+        self.store
+            .lint()
+            .map(|lint| VaultLintView {
+                orphans: lint.orphans,
+                unresolved: lint
+                    .unresolved
+                    .into_iter()
+                    .map(|link| VaultUnresolvedLinkView {
+                        from: link.from,
+                        target: link.target,
+                    })
+                    .collect(),
+                invalid: lint
+                    .invalid
+                    .into_iter()
+                    .map(|note| VaultInvalidNoteView {
+                        path: note.path,
+                        reason: note.reason,
+                    })
+                    .collect(),
+            })
+            .map_err(|error| map_error(&error))
     }
 
     /// Searches note titles, descriptions, tags, and source text.
@@ -336,6 +375,8 @@ fn map_error(error: &VaultError) -> VaultRuntimeError {
     match error {
         VaultError::Io(_) => VaultRuntimeError::Unavailable,
         VaultError::InvalidNote { .. } => VaultRuntimeError::InvalidNote,
+        VaultError::AppendOnly => VaultRuntimeError::AppendOnly,
+        VaultError::UnsafeContent => VaultRuntimeError::UnsafeContent,
         VaultError::MissingNote => VaultRuntimeError::NotFound,
         VaultError::InvalidPath => VaultRuntimeError::InvalidPath,
         VaultError::OverCap => VaultRuntimeError::OverCap,
@@ -345,3 +386,7 @@ fn map_error(error: &VaultError) -> VaultRuntimeError {
 #[cfg(test)]
 #[path = "vault_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "vault_gaps_tests.rs"]
+mod gaps_tests;

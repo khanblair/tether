@@ -5,10 +5,13 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+mod catalog;
+mod index;
 pub mod sync;
 mod tools;
 pub use tools::{NoteLinks, VaultStore};
 
+pub(super) const MAX_NOTE_BYTES: usize = 128 * 1024;
 /// One parsed Markdown note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaultNote {
@@ -33,7 +36,6 @@ pub struct VaultNote {
     /// Original Markdown source.
     pub source: String,
 }
-
 /// A wikilink in one note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaultLink {
@@ -50,7 +52,14 @@ pub struct VaultLink {
     /// Relative path of the target note, when resolved.
     pub resolved_path: Option<String>,
 }
-
+/// A note that could not be included in the rebuilt index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidNote {
+    /// Relative path of the invalid note.
+    pub path: String,
+    /// Short reason the note was skipped.
+    pub reason: String,
+}
 /// One complete, deterministic view of the vault files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaultIndex {
@@ -58,6 +67,27 @@ pub struct VaultIndex {
     pub notes: BTreeMap<String, VaultNote>,
     /// Wikilinks in source path order.
     pub links: Vec<VaultLink>,
+    /// Notes skipped because they were not valid UTF-8 or vault notes.
+    pub invalid: Vec<InvalidNote>,
+}
+/// An unresolved wikilink in the vault.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnresolvedLink {
+    /// Relative path of the note containing the link.
+    pub from: String,
+    /// Target text as written in the link.
+    pub target: String,
+}
+
+/// Problems found by checking the vault index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VaultLint {
+    /// Notes with no incoming links.
+    pub orphans: Vec<String>,
+    /// Links whose target note does not exist.
+    pub unresolved: Vec<UnresolvedLink>,
+    /// Notes skipped while rebuilding the index.
+    pub invalid: Vec<InvalidNote>,
 }
 
 /// A vault read or parse failure.
@@ -76,6 +106,10 @@ pub enum VaultError {
     InvalidPath,
     /// A note would exceed the file size cap.
     OverCap,
+    /// The existing log file can only be changed with append.
+    AppendOnly,
+    /// The note contains prompt injection, credentials, or invisible characters.
+    UnsafeContent,
 }
 
 impl From<io::Error> for VaultError {
@@ -88,7 +122,7 @@ impl VaultIndex {
     /// Discards any prior index and parses the current files again.
     ///
     /// # Errors
-    /// Returns a read error or a note with missing required metadata.
+    /// Returns a read error for the vault root.
     pub fn rebuild(root: &Path) -> Result<Self, VaultError> {
         let mut paths = Vec::new();
         if root.exists() {
@@ -96,15 +130,16 @@ impl VaultIndex {
         }
         paths.sort();
         let mut notes = BTreeMap::new();
+        let mut invalid = Vec::new();
         for (relative, absolute) in paths {
-            let source = fs::read_to_string(absolute)?;
-            let note = parse_note(&relative, source).ok_or(VaultError::InvalidNote {
-                path: relative.clone(),
-            })?;
-            notes.insert(relative, note);
+            index::add_note(&mut notes, &mut invalid, relative, &absolute)?;
         }
         let links = resolve_links(&notes);
-        Ok(Self { notes, links })
+        Ok(Self {
+            notes,
+            links,
+            invalid,
+        })
     }
 
     /// Returns links pointing to an existing note.

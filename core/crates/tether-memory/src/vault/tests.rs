@@ -1,4 +1,4 @@
-use super::{VaultError, VaultIndex};
+use super::VaultIndex;
 use std::fs;
 use std::path::PathBuf;
 
@@ -95,10 +95,15 @@ fn resolved_paths_cover_root_sibling_unique_ambiguous_and_missing() {
 fn note_without_description_is_rejected() {
     let fixture = VaultFixture::new();
     fixture.write("NoDescription.md", "---\ntype: moc\n---\n# Note");
-    assert!(matches!(
-        VaultIndex::rebuild(&fixture.path),
-        Err(VaultError::InvalidNote { .. })
-    ));
+    let index = VaultIndex::rebuild(&fixture.path).unwrap();
+    assert!(index.notes.is_empty());
+    assert_eq!(
+        index.invalid,
+        vec![super::InvalidNote {
+            path: "NoDescription.md".into(),
+            reason: "missing description".into(),
+        }]
+    );
 }
 
 #[test]
@@ -121,12 +126,28 @@ fn malformed_note_reports_its_path_with_valid_sibling_present() {
     let fixture = VaultFixture::new();
     fixture.write("Bad.md", "---\nmalformed line\n---\nText");
     fixture.write("Good.md", "---\ndescription: Good note\n---\nText");
-    assert!(
-        matches!(VaultIndex::rebuild(&fixture.path), Err(VaultError::InvalidNote { path }) if path == "Bad.md")
-    );
+    let index = VaultIndex::rebuild(&fixture.path).unwrap();
+    assert!(index.notes.contains_key("Good.md"));
+    assert_eq!(index.invalid[0].path, "Bad.md");
+    assert_eq!(index.invalid[0].reason, "missing frontmatter");
     let source = fs::read_to_string(fixture.path.join("Good.md")).unwrap();
     assert_eq!(
         super::parse_note("Good.md", source).unwrap().description,
         "Good note"
     );
+}
+
+#[test]
+fn invalid_utf8_is_skipped_and_recorded() {
+    let fixture = VaultFixture::new();
+    fs::write(
+        fixture.path.join("Bad.md"),
+        b"---\ndescription: Bad\n---\n\xff",
+    )
+    .unwrap();
+    fixture.write("Good.md", "---\ndescription: Good note\n---\nText");
+    let index = VaultIndex::rebuild(&fixture.path).unwrap();
+    assert!(index.notes.contains_key("Good.md"));
+    assert_eq!(index.invalid[0].path, "Bad.md");
+    assert_eq!(index.invalid[0].reason, "not UTF-8");
 }

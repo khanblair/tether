@@ -41,6 +41,7 @@ mod vault;
 mod vault_archive;
 mod vault_manifest;
 mod vault_sync;
+mod vault_views;
 mod views;
 
 use std::sync::Arc;
@@ -99,6 +100,7 @@ pub use vault::{
     VaultLinkView, VaultLinksView, VaultNoteView, VaultRuntime, VaultRuntimeError,
     VaultSyncReportView,
 };
+pub use vault_views::{VaultInvalidNoteView, VaultLintView, VaultUnresolvedLinkView};
 pub use views::run::{RunHistoryView, RunOutcomeView};
 pub use views::{
     BudgetScopeView, BudgetView, CheckpointView, CompactionView, ConnectionStatusView,

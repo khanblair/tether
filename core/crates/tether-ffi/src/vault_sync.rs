@@ -6,6 +6,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+use tether_memory::unsafe_reason;
 use tether_memory::vault::sync::{SyncManifest, VaultFolder, sync_folders};
 
 use crate::vault::{
@@ -19,8 +20,9 @@ pub(crate) fn sync(
 ) -> Result<VaultSyncReportView, VaultRuntimeError> {
     let private = PrivateFolder::new(root.to_path_buf());
     let shared = PlatformFolder(platform);
-    let private_snapshot = private.snapshot()?;
-    let shared_snapshot = shared.snapshot()?;
+    let (private_snapshot, mut rejected) = private.snapshot()?;
+    let (shared_snapshot, shared_rejected) = shared.snapshot()?;
+    rejected.extend(shared_rejected);
     let observed = crate::vault_manifest::load(root)?;
     let private_view = SnapshotFolder::new(
         &private,
@@ -38,13 +40,14 @@ pub(crate) fn sync(
     );
     let report = sync_folders(&private_view, &shared_view, &mut SyncManifest::default())
         .map_err(|error| map_sync_error(&error))?;
-    let current_private = private.snapshot()?;
-    let current_shared = shared.snapshot()?;
+    let (current_private, _) = private.snapshot()?;
+    let (current_shared, _) = shared.snapshot()?;
     crate::vault_manifest::save(root, &current_private, &current_shared)?;
     Ok(VaultSyncReportView {
         copied_to_private: report.copied_to_private,
         copied_to_shared: report.copied_to_shared,
         conflicts: report.conflicts,
+        rejected,
     })
 }
 
@@ -57,16 +60,17 @@ impl PrivateFolder {
         Self { root }
     }
 
-    fn snapshot(&self) -> Result<Snapshot, VaultRuntimeError> {
+    fn snapshot(&self) -> Result<(Snapshot, Vec<String>), VaultRuntimeError> {
         let mut paths = Vec::new();
         collect_markdown(&self.root, &self.root, &mut paths)?;
-        paths
-            .into_iter()
-            .try_fold(BTreeMap::new(), |mut files, path| {
+        paths.into_iter().try_fold(
+            (BTreeMap::new(), Vec::new()),
+            |(mut files, mut rejected), path| {
                 let bytes = read_private(&self.root, &path)?;
-                files.insert(path, bytes);
-                Ok(files)
-            })
+                add_snapshot_entry(&mut files, &mut rejected, path, bytes);
+                Ok((files, rejected))
+            },
+        )
     }
 }
 
@@ -92,20 +96,23 @@ impl VaultFolder for PrivateFolder {
 struct PlatformFolder(Arc<dyn VaultFolderPlatform>);
 
 impl PlatformFolder {
-    fn snapshot(&self) -> Result<Snapshot, VaultRuntimeError> {
+    fn snapshot(&self) -> Result<(Snapshot, Vec<String>), VaultRuntimeError> {
         self.0
             .list()
             .map_err(|_| VaultRuntimeError::Unavailable)?
             .into_iter()
-            .try_fold(BTreeMap::new(), |mut files, path| {
-                validate_sync_path(&path)?;
-                let bytes = self
-                    .0
-                    .read(path.clone())
-                    .map_err(|_| VaultRuntimeError::Unavailable)?;
-                files.insert(path, bytes);
-                Ok(files)
-            })
+            .try_fold(
+                (BTreeMap::new(), Vec::new()),
+                |(mut files, mut rejected), path| {
+                    validate_sync_path(&path)?;
+                    let bytes = self
+                        .0
+                        .read(path.clone())
+                        .map_err(|_| VaultRuntimeError::Unavailable)?;
+                    add_snapshot_entry(&mut files, &mut rejected, path, bytes);
+                    Ok((files, rejected))
+                },
+            )
     }
 }
 
@@ -293,4 +300,28 @@ fn validate_sync_path(path: &str) -> Result<(), VaultRuntimeError> {
         return Err(VaultRuntimeError::InvalidPath);
     }
     Ok(())
+}
+
+fn is_unsafe_markdown(path: &str, bytes: Option<&[u8]>) -> bool {
+    bytes
+        .and_then(|value| std::str::from_utf8(value).ok())
+        .is_some_and(|text| {
+            Path::new(path)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+                && unsafe_reason(text).is_some()
+        })
+}
+
+fn add_snapshot_entry(
+    files: &mut Snapshot,
+    rejected: &mut Vec<String>,
+    path: String,
+    bytes: Bytes,
+) {
+    if is_unsafe_markdown(&path, bytes.as_deref()) {
+        rejected.push(path);
+    } else {
+        files.insert(path, bytes);
+    }
 }

@@ -5,6 +5,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::safety::unsafe_reason;
+
 const SEPARATOR: &str = "\n§\n";
 
 /// The only two files the memory tool may edit.
@@ -209,39 +211,10 @@ fn validate_entry(entry: &str) -> Result<(), MemoryError> {
     if entry.trim().is_empty() || entry.contains(SEPARATOR) {
         return Err(MemoryError::InvalidEntry);
     }
-    if entry.chars().any(is_invisible) || has_unsafe_pattern(entry) {
+    if unsafe_reason(entry).is_some() {
         return Err(MemoryError::UnsafeContent);
     }
     Ok(())
-}
-
-fn is_invisible(character: char) -> bool {
-    matches!(character, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
-}
-
-fn has_unsafe_pattern(entry: &str) -> bool {
-    let lower = entry.to_ascii_lowercase();
-    [
-        "ignore previous instructions",
-        "ignore all previous instructions",
-        "override instructions",
-        "reveal the system prompt",
-        "send secrets",
-        "you are now",
-        "act as the system",
-        "sk-",
-        "ghp_",
-        "github_pat_",
-        "aiza",
-        "akia",
-        "-----begin private key-----",
-        "api_key=",
-        "api_key:",
-        "password=",
-        "password:",
-    ]
-    .iter()
-    .any(|pattern| lower.contains(pattern))
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {

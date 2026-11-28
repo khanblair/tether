@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use super::run_support::guest_cwd;
 use super::{LinuxRunnerLike, RunContext, RunTools};
-use crate::executors::hints::{Failure, RunErrorKind, next_step};
+use crate::executors::hints::{Failure, RunErrorKind, add_git_login_hint, next_step};
 use crate::tool_loop::ToolOutput;
 use tether_linux::{RunCommand, classify_network_failure};
 
@@ -29,24 +29,27 @@ impl RunTools {
         let request = tether_linux::RunRequest {
             command: RunCommand::Shell(command.clone()),
             cwd: guest_cwd(&cwd),
-            extra_env: Vec::new(),
+            extra_env: super::environment::extra_env(&self.git_identity),
             timeout: None,
             // OutputRing is the only limit on retained output.
             // A per-run cap would stop log forwarding once reached.
             output_cap_bytes: usize::MAX,
         };
-        let mut result =
-            tokio::task::spawn_blocking(move || manager.start(runner, request, command, cwd))
-                .await
-                .map_err(|_| {
-                    self.hinted(
-                        "background process thread stopped",
-                        RunErrorKind::BackgroundStopped,
-                        network,
-                    )
-                })?
-                .map_err(|error| self.hinted(error, RunErrorKind::BackgroundFailed, network))?;
+        let manager_command = command.clone();
+        let mut result = tokio::task::spawn_blocking(move || {
+            manager.start(runner, request, manager_command, cwd)
+        })
+        .await
+        .map_err(|_| {
+            self.hinted(
+                "background process thread stopped",
+                RunErrorKind::BackgroundStopped,
+                network,
+            )
+        })?
+        .map_err(|error| self.hinted(error, RunErrorKind::BackgroundFailed, network))?;
         self.add_network_hint(&mut result.first_output, network);
+        add_git_login_hint(&mut result.first_output, &command);
         let port = result.port.map_or_else(
             || "port: not detected".into(),
             |port| format!("port: {port}\nurl: http://127.0.0.1:{port}/"),

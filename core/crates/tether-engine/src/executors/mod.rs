@@ -16,7 +16,8 @@ pub use background::{
 pub use process_tools::ProcessTools;
 pub use router::{Availability, Route, RouteError, RouteInput, Router, ShellFeature, tokenize};
 pub use run::{
-    LinuxRunners, LinuxRunnersProvider, ParsedRun, RunOutcome, RunTools, parse_run_result,
+    GitIdentityProvider, LinuxRunners, LinuxRunnersProvider, ParsedRun, RunOutcome, RunTools,
+    parse_run_result,
 };
 
 use std::time::Duration;

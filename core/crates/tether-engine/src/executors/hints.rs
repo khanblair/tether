@@ -36,6 +36,8 @@ pub enum Failure {
     NetworkOff,
     /// Git command-line use needs Linux mode.
     GitNeedsLinux,
+    /// A Linux Git command could not find a GitHub login.
+    GitLogin,
     /// The caller supplied an invalid argument or an internal value was missing.
     BadArgument,
     /// A sandbox run failed after routing.
@@ -166,6 +168,9 @@ pub fn next_step(failure: &Failure, context: HintContext) -> String {
         Failure::NetworkOff => {
             "Next: the project network is off. Ask the person to turn on Allow network access for this project in Settings, Executors, then run the command again.".into()
         }
+        Failure::GitLogin => {
+            "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. They use the person's GitHub login.".into()
+        }
         Failure::GitNeedsLinux
         | Failure::BadArgument
         | Failure::SandboxFailed
@@ -174,6 +179,39 @@ pub fn next_step(failure: &Failure, context: HintContext) -> String {
         | Failure::BackgroundFailed
         | Failure::NoHint => String::new(),
     }
+}
+
+/// Adds the command-line Git login advice when Linux output reports an auth failure.
+pub(crate) fn add_git_login_hint(output: &mut String, command: &str) {
+    if !is_git_command(command) || !has_git_login_failure(output) {
+        return;
+    }
+    output.push('\n');
+    output.push_str(&next_step(&Failure::GitLogin, HintContext::default()));
+}
+
+fn is_git_command(command: &str) -> bool {
+    let trimmed = command.trim_start();
+    let Some(rest) = trimmed.strip_prefix("git") else {
+        return false;
+    };
+    rest.is_empty() || rest.chars().next().is_some_and(char::is_whitespace)
+}
+
+fn has_git_login_failure(output: &str) -> bool {
+    let output = output.to_ascii_lowercase();
+    [
+        "could not read username",
+        "could not read password",
+        "terminal prompts disabled",
+        "authentication failed",
+        "invalid username or password",
+        "http basic: access denied",
+        "the requested url returned error: 401",
+        "the requested url returned error: 403",
+    ]
+    .iter()
+    .any(|marker| output.contains(marker))
 }
 
 fn no_executor_advice(context: HintContext) -> String {

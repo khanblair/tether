@@ -7,7 +7,7 @@ use std::time::Duration;
 use super::{BackgroundProcesses, CiExecutor, CiRunRequest, LinuxRunnerLike, RunReport};
 use crate::ToolHandler;
 use crate::executors::hints::{
-    Failure, HintContext, RunErrorKind, next_step, run_failure, with_hint,
+    Failure, HintContext, RunErrorKind, add_git_login_hint, next_step, run_failure, with_hint,
 };
 use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolOutput};
@@ -23,7 +23,9 @@ const OUTPUT_TAIL: usize = 12_000;
 
 mod background;
 mod dispatch;
+mod environment;
 mod run_support;
+pub use environment::GitIdentityProvider;
 pub use run_support::{ParsedRun, RunOutcome, parse_run_result};
 use run_support::{format_result, guest_cwd, run_blocking, string};
 /// Dependencies used by the `run` tool.
@@ -36,6 +38,7 @@ pub struct RunTools {
     ci_ready: bool,
     project_default: Option<Executor>,
     network_allowed: Arc<dyn Fn(&SessionId) -> bool + Send + Sync>,
+    git_identity: GitIdentityProvider,
     project_id: Arc<dyn Fn(&SessionId) -> ProjectId + Send + Sync>,
     background: Option<Arc<BackgroundProcesses>>,
 }
@@ -81,6 +84,7 @@ impl RunTools {
             ci_ready: false,
             project_default: None,
             network_allowed: Arc::new(|_| false),
+            git_identity: Arc::new(|| None),
             project_id: Arc::new(|session| ProjectId::new(session.as_str())),
             background: None,
         })
@@ -330,7 +334,7 @@ impl RunTools {
         let request = RunRequest {
             command: RunCommand::Shell(command.into()),
             cwd: guest_cwd(cwd),
-            extra_env: Vec::new(),
+            extra_env: environment::extra_env(&self.git_identity),
             timeout: Some(Duration::from_secs(timeout.unwrap_or(120))),
             output_cap_bytes: 1024 * 1024,
         };
@@ -339,6 +343,7 @@ impl RunTools {
             .await
             .map_err(|error| self.hinted(error, RunErrorKind::LinuxFailed, network))?;
         let mut result = result;
+        add_git_login_hint(&mut result.output, command);
         if !network && tether_linux::classify_network_failure(&result.output) {
             result.output.push('\n');
             result
@@ -391,5 +396,7 @@ impl RunTools {
         with_hint(message, failure, self.hint_context(network_allowed))
     }
 }
+#[cfg(test)]
+mod environment_tests;
 #[cfg(test)]
 mod tests;

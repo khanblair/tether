@@ -166,6 +166,16 @@ Compact (phone portrait), from top to bottom:
   keeps the text field inside the scrolling settings page.
 - Destructive actions (delete project, remove Linux mode, clear data) are at the bottom of their group, in `color.danger`, and need confirmation that names the thing being deleted.
 
+### Agent readiness
+- Settings, Agent readiness, and `/doctor` open the same screen for the session's project. It shows what the agent can do now: Linux mode (ready, not set up, needs repair), the sandbox packs, the project network switch, git and GitHub (repository and branch, remote, signed in as, identity), the skill count, and the permission mode. A summary line says Ready or how many things need fixing.
+- Each problem shows its text, the fix in words, and one button. Linux mode and the network open Executors, GitHub and the identity open the GitHub screen, an unavailable project folder opens Projects, and a missing repository shows the advice only.
+- It reads again when it resumes and on pull to refresh. Loading shows skeleton rows, and a failed read shows Try again.
+
+### Questions from the agent
+- One card for up to four questions. Each question has an optional short header chip, the question text, and rows with a radio (one answer) or a checkbox (several answers), a label, and a description.
+- Every question ends with an Other row that opens a text field. Submit turns on when every question has an answer. Decide for me skips all of them.
+- After the answer the card shows what was chosen and has no controls. Rows are at least 48 dp tall and carry their role for TalkBack.
+
 ### Cost
 - Summary first in a sentence ("This session: $0.84, 212k tokens"), chart second, data table behind "Show data".
 - The Cost screen counts usage, not only spend. The three totals (today, 7 days, 30 days) show the cost and the tokens in and out. Free models cost $0 but their tokens are counted, so the chart and the by-project and by-model tables show them: each table row reads "cost · tokens in, tokens out". When the range has tokens and no spend, the chart shows tokens by day and a line says that free models cost nothing. "No usage yet." appears only when there are no tokens and no spend.
@@ -200,6 +210,7 @@ Compact (phone portrait), from top to bottom:
 - Allow sits on the right, under the thumb. Deny is a text button; long-press or its arrow adds a reason.
 - "Always allow" opens a menu showing the exact rule that will be created.
 - While an approval is pending, the composer stays usable for typing a reply that denies with that reason.
+- A git command that uses the GitHub login is titled "Use your GitHub login" and shows the exact command. It asks in every mode, and the Always allow menu is not offered for it.
 
 ### Composer
 

@@ -8,6 +8,9 @@ pub mod commands;
 pub mod config;
 pub mod context;
 pub mod environment;
+pub mod environment_notice;
+#[cfg(test)]
+mod environment_notice_tests;
 #[cfg(test)]
 mod environment_tests;
 pub mod executors;

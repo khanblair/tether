@@ -153,7 +153,7 @@ pub(crate) const fn mode_label(mode: PermissionMode) -> &'static str {
     }
 }
 
-const fn mode_allowance(mode: PermissionMode) -> &'static str {
+pub(crate) const fn mode_allowance(mode: PermissionMode) -> &'static str {
     match mode {
         PermissionMode::Plan => "read-only investigation; do not edit files or run commands",
         PermissionMode::Ask => "auto-allows reads; other actions ask the user",

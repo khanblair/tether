@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::compact::{compact_session, should_auto_compact};
 use super::{SessionActor, ToolLoop, ToolLoopContext};
 use crate::commands::{MentionResolution, context_block};
+use crate::environment_notice::{EnvironmentSnapshot, notice};
 use crate::prompt::{PromptBuilder, PromptInputs, current_date, load_instructions};
 
 impl SessionActor {
@@ -43,6 +44,18 @@ impl SessionActor {
         }
         self.append_new_skill_note(&mut messages)?;
         let tool_specs = self.prompt_tool_specs()?;
+        let environment = self.environment.report();
+        let tool_names = tool_specs
+            .iter()
+            .map(|tool| tool.name.clone())
+            .collect::<Vec<_>>();
+        let current_environment = EnvironmentSnapshot::from_report(&environment, &tool_names);
+        let environment_notice = self
+            .previous_environment
+            .as_ref()
+            .and_then(|previous| notice(previous, &current_environment));
+        self.previous_environment = Some(current_environment);
+        append_environment_notice(&mut messages, environment_notice.as_deref());
         let instructions = load_instructions(
             self.prompt_sources.global_instructions_path.as_deref(),
             self.prompt_sources.project_root.as_deref(),
@@ -53,7 +66,6 @@ impl SessionActor {
             .today
             .clone()
             .unwrap_or_else(current_date);
-        let environment = self.environment.report();
         let prompt = PromptBuilder::build(&PromptInputs {
             environment,
             mode: self.session.mode,
@@ -206,6 +218,21 @@ impl SessionActor {
             .await;
         (UsageSnapshot::default(), true, result.map(|_| ()))
     }
+}
+
+fn append_environment_notice(messages: &mut [tether_types::Message], notice: Option<&str>) {
+    let Some(notice) = notice else {
+        return;
+    };
+    let Some(message) = messages.last_mut() else {
+        return;
+    };
+    if message.role != Role::User {
+        return;
+    }
+    message.parts.push(MessagePart::Text {
+        text: format!("\n\n{notice}"),
+    });
 }
 
 impl SessionActor {

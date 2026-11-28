@@ -26,6 +26,9 @@ mod session_tools_tests;
 const TODO_TOOL: &str = "todo_write";
 const ASK_TOOL: &str = "ask_user";
 const PLAN_TOOL: &str = "submit_plan";
+/// Total answer text budget. The tool loop result cap is 16 KiB, so this leaves room for block separators.
+const ANSWER_TEXT_BUDGET: usize = 16_000;
+const ANSWER_CUT_MARKER: &str = "[cut]";
 
 /// The specification table entry used by the prompt builder.
 #[derive(Debug, Clone, Copy)]
@@ -236,16 +239,33 @@ impl SessionTools {
 }
 
 fn answer_text(answer: Answer, questions: &[QuestionItem]) -> String {
-    let text = match answer {
+    match answer {
         Answer::Cancelled => "The user did not answer".to_owned(),
-        Answer::Answers(answers) => questions
-            .iter()
-            .enumerate()
-            .map(|(index, question)| answer_block(index, question, answers.get(index)))
-            .collect::<Vec<_>>()
-            .join("\n\n"),
-    };
-    text.chars().take(4_000).collect()
+        Answer::Answers(answers) => {
+            let block_budget = ANSWER_TEXT_BUDGET / questions.len().max(1);
+            questions
+                .iter()
+                .enumerate()
+                .map(|(index, question)| {
+                    truncate_answer_block(
+                        &answer_block(index, question, answers.get(index)),
+                        block_budget,
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n")
+        }
+    }
+}
+
+fn truncate_answer_block(text: &str, budget: usize) -> String {
+    if text.chars().count() <= budget {
+        return text.to_owned();
+    }
+    let content_budget = budget.saturating_sub(ANSWER_CUT_MARKER.chars().count());
+    let mut output: String = text.chars().take(content_budget).collect();
+    output.push_str(ANSWER_CUT_MARKER);
+    output
 }
 
 fn answer_block(index: usize, question: &QuestionItem, answer: Option<&QuestionAnswer>) -> String {

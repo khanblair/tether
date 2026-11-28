@@ -214,3 +214,52 @@ fn answer_validation_rejects_invalid_single_choice_forms() {
         .is_ok()
     );
 }
+
+#[test]
+fn answer_validation_rejects_blank_other_text_without_a_choice() {
+    let questions = [QuestionItem {
+        header: None,
+        question: "Explain".into(),
+        multi_select: false,
+        options: vec![QuestionOption {
+            label: "A".into(),
+            description: None,
+        }],
+        allow_other: true,
+    }];
+    for text in ["", "   ", "\n\t"] {
+        let error = validate_answers(
+            &questions,
+            &[QuestionAnswer {
+                choices: Vec::new(),
+                text: Some(text.into()),
+                skipped: false,
+            }],
+        )
+        .unwrap_err();
+        assert!(matches!(error, SessionRuntimeError::EmptyInput));
+        assert_eq!(error.to_string(), "input must have text");
+    }
+    assert!(
+        validate_answers(
+            &questions,
+            &[QuestionAnswer {
+                choices: Vec::new(),
+                text: None,
+                skipped: true,
+            }],
+        )
+        .is_ok()
+    );
+    assert!(
+        validate_answers(
+            &questions,
+            &[QuestionAnswer {
+                choices: vec!["A".into()],
+                text: None,
+                skipped: false,
+            }],
+        )
+        .is_ok()
+    );
+}

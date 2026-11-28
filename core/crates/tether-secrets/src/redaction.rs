@@ -91,6 +91,59 @@ impl Redactor {
             .max()
             .unwrap_or(0)
     }
+
+    fn safe_stream_split(&self, input: &str, split_chars: usize) -> usize {
+        std::iter::successors(Some(split_chars), |split| {
+            self.earlier_stream_split(input, *split)
+                .filter(|earlier| *earlier != *split)
+        })
+        .last()
+        .unwrap_or(split_chars)
+    }
+
+    fn earlier_stream_split(&self, input: &str, split_chars: usize) -> Option<usize> {
+        let split_byte = input
+            .char_indices()
+            .nth(split_chars)
+            .map_or(input.len(), |(index, _)| index);
+        self.earlier_secret_split(input, split_byte)
+            .into_iter()
+            .chain(earlier_header_split(input, split_byte))
+            .min()
+    }
+
+    fn earlier_secret_split(&self, input: &str, split_byte: usize) -> Option<usize> {
+        let registered = self
+            .values
+            .iter()
+            .filter_map(|value| value.expose_text().ok())
+            .flat_map(|value| input.match_indices(value))
+            .map(|(start, value)| (start, start + value.len()));
+        let shapes = input.char_indices().filter_map(|(start, _)| {
+            key_shape_length(&input[start..]).map(|length| (start, start + length))
+        });
+        registered
+            .chain(shapes)
+            .filter(|(start, end)| *start < split_byte && split_byte < *end)
+            .map(|(start, _)| input[..start].chars().count())
+            .min()
+    }
+}
+
+fn earlier_header_split(input: &str, split_byte: usize) -> Option<usize> {
+    input
+        .split_inclusive('\n')
+        .scan(0, |line_start, line| {
+            let start = *line_start;
+            *line_start += line.len();
+            Some((start, line))
+        })
+        .filter(|(start, line)| {
+            let content_end = start + line.trim_end_matches('\n').len();
+            is_authorization_header(line) && *start < split_byte && split_byte < content_end
+        })
+        .map(|(start, _)| input[..start].chars().count())
+        .min()
 }
 
 /// Redacts output without allowing a registered secret to straddle two chunks.
@@ -107,7 +160,10 @@ impl StreamingRedactor {
         if self.pending.chars().count() <= self.tail_chars {
             return String::new();
         }
-        let split = self.pending.chars().count() - self.tail_chars;
+        let split = self.redactor.safe_stream_split(
+            &self.pending,
+            self.pending.chars().count() - self.tail_chars,
+        );
         let byte = self
             .pending
             .char_indices()
@@ -134,14 +190,17 @@ fn redact_authorization_headers(input: &str, mask: &str) -> String {
 }
 
 fn redact_header_line(line: &str, mask: &str) -> String {
-    let trimmed = line.trim_start();
-    if trimmed.len() < "authorization:".len()
-        || !trimmed[.."authorization:".len()].eq_ignore_ascii_case("authorization:")
-    {
+    if !is_authorization_header(line) {
         return line.to_owned();
     }
     let newline = if line.ends_with('\n') { "\n" } else { "" };
     format!("{mask}{newline}")
+}
+
+fn is_authorization_header(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    trimmed.len() >= "authorization:".len()
+        && trimmed[.."authorization:".len()].eq_ignore_ascii_case("authorization:")
 }
 
 fn base64(input: &str) -> String {

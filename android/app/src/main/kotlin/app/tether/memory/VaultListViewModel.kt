@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * What the Vault list shows. With a blank [query] it shows the two standard notes, the catalog
- * and the log, when they exist. With a query it shows the search hits in the core's order.
+ * What the Vault list shows. With a blank [query] it shows every note: the index first, the log
+ * second, then the rest by path. With a query it shows the search hits in the core's order.
  */
 @Immutable
 data class VaultListUiState(
@@ -34,10 +34,10 @@ class VaultListViewModel(
     val state: StateFlow<VaultListUiState> = mutableState.asStateFlow()
 
     init {
-        showStandardNotes()
+        showAllNotes()
     }
 
-    /** Searches the vault for [text]. A blank text shows the standard notes again. */
+    /** Searches the vault for [text]. A blank text shows every note again. */
     fun onQueryChange(text: String) {
         mutableState.value = mutableState.value.copy(query = text, problem = null)
         runCurrentQuery()
@@ -51,7 +51,7 @@ class VaultListViewModel(
     private fun runCurrentQuery() {
         val needle = mutableState.value.query.trim()
         if (needle.isEmpty()) {
-            showStandardNotes()
+            showAllNotes()
             return
         }
         viewModelScope.launch {
@@ -60,18 +60,9 @@ class VaultListViewModel(
         }
     }
 
-    private fun showStandardNotes() {
-        viewModelScope.launch { publish(callCore(io) { standardNotes() }) }
+    private fun showAllNotes() {
+        viewModelScope.launch { publish(callCore(io) { sortVaultNotes(gateway.list()) }) }
     }
-
-    private fun standardNotes(): List<VaultNote> =
-        STANDARD_NOTES.mapNotNull { path ->
-            try {
-                gateway.read(path)
-            } catch (missing: AreaFailure) {
-                if (missing.problem == AreaProblem.NotFound) null else throw missing
-            }
-        }
 
     /** Shows a finished read: a failure sets the problem, a success clears it. */
     private fun publish(result: Result<List<VaultNote>>) {
@@ -91,6 +82,5 @@ class VaultListViewModel(
 
     private companion object {
         const val SEARCH_LIMIT = 50
-        val STANDARD_NOTES = listOf("index.md", "log.md")
     }
 }

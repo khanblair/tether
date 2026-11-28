@@ -47,15 +47,17 @@ class VaultMapViewModel(
     }
 }
 
-/** What the lint screen shows: the notes that no other note links to. */
+/** What the lint screen shows: the three checks the core runs over the vault. */
 @Immutable
 data class VaultLintUiState(
     val loading: Boolean = true,
     val orphans: List<String> = emptyList(),
+    val unresolved: List<UnresolvedLink> = emptyList(),
+    val invalid: List<InvalidNote> = emptyList(),
     val problem: AreaProblem? = null,
 )
 
-/** State holder for lint. Only orphan notes come from the core; no other lint call exists yet. */
+/** State holder for lint. Each check comes from one core call, [VaultGateway.lint]. */
 class VaultLintViewModel(
     private val gateway: VaultGateway,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -67,10 +69,17 @@ class VaultLintViewModel(
 
     init {
         viewModelScope.launch {
-            val result = callCore(io) { gateway.orphans() }
+            val result = callCore(io) { gateway.lint() }
             mutableState.value =
                 result.fold(
-                    onSuccess = { VaultLintUiState(loading = false, orphans = it) },
+                    onSuccess = {
+                        VaultLintUiState(
+                            loading = false,
+                            orphans = it.orphans,
+                            unresolved = it.unresolved,
+                            invalid = it.invalid,
+                        )
+                    },
                     onFailure = { VaultLintUiState(loading = false, problem = it.areaProblem()) },
                 )
         }

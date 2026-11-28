@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,7 +88,9 @@ private fun EditorContent(
         mono = true,
         enabled = !state.existing,
     )
-    if (state.existing) {
+    if (state.appendOnly) {
+        AppendOnlyNotice()
+    } else if (state.existing) {
         VaultModeTabs(mode = state.mode, onSelect = viewModel::onModeChange)
     }
     AreaTextField(
@@ -103,6 +107,16 @@ private fun EditorContent(
         enabled = state.source.isNotBlank() && !state.saving,
         loading = state.saving,
         modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Says why the log offers only Add: the log is append-only. */
+@Composable
+private fun AppendOnlyNotice() {
+    Text(
+        text = stringResource(R.string.vault_edit_log_only),
+        style = MaterialTheme.typography.bodyLarge,
+        color = TetherTheme.colors.text2,
     )
 }
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vault screens that the core's append-only log, lint, and map rules need. -->
+    <string name="vault_problem_append_only">The log can only be added to. Use Add to the note.</string>
+    <string name="vault_edit_log_only">The log is append-only.</string>
+    <string name="vault_map_index_hint">Create a note and the map starts from the index.</string>
+    <string name="vault_lint_unresolved">Unresolved links (%1$d)</string>
+    <string name="vault_lint_invalid">Invalid notes (%1$d)</string>
+    <string name="vault_lint_link_target">Links to %1$s, which no note has.</string>
+    <string name="vault_lint_repair_hint">Tap a note to open its text and repair it.</string>
+</resources>

@@ -53,6 +53,13 @@ fun VaultMapScreen(
             InlineBanner(text = stringResource(it.messageRes()), tone = BannerTone.Danger)
         }
         if (state.loading) return@VaultPage
+        if (state.problem == AreaProblem.NotFound) {
+            Text(
+                text = stringResource(R.string.vault_map_index_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = TetherTheme.colors.text2,
+            )
+        }
         if (state.lines.isEmpty()) {
             Text(
                 text = stringResource(R.string.vault_map_empty),
@@ -81,13 +88,17 @@ private fun MapLines(lines: List<String>) {
     }
 }
 
-/** The vault's Lint tab. Only orphan notes come from the core, so the other checks say so. */
+/**
+ * The vault's Lint tab: orphan notes, unresolved links, and invalid notes. A link opens the note
+ * that holds it. An invalid note opens in the editor, so it can be repaired.
+ */
 @Composable
 fun VaultLintScreen(
     viewModel: VaultLintViewModel,
     onOpen: (String) -> Unit,
     onOpenTab: (VaultTab) -> Unit,
     onBack: () -> Unit,
+    onRepair: (String) -> Unit = onOpen,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     VaultPage(
@@ -101,29 +112,37 @@ fun VaultLintScreen(
         }
         if (state.loading) return@VaultPage
         SectionTitle(text = stringResource(R.string.vault_lint_orphans, state.orphans.size))
-        if (state.orphans.isEmpty()) {
-            Text(
-                text = stringResource(R.string.vault_lint_none),
-                style = MaterialTheme.typography.bodyLarge,
-                color = TetherTheme.colors.text2,
-            )
-        } else {
-            OrphanGroup(paths = state.orphans, onOpen = onOpen)
+        LintGroup(items = state.orphans) { path ->
+            ListRow(title = path, onClick = { onOpen(path) })
         }
-        SectionTitle(text = stringResource(R.string.vault_lint_not_checked_title))
-        Text(
-            text = stringResource(R.string.vault_lint_not_checked),
-            style = MaterialTheme.typography.bodyLarge,
-            color = TetherTheme.colors.text2,
-        )
+        SectionTitle(text = stringResource(R.string.vault_lint_unresolved, state.unresolved.size))
+        LintGroup(items = state.unresolved) { link ->
+            ListRow(
+                title = link.from,
+                subtitle = stringResource(R.string.vault_lint_link_target, link.target),
+                onClick = { onOpen(link.from) },
+            )
+        }
+        SectionTitle(text = stringResource(R.string.vault_lint_invalid, state.invalid.size))
+        if (state.invalid.isNotEmpty()) {
+            Hint(R.string.vault_lint_repair_hint)
+        }
+        LintGroup(items = state.invalid) { note ->
+            ListRow(title = note.path, subtitle = note.reason, onClick = { onRepair(note.path) })
+        }
     }
 }
 
+/** One lint check's rows in a bordered group, or "None" when the check found nothing. */
 @Composable
-private fun OrphanGroup(
-    paths: List<String>,
-    onOpen: (String) -> Unit,
+private fun <T> LintGroup(
+    items: List<T>,
+    row: @Composable (T) -> Unit,
 ) {
+    if (items.isEmpty()) {
+        Hint(R.string.vault_lint_none)
+        return
+    }
     val shape = RoundedCornerShape(TetherRadius.md)
     Column(
         modifier =
@@ -133,16 +152,25 @@ private fun OrphanGroup(
                 .background(TetherTheme.colors.surface)
                 .border(TetherBorder.hairline, TetherTheme.colors.line, shape),
     ) {
-        paths.forEachIndexed { index, path ->
+        items.forEachIndexed { index, item ->
             if (index > 0) {
                 HorizontalDivider(
                     color = TetherTheme.colors.line,
                     thickness = TetherBorder.hairline,
                 )
             }
-            ListRow(title = path, onClick = { onOpen(path) })
+            row(item)
         }
     }
+}
+
+@Composable
+private fun Hint(textRes: Int) {
+    Text(
+        text = stringResource(textRes),
+        style = MaterialTheme.typography.bodyLarge,
+        color = TetherTheme.colors.text2,
+    )
 }
 
 /** The frame the Map and Lint tabs share: a top bar, the tabs, then the content. */

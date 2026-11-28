@@ -78,10 +78,39 @@ fn apk_script(root: &std::path::Path, failing: bool) {
 fn write_apk(root: &std::path::Path, body: &str) {
     let path = root.join("rootfs/alpine/usr/bin/apk");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
+    prepare_baseline_files(root);
     fs::write(&path, body).unwrap();
     let mut permissions = fs::metadata(&path).unwrap().permissions();
     permissions.set_mode(0o755);
     fs::set_permissions(path, permissions).unwrap();
+}
+
+fn prepare_baseline_files(root: &std::path::Path) {
+    let rootfs = root.join("rootfs/alpine");
+    for path in [
+        "usr/bin",
+        "usr/libexec/git-core",
+        "usr/lib",
+        "lib",
+        "etc/ssl/certs",
+    ] {
+        fs::create_dir_all(rootfs.join(path)).unwrap();
+    }
+    for path in [
+        "usr/bin/git",
+        "usr/libexec/git-core/git",
+        "usr/libexec/git-core/git-remote-https",
+        "usr/libexec/git-core/git-remote-http",
+        "lib/ld-musl-x86_64.so.1",
+        "etc/ssl/certs/ca-certificates.crt",
+        "usr/lib/libcurl.so.4.8.0",
+    ] {
+        fs::write(rootfs.join(path), path.as_bytes()).unwrap();
+    }
+    let shell = rootfs.join("bin/sh");
+    if fs::symlink_metadata(&shell).is_err() {
+        std::os::unix::fs::symlink("busybox", shell).unwrap();
+    }
 }
 
 /// Writes a fake `apk` that edits an indexed file and adds a new file, as a real install does.
@@ -177,6 +206,32 @@ fn setup_is_ready_after_packages_rewrite_indexed_files() {
         b"/bin/sh\nssh\n"
     );
     assert!(linux.join("rootfs/alpine/bin/bash").is_file());
+}
+
+#[test]
+fn ready_setup_keeps_baseline_after_git_changes() {
+    let folder = tempdir().unwrap();
+    let bytes = two_file_archive();
+    let image = image(&bytes);
+    let workspace = folder.path().join("workspace");
+    fs::create_dir(&workspace).unwrap();
+    let linux = folder.path().join("linux");
+    let proot = fixtures::fake_proot(folder.path(), &workspace);
+    let config = fixtures::config(&linux, Some(workspace), proot);
+    let manager = RootfsManager::new(&linux);
+    install_rootfs(&manager, &image, bytes);
+    apk_script(&linux, false);
+    fs::create_dir_all(linux.join("rootfs/alpine/usr/bin")).unwrap();
+    fs::write(linux.join("rootfs/alpine/usr/bin/git"), b"git").unwrap();
+
+    run_setup(&manager, &image, &config).unwrap();
+    let baseline = fs::read(linux.join("git-baseline.json")).unwrap();
+    fs::write(linux.join("rootfs/alpine/usr/bin/git"), b"changed git").unwrap();
+
+    run_setup(&manager, &image, &config).unwrap();
+
+    assert_eq!(fs::read(linux.join("git-baseline.json")).unwrap(), baseline);
+    assert!(tether_linux::verify_or_create(&linux).is_err());
 }
 
 #[test]

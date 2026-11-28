@@ -200,7 +200,7 @@ pub fn next_step(failure: &Failure, context: HintContext) -> String {
             "Next: the GitHub login was rejected or has expired. Tell the person to sign in again in Settings, GitHub.".into()
         }
         Failure::GitBaseline => {
-            "Next: ask the person to repair Linux mode in Settings, Executors.".into()
+            "Next: The Linux git files changed since setup. In Settings, Executors, remove Linux mode and set it up again.".into()
         }
         Failure::GitNeedsLinux
         | Failure::BadArgument

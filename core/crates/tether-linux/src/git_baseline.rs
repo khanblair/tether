@@ -8,15 +8,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::manifest::sha256_file;
 
+// Git auth runs git, git-remote-https, and the host-bound askpass script.
+// The script uses only /bin/sh builtins, so the shell and its resolved applet
+// are the only extra guest programs in the token process tree.
 const FIXED_FILES: &[&str] = &[
     "usr/bin/git",
     "usr/libexec/git-core/git",
     "usr/libexec/git-core/git-remote-https",
     "usr/libexec/git-core/git-remote-http",
-    "lib/ld-musl-aarch64.so.1",
-    "lib/ld-musl-x86_64.so.1",
+    "bin/sh",
     "etc/ssl/certs/ca-certificates.crt",
 ];
+
+// Alpine has one loader for the selected device architecture.
+const OPTIONAL_FIXED_FILES: &[&str] = &["lib/ld-musl-aarch64.so.1", "lib/ld-musl-x86_64.so.1"];
 
 const LIBRARY_PREFIXES: &[&str] = &[
     "libcurl.so",
@@ -40,12 +45,12 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub enum BaselineError {
     /// A monitored file is missing, changed, or unsafe to follow.
     Changed {
-        /// The monitored path relative to the Alpine rootfs.
+        /// The monitored path.
         path: String,
     },
     /// The baseline or rootfs could not be read or written.
     Io(String),
-    /// The baseline file did not contain a valid path-to-hash map.
+    /// The baseline file did not contain a valid path-to-entry map.
     Invalid(String),
 }
 
@@ -82,39 +87,66 @@ pub fn rewrite(linux_root: &Path) -> Result<(), BaselineError> {
     write_baseline(linux_root, &current)
 }
 
-fn collect_current(linux_root: &Path) -> Result<BTreeMap<String, String>, BaselineError> {
+#[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct BaselineEntry {
+    target: Option<String>,
+    hash: String,
+}
+
+fn collect_current(linux_root: &Path) -> Result<BTreeMap<String, BaselineEntry>, BaselineError> {
     ensure_real_directory(linux_root, "Linux storage")?;
     let rootfs = linux_root.join("rootfs/alpine");
     ensure_real_directory(&rootfs, "Alpine rootfs")?;
     let rootfs =
         fs::canonicalize(&rootfs).map_err(|_| BaselineError::Io("resolve rootfs".into()))?;
     let mut files = BTreeMap::new();
+    // This is a host-side bind file, not a guest rootfs file. It is created
+    // from embedded bytes before the baseline is checked and before PRoot can
+    // start, then its bytes are hashed as part of this collection.
+    crate::proot::ensure_askpass(&linux_root.join("etc/tether-askpass"))
+        .map_err(|_| BaselineError::Io("prepare askpass script".into()))?;
     for relative in FIXED_FILES {
-        add_file(&rootfs, relative, &mut files)?;
+        add_file(&rootfs, relative, true, &mut files)?;
+    }
+    for relative in OPTIONAL_FIXED_FILES {
+        add_file(&rootfs, relative, false, &mut files)?;
     }
     for directory in ["usr/lib", "lib"] {
         add_matching_directory(&rootfs, directory, &mut files)?;
     }
+    add_host_file(linux_root, "etc/tether-askpass", &mut files)?;
     Ok(files)
 }
 
 fn add_file(
     rootfs: &Path,
     relative: &str,
-    files: &mut BTreeMap<String, String>,
+    required: bool,
+    files: &mut BTreeMap<String, BaselineEntry>,
 ) -> Result<(), BaselineError> {
-    let Some(path) = resolve_file(rootfs, relative)? else {
-        return Ok(());
+    let Some(file) = resolve_file(rootfs, relative)? else {
+        return if required {
+            Err(changed(relative))
+        } else {
+            Ok(())
+        };
     };
-    let hash = sha256_file(&path).map_err(|_| BaselineError::Io("hash monitored file".into()))?;
-    files.insert(relative.into(), hash);
+    let hash =
+        sha256_file(&file.resolved).map_err(|_| BaselineError::Io("hash monitored file".into()))?;
+    files.insert(
+        relative.into(),
+        BaselineEntry {
+            target: file.target,
+            hash,
+        },
+    );
     Ok(())
 }
 
 fn add_matching_directory(
     rootfs: &Path,
     relative_directory: &str,
-    files: &mut BTreeMap<String, String>,
+    files: &mut BTreeMap<String, BaselineEntry>,
 ) -> Result<(), BaselineError> {
     let directory = rootfs.join(relative_directory);
     match fs::symlink_metadata(&directory) {
@@ -127,7 +159,9 @@ fn add_matching_directory(
                 "library directory is not a directory".into(),
             ));
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(changed(relative_directory));
+        }
         Err(_) => return Err(BaselineError::Io("inspect library directory".into())),
     }
     let entries =
@@ -142,8 +176,26 @@ fn add_matching_directory(
             continue;
         }
         let relative = format!("{relative_directory}/{name}");
-        add_file(rootfs, &relative, files)?;
+        add_file(rootfs, &relative, true, files)?;
     }
+    Ok(())
+}
+
+fn add_host_file(
+    linux_root: &Path,
+    relative: &str,
+    files: &mut BTreeMap<String, BaselineEntry>,
+) -> Result<(), BaselineError> {
+    let path = linux_root.join(relative);
+    let metadata = fs::symlink_metadata(&path).map_err(|_| changed(relative))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(changed(relative));
+    }
+    let hash = sha256_file(&path).map_err(|_| BaselineError::Io("hash askpass file".into()))?;
+    files.insert(
+        format!("@host/{relative}"),
+        BaselineEntry { target: None, hash },
+    );
     Ok(())
 }
 
@@ -153,7 +205,12 @@ fn matches_library(name: &str) -> bool {
         .any(|prefix| name.starts_with(prefix) && (*prefix != "libbrotli" || name.contains(".so")))
 }
 
-fn resolve_file(rootfs: &Path, relative: &str) -> Result<Option<PathBuf>, BaselineError> {
+struct ResolvedFile {
+    resolved: PathBuf,
+    target: Option<String>,
+}
+
+fn resolve_file(rootfs: &Path, relative: &str) -> Result<Option<ResolvedFile>, BaselineError> {
     let path = rootfs.join(relative);
     let metadata = match fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
@@ -163,7 +220,24 @@ fn resolve_file(rootfs: &Path, relative: &str) -> Result<Option<PathBuf>, Baseli
     if !metadata.is_file() && !metadata.file_type().is_symlink() {
         return Err(changed(relative));
     }
-    let resolved = fs::canonicalize(&path).map_err(|_| changed(relative))?;
+    let target = if metadata.file_type().is_symlink() {
+        let target = fs::read_link(&path).map_err(|_| changed(relative))?;
+        Some(target.to_str().ok_or_else(|| changed(relative))?.into())
+    } else {
+        None
+    };
+    let resolve_from = target.as_deref().map_or_else(
+        || path.clone(),
+        |target| {
+            let target = Path::new(target);
+            if target.is_absolute() {
+                rootfs.join(target.strip_prefix("/").unwrap_or(target))
+            } else {
+                path.parent().unwrap_or(rootfs).join(target)
+            }
+        },
+    );
+    let resolved = fs::canonicalize(resolve_from).map_err(|_| changed(relative))?;
     if !resolved.starts_with(rootfs) {
         return Err(changed(relative));
     }
@@ -172,12 +246,12 @@ fn resolve_file(rootfs: &Path, relative: &str) -> Result<Option<PathBuf>, Baseli
     if !resolved_metadata.is_file() || resolved_metadata.file_type().is_symlink() {
         return Err(changed(relative));
     }
-    Ok(Some(resolved))
+    Ok(Some(ResolvedFile { resolved, target }))
 }
 
 fn compare(
-    expected: &BTreeMap<String, String>,
-    current: &BTreeMap<String, String>,
+    expected: &BTreeMap<String, BaselineEntry>,
+    current: &BTreeMap<String, BaselineEntry>,
 ) -> Result<(), BaselineError> {
     if let Some(path) = current
         .keys()
@@ -191,7 +265,9 @@ fn compare(
     Ok(())
 }
 
-fn read_baseline(linux_root: &Path) -> Result<Option<BTreeMap<String, String>>, BaselineError> {
+fn read_baseline(
+    linux_root: &Path,
+) -> Result<Option<BTreeMap<String, BaselineEntry>>, BaselineError> {
     let path = baseline_path(linux_root);
     let metadata = match fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
@@ -212,12 +288,12 @@ fn read_baseline(linux_root: &Path) -> Result<Option<BTreeMap<String, String>>, 
     let bytes = fs::read(path).map_err(|_| BaselineError::Io("read Git baseline".into()))?;
     serde_json::from_slice(&bytes)
         .map(Some)
-        .map_err(|_| BaselineError::Invalid("Git baseline is not a path-to-hash map".into()))
+        .map_err(|_| BaselineError::Invalid("Git baseline is not a path-to-entry map".into()))
 }
 
 fn write_baseline(
     linux_root: &Path,
-    current: &BTreeMap<String, String>,
+    current: &BTreeMap<String, BaselineEntry>,
 ) -> Result<(), BaselineError> {
     ensure_real_directory(linux_root, "Linux storage")?;
     let path = baseline_path(linux_root);

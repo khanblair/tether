@@ -81,7 +81,7 @@ fn each_advice_has_the_exact_next_move() {
     );
     assert_eq!(
         next_step(&Failure::GitBaseline, ctx),
-        "Next: ask the person to repair Linux mode in Settings, Executors."
+        "Next: The Linux git files changed since setup. In Settings, Executors, remove Linux mode and set it up again."
     );
     assert_eq!(next_step(&Failure::BadArgument, ctx), "");
 }

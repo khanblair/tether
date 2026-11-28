@@ -7,7 +7,7 @@ use crate::LinuxError;
 use crate::rootfs_io::ensure_hosts;
 
 const ASKPASS_PATH: &str = "/usr/local/bin/tether-askpass";
-const ASKPASS_SCRIPT: &str = "#!/bin/sh\n# Answers git's login prompts for github.com only.\ncase \"$1\" in\n  *github.com*) ;;\n  *) exit 1 ;;\nesac\ncase \"$1\" in\n  *sername*) printf '%s\\n' x-access-token ;;\n  *assword*) printf '%s\\n' \"$TETHER_GIT_TOKEN\" ;;\n  *) exit 1 ;;\nesac\n";
+const ASKPASS_SCRIPT: &str = "#!/bin/sh\n# Answers git's login prompts for the host github.com only, not lookalike hosts.\ncase \"$1\" in\n  *\"//github.com'\"*|*\"@github.com'\"*) ;;\n  *) exit 1 ;;\nesac\ncase \"$1\" in\n  *sername*) printf '%s\\n' x-access-token ;;\n  *assword*) printf '%s\\n' \"$TETHER_GIT_TOKEN\" ;;\n  *) exit 1 ;;\nesac\n";
 
 /// Whether guest processes may use the project's network configuration.
 ///
@@ -300,14 +300,22 @@ fn validate_bind_target(path: &Path, directory: bool) -> Result<(), LinuxError> 
     Ok(())
 }
 
-fn ensure_askpass(path: &Path) -> Result<(), LinuxError> {
+pub(crate) fn ensure_askpass(path: &Path) -> Result<(), LinuxError> {
     let parent = path
         .parent()
         .ok_or_else(|| LinuxError::Path("askpass path has no parent".into()))?;
     std::fs::create_dir_all(parent)
         .map_err(|_| LinuxError::Path("askpass directory is unavailable".into()))?;
-    if std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
-        return Err(LinuxError::Path("askpass path is a symlink".into()));
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            return Err(LinuxError::Path("askpass path is a symlink".into()));
+        }
+        Ok(metadata) if metadata.is_file() => return Ok(()),
+        Ok(_) => return Err(LinuxError::Path("askpass path is not a file".into())),
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            return Err(LinuxError::Path("askpass path is unavailable".into()));
+        }
+        Err(_) => {}
     }
     let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
     let mut file = OpenOptions::new()

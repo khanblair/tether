@@ -1,6 +1,7 @@
 //! Context breakdown and compaction controls.
 
 use tether_engine::context;
+use tether_engine::{EnvironmentSource, NoEnvironment};
 use tether_types::SessionId;
 
 use crate::{ContextBreakdownView, SessionRuntime, SessionRuntimeError};
@@ -30,11 +31,10 @@ impl SessionRuntime {
             .into_iter()
             .find(|model| model.id == session.model_id)
             .and_then(|model| model.context_window);
+        let environment = NoEnvironment.report();
         let prompt =
             tether_engine::prompt::PromptBuilder::build(&tether_engine::prompt::PromptInputs {
-                project_name: "",
-                executors: &[],
-                branch: None,
+                environment,
                 mode: session.mode,
                 tool_specs: &[],
                 global_instructions: "",

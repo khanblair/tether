@@ -1,0 +1,230 @@
+//! Live environment data for one opened session.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use rusqlite::OptionalExtension;
+use tether_engine::environment::{
+    CiState, EnvironmentReport, EnvironmentSource, GitState, LinuxState,
+};
+use tether_linux::{RootfsManager, RootfsStatus};
+use tether_sandbox::installed_programs;
+use tether_store::Store;
+use tether_types::{PermissionMode, ProjectId};
+
+use super::open::skill_catalog;
+
+/// Reads the project and device state used by the prompt environment block.
+pub(super) struct LiveEnvironment {
+    database_path: PathBuf,
+    files_root: PathBuf,
+    project_id: ProjectId,
+    project_root: Option<PathBuf>,
+    mode: Arc<Mutex<PermissionMode>>,
+}
+
+impl LiveEnvironment {
+    /// Creates a source whose reads are repeated for every report.
+    pub(super) fn new(
+        database_path: &Path,
+        files_root: &Path,
+        project_id: ProjectId,
+        project_root: Option<&Path>,
+        mode: Arc<Mutex<PermissionMode>>,
+    ) -> Self {
+        Self {
+            database_path: database_path.to_owned(),
+            files_root: files_root.to_owned(),
+            project_id,
+            project_root: project_root.map(Path::to_owned),
+            mode,
+        }
+    }
+}
+
+impl EnvironmentSource for LiveEnvironment {
+    fn report(&self) -> EnvironmentReport {
+        let store = Store::open(&self.database_path).ok();
+        let project_name = store
+            .as_ref()
+            .and_then(|store| store.load_project(&self.project_id).ok().flatten())
+            .map_or_else(
+                || self.project_id.as_str().to_owned(),
+                |project| project.name,
+            );
+        let linux_network = store
+            .as_ref()
+            .and_then(|store| store.project_network(&self.project_id).ok());
+        let (remote, identity_set) = git_settings(store.as_ref(), &self.project_id);
+        let github_user = github_user(&self.database_path);
+        let git = git_state(
+            self.project_root.as_deref(),
+            remote,
+            github_user,
+            identity_set,
+        );
+        let skills = store.as_ref().map_or(0, |store| {
+            skill_catalog(
+                store,
+                self.project_root.as_deref(),
+                &self.files_root,
+                &self.project_id,
+            )
+            .map_or(0, |catalog| catalog.skills.len())
+        });
+        EnvironmentReport {
+            project_name,
+            workspace_open: self.project_root.is_some(),
+            sandbox_programs: sandbox_programs(&self.files_root),
+            linux: linux_state(&self.files_root),
+            ci: CiState::NotConfigured,
+            linux_network,
+            git,
+            mode: self.mode.lock().map_or(PermissionMode::Ask, |mode| *mode),
+            skills,
+        }
+    }
+}
+
+fn sandbox_programs(files_root: &Path) -> Vec<String> {
+    let Some(paths) = read_executor_paths(files_root) else {
+        return Vec::new();
+    };
+    installed_programs(&paths.packs_root).into_iter().collect()
+}
+
+fn linux_state(files_root: &Path) -> LinuxState {
+    let Some(paths) = read_executor_paths(files_root) else {
+        return LinuxState::NotSetUp;
+    };
+    let rootfs_status = RootfsManager::new(paths.linux_root).status().ok();
+    if matches!(rootfs_status, Some(RootfsStatus::NeedsRepair { .. })) {
+        return LinuxState::NeedsRepair;
+    }
+    if paths.proot_path.as_ref().is_some_and(|path| path.is_file())
+        && paths
+            .loader_path
+            .as_ref()
+            .is_some_and(|path| path.is_file())
+        && matches!(rootfs_status, Some(RootfsStatus::Ready { .. }))
+    {
+        LinuxState::Ready
+    } else {
+        LinuxState::NotSetUp
+    }
+}
+
+struct ExecutorPaths {
+    packs_root: PathBuf,
+    linux_root: PathBuf,
+    proot_path: Option<PathBuf>,
+    loader_path: Option<PathBuf>,
+}
+
+fn read_executor_paths(files_root: &Path) -> Option<ExecutorPaths> {
+    let text = fs::read_to_string(files_root.join("executors/paths.conf")).ok()?;
+    let mut packs_root = None;
+    let mut linux_root = None;
+    let mut proot_path = None;
+    let mut loader_path = None;
+    for line in text.lines() {
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        match name {
+            "packs_root" => packs_root = Some(PathBuf::from(value)),
+            "linux_root" => linux_root = Some(PathBuf::from(value)),
+            "proot_path" => proot_path = Some(PathBuf::from(value)),
+            "loader_path" => loader_path = Some(PathBuf::from(value)),
+            _ => {}
+        }
+    }
+    Some(ExecutorPaths {
+        packs_root: packs_root?,
+        linux_root: linux_root?,
+        proot_path,
+        loader_path,
+    })
+}
+
+fn git_settings(store: Option<&Store>, project_id: &ProjectId) -> (Option<String>, bool) {
+    let remote = store
+        .and_then(|store| store.project_remote(project_id).ok().flatten())
+        .and_then(|remote| remote.remote_url)
+        .and_then(|url| remote_name(&url));
+    let identity_set = store
+        .and_then(|store| store.git_identity().ok().flatten())
+        .is_some_and(|identity| {
+            !identity.name.trim().is_empty() && !identity.email.trim().is_empty()
+        });
+    (remote, identity_set)
+}
+
+fn git_state(
+    project_root: Option<&Path>,
+    remote: Option<String>,
+    github_user: Option<String>,
+    identity_set: bool,
+) -> GitState {
+    let repository = project_root.is_some_and(|root| root.join(".git").exists());
+    let branch = project_root.and_then(current_branch);
+    GitState {
+        repository,
+        branch,
+        remote,
+        github_user,
+        identity_set,
+    }
+}
+
+fn current_branch(root: &Path) -> Option<String> {
+    let repo = tether_vcs::Repo::open(root).ok()?;
+    let branch = repo.current_branch().ok().flatten()?;
+    repo.branches()
+        .ok()?
+        .into_iter()
+        .find(|candidate| candidate.name == branch)
+        .and_then(|candidate| candidate.commit.map(|_| branch))
+}
+
+fn github_user(database_path: &Path) -> Option<String> {
+    let connection = rusqlite::Connection::open(database_path).ok()?;
+    connection
+        .query_row(
+            "SELECT login FROM github_token_info WHERE id = 1",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .filter(|login| !login.trim().is_empty())
+}
+
+fn remote_name(url: &str) -> Option<String> {
+    if let Some(value) = url.strip_prefix("git@github.com:") {
+        return owner_name(value);
+    }
+    let parsed = reqwest::Url::parse(url).ok()?;
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return None;
+    }
+    let path = parsed
+        .path_segments()?
+        .filter(|segment| !segment.is_empty())
+        .collect::<Vec<_>>()
+        .join("/");
+    owner_name(&path)
+}
+
+fn owner_name(path: &str) -> Option<String> {
+    let mut parts = path.trim_end_matches('/').split('/');
+    let owner = parts.next()?;
+    let repo = parts.next()?;
+    let repo = repo.strip_suffix(".git").unwrap_or(repo);
+    if parts.next().is_some() || owner.is_empty() || repo.is_empty() {
+        return None;
+    }
+    Some(format!("{owner}/{repo}"))
+}

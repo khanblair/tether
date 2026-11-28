@@ -19,6 +19,11 @@ use tether_types::{ModelRef, PermissionMode, ProjectId, SessionId};
 #[path = "sessions/provider.rs"]
 mod provider;
 use provider::{provider_key, session_provider_factory};
+#[path = "sessions/environment.rs"]
+mod environment;
+#[cfg(test)]
+#[path = "sessions/environment_tests.rs"]
+mod environment_tests;
 #[path = "sessions/new_session.rs"]
 mod new_session;
 #[path = "sessions/open.rs"]

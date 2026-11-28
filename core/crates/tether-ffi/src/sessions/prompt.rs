@@ -5,6 +5,7 @@ use tether_engine::ToolLoop;
 use tether_engine::prompt::{
     PromptBuilder, PromptInputs, PromptSources, capture_snapshot, load_instructions,
 };
+use tether_engine::{EnvironmentSource, NoEnvironment};
 use tether_store::Store;
 use tether_types::SessionId;
 use tether_workspace::PathGuard;
@@ -83,9 +84,7 @@ impl SessionRuntime {
             .clone()
             .unwrap_or_else(tether_engine::prompt::current_date);
         let prompt = PromptBuilder::build(&PromptInputs {
-            project_name: &sources.project_name,
-            executors: &sources.executors,
-            branch: sources.branch.as_deref(),
+            environment: NoEnvironment.report(),
             mode: session.mode,
             tool_specs: &tools,
             global_instructions: &instructions.global,

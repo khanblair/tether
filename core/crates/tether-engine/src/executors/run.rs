@@ -392,8 +392,10 @@ impl RunTools {
 }
 
 #[cfg(test)]
+mod background_tests;
+#[cfg(test)]
 mod environment_tests;
 #[cfg(test)]
 mod git_auth_tests;
 #[cfg(test)]
-mod tests;
+mod run_tests;

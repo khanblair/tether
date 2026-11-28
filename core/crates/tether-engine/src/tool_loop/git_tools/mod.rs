@@ -19,7 +19,7 @@ mod validation;
 #[cfg(test)]
 mod github_api_tests;
 #[cfg(test)]
-mod tests;
+mod local_tests;
 
 const MAX_TEXT: usize = 20_000;
 const MAX_PATH: usize = 400;

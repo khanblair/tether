@@ -53,10 +53,9 @@ impl SessionActor {
             .today
             .clone()
             .unwrap_or_else(current_date);
+        let environment = self.environment.report();
         let prompt = PromptBuilder::build(&PromptInputs {
-            project_name: &self.project_name,
-            executors: &self.prompt_sources.executors,
-            branch: self.prompt_sources.branch.as_deref(),
+            environment,
             mode: self.session.mode,
             tool_specs: &tool_specs,
             global_instructions: &instructions.global,

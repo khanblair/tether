@@ -2,15 +2,15 @@ use super::*;
 use std::fs;
 use std::path::Path;
 use tether_providers::ToolSpec;
-use tether_types::{Executor, PermissionMode};
+use tether_types::PermissionMode;
 
-fn inputs<'a>(tools: &'a [ToolSpec], today: &'a str) -> PromptInputs<'a> {
-    static EXECUTORS: [Executor; 1] = [Executor::Sandbox];
-
+fn inputs<'a>(
+    tools: &'a [ToolSpec],
+    today: &'a str,
+    environment: crate::environment::EnvironmentReport,
+) -> PromptInputs<'a> {
     PromptInputs {
-        project_name: "Demo",
-        executors: &EXECUTORS,
-        branch: Some("main"),
+        environment,
         mode: PermissionMode::Ask,
         tool_specs: tools,
         global_instructions: "global",
@@ -33,7 +33,7 @@ fn spec(name: &str) -> ToolSpec {
 #[test]
 fn prompt_sections_keep_the_fixed_order_and_date_is_last() {
     let tools = [spec("run")];
-    let prompt = PromptBuilder::build(&inputs(&tools, "2026-11-21"));
+    let prompt = PromptBuilder::build(&inputs(&tools, "2026-11-21", test_environment()));
     let names: Vec<_> = prompt
         .sections
         .iter()
@@ -60,7 +60,8 @@ fn prompt_sections_keep_the_fixed_order_and_date_is_last() {
 
 #[test]
 fn base_names_only_tools_present_in_the_registry() {
-    let without_tools = PromptBuilder::build(&inputs(&[], "today"));
+    let environment = test_environment();
+    let without_tools = PromptBuilder::build(&inputs(&[], "today", environment.clone()));
     assert!(!without_tools.text.contains("Use run"));
     assert!(!without_tools.text.contains("todo_write"));
     assert!(!without_tools.text.contains("ask_user"));
@@ -75,7 +76,7 @@ fn base_names_only_tools_present_in_the_registry() {
     ];
     let with_tools = PromptBuilder::build(&PromptInputs {
         mode: PermissionMode::Plan,
-        ..inputs(&tools, "today")
+        ..inputs(&tools, "today", environment)
     });
     assert!(with_tools.text.contains("Use run"));
     assert!(with_tools.text.contains("todo_write"));
@@ -92,12 +93,13 @@ fn base_names_only_tools_present_in_the_registry() {
 
 #[test]
 fn base_mentions_github_api_only_when_it_is_available() {
-    let without_tool = PromptBuilder::build(&inputs(&[], "today"));
+    let environment = test_environment();
+    let without_tool = PromptBuilder::build(&inputs(&[], "today", environment.clone()));
     assert!(!without_tool.text.contains("Use github_api"));
     assert!(!without_tool.text.contains("sign in under Settings, GitHub"));
 
     let tools = [spec("github_api")];
-    let with_tool = PromptBuilder::build(&inputs(&tools, "today"));
+    let with_tool = PromptBuilder::build(&inputs(&tools, "today", environment));
     assert!(with_tool.text.contains(
         "Use github_api for anything on GitHub. It acts as the account the user signed in with in Settings, so never ask for a token."
     ));
@@ -120,13 +122,34 @@ fn base_mentions_git_tools_only_when_git_push_is_available() {
 #[test]
 fn changing_only_today_changes_only_the_last_line() {
     let tools: [ToolSpec; 0] = [];
-    let first = PromptBuilder::build(&inputs(&tools, "first"));
-    let second = PromptBuilder::build(&inputs(&tools, "second"));
+    let environment = test_environment();
+    let first = PromptBuilder::build(&inputs(&tools, "first", environment.clone()));
+    let second = PromptBuilder::build(&inputs(&tools, "second", environment));
     let first_prefix = first.text.rsplit_once('\n').map_or("", |value| value.0);
     let second_prefix = second.text.rsplit_once('\n').map_or("", |value| value.0);
 
     assert_eq!(first_prefix, second_prefix);
     assert_ne!(first.text, second.text);
+}
+
+fn test_environment() -> crate::environment::EnvironmentReport {
+    crate::environment::EnvironmentReport {
+        project_name: "Demo".into(),
+        workspace_open: true,
+        sandbox_programs: vec!["node".into()],
+        linux: crate::environment::LinuxState::Ready,
+        ci: crate::environment::CiState::NotConfigured,
+        linux_network: Some(true),
+        git: crate::environment::GitState {
+            repository: true,
+            branch: Some("main".into()),
+            remote: None,
+            github_user: None,
+            identity_set: false,
+        },
+        mode: PermissionMode::Ask,
+        skills: 1,
+    }
 }
 
 #[test]

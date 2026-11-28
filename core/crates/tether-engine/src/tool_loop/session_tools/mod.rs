@@ -21,7 +21,7 @@ use validation::{
 };
 
 #[cfg(test)]
-mod tests;
+mod session_tools_tests;
 
 const TODO_TOOL: &str = "todo_write";
 const ASK_TOOL: &str = "ask_user";

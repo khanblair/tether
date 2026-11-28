@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use super::super::{BackgroundProcesses, LinuxRunnerLike};
 use super::RunTools;
-use super::tests::{CaptureEnvironmentRunner, assert_git_environment, run_tools_with_runner};
+use super::run_tests::{CaptureEnvironmentRunner, assert_git_environment, run_tools_with_runner};
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolOutput};
 use tether_types::{SessionId, ToolCallId};
 use tether_vcs::Identity;
@@ -61,7 +61,7 @@ async fn linux_foreground_and_background_read_identity_when_they_start() {
     });
     execute_call(&mut tools, foreground, &guard, "foreground").await;
 
-    let sink: Arc<dyn crate::EventSink> = Arc::new(super::tests::TestSink);
+    let sink: Arc<dyn crate::EventSink> = Arc::new(super::run_tests::TestSink);
     let manager = Arc::new(BackgroundProcesses::new(SessionId::new("session"), sink));
     tools.background = Some(Arc::clone(&manager));
     let background = tools

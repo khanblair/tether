@@ -8,6 +8,7 @@ use rusqlite::OptionalExtension;
 use tether_engine::environment::{
     CiState, EnvironmentReport, EnvironmentSource, GitState, LinuxState,
 };
+use tether_engine::project_profile::detect as detect_project_profile;
 use tether_linux::{RootfsManager, RootfsStatus};
 use tether_sandbox::installed_programs;
 use tether_store::Store;
@@ -114,6 +115,11 @@ impl EnvironmentSource for LiveEnvironment {
             )
             .map_or(0, |catalog| catalog.skills.len())
         });
+        let profile = self
+            .project_root
+            .as_deref()
+            .filter(|root| root.is_dir())
+            .and_then(detect_project_profile);
         EnvironmentReport {
             project_name,
             workspace_open: self.project_root.is_some(),
@@ -124,6 +130,7 @@ impl EnvironmentSource for LiveEnvironment {
             git,
             mode: self.mode.lock().map_or(PermissionMode::Ask, |mode| *mode),
             skills,
+            profile,
         }
     }
 }

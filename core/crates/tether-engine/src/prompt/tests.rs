@@ -167,6 +167,7 @@ fn test_environment() -> crate::environment::EnvironmentReport {
         },
         mode: PermissionMode::Ask,
         skills: 1,
+        profile: None,
     }
 }
 

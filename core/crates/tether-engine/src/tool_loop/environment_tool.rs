@@ -121,6 +121,7 @@ mod tests {
             },
             mode: PermissionMode::Ask,
             skills: 2,
+            profile: None,
         }
     }
 

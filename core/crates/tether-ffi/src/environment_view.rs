@@ -160,6 +160,7 @@ mod tests {
             },
             mode: PermissionMode::Auto,
             skills: 3,
+            profile: None,
         }
     }
 

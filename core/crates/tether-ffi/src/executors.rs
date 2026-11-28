@@ -6,7 +6,9 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tether_engine::config;
-use tether_engine::executors::{CiExecutor, NotConfigured, RunTools};
+use tether_engine::executors::{
+    CiExecutor, LinuxRunners, LinuxRunnersProvider, NotConfigured, RunTools,
+};
 use tether_linux::{LinuxRunner, NetworkPolicy, ProotConfig, RootfsManager, RootfsStatus};
 use tether_sandbox::installed_programs;
 use tether_store::{Store, project_dir};
@@ -236,10 +238,6 @@ pub(crate) fn session_run_tools(
     project_id: &ProjectId,
 ) -> Result<RunTools, String> {
     let files_root = files_root(database_path);
-    let Ok(paths) = read_paths(&files_root) else {
-        return RunTools::new(files_root.join("runtimes"));
-    };
-    let runners = linux_runners(&paths, project_root);
     let database = database_path.to_owned();
     let project = project_id.clone();
     let network = Arc::new(move |_session: &SessionId| {
@@ -249,11 +247,55 @@ pub(crate) fn session_run_tools(
     });
     let project_default = project_default(database_path, project_root, project_id);
     let remote_project = project_id.clone();
-    RunTools::new(paths.packs_root).map(|tools| {
+    let linux_provider = live_linux_provider(&files_root, project_root);
+    let packs_root = read_paths(&files_root)
+        .map_or_else(|_| files_root.join("runtimes"), |paths| paths.packs_root);
+    RunTools::new(packs_root).map(|tools| {
         tools
-            .with_network_runners(runners, ci_executor(), project_default, network)
+            .with_linux_provider(linux_provider, ci_executor(), project_default, network)
             .with_project_id(Arc::new(move |_| remote_project.clone()))
     })
+}
+
+fn live_linux_provider(files_root: &Path, project_root: &Path) -> LinuxRunnersProvider {
+    let files_root = files_root.to_owned();
+    let project_root = project_root.to_owned();
+    let cache = Arc::new(std::sync::Mutex::new(None::<LinuxRunners>));
+    Arc::new(move || live_linux_runners(&files_root, &project_root, &cache))
+}
+
+fn live_linux_runners(
+    files_root: &Path,
+    project_root: &Path,
+    cache: &std::sync::Mutex<Option<LinuxRunners>>,
+) -> Option<LinuxRunners> {
+    let paths = read_paths(files_root).ok()?;
+    if !linux_ready(&paths) {
+        clear_linux_runners(cache);
+        return None;
+    }
+    if let Some(runners) = cached_linux_runners(cache) {
+        return Some(runners);
+    }
+    cache_linux_runners(cache, linux_runners(&paths, project_root)?)
+}
+
+fn cached_linux_runners(cache: &std::sync::Mutex<Option<LinuxRunners>>) -> Option<LinuxRunners> {
+    cache.lock().ok()?.clone()
+}
+
+fn cache_linux_runners(
+    cache: &std::sync::Mutex<Option<LinuxRunners>>,
+    runners: LinuxRunners,
+) -> Option<LinuxRunners> {
+    let mut cached = cache.lock().ok()?;
+    Some(cached.get_or_insert(runners).clone())
+}
+
+fn clear_linux_runners(cache: &std::sync::Mutex<Option<LinuxRunners>>) {
+    if let Ok(mut cached) = cache.lock() {
+        cached.take();
+    }
 }
 
 fn project_default(
@@ -270,21 +312,10 @@ fn project_default(
         .executor_default_explicit
 }
 
-fn linux_runners(
-    paths: &ExecutorPaths,
-    project_root: &Path,
-) -> (Option<Arc<LinuxRunner>>, Option<Arc<LinuxRunner>>) {
-    let Some(proot_path) = paths.proot_path.as_ref() else {
-        return (None, None);
-    };
-    let ready = proot_path.is_file()
-        && paths.loader_path.is_file()
-        && matches!(
-            RootfsManager::new(&paths.linux_root).status(),
-            Ok(RootfsStatus::Ready { .. })
-        );
-    if !ready {
-        return (None, None);
+fn linux_runners(paths: &ExecutorPaths, project_root: &Path) -> Option<LinuxRunners> {
+    let proot_path = paths.proot_path.as_ref()?;
+    if !linux_ready(paths) {
+        return None;
     }
     let make = |network| {
         Arc::new(LinuxRunner::new(ProotConfig {
@@ -293,12 +324,21 @@ fn linux_runners(
             linux_root: paths.linux_root.clone(),
             workspace: Some(project_root.to_owned()),
             network,
-        }))
+        })) as Arc<dyn tether_engine::LinuxRunnerLike>
     };
-    (
-        Some(make(NetworkPolicy::Off)),
-        Some(make(NetworkPolicy::On)),
-    )
+    Some(LinuxRunners {
+        network_off: make(NetworkPolicy::Off),
+        network_on: make(NetworkPolicy::On),
+    })
+}
+
+fn linux_ready(paths: &ExecutorPaths) -> bool {
+    paths.proot_path.as_ref().is_some_and(|path| path.is_file())
+        && paths.loader_path.is_file()
+        && matches!(
+            RootfsManager::new(&paths.linux_root).status(),
+            Ok(RootfsStatus::Ready { .. })
+        )
 }
 
 fn linux_shell_config(

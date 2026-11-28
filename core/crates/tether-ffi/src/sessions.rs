@@ -24,6 +24,9 @@ mod environment;
 #[cfg(test)]
 #[path = "sessions/environment_tests.rs"]
 mod environment_tests;
+#[cfg(test)]
+#[path = "sessions/live_tests.rs"]
+mod live_tests;
 #[path = "sessions/new_session.rs"]
 mod new_session;
 #[path = "sessions/open.rs"]

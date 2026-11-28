@@ -14,10 +14,16 @@ use crate::permissions::Effect;
 mod execute;
 mod support;
 
+#[cfg(test)]
+mod tests;
+
 use support::{
     count_lines, object, string, valid_skill_name, valid_vault_path, validate_reference_content,
     validate_skill_content,
 };
+
+/// Supplies a freshly discovered skill catalog for one tool call.
+pub type SkillCatalogSource = Arc<dyn Fn() -> Result<SkillsCatalog, String> + Send + Sync>;
 
 pub(super) const SKILLS_LIST: &str = "skills_list";
 pub(super) const SKILL_VIEW: &str = "skill_view";
@@ -27,7 +33,7 @@ pub(super) const SESSION_SEARCH: &str = "session_search";
 
 /// Dependencies for the knowledge tools in one session.
 pub struct KnowledgeTools {
-    catalog: SkillsCatalog,
+    catalog_source: SkillCatalogSource,
     user_dir: PathBuf,
     memory_root: PathBuf,
     vault_root: PathBuf,
@@ -35,10 +41,10 @@ pub struct KnowledgeTools {
 }
 
 impl KnowledgeTools {
-    /// Creates the knowledge handlers for one frozen session catalog.
+    /// Creates knowledge handlers backed by a live skill catalog source.
     #[must_use]
     pub fn new(
-        catalog: SkillsCatalog,
+        catalog_source: SkillCatalogSource,
         user_dir: PathBuf,
         memory_root: PathBuf,
         vault_root: PathBuf,
@@ -46,12 +52,16 @@ impl KnowledgeTools {
     ) -> Self {
         drop(tether_memory::vault::VaultStore::new(&vault_root).ensure_seeded());
         Self {
-            catalog,
+            catalog_source,
             user_dir,
             memory_root,
             vault_root,
             store,
         }
+    }
+
+    fn catalog(&self) -> Result<SkillsCatalog, String> {
+        (self.catalog_source)()
     }
 }
 
@@ -121,14 +131,7 @@ impl KnowledgeTools {
         let action = string(value, "action")?;
         let name = string(value, "name")?;
         valid_skill_name(name)?;
-        if self
-            .catalog
-            .skills
-            .iter()
-            .any(|skill| skill.name == name && skill.source != SkillSource::User)
-        {
-            return Err("a higher-precedence skill already has this name".into());
-        }
+        Self::ensure_user_name_available(&self.catalog()?, name)?;
         match action {
             "create" if value.get("file").is_none() => {
                 validate_skill_content(name, string(value, "content")?)?;
@@ -227,6 +230,18 @@ impl KnowledgeTools {
 
     fn read_user_file(&self, name: &str, file: Option<&str>) -> Result<String, String> {
         support::read_user_file(&self.user_dir, name, file)
+    }
+
+    fn ensure_user_name_available(catalog: &SkillsCatalog, name: &str) -> Result<(), String> {
+        if catalog
+            .skills
+            .iter()
+            .any(|skill| skill.name == name && skill.source != SkillSource::User)
+        {
+            Err("a higher-precedence skill already has this name".into())
+        } else {
+            Ok(())
+        }
     }
     fn setting(&self, key: &str) -> Result<bool, String> {
         support::setting(&self.store, key)

@@ -459,7 +459,7 @@ All connectors use one interface in the core (`Connector`) that can provide tool
 | Q1 | Submit the `play` flavor with Linux mode for policy review, or ship it without? | Ship without in `play` |
 | Q2 | Allow the agent to work on the default branch when the repo has no other branches? | Ask once per project |
 | Q3 | Offer opt-in anonymous crash reports, or local export only? | Local export only |
-| Q4 | Which Alpine packages come preinstalled in Linux mode? | `bash git nodejs npm python3 py3-pip build-base` |
+| Q4 | Which Alpine packages come preinstalled in Linux mode? | `bash curl git nodejs npm python3 py3-pip build-base` |
 | Q5 | Price model: free and open source, paid app, or free with paid extras? | Undecided; no paywall code in v1 |
 | Q6 | Is "Tether" clear for trademark in software and on Google Play? | Working name |
 | Q7 | Telegram and Discord: user-created bots only, or an optional hosted relay later? | User-created bots only |

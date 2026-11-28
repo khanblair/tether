@@ -65,6 +65,9 @@ fn conditional_lines(names: &HashSet<&str>) -> Vec<String> {
     if names.contains("git_push") {
         lines.push("For git, use the git tools (git_status, git_commit, git_push, and the others) and github_repo_create, not the git command line: they need no Linux mode.".to_owned());
     }
+    if names.contains("skill_manage") {
+        lines.push("When the user asks to add or change a skill, use skill_manage and keep the standard SKILL.md format; when the user types /<skill name>, load that skill with skill_view.".to_owned());
+    }
     lines
 }
 

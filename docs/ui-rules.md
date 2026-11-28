@@ -173,7 +173,7 @@ Compact (phone portrait), from top to bottom:
 
 ### Questions from the agent
 - One card for up to four questions. Each question has an optional short header chip, the question text, and rows with a radio (one answer) or a checkbox (several answers), a label, and a description.
-- Every question ends with an Other row that opens a text field. Submit turns on when every question has an answer. Decide for me skips all of them.
+- A question ends with an Other row that opens a text field, unless the agent turned Other off for that question. Submit turns on when every question has an answer. Decide for me skips all of them.
 - After the answer the card shows what was chosen and has no controls. Rows are at least 48 dp tall and carry their role for TalkBack.
 
 ### Cost
@@ -210,7 +210,7 @@ Compact (phone portrait), from top to bottom:
 - Allow sits on the right, under the thumb. Deny is a text button; long-press or its arrow adds a reason.
 - "Always allow" opens a menu showing the exact rule that will be created.
 - While an approval is pending, the composer stays usable for typing a reply that denies with that reason.
-- A git command that uses the GitHub login is titled "Use your GitHub login" and shows the exact command. It asks in every mode, and the Always allow menu is not offered for it.
+- A git command that uses the GitHub login is titled "Use your GitHub login" and shows the exact command, the working folder, and the GitHub remote on separate lines. It asks in every mode, and the Always allow menu is not offered for it.
 
 ### Composer
 

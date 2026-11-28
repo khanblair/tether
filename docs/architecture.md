@@ -135,7 +135,7 @@ The system prompt is built again on every turn. Its environment block comes from
 
 Run errors go through one hint table (`executors/hints.rs`) and end with a `Next:` line that names the next move. Linux mode readiness and the skill catalog are read when a tool runs, not when the session opens. The prompt snapshot (memory, vault slice, skills index) stays frozen on purpose.
 
-Command line `git` in Linux mode gets the saved identity, `GIT_TERMINAL_PROMPT=0`, and `safe.directory` for `/workspace`, and no credentials. A single `git push`, `pull`, `fetch`, `clone`, or `ls-remote` can use the person's GitHub login when the run carries `git_auth: true` and the person approves that exact command (the effect always asks, in every mode, and is never remembered). See `docs/specs/agent-environment-awareness.md` section 6.4 for the hardening and the residual risk.
+Command line `git` in Linux mode gets the saved identity, `GIT_TERMINAL_PROMPT=0`, and `safe.directory` for `/workspace`, and no credentials. A single `git push`, `pull`, `fetch`, `clone`, or `ls-remote` can use the person's GitHub login when the run carries `git_auth: true` and the person approves that exact command (the effect always asks, in every mode, and is never remembered). Before it asks, the host also reads the repository's `.git/config` against an allow-list, checks that the network switch is still on, and pins git to the repository it checked; the approval shows the command, the working folder, and the remote. See `docs/specs/agent-environment-awareness.md` section 6.4 for the hardening and the residual risk.
 
 `ask_user` takes up to four questions per call, each single or multiple choice with an Other answer, and the answers come back as a structured list (`answer_questions`).
 

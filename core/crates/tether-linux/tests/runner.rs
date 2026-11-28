@@ -6,7 +6,7 @@ use std::fs;
 use std::time::Duration;
 
 use tempfile::tempdir;
-use tether_linux::{LinuxRunner, RunCommand, RunOutcome, RunRequest};
+use tether_linux::{GuestEnvironment, LinuxRunner, RunCommand, RunOutcome, RunRequest};
 use tokio_util::sync::CancellationToken;
 
 #[test]
@@ -25,6 +25,7 @@ fn fake_proot_streams_output_caps_bytes_and_maps_workspace() {
         command: RunCommand::Shell("printf stdout; printf stderr >&2; printf file > result".into()),
         cwd: "/workspace".into(),
         extra_env: Vec::new(),
+        environment: GuestEnvironment::Default,
         timeout: Some(Duration::from_secs(2)),
         output_cap_bytes: 8,
     };

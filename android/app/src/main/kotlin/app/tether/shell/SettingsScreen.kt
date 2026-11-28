@@ -37,6 +37,7 @@ import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.di.AppModule
+import app.tether.nav.AGENT_READINESS_ROUTE
 import app.tether.nav.Route
 import app.tether.nav.SETTINGS_APPEARANCE_ROUTE
 import app.tether.nav.SETTINGS_BUDGETS_ROUTE
@@ -238,6 +239,12 @@ private fun MainGroups(
             subtitle = stringResource(R.string.settings_area_list_executors_body),
             trailing = { ChevronIcon() },
             onClick = { onOpen(SETTINGS_EXECUTORS_ROUTE) },
+        )
+        ListRow(
+            title = stringResource(R.string.settings_area_list_readiness),
+            subtitle = stringResource(R.string.settings_area_list_readiness_body),
+            trailing = { ChevronIcon() },
+            onClick = { onOpen(AGENT_READINESS_ROUTE) },
         )
         ListRow(
             title = stringResource(R.string.settings_area_list_github),

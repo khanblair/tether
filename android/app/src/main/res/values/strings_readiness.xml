@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Agent readiness screen. -->
+    <string name="readiness_title">Agent readiness</string>
+    <string name="readiness_choose_project">Choose project</string>
+    <string name="readiness_no_project">Open a project to see what the agent can do.</string>
+    <string name="readiness_load_failed">Could not read agent readiness.</string>
+    <string name="readiness_try_again">Try again</string>
+    <string name="readiness_ready">Ready</string>
+    <plurals name="readiness_things_to_fix">
+        <item quantity="one">1 thing to fix</item>
+        <item quantity="other">%1$d things to fix</item>
+    </plurals>
+    <string name="readiness_section_run">Run</string>
+    <string name="readiness_section_network">Network</string>
+    <string name="readiness_section_git">Git and GitHub</string>
+    <string name="readiness_section_knowledge">Knowledge</string>
+    <string name="readiness_section_control">Control</string>
+    <string name="readiness_issues_title">Needs attention</string>
+    <string name="readiness_fix">Fix</string>
+    <string name="readiness_linux">Linux mode</string>
+    <string name="readiness_linux_not_set_up">Not set up</string>
+    <string name="readiness_linux_ready">Ready</string>
+    <string name="readiness_linux_needs_repair">Needs repair</string>
+    <string name="readiness_sandbox_packs">Sandbox packs</string>
+    <string name="readiness_ci">CI</string>
+    <string name="readiness_not_configured">Not configured</string>
+    <string name="readiness_network_access">Project network access</string>
+    <string name="readiness_on">On</string>
+    <string name="readiness_off">Off</string>
+    <string name="readiness_unknown">Unknown</string>
+    <string name="readiness_repository">Repository</string>
+    <string name="readiness_branch_unknown">Branch unknown</string>
+    <string name="readiness_no_repository">No repository</string>
+    <string name="readiness_remote">Remote</string>
+    <string name="readiness_none">None</string>
+    <string name="readiness_github">GitHub</string>
+    <string name="readiness_signed_in_as">Signed in as %1$s</string>
+    <string name="readiness_not_signed_in">Not signed in</string>
+    <string name="readiness_identity">Identity</string>
+    <string name="readiness_set">Set</string>
+    <string name="readiness_not_set">Not set</string>
+    <string name="readiness_skills">Skills</string>
+    <string name="readiness_skill_count">%1$d</string>
+    <string name="readiness_memory">Memory</string>
+    <string name="readiness_vault">Vault</string>
+    <string name="readiness_loaded_at_session_start">Loaded when a session starts</string>
+    <string name="readiness_mode">Permission mode</string>
+</resources>

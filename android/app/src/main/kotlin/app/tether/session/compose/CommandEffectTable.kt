@@ -59,6 +59,7 @@ private val commandTable: Map<String, CommandRow> =
         "skills" to openScreen(CommandScreen.Skills),
         "memory" to openScreen(CommandScreen.Memory),
         "vault" to openScreen(CommandScreen.Vault),
+        "doctor" to openScreen(CommandScreen.Doctor),
         "help" to openScreen(CommandScreen.Help),
         "commit" to prompt,
         "push" to prompt,

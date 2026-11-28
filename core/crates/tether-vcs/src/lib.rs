@@ -11,6 +11,8 @@ mod clone_tests;
 #[cfg(test)]
 mod github_tests;
 #[cfg(test)]
+mod push_pack_tests;
+#[cfg(test)]
 mod push_tests;
 mod repo;
 #[cfg(test)]

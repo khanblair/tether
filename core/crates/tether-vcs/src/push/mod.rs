@@ -6,6 +6,7 @@ use tether_secrets::Secret;
 use thiserror::Error;
 
 mod http;
+pub(crate) mod pack;
 
 use crate::repo::validate_branch_name;
 use crate::{CancellationToken, Repo};

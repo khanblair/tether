@@ -134,6 +134,20 @@ Compact (phone portrait), from top to bottom:
 - **Install** opens **Sample skills**: eleven real skills from open repositories (`tdd`, `diagnosing-bugs`, `code-review`, `handoff`, `caveman`, and more), each with an **Install** button. Installing copies the skill into the user skills folder, so it shows in the list and can be run with `/name`. An installed sample shows **Installed**; installing again changes nothing, so edits the user made stay. A **Sources and licenses** row at the end shows where each sample comes from and its license.
 - Skills the user or the agent adds later are ordinary user skills: the agent can create, change, and delete them with `skill_manage`, and it writes the standard `SKILL.md` format.
 
+### Memory
+- Settings, Skills and memory, Memory (also `/memory`). Two tabs for the two files, each a list of entries with a character meter that shows the cap, and add, edit, and remove for entries. A save over the cap, an empty entry, or an entry the scan blocks shows its reason next to the field.
+- A read error shows a banner with **Try again**, and tapping the selected tab reads the file again.
+- The agent reads these files once when a session starts; a change shows from the next session.
+
+### Vault
+- Settings, Skills and memory, Vault (also `/vault`). The Notes tab lists every note, `index.md` and `log.md` first, then the rest by path, with a search field. The app and the agent use the same vault folder, so a note saved here is one the agent can read, and the other way round.
+- A note opens as Markdown: headings, lists, emphasis, and code render, a link to an existing note is accent text that opens it, a link to a missing note is plain muted text. Backlinks list under the note. **Edit** replaces the note or adds to the end; `log.md` only offers Add ("The log is append-only."). A note that does not parse opens as raw text so it can be repaired.
+- **Map** shows the neighborhood of the index list-style. **Lint** shows three groups: orphan notes, unresolved links (the note and the missing target), and notes that do not parse (each opens in the editor).
+- **Export and sync** has three sections: export all notes as one zip, import a zip (existing notes are kept and a changed note is saved beside the old one as a conflict copy), and sync with a folder the user picks (notes are copied both ways, both copies are kept when both sides changed). Each result is shown in words, with the conflicts and with any notes skipped because they look unsafe.
+
+### Skills and memory settings
+- Under the Memory, Skills, and Vault rows, an **Agent changes** group has three switches: ask before the agent changes skills, memory, or the vault. Off by default: the agent saves at once and the change shows in the transcript. In Plan mode the agent cannot change memory or the vault whatever the switches say.
+
 ### Linux shell
 - Full-screen terminal with a key row above the keyboard: Esc, Tab, Ctrl, Alt, arrows, `|`, `/`, `-`, `~`. Ctrl and Alt stay armed for one key, and the next key counts whether it comes from the row or from the Android keyboard (Ctrl then C sends the interrupt).
 - The top bar shows the project folder and a network on/off badge.

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -21,14 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -46,7 +39,7 @@ import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.memory.BodyPart.BodyLink
-import app.tether.memory.BodyPart.BodyText
+import app.tether.session.MarkdownBlocks
 import app.tether.shell.BackButton
 
 /**
@@ -165,44 +158,24 @@ private fun NoteHeader(
     }
 }
 
-/** The body as one block of text. A resolved link is accent text that opens its note. */
+/**
+ * The body as Markdown. A resolved link opens its note when tapped. A missing link is plain text.
+ * A URL that is not a note link does nothing.
+ */
 @Composable
 private fun NoteBody(
     parts: List<BodyPart>,
     onLink: (BodyLink) -> Unit,
 ) {
     val missingFormat = stringResource(R.string.vault_link_missing)
-    val linkColor = TetherTheme.colors.accentInk
-    val missingColor = TetherTheme.colors.text3
-    val text: AnnotatedString =
-        buildAnnotatedString {
-            parts.forEachIndexed { index, part ->
-                when (part) {
-                    is BodyText -> append(part.text)
-                    is BodyLink ->
-                        if (part.resolved) {
-                            val link =
-                                LinkAnnotation.Clickable(
-                                    tag = index.toString(),
-                                    styles =
-                                        TextLinkStyles(
-                                            SpanStyle(
-                                                color = linkColor,
-                                                fontWeight = FontWeight.Medium,
-                                            ),
-                                        ),
-                                    linkInteractionListener = { onLink(part) },
-                                )
-                            withLink(link) { append(part.label) }
-                        } else {
-                            withStyle(
-                                SpanStyle(color = missingColor),
-                            ) { append(missingFormat.format(part.label)) }
-                        }
-                }
-            }
-        }
-    Text(text = text, style = MaterialTheme.typography.bodyLarge, color = TetherTheme.colors.text)
+    val markdown = noteToMarkdown(parts, missingFormat)
+    if (markdown.isEmpty()) return
+    SelectionContainer {
+        MarkdownBlocks(
+            source = markdown,
+            onLink = { url -> linkAt(parts, url)?.let(onLink) },
+        )
+    }
 }
 
 @Composable

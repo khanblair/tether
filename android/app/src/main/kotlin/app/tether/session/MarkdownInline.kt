@@ -1,8 +1,11 @@
 package app.tether.session
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 
 /**
@@ -85,7 +88,10 @@ private fun closerAt(
     return -1
 }
 
-/** A link `[text](url)`: only the text is shown, underlined and not clickable. */
+/**
+ * A link `[text](url)`. Without a handler only the text is shown, underlined and not clickable.
+ * With a handler the text is clickable and passes its url to the handler.
+ */
 private fun AnnotatedString.Builder.appendLink(
     text: String,
     start: Int,
@@ -94,7 +100,20 @@ private fun AnnotatedString.Builder.appendLink(
     val close = linkClose(text, start)
     if (close < 0) return 0
     val labelEnd = text.indexOf(']', start + 1)
-    withStyle(styles.link) { append(text.substring(start + 1, labelEnd)) }
+    val label = text.substring(start + 1, labelEnd)
+    val onLink = styles.onLink
+    if (onLink == null) {
+        withStyle(styles.link) { append(label) }
+    } else {
+        val url = text.substring(labelEnd + 2, close)
+        val link =
+            LinkAnnotation.Clickable(
+                tag = url,
+                styles = TextLinkStyles(styles.link),
+                linkInteractionListener = { onLink(url) },
+            )
+        withLink(link) { append(label) }
+    }
     return close - start + 1
 }
 

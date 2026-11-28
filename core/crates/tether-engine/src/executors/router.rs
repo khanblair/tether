@@ -99,8 +99,12 @@ fn project_default_route(input: &RouteInput) -> Option<Result<Route, RouteError>
     if !is_available(executor, &input.availability) {
         return None;
     }
-    if executor == Executor::Sandbox && command_starts_with_git(&input.command) {
-        return Some(Err(RouteError::GitTools));
+    if executor == Executor::Sandbox {
+        return match sandbox_route(input, "uses the project default executor") {
+            Ok(route) => Some(Ok(route)),
+            Err(RouteError::GitTools) => Some(Err(RouteError::GitTools)),
+            Err(_) => None,
+        };
     }
     Some(Ok(route_for(
         executor,
@@ -110,31 +114,8 @@ fn project_default_route(input: &RouteInput) -> Option<Result<Route, RouteError>
 }
 
 fn explicit_route(executor: Executor, input: &RouteInput) -> Result<Route, RouteError> {
-    if executor == Executor::Sandbox && command_starts_with_git(&input.command) {
-        return Err(RouteError::GitTools);
-    }
     if executor == Executor::Sandbox {
-        let tokens =
-            tokenize(&input.command).map_err(|feature| RouteError::ExplicitUnavailable {
-                executor,
-                reason: format!("sandbox cannot run {feature}"),
-            })?;
-        let program = tokens.first().ok_or(RouteError::InvalidCommand)?;
-        if !sandbox_provides(program, &input.availability.sandbox_programs) {
-            return Err(RouteError::ExplicitUnavailable {
-                executor,
-                reason: format!("no verified runtime pack provides {program}"),
-            });
-        }
-        return Ok(Route {
-            executor,
-            argv: Some(sandbox_argv(
-                &tokens,
-                program,
-                &input.availability.sandbox_programs,
-            )),
-            reason: "uses the explicitly requested executor".into(),
-        });
+        return sandbox_route(input, "uses the explicitly requested executor");
     }
     if is_available(executor, &input.availability) {
         return Ok(route_for(
@@ -146,6 +127,32 @@ fn explicit_route(executor: Executor, input: &RouteInput) -> Result<Route, Route
     Err(RouteError::ExplicitUnavailable {
         executor,
         reason: unavailable_reason(executor),
+    })
+}
+
+fn sandbox_route(input: &RouteInput, reason: &str) -> Result<Route, RouteError> {
+    if command_starts_with_git(&input.command) {
+        return Err(RouteError::GitTools);
+    }
+    let tokens = tokenize(&input.command).map_err(|feature| RouteError::ExplicitUnavailable {
+        executor: Executor::Sandbox,
+        reason: format!("sandbox cannot run {feature}"),
+    })?;
+    let program = tokens.first().ok_or(RouteError::InvalidCommand)?;
+    if !sandbox_provides(program, &input.availability.sandbox_programs) {
+        return Err(RouteError::ExplicitUnavailable {
+            executor: Executor::Sandbox,
+            reason: format!("no verified runtime pack provides {program}"),
+        });
+    }
+    Ok(Route {
+        executor: Executor::Sandbox,
+        argv: Some(sandbox_argv(
+            &tokens,
+            program,
+            &input.availability.sandbox_programs,
+        )),
+        reason: reason.to_owned(),
     })
 }
 

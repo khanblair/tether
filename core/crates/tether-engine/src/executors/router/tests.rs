@@ -160,6 +160,66 @@ fn router_accepts_project_default_when_available() {
 }
 
 #[test]
+fn sandbox_project_default_falls_back_when_the_pack_cannot_run_the_command() {
+    let mut request = input("npm test", availability(&["python"], true, true));
+    request.project_default = Some(Executor::Sandbox);
+
+    let route = Router::route(&request).unwrap();
+
+    assert_eq!(route.executor, Executor::Linux);
+    assert_eq!(
+        route.reason,
+        "npm requires Linux mode, so Linux mode is used"
+    );
+}
+
+#[test]
+fn sandbox_project_default_reports_the_existing_no_executor_error() {
+    let mut request = input("npm test", availability(&["python"], false, false));
+    request.project_default = Some(Executor::Sandbox);
+
+    assert_eq!(
+        Router::route(&request),
+        Err(RouteError::NoExecutor {
+            command: "npm test".into()
+        })
+    );
+}
+
+#[test]
+fn sandbox_project_default_falls_back_for_shell_features() {
+    let mut request = input("ls | wc -l", availability(&["ls", "wc"], true, true));
+    request.project_default = Some(Executor::Sandbox);
+
+    let route = Router::route(&request).unwrap();
+
+    assert_eq!(route.executor, Executor::Linux);
+    assert_eq!(
+        route.reason,
+        "uses a pipe, which the sandbox cannot run, so Linux mode is used"
+    );
+}
+
+#[test]
+fn sandbox_project_default_uses_a_pack_for_a_runnable_command() {
+    let mut request = input("node --version", availability(&["node"], true, true));
+    request.project_default = Some(Executor::Sandbox);
+
+    let route = Router::route(&request).unwrap();
+
+    assert_eq!(route.executor, Executor::Sandbox);
+    assert_eq!(route.argv, Some(vec!["node".into(), "--version".into()]));
+}
+
+#[test]
+fn sandbox_project_default_keeps_git_on_the_git_tools_route() {
+    let mut request = input("git status", availability(&["git"], true, true));
+    request.project_default = Some(Executor::Sandbox);
+
+    assert_eq!(Router::route(&request).unwrap_err(), RouteError::GitTools);
+}
+
+#[test]
 fn tokenizer_rejects_newline_and_unterminated_quote() {
     assert_eq!(tokenize("echo\nnext"), Err(ShellFeature::InvalidSyntax));
     assert_eq!(

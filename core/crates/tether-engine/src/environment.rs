@@ -4,6 +4,10 @@ use tether_types::PermissionMode;
 
 use crate::project_profile::ProjectProfile;
 
+#[path = "environment_text.rs"]
+mod environment_text;
+use environment_text::display_value;
+
 /// The state of the local Linux mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinuxState {
@@ -117,33 +121,21 @@ impl EnvironmentReport {
         if !self.workspace_open {
             return format!(
                 "Project: {}\nPlatform: Android\nTools: none. The project folder could not be opened, so this is plain chat.",
-                self.project_name
+                display_value(&self.project_name, 80)
             );
         }
         let mut lines = vec![
-            format!("Project: {} (working folder /workspace)", self.project_name),
-            "Platform: Android".to_owned(),
             format!(
-                "Run: sandbox {}; Linux mode {}; CI {}",
-                sandbox_label(&self.sandbox_programs),
-                linux_label(self.linux),
-                ci_label(self.ci)
+                "Project: {} (working folder /workspace)",
+                display_value(&self.project_name, 80)
             ),
+            "Platform: Android".to_owned(),
+            run_line(&self.sandbox_programs, self.linux, self.ci),
             format!(
                 "Network for Linux mode: {}",
                 network_label(self.linux_network)
             ),
-            format!(
-                "Git: {}, remote {}, GitHub {}, identity {}",
-                repository_label(&self.git),
-                self.git.remote.as_deref().unwrap_or("none"),
-                github_label(self.git.github_user.as_deref()),
-                if self.git.identity_set {
-                    "set"
-                } else {
-                    "not set"
-                }
-            ),
+            git_line(&self.git),
             format!(
                 "Mode: {} ({})",
                 mode_label(self.mode),
@@ -278,11 +270,40 @@ pub(crate) const fn mode_allowance(mode: PermissionMode) -> &'static str {
     }
 }
 
+fn run_line(programs: &[String], linux: LinuxState, ci: CiState) -> String {
+    format!(
+        "Run: sandbox {}; Linux mode {}; CI {}",
+        sandbox_label(programs),
+        linux_label(linux),
+        ci_label(ci)
+    )
+}
+
+fn git_line(git: &GitState) -> String {
+    let remote = git
+        .remote
+        .as_deref()
+        .map_or_else(|| "none".to_owned(), |remote| display_value(remote, 200));
+    let identity = if git.identity_set { "set" } else { "not set" };
+    format!(
+        "Git: {}, remote {remote}, GitHub {}, identity {identity}",
+        repository_label(git),
+        github_label(git.github_user.as_deref()),
+    )
+}
+
 fn sandbox_label(programs: &[String]) -> String {
     if programs.is_empty() {
         "no packs".to_owned()
     } else {
-        format!("packs: {}", programs.join(", "))
+        format!(
+            "packs: {}",
+            programs
+                .iter()
+                .map(|program| display_value(program, 100))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
     }
 }
 
@@ -312,7 +333,9 @@ fn repository_label(git: &GitState) -> String {
     if git.repository {
         format!(
             "repository yes, branch {}",
-            git.branch.as_deref().unwrap_or("unknown")
+            git.branch
+                .as_deref()
+                .map_or_else(|| "unknown".to_owned(), |branch| display_value(branch, 100))
         )
     } else {
         "no repository".to_owned()
@@ -322,7 +345,7 @@ fn repository_label(git: &GitState) -> String {
 fn github_label(user: Option<&str>) -> String {
     user.map_or_else(
         || "not signed in".to_owned(),
-        |name| format!("signed in as {name}"),
+        |name| format!("signed in as {}", display_value(name, 100)),
     )
 }
 
@@ -339,7 +362,15 @@ fn append_linux_lines(
     if let Some(profile) = profile {
         lines.push(project_type_line(profile));
         if !profile.commands.is_empty() {
-            lines.push(format!("Commands: {}.", profile.commands.join(", ")));
+            lines.push(format!(
+                "Commands: {}.",
+                profile
+                    .commands
+                    .iter()
+                    .map(|command| display_value(command, 100))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
         }
     }
     if network == Some(false) {
@@ -348,7 +379,12 @@ fn append_linux_lines(
 }
 
 fn project_type_line(profile: &ProjectProfile) -> String {
-    let stacks = profile.stacks.join(", ");
+    let stacks = profile
+        .stacks
+        .iter()
+        .map(|stack| display_value(stack, 100))
+        .collect::<Vec<_>>()
+        .join(", ");
     let package_manager = profile.commands.iter().find_map(|command| {
         command
             .split_once(' ')
@@ -357,7 +393,7 @@ fn project_type_line(profile: &ProjectProfile) -> String {
     });
     match package_manager {
         Some(manager) if profile.stacks.iter().any(|stack| stack == "Node") => {
-            format!("Project type: {stacks} ({manager}).")
+            format!("Project type: {stacks} ({}).", display_value(manager, 100))
         }
         _ => format!("Project type: {stacks}."),
     }

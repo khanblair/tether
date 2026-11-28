@@ -95,12 +95,14 @@ impl From<CoreEvent> for CoreEventView {
                 question,
                 options,
                 allow_free_text,
+                questions,
             } => Self::QuestionAsked {
                 session_id: session_id.into(),
                 tool_call_id: tool_call_id.into(),
                 question,
                 options,
                 allow_free_text,
+                questions: questions.into_iter().map(Into::into).collect(),
             },
             CoreEvent::PlanReady {
                 session_id,

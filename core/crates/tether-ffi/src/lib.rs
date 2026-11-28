@@ -8,6 +8,7 @@ mod commands;
 mod commands_skills;
 mod config;
 mod context;
+mod environment_view;
 mod executors;
 mod files;
 mod files_bytes;
@@ -55,6 +56,9 @@ pub use ci::{
 };
 pub use commands::{CommandResolutionView, CommandRuntimeError, CommandView, SendOutcomeView};
 pub use config::{ConfigIssueView, EffectiveConfigView};
+pub use environment_view::{
+    EnvironmentIssueKindView, EnvironmentIssueView, EnvironmentReportView, LinuxStateView,
+};
 pub use executors::{
     ExecutorAvailabilityView, ExecutorPathsView, ExecutorProgress, ExecutorRuntimeError,
     RuntimePackView,
@@ -109,10 +113,10 @@ pub use views::{
     ModelUsageView, ModelView, NewSessionPreviewView, PendingApprovalView, PendingQuestionView,
     PermissionModeView, PermissionRuleView, PlanView, PreviewTargetView, ProcessStatusView,
     ProcessView, ProjectUsageView, ProjectView, PromptSectionView, ProviderView, QualityCountsView,
-    QualityFindingRecordView, ReasoningEffortView, RewindScopeView, RoleView, SessionRecordView,
-    SessionStatusView, SessionUsageView, SupportView, TodoItemView, TodoStatusView,
-    ToolCallStatusView, TranscriptHitView, UsageSnapshotView, UsageSummaryView, UsageTotalsView,
-    WorkspaceLocationView,
+    QualityFindingRecordView, QuestionAnswerView, QuestionOptionView, QuestionView,
+    ReasoningEffortView, RewindScopeView, RoleView, SessionRecordView, SessionStatusView,
+    SessionUsageView, SupportView, TodoItemView, TodoStatusView, ToolCallStatusView,
+    TranscriptHitView, UsageSnapshotView, UsageSummaryView, UsageTotalsView, WorkspaceLocationView,
 };
 
 uniffi::setup_scaffolding!();

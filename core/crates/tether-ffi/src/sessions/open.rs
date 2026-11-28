@@ -13,6 +13,7 @@ use super::{
     ApprovalBroker, SessionRunner, SessionRuntime, SessionRuntimeError, provider_key,
     session_provider_factory,
 };
+use crate::git::current_project_remote;
 
 impl SessionRuntime {
     #[expect(
@@ -41,7 +42,7 @@ impl SessionRuntime {
         let provider_factory = session_provider_factory(Arc::clone(&self.vault), session.provider);
         let sink = self.session_sink();
         let (actor, handle, background) = if let Some(root) = workspaces_root {
-            let (tools, background) = session_tool_runtime(
+            let (tools, background, environment) = session_tool_runtime(
                 &store,
                 &session,
                 ToolWiring {
@@ -69,13 +70,6 @@ impl SessionRuntime {
                 Some(tools.guard.root().to_owned()),
                 Some(skills_index(&catalog, 6_000)),
             );
-            let environment = Arc::new(LiveEnvironment::new(
-                Path::new(&self.database_path),
-                &self.files_root,
-                session.project_id.clone(),
-                Some(tools.guard.root()),
-                Arc::clone(&tools.mode),
-            ));
             self.project_roots
                 .lock()
                 .map_err(|_| SessionRuntimeError::Unavailable)?
@@ -154,6 +148,12 @@ pub(super) struct ToolWiring<'a> {
     pub(super) sink: Arc<dyn tether_engine::EventSink>,
 }
 
+type SessionToolRuntime = (
+    ToolRuntime,
+    Arc<tether_engine::BackgroundProcesses>,
+    Arc<dyn tether_engine::EnvironmentSource>,
+);
+
 #[expect(
     clippy::too_many_lines,
     reason = "the session tool list is built in one place so its dispatch order stays visible"
@@ -162,7 +162,7 @@ pub(super) fn session_tool_runtime(
     store: &Store,
     session: &SessionRecord,
     wiring: ToolWiring<'_>,
-) -> Result<(ToolRuntime, Arc<tether_engine::BackgroundProcesses>), SessionRuntimeError> {
+) -> Result<SessionToolRuntime, SessionRuntimeError> {
     let root = wiring.root;
     let project = store
         .load_project(&session.project_id)
@@ -171,6 +171,14 @@ pub(super) fn session_tool_runtime(
     let project_root = project_dir(root, &project);
     let guard =
         PathGuard::new(project_root.clone()).map_err(|_| SessionRuntimeError::Unavailable)?;
+    let mode = Arc::new(Mutex::new(session.mode));
+    let environment: Arc<dyn tether_engine::EnvironmentSource> = Arc::new(LiveEnvironment::new(
+        wiring.database_path,
+        wiring.files_root,
+        session.project_id.clone(),
+        Some(&project_root),
+        Arc::clone(&mode),
+    ));
     let blob_root = root
         .parent()
         .ok_or(SessionRuntimeError::Unavailable)?
@@ -199,7 +207,7 @@ pub(super) fn session_tool_runtime(
         session.id.clone(),
         Arc::clone(&wiring.sink),
     ));
-    let git_handler = git_tool_handler(store, session, &wiring)?;
+    let git_handler = git_tool_handler(store, session, &project_root, &wiring)?;
     let mut handlers: Vec<Arc<dyn tether_engine::ToolHandler>> = vec![
         Arc::new(
             crate::executors::session_run_tools(
@@ -233,16 +241,20 @@ pub(super) fn session_tool_runtime(
     handlers.push(Arc::new(tether_engine::ProcessTools::new(Arc::clone(
         &background,
     ))));
+    handlers.push(Arc::new(tether_engine::EnvironmentTool::new(Arc::clone(
+        &environment,
+    ))));
     let approver_dyn: Arc<dyn tether_engine::Approver> = wiring.approver;
     Ok((
         ToolRuntime {
             guard,
             blobs,
             approver: approver_dyn,
-            mode: Arc::new(Mutex::new(session.mode)),
+            mode,
             handlers,
         },
         background,
+        environment,
     ))
 }
 
@@ -274,10 +286,13 @@ pub(super) fn skill_catalog(
 fn git_tool_handler(
     store: &Store,
     session: &SessionRecord,
+    project_root: &Path,
     wiring: &ToolWiring<'_>,
 ) -> Result<Option<Arc<dyn tether_engine::ToolHandler>>, SessionRuntimeError> {
     let remote = store
         .project_remote(&session.project_id)
+        .map_err(|_| SessionRuntimeError::Unavailable)?;
+    let remote_url = current_project_remote(store, project_root, &session.project_id)
         .map_err(|_| SessionRuntimeError::Unavailable)?;
     let git_runtime = crate::GitRuntime::new(
         wiring.database_path.to_string_lossy().as_ref(),
@@ -292,7 +307,7 @@ fn git_tool_handler(
     Ok(Some(crate::git::GitRuntime::tool_handler(
         &git_runtime,
         session.project_id.clone(),
-        remote.as_ref().and_then(|value| value.remote_url.clone()),
+        remote_url,
         remote.and_then(|value| value.default_branch),
         github_owner,
     )))
@@ -307,13 +322,12 @@ fn ci_tool_handler(
     let remote = store
         .project_remote(&session.project_id)
         .map_err(|_| SessionRuntimeError::Unavailable)?;
-    let Some(remote_url) = remote
-        .as_ref()
-        .and_then(|value| value.remote_url.as_deref())
+    let Some(remote_url) = current_project_remote(store, project_root, &session.project_id)
+        .map_err(|_| SessionRuntimeError::Unavailable)?
     else {
         return Ok(None);
     };
-    if tether_vcs::parse_github_url(remote_url).is_none()
+    if tether_vcs::parse_github_url(&remote_url).is_none()
         || tether_vcs::Repo::open(project_root).is_err()
     {
         return Ok(None);

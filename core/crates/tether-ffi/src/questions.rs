@@ -4,11 +4,11 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use tether_engine::{Answer, Asker, BoxFuture, QuestionRequest};
+use tether_engine::{Answer, Asker, BoxFuture, QuestionAnswer, QuestionRequest};
 use tether_types::{SessionId, ToolCallId};
 use tokio::sync::oneshot;
 
-use crate::views::PendingQuestionView;
+use crate::views::{PendingQuestionView, QuestionAnswerView, QuestionView};
 use crate::{SessionRuntime, SessionRuntimeError};
 
 struct PendingQuestion {
@@ -50,10 +50,44 @@ impl QuestionBroker {
         if !belongs {
             return Err(SessionRuntimeError::NotFound);
         }
+        let answer_value = QuestionAnswer {
+            choices: Vec::new(),
+            text: Some(answer),
+            skipped: false,
+        };
+        let pending_question = pending
+            .get(tool_call_id)
+            .ok_or(SessionRuntimeError::NotFound)?;
+        validate_answers(
+            &pending_question.request.questions,
+            std::slice::from_ref(&answer_value),
+        )?;
         let question = pending
             .remove(tool_call_id)
             .ok_or(SessionRuntimeError::NotFound)?;
-        drop(question.answer.send(Answer::Text(answer)));
+        drop(question.answer.send(Answer::Answers(vec![answer_value])));
+        Ok(())
+    }
+
+    fn answer_questions(
+        &self,
+        session_id: &SessionId,
+        tool_call_id: &ToolCallId,
+        answers: Vec<QuestionAnswer>,
+    ) -> Result<(), SessionRuntimeError> {
+        let mut pending = self
+            .pending
+            .lock()
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        let question = pending
+            .get(tool_call_id)
+            .filter(|question| question.request.session_id == *session_id)
+            .ok_or(SessionRuntimeError::NotFound)?;
+        validate_answers(&question.request.questions, &answers)?;
+        let question = pending
+            .remove(tool_call_id)
+            .ok_or(SessionRuntimeError::NotFound)?;
+        drop(question.answer.send(Answer::Answers(answers)));
         Ok(())
     }
 
@@ -70,9 +104,33 @@ impl QuestionBroker {
             .filter(|question| question.request.session_id == *session_id)
             .map(|question| PendingQuestionView {
                 tool_call_id: question.request.tool_call_id.to_string(),
-                question: question.request.question.clone(),
-                options: question.request.options.clone(),
-                allow_free_text: question.request.allow_free_text,
+                question: question
+                    .request
+                    .questions
+                    .first()
+                    .map_or_else(String::new, |item| item.question.clone()),
+                options: question
+                    .request
+                    .questions
+                    .first()
+                    .map_or_else(Vec::new, |item| {
+                        item.options
+                            .iter()
+                            .map(|option| option.label.clone())
+                            .collect()
+                    }),
+                allow_free_text: question
+                    .request
+                    .questions
+                    .first()
+                    .is_some_and(|item| item.allow_other),
+                questions: question
+                    .request
+                    .questions
+                    .clone()
+                    .into_iter()
+                    .map(QuestionView::from)
+                    .collect(),
             })
             .collect();
         questions.sort_by(|left, right| left.tool_call_id.cmp(&right.tool_call_id));
@@ -145,6 +203,30 @@ impl SessionRuntime {
         )
     }
 
+    /// Answers all questions in one pending form.
+    ///
+    /// # Errors
+    /// Returns an error when the answer does not match the pending questions.
+    pub fn answer_questions(
+        &self,
+        session_id: &str,
+        tool_call_id: &str,
+        answers: Vec<QuestionAnswerView>,
+    ) -> Result<(), SessionRuntimeError> {
+        self.broker.questions().answer_questions(
+            &SessionId::new(session_id),
+            &ToolCallId::new(tool_call_id),
+            answers
+                .into_iter()
+                .map(|answer| QuestionAnswer {
+                    choices: answer.choices,
+                    text: answer.text,
+                    skipped: answer.skipped,
+                })
+                .collect(),
+        )
+    }
+
     /// Lists questions currently waiting for a session answer.
     ///
     /// # Errors
@@ -158,3 +240,50 @@ impl SessionRuntime {
             .pending_for(&SessionId::new(session_id))
     }
 }
+
+fn validate_answers(
+    questions: &[tether_engine::QuestionItem],
+    answers: &[QuestionAnswer],
+) -> Result<(), SessionRuntimeError> {
+    if questions.len() != answers.len() {
+        return Err(SessionRuntimeError::EmptyInput);
+    }
+    for (question, answer) in questions.iter().zip(answers) {
+        if answer.skipped && (!answer.choices.is_empty() || answer.text.is_some()) {
+            return Err(SessionRuntimeError::EmptyInput);
+        }
+        if !question.multi_select && answer.choices.len() > 1 {
+            return Err(SessionRuntimeError::EmptyInput);
+        }
+        if answer.choices.iter().any(|choice| {
+            !question
+                .options
+                .iter()
+                .any(|option| option.label == *choice)
+        }) {
+            return Err(SessionRuntimeError::EmptyInput);
+        }
+        let text_is_choice = answer
+            .text
+            .as_ref()
+            .is_some_and(|text| question.options.iter().any(|option| option.label == *text));
+        if answer
+            .text
+            .as_ref()
+            .is_some_and(|text| text.chars().count() > 4_000)
+        {
+            return Err(SessionRuntimeError::EmptyInput);
+        }
+        if answer.text.is_some() && !question.allow_other && !text_is_choice {
+            return Err(SessionRuntimeError::EmptyInput);
+        }
+        if !answer.skipped && answer.choices.is_empty() && answer.text.is_none() {
+            return Err(SessionRuntimeError::EmptyInput);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "questions_tests.rs"]
+mod tests;

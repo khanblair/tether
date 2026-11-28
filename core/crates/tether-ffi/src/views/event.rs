@@ -2,8 +2,8 @@
 
 use super::{
     BudgetScopeView, ConnectionStatusView, CoreErrorView, PlanView, PreviewTargetView,
-    ProcessStatusView, ProviderView, SessionStatusView, TodoItemView, ToolCallStatusView,
-    UsageSnapshotView,
+    ProcessStatusView, ProviderView, QuestionView, SessionStatusView, TodoItemView,
+    ToolCallStatusView, UsageSnapshotView,
 };
 
 #[path = "event_from.rs"]
@@ -146,6 +146,8 @@ pub enum CoreEventView {
         options: Vec<String>,
         /// Whether typed answers are accepted.
         allow_free_text: bool,
+        /// The structured questions in this request.
+        questions: Vec<QuestionView>,
     },
     /// The model submitted a plan.
     PlanReady {

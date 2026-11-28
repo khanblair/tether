@@ -116,6 +116,7 @@ fn background_events_are_sent_once_with_redacted_summary_text() {
         question: "Choose".into(),
         options: vec!["yes".into()],
         allow_free_text: false,
+        questions: vec![],
     });
     state.event(&CoreEvent::TurnFinished {
         session_id: id.clone(),

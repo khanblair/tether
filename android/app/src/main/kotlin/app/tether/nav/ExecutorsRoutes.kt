@@ -6,7 +6,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import app.tether.di.AppModule
 import app.tether.settings.executors.CiRunsScreen
 import app.tether.settings.executors.CiRunsViewModel
@@ -18,14 +20,40 @@ import kotlinx.coroutines.withContext
 /** The CI runs list, opened from the Executors screen. */
 const val SETTINGS_CI_RUNS_ROUTE = "settings/executors/runs"
 
-/** The Executors settings and the CI runs of the most recently active project. */
+private const val EXECUTORS_PROJECT_ARGUMENT = "projectId"
+private const val EXECUTORS_ROUTE_PATTERN =
+    "$SETTINGS_EXECUTORS_ROUTE?$EXECUTORS_PROJECT_ARGUMENT={$EXECUTORS_PROJECT_ARGUMENT}"
+
+/** Builds the Executors route for one project, or for the most recently active one when null. */
+internal fun executorsPath(projectId: String?): String =
+    if (projectId == null) {
+        SETTINGS_EXECUTORS_ROUTE
+    } else {
+        "$SETTINGS_EXECUTORS_ROUTE?$EXECUTORS_PROJECT_ARGUMENT=${encodeProjectId(projectId)}"
+    }
+
+/**
+ * The Executors settings for a given project (from Agent readiness) or the most recently active
+ * one, and the CI runs of the most recently active project.
+ */
 internal fun NavGraphBuilder.executorsRoutes(
     module: AppModule,
     nav: TetherNav,
 ) {
-    composable(SETTINGS_EXECUTORS_ROUTE) {
+    composable(
+        route = EXECUTORS_ROUTE_PATTERN,
+        arguments =
+            listOf(
+                navArgument(EXECUTORS_PROJECT_ARGUMENT) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+    ) { entry ->
         val context = LocalContext.current
-        WithActiveProject(module) { projectId ->
+        val chosenProjectId = entry.arguments?.getString(EXECUTORS_PROJECT_ARGUMENT)
+        WithActiveProject(module, chosenProjectId) { projectId ->
             ExecutorsScreen(
                 viewModel =
                     viewModel(
@@ -67,25 +95,31 @@ private data class ActiveProject(
 )
 
 /**
- * Reads the most recently active project off the main thread, then shows [content] with its id,
- * or with null when there is no project. Nothing shows while the read runs.
+ * Shows [content] with [chosenId] when a project was chosen. Otherwise it reads the most recently
+ * active project off the main thread and shows [content] with its id, or with null when there is
+ * no project. Nothing shows while the read runs.
  */
 @Composable
 private fun WithActiveProject(
     module: AppModule,
+    chosenId: String? = null,
     content: @Composable (String?) -> Unit,
 ) {
-    val active by produceState<ActiveProject?>(null) {
+    val active by produceState<ActiveProject?>(null, chosenId) {
         value =
-            withContext(Dispatchers.IO) {
-                ActiveProject(
-                    runCatching {
-                        module.projectGateway
-                            .list()
-                            .firstOrNull()
-                            ?.id
-                    }.getOrNull(),
-                )
+            if (chosenId != null) {
+                ActiveProject(chosenId)
+            } else {
+                withContext(Dispatchers.IO) {
+                    ActiveProject(
+                        runCatching {
+                            module.projectGateway
+                                .list()
+                                .firstOrNull()
+                                ?.id
+                        }.getOrNull(),
+                    )
+                }
             }
     }
     active?.let { content(it.id) }

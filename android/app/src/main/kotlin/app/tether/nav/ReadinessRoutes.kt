@@ -34,16 +34,22 @@ fun readinessPath(projectId: String?): String =
     projectId?.let { "$AGENT_READINESS_ROUTE?$PROJECT_ID_ARGUMENT=${encodeProjectId(it)}" }
         ?: AGENT_READINESS_ROUTE
 
-private fun encodeProjectId(projectId: String): String =
+internal fun encodeProjectId(projectId: String): String =
     URLEncoder.encode(projectId, "UTF-8").replace("+", "%20")
 
-/** Maps each core issue category to its existing setup screen. */
-fun fixRoute(kind: ReadinessIssueKind): String? =
+/**
+ * Maps each core issue category to its existing setup screen. The Linux and network fixes open
+ * the screen for [projectId], the project the readiness screen is showing.
+ */
+fun fixRoute(
+    kind: ReadinessIssueKind,
+    projectId: String?,
+): String? =
     when (kind) {
         ReadinessIssueKind.LinuxNotSetUp,
         ReadinessIssueKind.LinuxNeedsRepair,
         ReadinessIssueKind.NetworkOff,
-        -> SETTINGS_EXECUTORS_ROUTE
+        -> executorsPath(projectId)
         ReadinessIssueKind.GithubSignedOut,
         ReadinessIssueKind.IdentityNotSet,
         -> SETTINGS_GITHUB_ROUTE
@@ -105,8 +111,8 @@ private fun ReadinessRoute(
         projectName = projectName,
         onBack = nav::back,
         onOpenProjectPicker = { pickerOpen = true },
-        canFix = { issue -> fixRoute(issue.kind) != null },
-        onFix = { issue -> fixRoute(issue.kind)?.let(nav::open) },
+        canFix = { issue -> fixRoute(issue.kind, selectedId) != null },
+        onFix = { issue -> fixRoute(issue.kind, selectedId)?.let(nav::open) },
     )
     if (pickerOpen && projects != null) {
         ProjectPickerSheet(

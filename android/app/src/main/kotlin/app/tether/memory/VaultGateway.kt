@@ -37,6 +37,25 @@ data class VaultLinks(
     val incoming: List<VaultLink>,
 )
 
+/** A link whose target no note matches. [from] is the note that holds the link. */
+data class UnresolvedLink(
+    val from: String,
+    val target: String,
+)
+
+/** A note the core skipped because its frontmatter or its text is not usable. */
+data class InvalidNote(
+    val path: String,
+    val reason: String,
+)
+
+/** The problems the core found in the vault, one list per check. */
+data class VaultLint(
+    val orphans: List<String>,
+    val unresolved: List<UnresolvedLink>,
+    val invalid: List<InvalidNote>,
+)
+
 /** What the vault screens need from the Rust core. Calls block, so run them off the main thread. */
 interface VaultGateway {
     /** Notes matching [query] by title, description, tags, or text, at most [limit]. */
@@ -45,8 +64,14 @@ interface VaultGateway {
         limit: Int,
     ): List<VaultNote>
 
-    /** The note at the relative [path]. */
+    /** Every note in the vault. The core lists the index and the log too, when they exist. */
+    fun list(): List<VaultNote>
+
+    /** The note at the relative [path]. Fails with an invalid note problem when it cannot parse. */
     fun read(path: String): VaultNote
+
+    /** The whole text of the file at [path], even when the note cannot parse. */
+    fun readRaw(path: String): String
 
     /** Writes [source] as the whole note at [path], creating it when it does not exist. */
     fun write(
@@ -63,8 +88,8 @@ interface VaultGateway {
     /** The links out of and into the note at [path]. */
     fun links(path: String): VaultLinks
 
-    /** Paths of the notes that no other note links to. */
-    fun orphans(): List<String>
+    /** The vault checks: orphan notes, unresolved links, and invalid notes. */
+    fun lint(): VaultLint
 
     /** The neighborhood of [start] as text, [depth] links deep, capped at [tokenBudget] bytes. */
     fun map(
@@ -85,7 +110,11 @@ class CoreVaultGateway(
         limit: Int,
     ): List<VaultNote> = guard { runtime.search(query, limit.toUInt()).map { it.toNote() } }
 
+    override fun list(): List<VaultNote> = guard { runtime.listNotes().map { it.toNote() } }
+
     override fun read(path: String): VaultNote = guard { runtime.read(path).toNote() }
+
+    override fun readRaw(path: String): String = guard { runtime.readRaw(path) }
 
     override fun write(
         path: String,
@@ -107,7 +136,16 @@ class CoreVaultGateway(
             }
         }
 
-    override fun orphans(): List<String> = guard { runtime.orphans() }
+    override fun lint(): VaultLint =
+        guard {
+            runtime.lint().let { view ->
+                VaultLint(
+                    orphans = view.orphans,
+                    unresolved = view.unresolved.map { UnresolvedLink(it.from, it.target) },
+                    invalid = view.invalid.map { InvalidNote(it.path, it.reason) },
+                )
+            }
+        }
 
     override fun map(
         start: String,

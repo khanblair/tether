@@ -24,6 +24,9 @@ enum class AreaProblem {
     /** The note has no description, or its frontmatter does not parse. */
     InvalidNote,
 
+    /** The log is append-only: it can be added to, but its existing text cannot be replaced. */
+    AppendOnly,
+
     /** The skill file could not be read. */
     InvalidSkill,
 
@@ -76,6 +79,8 @@ internal fun VaultRuntimeException.problem(): AreaProblem =
         is VaultRuntimeException.InvalidNote -> AreaProblem.InvalidNote
         is VaultRuntimeException.NotFound -> AreaProblem.NotFound
         is VaultRuntimeException.OverCap -> AreaProblem.OverCap
+        is VaultRuntimeException.AppendOnly -> AreaProblem.AppendOnly
+        is VaultRuntimeException.UnsafeContent -> AreaProblem.UnsafeContent
         is VaultRuntimeException.Unavailable -> AreaProblem.Unavailable
         // Export, import, and sync have no screen yet.
         is VaultRuntimeException.Archive,

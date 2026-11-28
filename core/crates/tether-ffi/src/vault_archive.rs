@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use tether_memory::unsafe_reason;
 use tether_workspace::archive::{ArchiveError, CreateOptions, create_zip, extract_zip};
 
 use crate::archive::extract_limits;
@@ -170,6 +171,10 @@ fn import_file(
     report: &mut VaultImportReportView,
 ) -> Result<(), VaultRuntimeError> {
     let bytes = fs::read(source).map_err(|_| VaultRuntimeError::Unavailable)?;
+    if is_unsafe_markdown(relative, &bytes) {
+        report.rejected.push(relative.to_owned());
+        return Ok(());
+    }
     let target = safe_target(root, relative)?;
     if target.exists() {
         let existing = fs::read(&target).map_err(|_| VaultRuntimeError::Unavailable)?;
@@ -188,6 +193,13 @@ fn import_file(
     Ok(())
 }
 
+fn is_unsafe_markdown(relative: &str, bytes: &[u8]) -> bool {
+    let is_markdown = Path::new(relative)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+    is_markdown && std::str::from_utf8(bytes).is_ok_and(|source| unsafe_reason(source).is_some())
+}
+
 fn write_import(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), VaultRuntimeError> {
     let target = safe_target(root, relative)?;
     let is_markdown = Path::new(relative)
@@ -199,7 +211,9 @@ fn write_import(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), VaultRu
             .write(relative, source)
             .map_err(|error| match error {
                 tether_memory::vault::VaultError::InvalidNote { .. }
-                | tether_memory::vault::VaultError::OverCap => VaultRuntimeError::InvalidNote,
+                | tether_memory::vault::VaultError::OverCap
+                | tether_memory::vault::VaultError::AppendOnly
+                | tether_memory::vault::VaultError::UnsafeContent => VaultRuntimeError::InvalidNote,
                 tether_memory::vault::VaultError::InvalidPath => VaultRuntimeError::InvalidPath,
                 tether_memory::vault::VaultError::Io(_)
                 | tether_memory::vault::VaultError::MissingNote => VaultRuntimeError::Unavailable,
@@ -261,7 +275,14 @@ fn safe_target(root: &Path, relative: &str) -> Result<PathBuf, VaultRuntimeError
 
 fn vault_empty(root: &Path) -> Result<bool, VaultRuntimeError> {
     let mut entries = fs::read_dir(root).map_err(|_| VaultRuntimeError::Unavailable)?;
-    Ok(entries.all(|entry| entry.is_ok_and(|item| item.file_name() == ".tether-sync")))
+    Ok(entries.all(|entry| {
+        entry.is_ok_and(|item| {
+            matches!(
+                item.file_name().to_str(),
+                Some(".tether-sync" | "index.md" | "log.md")
+            )
+        })
+    }))
 }
 
 fn temporary_path(root: &Path, label: &str) -> Result<PathBuf, VaultRuntimeError> {

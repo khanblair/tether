@@ -1339,11 +1339,17 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_vaultruntime_links(
     ): Int
+    external fun uniffi_tether_core_checksum_method_vaultruntime_lint(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_vaultruntime_list_notes(
+    ): Int
     external fun uniffi_tether_core_checksum_method_vaultruntime_map(
     ): Int
     external fun uniffi_tether_core_checksum_method_vaultruntime_orphans(
     ): Int
     external fun uniffi_tether_core_checksum_method_vaultruntime_read(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_vaultruntime_read_raw(
     ): Int
     external fun uniffi_tether_core_checksum_method_vaultruntime_search(
     ): Int
@@ -1955,11 +1961,17 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_vaultruntime_links(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_vaultruntime_lint(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_vaultruntime_list_notes(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_vaultruntime_map(`ptr`: Long,`start`: RustBuffer.ByValue,`depth`: Int,`tokenBudget`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_vaultruntime_orphans(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_vaultruntime_read(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_vaultruntime_read_raw(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_vaultruntime_search(`ptr`: Long,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2669,10 +2681,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_vaultruntime_export_zip() and 0xFFFF) != 35355) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_vaultruntime_import_zip() and 0xFFFF) != 28496) {
+    if ((lib.uniffi_tether_core_checksum_method_vaultruntime_import_zip() and 0xFFFF) != 12967) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_vaultruntime_links() and 0xFFFF) != 21015) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_vaultruntime_lint() and 0xFFFF) != 3541) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_vaultruntime_list_notes() and 0xFFFF) != 4829) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_vaultruntime_map() and 0xFFFF) != 32686) {
@@ -2684,10 +2702,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_vaultruntime_read() and 0xFFFF) != 43170) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_vaultruntime_read_raw() and 0xFFFF) != 35074) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_vaultruntime_search() and 0xFFFF) != 3940) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_vaultruntime_sync_with_platform() and 0xFFFF) != 47885) {
+    if ((lib.uniffi_tether_core_checksum_method_vaultruntime_sync_with_platform() and 0xFFFF) != 52453) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_vaultruntime_write() and 0xFFFF) != 63312) {
@@ -15983,6 +16004,22 @@ public interface VaultRuntimeInterface {
     fun `links`(`path`: kotlin.String): VaultLinksView
     
     /**
+     * Reports orphan notes, unresolved links, and invalid notes.
+     *
+     * # Errors
+     * Returns a vault storage error.
+     */
+    fun `lint`(): VaultLintView
+    
+    /**
+     * Lists every valid note in path order.
+     *
+     * # Errors
+     * Returns a vault storage error.
+     */
+    fun `listNotes`(): List<VaultNoteView>
+    
+    /**
      * Renders a bounded neighborhood from one map note.
      *
      * # Errors
@@ -16005,6 +16042,14 @@ public interface VaultRuntimeInterface {
      * Returns an invalid path, invalid note, missing note, or storage error.
      */
     fun `read`(`path`: kotlin.String): VaultNoteView
+    
+    /**
+     * Reads the original file text, including an invalid note.
+     *
+     * # Errors
+     * Returns an invalid path, a missing note, a size error, or a storage error.
+     */
+    fun `readRaw`(`path`: kotlin.String): kotlin.String
     
     /**
      * Searches note titles, descriptions, tags, and source text.
@@ -16239,6 +16284,46 @@ open class VaultRuntime: Disposable, AutoCloseable, VaultRuntimeInterface
 
     
     /**
+     * Reports orphan notes, unresolved links, and invalid notes.
+     *
+     * # Errors
+     * Returns a vault storage error.
+     */
+    @Throws(VaultRuntimeException::class)override fun `lint`(): VaultLintView {
+            return FfiConverterTypeVaultLintView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(VaultRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_vaultruntime_lint(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Lists every valid note in path order.
+     *
+     * # Errors
+     * Returns a vault storage error.
+     */
+    @Throws(VaultRuntimeException::class)override fun `listNotes`(): List<VaultNoteView> {
+            return FfiConverterSequenceTypeVaultNoteView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(VaultRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_vaultruntime_list_notes(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Renders a bounded neighborhood from one map note.
      *
      * # Errors
@@ -16292,6 +16377,27 @@ open class VaultRuntime: Disposable, AutoCloseable, VaultRuntimeInterface
     callWithHandle {
     uniffiRustCallWithError(VaultRuntimeException) { _status ->
     UniffiLib.uniffi_tether_core_fn_method_vaultruntime_read(
+        it,
+        
+        FfiConverterString.lower(`path`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Reads the original file text, including an invalid note.
+     *
+     * # Errors
+     * Returns an invalid path, a missing note, a size error, or a storage error.
+     */
+    @Throws(VaultRuntimeException::class)override fun `readRaw`(`path`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(VaultRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_vaultruntime_read_raw(
         it,
         
         FfiConverterString.lower(`path`),_status)
@@ -21336,6 +21442,11 @@ data class VaultImportReportView (
      * Number of changed files saved beside an existing file.
      */
     var `conflicts`: kotlin.ULong
+    , 
+    /**
+     * Markdown files rejected because their content is unsafe.
+     */
+    var `rejected`: List<kotlin.String>
     
 ){
     
@@ -21355,19 +21466,69 @@ public object FfiConverterTypeVaultImportReportView: FfiConverterRustBuffer<Vaul
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterSequenceString.read(buf),
         )
     }
 
     override fun allocationSize(value: VaultImportReportView) = (
             FfiConverterULong.allocationSize(value.`imported`) +
             FfiConverterULong.allocationSize(value.`skipped`) +
-            FfiConverterULong.allocationSize(value.`conflicts`)
+            FfiConverterULong.allocationSize(value.`conflicts`) +
+            FfiConverterSequenceString.allocationSize(value.`rejected`)
     )
 
     override fun write(value: VaultImportReportView, buf: ByteBuffer) {
             FfiConverterULong.write(value.`imported`, buf)
             FfiConverterULong.write(value.`skipped`, buf)
             FfiConverterULong.write(value.`conflicts`, buf)
+            FfiConverterSequenceString.write(value.`rejected`, buf)
+    }
+}
+
+
+
+/**
+ * A note that could not be included in the rebuilt index.
+ */
+data class VaultInvalidNoteView (
+    /**
+     * Relative path of the invalid note.
+     */
+    var `path`: kotlin.String
+    , 
+    /**
+     * Short reason the note was skipped.
+     */
+    var `reason`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeVaultInvalidNoteView: FfiConverterRustBuffer<VaultInvalidNoteView> {
+    override fun read(buf: ByteBuffer): VaultInvalidNoteView {
+        return VaultInvalidNoteView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: VaultInvalidNoteView) = (
+            FfiConverterString.allocationSize(value.`path`) +
+            FfiConverterString.allocationSize(value.`reason`)
+    )
+
+    override fun write(value: VaultInvalidNoteView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`path`, buf)
+            FfiConverterString.write(value.`reason`, buf)
     }
 }
 
@@ -21494,6 +21655,61 @@ public object FfiConverterTypeVaultLinksView: FfiConverterRustBuffer<VaultLinksV
     override fun write(value: VaultLinksView, buf: ByteBuffer) {
             FfiConverterSequenceTypeVaultLinkView.write(value.`outgoing`, buf)
             FfiConverterSequenceTypeVaultLinkView.write(value.`incoming`, buf)
+    }
+}
+
+
+
+/**
+ * A complete vault lint result.
+ */
+data class VaultLintView (
+    /**
+     * Notes with no incoming links.
+     */
+    var `orphans`: List<kotlin.String>
+    , 
+    /**
+     * Links whose target note does not exist.
+     */
+    var `unresolved`: List<VaultUnresolvedLinkView>
+    , 
+    /**
+     * Notes skipped while rebuilding the index.
+     */
+    var `invalid`: List<VaultInvalidNoteView>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeVaultLintView: FfiConverterRustBuffer<VaultLintView> {
+    override fun read(buf: ByteBuffer): VaultLintView {
+        return VaultLintView(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeVaultUnresolvedLinkView.read(buf),
+            FfiConverterSequenceTypeVaultInvalidNoteView.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: VaultLintView) = (
+            FfiConverterSequenceString.allocationSize(value.`orphans`) +
+            FfiConverterSequenceTypeVaultUnresolvedLinkView.allocationSize(value.`unresolved`) +
+            FfiConverterSequenceTypeVaultInvalidNoteView.allocationSize(value.`invalid`)
+    )
+
+    override fun write(value: VaultLintView, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`orphans`, buf)
+            FfiConverterSequenceTypeVaultUnresolvedLinkView.write(value.`unresolved`, buf)
+            FfiConverterSequenceTypeVaultInvalidNoteView.write(value.`invalid`, buf)
     }
 }
 
@@ -21628,6 +21844,11 @@ data class VaultSyncReportView (
      * Original paths with two different edits.
      */
     var `conflicts`: List<kotlin.String>
+    , 
+    /**
+     * Markdown files rejected because their content is unsafe.
+     */
+    var `rejected`: List<kotlin.String>
     
 ){
     
@@ -21647,19 +21868,69 @@ public object FfiConverterTypeVaultSyncReportView: FfiConverterRustBuffer<VaultS
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
         )
     }
 
     override fun allocationSize(value: VaultSyncReportView) = (
             FfiConverterSequenceString.allocationSize(value.`copiedToPrivate`) +
             FfiConverterSequenceString.allocationSize(value.`copiedToShared`) +
-            FfiConverterSequenceString.allocationSize(value.`conflicts`)
+            FfiConverterSequenceString.allocationSize(value.`conflicts`) +
+            FfiConverterSequenceString.allocationSize(value.`rejected`)
     )
 
     override fun write(value: VaultSyncReportView, buf: ByteBuffer) {
             FfiConverterSequenceString.write(value.`copiedToPrivate`, buf)
             FfiConverterSequenceString.write(value.`copiedToShared`, buf)
             FfiConverterSequenceString.write(value.`conflicts`, buf)
+            FfiConverterSequenceString.write(value.`rejected`, buf)
+    }
+}
+
+
+
+/**
+ * A wikilink whose target note does not exist.
+ */
+data class VaultUnresolvedLinkView (
+    /**
+     * Relative path of the note containing the link.
+     */
+    var `from`: kotlin.String
+    , 
+    /**
+     * Target text as written in the link.
+     */
+    var `target`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeVaultUnresolvedLinkView: FfiConverterRustBuffer<VaultUnresolvedLinkView> {
+    override fun read(buf: ByteBuffer): VaultUnresolvedLinkView {
+        return VaultUnresolvedLinkView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: VaultUnresolvedLinkView) = (
+            FfiConverterString.allocationSize(value.`from`) +
+            FfiConverterString.allocationSize(value.`target`)
+    )
+
+    override fun write(value: VaultUnresolvedLinkView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`from`, buf)
+            FfiConverterString.write(value.`target`, buf)
     }
 }
 
@@ -27565,6 +27836,24 @@ sealed class VaultRuntimeException: kotlin.Exception() {
             get() = ""
     }
     
+    /**
+     * The existing log can only be changed with append.
+     */
+    class AppendOnly(
+        ) : VaultRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The note contains prompt injection or a secret-shaped value.
+     */
+    class UnsafeContent(
+        ) : VaultRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
 
     
 
@@ -27592,6 +27881,8 @@ public object FfiConverterTypeVaultRuntimeError : FfiConverterRustBuffer<VaultRu
             6 -> VaultRuntimeException.Archive()
             7 -> VaultRuntimeException.Cancelled()
             8 -> VaultRuntimeException.VaultNotEmpty()
+            9 -> VaultRuntimeException.AppendOnly()
+            10 -> VaultRuntimeException.UnsafeContent()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -27630,6 +27921,14 @@ public object FfiConverterTypeVaultRuntimeError : FfiConverterRustBuffer<VaultRu
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is VaultRuntimeException.AppendOnly -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is VaultRuntimeException.UnsafeContent -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -27665,6 +27964,14 @@ public object FfiConverterTypeVaultRuntimeError : FfiConverterRustBuffer<VaultRu
             }
             is VaultRuntimeException.VaultNotEmpty -> {
                 buf.putInt(8)
+                Unit
+            }
+            is VaultRuntimeException.AppendOnly -> {
+                buf.putInt(9)
+                Unit
+            }
+            is VaultRuntimeException.UnsafeContent -> {
+                buf.putInt(10)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -29370,6 +29677,34 @@ public object FfiConverterSequenceTypeUpkeepActionView: FfiConverterRustBuffer<L
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeVaultInvalidNoteView: FfiConverterRustBuffer<List<VaultInvalidNoteView>> {
+    override fun read(buf: ByteBuffer): List<VaultInvalidNoteView> {
+        val len = buf.getInt()
+        return List<VaultInvalidNoteView>(len) {
+            FfiConverterTypeVaultInvalidNoteView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<VaultInvalidNoteView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeVaultInvalidNoteView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<VaultInvalidNoteView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeVaultInvalidNoteView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeVaultLinkView: FfiConverterRustBuffer<List<VaultLinkView>> {
     override fun read(buf: ByteBuffer): List<VaultLinkView> {
         val len = buf.getInt()
@@ -29416,6 +29751,34 @@ public object FfiConverterSequenceTypeVaultNoteView: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeVaultNoteView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeVaultUnresolvedLinkView: FfiConverterRustBuffer<List<VaultUnresolvedLinkView>> {
+    override fun read(buf: ByteBuffer): List<VaultUnresolvedLinkView> {
+        val len = buf.getInt()
+        return List<VaultUnresolvedLinkView>(len) {
+            FfiConverterTypeVaultUnresolvedLinkView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<VaultUnresolvedLinkView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeVaultUnresolvedLinkView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<VaultUnresolvedLinkView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeVaultUnresolvedLinkView.write(it, buf)
         }
     }
 }

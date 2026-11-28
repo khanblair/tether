@@ -1,10 +1,12 @@
 //! Memory: capped agent and user notes, a frozen snapshot, and an Obsidian-compatible vault.
 
 mod files;
+mod safety;
 mod snapshot;
 pub mod vault;
 
 pub use files::{MemoryAction, MemoryError, MemoryResult, MemoryStore, MemoryTarget};
+pub use safety::unsafe_reason;
 pub use snapshot::FrozenMemorySnapshot;
 
 /// A name part that no other call in this process returns twice: the process id, the clock, and a

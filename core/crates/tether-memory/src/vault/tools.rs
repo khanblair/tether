@@ -5,9 +5,12 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 
-use super::{VaultError, VaultIndex, VaultLink, VaultNote, parse_note};
+use crate::safety::unsafe_reason;
 
-const MAX_NOTE_BYTES: usize = 128 * 1024;
+use super::{
+    MAX_NOTE_BYTES, UnresolvedLink, VaultError, VaultIndex, VaultLink, VaultLint, VaultNote,
+    catalog, parse_note,
+};
 
 /// Inbound and outbound links for a note.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +39,14 @@ impl VaultStore {
     /// Returns unreadable or invalid notes.
     pub fn index(&self) -> Result<VaultIndex, VaultError> {
         VaultIndex::rebuild(&self.root)
+    }
+
+    /// Lists every valid note in path order.
+    ///
+    /// # Errors
+    /// Returns a filesystem failure for the vault root.
+    pub fn list(&self) -> Result<Vec<VaultNote>, VaultError> {
+        Ok(self.index()?.notes.into_values().collect())
     }
 
     /// Searches note titles, descriptions, tags, and source text.
@@ -74,15 +85,88 @@ impl VaultStore {
         Ok(index.notes.remove(path))
     }
 
+    /// Reads the original text of a note, including invalid notes.
+    ///
+    /// # Errors
+    /// Returns an invalid path, a size-cap error, or a filesystem failure.
+    pub fn read_raw(&self, path: &str) -> Result<Option<String>, VaultError> {
+        let target = self.target_path(path)?;
+        let bytes = match fs::read(target) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        if bytes.len() > MAX_NOTE_BYTES {
+            return Err(VaultError::OverCap);
+        }
+        Ok(String::from_utf8(bytes)
+            .map(Some)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "vault note is not UTF-8"))?)
+    }
+
+    /// Finds orphan notes, unresolved links, and invalid notes.
+    ///
+    /// # Errors
+    /// Returns a filesystem failure for the vault root.
+    pub fn lint(&self) -> Result<VaultLint, VaultError> {
+        let index = self.index()?;
+        let unresolved = index
+            .links
+            .iter()
+            .filter(|link| !link.resolved)
+            .map(|link| UnresolvedLink {
+                from: link.source_path.clone(),
+                target: link.target.clone(),
+            })
+            .collect();
+        Ok(VaultLint {
+            orphans: orphan_paths(&index),
+            unresolved,
+            invalid: index.invalid,
+        })
+    }
+
+    /// Creates the catalog and log files when either is missing.
+    ///
+    /// # Errors
+    /// Returns invalid vault paths or filesystem failures.
+    pub fn ensure_seeded(&self) -> Result<(), VaultError> {
+        catalog::ensure_seeded(&self.root)
+    }
+
     /// Replaces one note after validating its frontmatter and byte cap.
     ///
     /// # Errors
     /// Returns invalid paths, note content, or file errors.
     pub fn write(&self, path: &str, source: &str) -> Result<(), VaultError> {
         let target = self.target_path(path)?;
+        let existed = target.is_file();
+        if path == "log.md" && existed {
+            return Err(VaultError::AppendOnly);
+        }
+        if unsafe_reason(source).is_some() {
+            return Err(VaultError::UnsafeContent);
+        }
         validate_note(path, source)?;
+        if !existed && path != "index.md" && path != "log.md" {
+            self.ensure_seeded()?;
+        }
         fs::create_dir_all(target.parent().ok_or(VaultError::InvalidPath)?)?;
         atomic_write(&target, source.as_bytes())?;
+        if !existed && path != "index.md" && path != "log.md" {
+            let stem = path.trim_end_matches(".md");
+            catalog::append_catalog_line(
+                &self.root,
+                "index.md",
+                &format!(
+                    "- [[{stem}]] - {}",
+                    parse_note(path, source.to_owned())
+                        .map(|note| note.description)
+                        .unwrap_or_default()
+                ),
+            );
+            catalog::append_catalog_line(&self.root, "log.md", &catalog::created_log_line(path));
+        }
         Ok(())
     }
 
@@ -94,6 +178,9 @@ impl VaultStore {
         let target = self.target_path(path)?;
         let mut source = fs::read_to_string(&target).map_err(missing_or_io)?;
         source.push_str(addition);
+        if unsafe_reason(&source).is_some() {
+            return Err(VaultError::UnsafeContent);
+        }
         validate_note(path, &source)?;
         atomic_write(&target, source.as_bytes())?;
         Ok(())
@@ -126,12 +213,7 @@ impl VaultStore {
     /// Returns unreadable or invalid notes.
     pub fn orphans(&self) -> Result<Vec<String>, VaultError> {
         let index = self.index()?;
-        Ok(index
-            .notes
-            .keys()
-            .filter(|path| index.backlinks(path).is_empty())
-            .cloned()
-            .collect())
+        Ok(orphan_paths(&index))
     }
 
     /// Renders a small neighborhood. UTF-8 bytes are capped by `token_budget`, a conservative
@@ -186,7 +268,7 @@ fn render_map(index: &VaultIndex, start: &str, depth: usize, token_budget: usize
     output
 }
 
-fn checked_target_path(root: &Path, path: &str) -> Result<PathBuf, VaultError> {
+pub(super) fn checked_target_path(root: &Path, path: &str) -> Result<PathBuf, VaultError> {
     valid_relative(path)?;
     if is_symlink(root) {
         return Err(VaultError::InvalidPath);
@@ -247,7 +329,7 @@ fn validate_note(path: &str, source: &str) -> Result<(), VaultError> {
     Ok(())
 }
 
-fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(super) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let stamp = crate::unique_id();
     let temporary = path.with_extension(format!("tmp-{stamp}"));
     let mut options = OpenOptions::new();
@@ -270,66 +352,15 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     result
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{VaultError, VaultStore};
-    use std::fs;
-
-    #[test]
-    fn tool_contracts_read_write_append_search_links_orphans_and_map() {
-        let stamp = crate::unique_id();
-        let root = std::env::temp_dir().join(format!("tether-vault-tools-{stamp}"));
-        let store = VaultStore::new(&root);
-        store
-            .write(
-                "Map.md",
-                "---\ndescription: Entry map\ntype: moc\n---\n[[Note]]",
-            )
-            .unwrap();
-        store
-            .write(
-                "Note.md",
-                "---\ndescription: A useful note\ntags: [work]\n---\n# First",
-            )
-            .unwrap();
-        assert_eq!(store.search("useful", 10).unwrap().len(), 1);
-        assert_eq!(store.read("Note.md").unwrap().unwrap().title, "Note");
-        store.append("Note.md", "\nA new line").unwrap();
-        assert!(
-            store
-                .read("Note.md")
-                .unwrap()
-                .unwrap()
-                .source
-                .contains("A new line")
-        );
-        let links = store.links("Note.md").unwrap();
-        assert_eq!(links.incoming.len(), 1);
-        assert_eq!(links.outgoing, []);
-        assert_eq!(store.orphans().unwrap(), vec!["Map.md"]);
-        assert!(store.map("Map.md", 1, 100).unwrap().contains("Note.md"));
-        assert!(store.map("Map.md", 1, 10).unwrap().len() <= 10);
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn invalid_path_and_missing_description_never_write() {
-        let stamp = crate::unique_id();
-        let root = std::env::temp_dir().join(format!("tether-vault-guard-{stamp}"));
-        let store = VaultStore::new(&root);
-        let valid = "---\ndescription: Safe\n---\nText";
-        assert!(matches!(
-            store.write("../escape.md", valid),
-            Err(VaultError::InvalidPath)
-        ));
-        assert!(matches!(
-            store.write(".obsidian/config.md", valid),
-            Err(VaultError::InvalidPath)
-        ));
-        assert!(matches!(
-            store.write("No.md", "---\ntitle: No\n---"),
-            Err(VaultError::InvalidNote { .. })
-        ));
-        assert!(!root.join("No.md").exists());
-    }
+fn orphan_paths(index: &VaultIndex) -> Vec<String> {
+    index
+        .notes
+        .keys()
+        .filter(|path| index.backlinks(path).is_empty())
+        .cloned()
+        .collect()
 }
+
+#[cfg(test)]
+#[path = "tools_tests.rs"]
+mod tests;

@@ -12,6 +12,7 @@ fn tree() -> (TempDir, PathBuf) {
     let directory = tempfile::tempdir().unwrap();
     let rootfs = directory.path().join("linux/rootfs/alpine");
     for path in [
+        "bin",
         "usr/bin",
         "usr/libexec/git-core",
         "usr/lib",
@@ -25,13 +26,17 @@ fn tree() -> (TempDir, PathBuf) {
         "usr/libexec/git-core/git",
         "usr/libexec/git-core/git-remote-https",
         "usr/libexec/git-core/git-remote-http",
+        "bin/busybox",
         "lib/ld-musl-x86_64.so.1",
         "etc/ssl/certs/ca-certificates.crt",
         "usr/lib/libcurl.so.4.8.0",
     ] {
         fs::write(rootfs.join(path), path.as_bytes()).unwrap();
     }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("busybox", rootfs.join("bin/sh")).unwrap();
     let linux_root = directory.path().join("linux");
+    fs::create_dir_all(linux_root.join("etc")).unwrap();
     (directory, linux_root)
 }
 
@@ -48,6 +53,10 @@ fn first_use_creates_a_private_baseline_and_unchanged_tree_passes() {
     verify_or_create(&linux_root).unwrap();
     let metadata = fs::metadata(linux_root.join("git-baseline.json")).unwrap();
     assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
+    let baseline: serde_json::Value =
+        serde_json::from_slice(&fs::read(linux_root.join("git-baseline.json")).unwrap()).unwrap();
+    assert_eq!(baseline["bin/sh"]["target"], "busybox");
+    assert!(baseline["bin/sh"]["hash"].as_str().is_some());
     verify_or_create(&linux_root).unwrap();
 }
 
@@ -66,6 +75,54 @@ fn modified_binary_and_library_are_changed() {
     )
     .unwrap();
     assert_changed(&verify_or_create(&linux_root), "usr/lib/libcurl.so.4.8.0");
+}
+
+#[cfg(unix)]
+#[test]
+fn shell_link_target_and_resolved_bytes_are_changed() {
+    use std::os::unix::fs::symlink;
+
+    let (_directory, linux_root) = tree();
+    verify_or_create(&linux_root).unwrap();
+    let rootfs = linux_root.join("rootfs/alpine");
+    fs::write(rootfs.join("bin/busybox"), b"changed busybox").unwrap();
+    assert_changed(&verify_or_create(&linux_root), "bin/sh");
+
+    let (_directory, linux_root) = tree();
+    verify_or_create(&linux_root).unwrap();
+    let shell = linux_root.join("rootfs/alpine/bin/sh");
+    fs::remove_file(&shell).unwrap();
+    symlink("../usr/bin/git", shell).unwrap();
+    assert_changed(&verify_or_create(&linux_root), "bin/sh");
+}
+
+#[test]
+fn changed_askpass_script_is_reported() {
+    let (_directory, linux_root) = tree();
+    verify_or_create(&linux_root).unwrap();
+    fs::write(linux_root.join("etc/tether-askpass"), b"changed script").unwrap();
+    assert_changed(&verify_or_create(&linux_root), "@host/etc/tether-askpass");
+}
+
+#[cfg(unix)]
+#[test]
+fn outside_shell_link_is_refused() {
+    use std::os::unix::fs::symlink;
+
+    let (_directory, linux_root) = tree();
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("busybox"), b"outside").unwrap();
+    let shell = linux_root.join("rootfs/alpine/bin/sh");
+    fs::remove_file(&shell).unwrap();
+    symlink(outside.path().join("busybox"), shell).unwrap();
+    assert_changed(&verify_or_create(&linux_root), "bin/sh");
+}
+
+#[test]
+fn missing_shell_fails_baseline_creation() {
+    let (_directory, linux_root) = tree();
+    fs::remove_file(linux_root.join("rootfs/alpine/bin/sh")).unwrap();
+    assert_changed(&verify_or_create(&linux_root), "bin/sh");
 }
 
 #[test]

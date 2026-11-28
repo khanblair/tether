@@ -155,7 +155,7 @@ impl RootfsManager {
         let archive = self.obtain_archive(&image, fetcher, progress, cancel)?;
         let (missing, changed) = check_index(&self.rootfs_path(), &state.files)?;
         if missing == 0 && changed == 0 {
-            return self.rewrite_git_baseline();
+            return Ok(());
         }
         let wanted = state
             .files
@@ -165,8 +165,7 @@ impl RootfsManager {
             .collect();
         repair_archive(&archive, &self.rootfs_path(), &wanted, cancel)?;
         state.ready = false;
-        self.write_state(&state)?;
-        self.rewrite_git_baseline()
+        self.write_state(&state)
     }
 
     pub(crate) fn mark_ready(&self) -> Result<(), LinuxError> {

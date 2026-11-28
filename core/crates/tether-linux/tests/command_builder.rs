@@ -378,8 +378,15 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
     )));
     let script = linux.join("etc/tether-askpass");
     for (prompt, expected) in [
-        ("Username for https://github.com", "x-access-token\n"),
-        ("Password for https://github.com", "github-token-12345\n"),
+        ("Username for 'https://github.com': ", "x-access-token\n"),
+        (
+            "Password for 'https://github.com': ",
+            "github-token-12345\n",
+        ),
+        (
+            "Password for 'https://x-access-token@github.com': ",
+            "github-token-12345\n",
+        ),
     ] {
         let output = std::process::Command::new("sh")
             .arg(&script)
@@ -390,7 +397,14 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
         assert!(output.status.success());
         assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
     }
-    for prompt in ["Password for https://example.com", "unknown prompt"] {
+    for prompt in [
+        "Password for 'https://example.com': ",
+        "Password for 'https://github.com.evil.example': ",
+        "Username for 'https://evil.example/github.com': ",
+        "Password for 'https://github.com@evil.example': ",
+        "Password for 'https://notgithub.com': ",
+        "unknown prompt",
+    ] {
         let output = std::process::Command::new("sh")
             .arg(&script)
             .arg(prompt)
@@ -402,7 +416,7 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
     }
     let empty = std::process::Command::new("sh")
         .arg(&script)
-        .arg("Password for https://github.com")
+        .arg("Password for 'https://github.com': ")
         .env("TETHER_GIT_TOKEN", "")
         .output()
         .unwrap();

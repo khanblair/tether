@@ -1,5 +1,6 @@
 package app.tether.session
 
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -104,5 +105,32 @@ class MarkdownInlineTest {
 
     @Test fun anUnclosedStrikeStaysPlainWhileStreaming() {
         assertEquals("a ~~gone", inlineMarkdown("a ~~gone").text)
+    }
+
+    @Test fun aLinkWithoutAHandlerIsNotClickable() {
+        val result = inlineMarkdown("See [the docs](https://example.com/docs) today")
+
+        assertEquals("See the docs today", result.text)
+        assertEquals(0, result.getLinkAnnotations(0, result.length).size)
+    }
+
+    @Test fun aLinkWithAHandlerIsClickableWithItsUrlAsTheTag() {
+        val result = inlineMarkdown("See [Auth](vault-note:2) now", InlineStyles(onLink = {}))
+        val link = result.getLinkAnnotations(0, result.length).single()
+        val annotation = link.item as LinkAnnotation.Clickable
+
+        assertEquals("See Auth now", result.text)
+        assertEquals(4, link.start)
+        assertEquals(8, link.end)
+        assertEquals("vault-note:2", annotation.tag)
+    }
+
+    @Test fun aHandlerReceivesTheUrlWhenTheLinkIsTapped() {
+        val taps = mutableListOf<String>()
+        val result = inlineMarkdown("[a](vault-note:0)", InlineStyles(onLink = { taps += it }))
+        val annotation = result.getLinkAnnotations(0, result.length).single().item
+
+        (annotation as LinkAnnotation.Clickable).linkInteractionListener?.onClick(annotation)
+        assertEquals(listOf("vault-note:0"), taps)
     }
 }

@@ -30,6 +30,7 @@ tether-connectors = { path = "../tether-connectors" }
 tether-ci = { path = "../tether-ci" }
 tether-linux = { path = "../tether-linux" }
 tether-vcs = { path = "../tether-vcs" }
+tether-secrets = { path = "../tether-secrets" }
 
 toml.workspace = true
 

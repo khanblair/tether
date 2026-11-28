@@ -73,7 +73,15 @@ fn each_advice_has_the_exact_next_move() {
     assert_eq!(next_step(&Failure::GitNeedsLinux, ctx), "");
     assert_eq!(
         next_step(&Failure::GitLogin, ctx),
-        "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. They use the person's GitHub login."
+        "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. If you must use the command line, run the same single git command again with git_auth: true and the person will be asked."
+    );
+    assert_eq!(
+        next_step(&Failure::GitAuthLogin, ctx),
+        "Next: the GitHub login was rejected or has expired. Tell the person to sign in again in Settings, GitHub."
+    );
+    assert_eq!(
+        next_step(&Failure::GitBaseline, ctx),
+        "Next: ask the person to repair Linux mode in Settings, Executors."
     );
     assert_eq!(next_step(&Failure::BadArgument, ctx), "");
 }

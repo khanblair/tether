@@ -4,7 +4,7 @@ use tether_types::{Executor, PermissionMode, PermissionRule};
 #[test]
 fn every_mode_table_cell_has_the_exact_decision() {
     let cells = table_cells();
-    assert_eq!(cells.len(), 35);
+    assert_eq!(cells.len(), 40);
     for (mode, effect, expected) in cells {
         assert_eq!(
             decide(mode, effect, &[], request("tool", "target")),
@@ -23,7 +23,7 @@ fn table_cells() -> Vec<(PermissionMode, Effect, Decision)> {
         .collect()
 }
 
-fn plan_cells() -> [(PermissionMode, Effect, Decision); 7] {
+fn plan_cells() -> [(PermissionMode, Effect, Decision); 8] {
     [
         (PermissionMode::Plan, Effect::Read, Decision::Allow),
         (
@@ -52,10 +52,15 @@ fn plan_cells() -> [(PermissionMode, Effect, Decision); 7] {
             Effect::ForcePush,
             block(PermissionMode::Plan, "force pushes"),
         ),
+        (
+            PermissionMode::Plan,
+            Effect::Login,
+            block(PermissionMode::Plan, "logins"),
+        ),
     ]
 }
 
-fn ask_cells() -> [(PermissionMode, Effect, Decision); 7] {
+fn ask_cells() -> [(PermissionMode, Effect, Decision); 8] {
     [
         (PermissionMode::Ask, Effect::Read, Decision::Allow),
         (PermissionMode::Ask, Effect::Edit, Decision::Ask),
@@ -64,10 +69,11 @@ fn ask_cells() -> [(PermissionMode, Effect, Decision); 7] {
         (PermissionMode::Ask, Effect::Network, Decision::Ask),
         (PermissionMode::Ask, Effect::Push, Decision::Ask),
         (PermissionMode::Ask, Effect::ForcePush, Decision::Ask),
+        (PermissionMode::Ask, Effect::Login, Decision::Ask),
     ]
 }
 
-fn accept_edits_cells() -> [(PermissionMode, Effect, Decision); 7] {
+fn accept_edits_cells() -> [(PermissionMode, Effect, Decision); 8] {
     [
         (PermissionMode::AcceptEdits, Effect::Read, Decision::Allow),
         (PermissionMode::AcceptEdits, Effect::Edit, Decision::Allow),
@@ -84,10 +90,11 @@ fn accept_edits_cells() -> [(PermissionMode, Effect, Decision); 7] {
             Effect::ForcePush,
             Decision::Ask,
         ),
+        (PermissionMode::AcceptEdits, Effect::Login, Decision::Ask),
     ]
 }
 
-fn auto_cells() -> [(PermissionMode, Effect, Decision); 7] {
+fn auto_cells() -> [(PermissionMode, Effect, Decision); 8] {
     [
         (PermissionMode::Auto, Effect::Read, Decision::Allow),
         (PermissionMode::Auto, Effect::Edit, Decision::Allow),
@@ -96,10 +103,11 @@ fn auto_cells() -> [(PermissionMode, Effect, Decision); 7] {
         (PermissionMode::Auto, Effect::Network, Decision::Ask),
         (PermissionMode::Auto, Effect::Push, Decision::Ask),
         (PermissionMode::Auto, Effect::ForcePush, Decision::Ask),
+        (PermissionMode::Auto, Effect::Login, Decision::Ask),
     ]
 }
 
-fn bypass_cells() -> [(PermissionMode, Effect, Decision); 7] {
+fn bypass_cells() -> [(PermissionMode, Effect, Decision); 8] {
     [
         (PermissionMode::Bypass, Effect::Read, Decision::Allow),
         (PermissionMode::Bypass, Effect::Edit, Decision::Allow),
@@ -108,7 +116,13 @@ fn bypass_cells() -> [(PermissionMode, Effect, Decision); 7] {
         (PermissionMode::Bypass, Effect::Network, Decision::Allow),
         (PermissionMode::Bypass, Effect::Push, Decision::Allow),
         (PermissionMode::Bypass, Effect::ForcePush, Decision::Ask),
+        (PermissionMode::Bypass, Effect::Login, Decision::Ask),
     ]
+}
+
+#[test]
+fn login_never_creates_an_always_allow_rule() {
+    assert!(rule_for(Effect::Login, "run", "git push", Some(Executor::Linux)).is_none());
 }
 
 #[test]

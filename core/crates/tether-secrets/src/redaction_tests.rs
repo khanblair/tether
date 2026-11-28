@@ -38,3 +38,27 @@ fn ordinary_text_is_kept() {
         "sk-short and a normal answer"
     );
 }
+
+#[test]
+fn github_tokens_and_authorization_headers_use_the_process_mask() {
+    let token = Secret::from_text("github-token-12345");
+    let mut redactor = Redactor::default();
+    redactor.register_github_token(&token);
+    let output = redactor.redact_github(
+        "github-token-12345 x-access-token:github-token-12345\nAuthorization: Basic secret",
+    );
+    assert_eq!(output, "*** ***\n***");
+}
+
+#[test]
+fn github_stream_redaction_covers_a_split_token() {
+    let token = Secret::from_text("github-token-12345");
+    let mut redactor = Redactor::default();
+    redactor.register_github_token(&token);
+    let redactor = std::sync::Arc::new(redactor);
+    let mut stream = redactor.stream();
+    let mut output = stream.push("prefix github-token-");
+    output.push_str(&stream.push("12345 suffix"));
+    output.push_str(&stream.finish());
+    assert_eq!(output, "prefix *** suffix");
+}

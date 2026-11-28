@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The approval switches on the Skills and memory hub. -->
+    <string name="knowledge_section_title">Agent changes</string>
+    <string name="knowledge_section_body">When a switch is on, the agent asks you before it saves.</string>
+    <string name="knowledge_skills">Ask before the agent changes skills</string>
+    <string name="knowledge_memory">Ask before the agent changes memory</string>
+    <string name="knowledge_vault">Ask before the agent changes the vault</string>
+    <string name="knowledge_save_failed">Could not save this setting. Try again.</string>
+
+    <!-- The Memory screen retry after a failed read. -->
+    <string name="memory_read_retry">Try again</string>
+</resources>

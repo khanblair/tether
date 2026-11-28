@@ -52,9 +52,18 @@ class MemoryViewModel(
 
     /** Shows [file] and reads it again. Changing the file cancels any edit in progress. */
     fun select(file: MemoryFile) {
-        if (file == mutableState.value.file) return
+        if (file == mutableState.value.file) {
+            retry()
+            return
+        }
         mutableState.value = MemoryUiState(file = file)
         load(file)
+    }
+
+    /** Reads the shown file again. Used by the retry button and by a tap on the selected tab. */
+    fun retry() {
+        mutableState.update { it.copy(loading = true, readFailed = false, problem = null) }
+        load(mutableState.value.file)
     }
 
     /** Records the text of the new-entry field. */

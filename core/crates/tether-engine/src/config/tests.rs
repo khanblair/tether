@@ -27,7 +27,19 @@ fn merge_tracks_the_highest_precedence_origin() {
     };
     let merged = effective_config(&global, &project, &session);
     assert_eq!(merged.executor_default, Executor::Sandbox);
+    assert_eq!(merged.executor_default_explicit, Some(Executor::Sandbox));
     assert_eq!(merged.executor_origin, ConfigOrigin::Session);
+}
+
+#[test]
+fn automatic_routing_is_the_default_when_no_executor_is_configured() {
+    let merged = effective_config(
+        &GlobalConfig::default(),
+        &ProjectConfig::default(),
+        &SessionConfig::default(),
+    );
+
+    assert_eq!(merged.executor_default_explicit, None);
 }
 
 #[test]

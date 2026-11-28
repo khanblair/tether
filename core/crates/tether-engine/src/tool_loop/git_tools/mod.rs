@@ -296,7 +296,7 @@ fn remote_specs() -> Vec<(&'static str, &'static str, Value)> {
     vec![
         (
             "git_push",
-            "Push the current branch to origin after the normal remote-action guard.",
+            "Push the current branch to origin after the normal remote-action guard. It needs no Linux mode and uses the person's GitHub login.",
             json!({"type":"object","properties":{"branch":{"type":"string","maxLength":100},"force":{"type":"boolean"},"delete":{"type":"boolean"}},"additionalProperties":false}),
         ),
         (

@@ -266,10 +266,8 @@ fn project_default(
     let (project, _) = config::load_project(project_root, trusted);
     let global_path = files_root(database_path).join("config/global.toml");
     let (global, _) = config::load_global(&global_path);
-    Some(
-        config::effective_config(&global, &project, &config::SessionConfig::default())
-            .executor_default,
-    )
+    config::effective_config(&global, &project, &config::SessionConfig::default())
+        .executor_default_explicit
 }
 
 fn linux_runners(
@@ -340,3 +338,33 @@ fn now_ms() -> Result<i64, ExecutorRuntimeError> {
 #[cfg(test)]
 #[path = "executors_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod project_default_tests {
+    use super::*;
+
+    #[test]
+    fn project_default_is_none_until_a_config_file_sets_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let database = temp.path().join("tether.db");
+        let root = temp.path().join("workspace");
+        fs::create_dir_all(&root).unwrap();
+        let project = Store::open(&database)
+            .unwrap()
+            .create_project("demo", 1)
+            .unwrap();
+
+        assert_eq!(project_default(&database, &root, &project.id), None);
+
+        fs::create_dir_all(root.join(".tether")).unwrap();
+        fs::write(
+            root.join(".tether/config.toml"),
+            "[executor]\ndefault = \"sandbox\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            project_default(&database, &root, &project.id),
+            Some(tether_types::Executor::Sandbox)
+        );
+    }
+}

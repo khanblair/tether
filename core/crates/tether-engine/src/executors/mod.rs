@@ -1,9 +1,14 @@
 //! Command executors and the built-in executor router.
 
 pub mod background;
+pub mod hints;
 mod process_tools;
 mod router;
 mod run;
+
+#[cfg(test)]
+#[path = "hints_tests.rs"]
+mod hints_tests;
 
 pub use background::{
     BackgroundProcesses, BackgroundStart, LinuxRunnerLike, ProcessSnapshot, detect_port,

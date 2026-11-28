@@ -55,6 +55,29 @@ impl LinuxRunnerLike for BackgroundRunner {
     }
 }
 
+struct NetworkBackgroundRunner;
+
+impl LinuxRunnerLike for NetworkBackgroundRunner {
+    fn run(
+        &self,
+        _request: &RunRequest,
+        sink: &mut dyn OutputSink,
+        cancel: &CancellationToken,
+    ) -> Result<LinuxRunReport, LinuxError> {
+        sink.stdout(b"npm ERR! code ENOTFOUND\n");
+        sink.stdout(b"Local: http://localhost:5222/\n");
+        while !cancel.is_cancelled() {
+            std::thread::park_timeout(Duration::from_millis(1));
+        }
+        Ok(LinuxRunReport {
+            outcome: RunOutcome::Cancelled,
+            elapsed: Duration::from_millis(1),
+            output_bytes: 24,
+            output_truncated: false,
+        })
+    }
+}
+
 const FILLER_LINE_BYTES: usize = 1_024;
 const FILLER_LINES: usize = 301;
 
@@ -150,6 +173,55 @@ fn a_run_target_is_the_bare_command_so_a_saved_rule_names_the_program() {
     let rule = rule_for(call.effect, &call.tool, &call.target, call.executor).unwrap();
     assert_eq!(rule.pattern, "echo");
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn run_description_names_executor_choices_and_cross_references() {
+    let root = tempfile::tempdir().unwrap();
+    let tools = RunTools::new(root.path().join("packs")).unwrap();
+    let description = tools.specs()[0].description.clone();
+
+    assert!(description.contains("npm, pip, cargo, git"));
+    assert!(description.contains("github_api"));
+    assert!(description.contains("web_fetch"));
+    assert!(description.len() < 600);
+}
+
+#[test]
+fn run_no_executor_error_names_linux_and_alternative_tools() {
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let tools = RunTools::new(root.path().join("packs")).unwrap();
+    let error = tools
+        .prepare(
+            "run",
+            r#"{"command":"npm test"}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap_err();
+
+    assert_eq!(
+        error,
+        "no executor is available for npm test\nNext: ask the person to set up Linux mode in Settings, Executors. For git use the git tools, for GitHub use github_api, for a web page use web_fetch."
+    );
+}
+
+#[test]
+fn explicit_sandbox_missing_pack_names_the_pack_setup_step() {
+    let root = tempfile::tempdir().unwrap();
+    let (tools, guard) = run_tools(root.path());
+    let error = tools
+        .prepare(
+            "run",
+            r#"{"command":"python script.py","executor":"sandbox"}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap_err();
+
+    assert_eq!(
+        error,
+        "requested Sandbox executor is unavailable: no verified runtime pack provides python\nNext: use Linux mode for this program, or ask the person to install the runtime pack in Settings, Executors."
+    );
 }
 
 #[test]
@@ -307,7 +379,7 @@ fn background_runs_refuse_sandbox_and_ci_with_the_same_error() {
             tools
                 .prepare("run", &args.to_string(), &PrepareContext { guard: &guard })
                 .unwrap_err(),
-            "background runs need Linux mode"
+            "background runs need Linux mode\nNext: background runs need Linux mode. Ask the person to set it up, or run the command in the foreground if it ends by itself."
         );
     }
 }
@@ -393,5 +465,46 @@ async fn background_run_forwards_logs_after_the_output_cap() {
     assert!(logs.ends_with("Local: http://localhost:5199/"));
     assert_eq!(manager.list().unwrap()[0].port, Some(5199));
     assert!(output.text.contains("url: http://127.0.0.1:5199/"));
+    manager.shutdown();
+}
+
+#[tokio::test]
+async fn background_run_adds_the_network_next_step_to_initial_output() {
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let sink: Arc<dyn crate::EventSink> = Arc::new(TestSink);
+    let manager = Arc::new(BackgroundProcesses::new(
+        tether_types::SessionId::new("session"),
+        sink,
+    ));
+    let mut tools = RunTools::new(root.path().join("packs")).unwrap();
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(NetworkBackgroundRunner);
+    tools.linux_off = Some(Arc::clone(&runner));
+    tools.linux_on = Some(runner);
+    tools.background = Some(Arc::clone(&manager));
+    let call = tools
+        .prepare(
+            "run",
+            r#"{"command":"npm install","executor":"linux","background":true}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    let mut before_edit = |_paths: &[std::path::PathBuf]| Ok(());
+    let output = tools
+        .execute(
+            call,
+            ExecuteContext {
+                session_id: &tether_types::SessionId::new("session"),
+                tool_call_id: &tether_types::ToolCallId::new("call"),
+                cancel: CancellationToken::new(),
+                sink: None,
+                guard: &guard,
+                before_edit: &mut before_edit,
+            },
+        )
+        .await
+        .unwrap();
+
+    assert!(output.text.contains("Next: the project network is off."));
     manager.shutdown();
 }

@@ -130,6 +130,20 @@ fn tools(default_branch: &str) -> GitTools {
     })
 }
 
+#[test]
+fn git_push_description_names_its_login_and_linux_independence() {
+    let description = tools("main")
+        .specs()
+        .into_iter()
+        .find(|spec| spec.name == "git_push")
+        .map(|spec| spec.description)
+        .unwrap_or_default();
+
+    assert!(description.contains("no Linux mode"));
+    assert!(description.contains("GitHub login"));
+    assert!(description.len() < 600);
+}
+
 fn prepare(repo: &Repo, tool: &str, args: &str) -> Result<crate::tool_loop::PreparedCall, String> {
     let guard = PathGuard::new(repo.path()).unwrap();
     tools("main").prepare(tool, args, &PrepareContext { guard: &guard })

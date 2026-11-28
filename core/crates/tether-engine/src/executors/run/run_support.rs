@@ -7,6 +7,7 @@ use tokio::sync::mpsc;
 
 use super::{OUTPUT_HEAD, OUTPUT_TAIL, PreparedCall, RunContext, RunReport};
 use crate::executors::RunStatus;
+use crate::executors::hints::{HintContext, RunErrorKind, run_failure, with_hint};
 use crate::path_utils::lexical_path;
 use crate::tool_loop::PrepareContext;
 
@@ -15,7 +16,10 @@ pub(super) fn parse_executor(value: &Value) -> Result<Executor, String> {
         Some("sandbox") => Ok(Executor::Sandbox),
         Some("linux") => Ok(Executor::Linux),
         Some("ci") => Ok(Executor::Ci),
-        _ => Err("executor must be sandbox, linux, or ci".into()),
+        _ => Err(argument_error(
+            RunErrorKind::InvalidExecutorArgument,
+            "executor must be sandbox, linux, or ci",
+        )),
     }
 }
 
@@ -26,16 +30,25 @@ pub(super) fn parse_cwd(
     let Some(value) = object.get("cwd") else {
         return Ok(String::new());
     };
-    let cwd = value.as_str().ok_or("cwd must be a string")?;
-    let path = lexical_path(cwd).map_err(|_| "cwd must stay inside the workspace")?;
+    let cwd = value
+        .as_str()
+        .ok_or_else(|| argument_error(RunErrorKind::InvalidCwdArgument, "cwd must be a string"))?;
+    let path = lexical_path(cwd).map_err(|_| {
+        argument_error(
+            RunErrorKind::CwdOutsideWorkspace,
+            "cwd must stay inside the workspace",
+        )
+    })?;
     if path.as_os_str().is_empty() {
         return Ok(String::new());
     }
     let normalized = path.to_string_lossy().replace('\\', "/");
-    context
-        .guard
-        .resolve(&normalized)
-        .map_err(|_| "cwd must stay inside the workspace")?;
+    context.guard.resolve(&normalized).map_err(|_| {
+        argument_error(
+            RunErrorKind::CwdOutsideWorkspace,
+            "cwd must stay inside the workspace",
+        )
+    })?;
     Ok(normalized)
 }
 
@@ -45,9 +58,17 @@ pub(super) fn parse_timeout(
     let Some(value) = object.get("timeout_seconds") else {
         return Ok(None);
     };
-    let timeout = value.as_u64().ok_or("timeout_seconds must be an integer")?;
+    let timeout = value.as_u64().ok_or_else(|| {
+        argument_error(
+            RunErrorKind::InvalidTimeoutArgument,
+            "timeout_seconds must be an integer",
+        )
+    })?;
     if !(1..=600).contains(&timeout) {
-        return Err("timeout_seconds must be between 1 and 600".into());
+        return Err(argument_error(
+            RunErrorKind::TimeoutOutOfRange,
+            "timeout_seconds must be between 1 and 600",
+        ));
     }
     Ok(Some(timeout))
 }
@@ -217,10 +238,17 @@ fn is_denied_result(text: &str) -> bool {
 }
 
 pub(super) fn string<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("{key} must be a string"))
+    value.get(key).and_then(Value::as_str).ok_or_else(|| {
+        argument_error(
+            RunErrorKind::RunExecutorMissing,
+            format!("{key} must be a string"),
+        )
+    })
+}
+
+fn argument_error(kind: RunErrorKind, message: impl Into<String>) -> String {
+    let failure = run_failure(kind);
+    with_hint(message, &failure, HintContext::default())
 }
 
 pub(super) fn format_result(executor: Executor, call: &PreparedCall, report: &RunReport) -> String {

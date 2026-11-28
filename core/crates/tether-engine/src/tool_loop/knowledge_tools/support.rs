@@ -156,7 +156,15 @@ pub(super) fn memory_error(error: &MemoryError) -> String {
     format!("memory error: {error:?}")
 }
 pub(super) fn vault_error(error: &tether_memory::vault::VaultError) -> String {
-    format!("vault error: {error:?}")
+    match error {
+        tether_memory::vault::VaultError::AppendOnly => {
+            "log.md is append-only: use vault_append to add to it".into()
+        }
+        tether_memory::vault::VaultError::UnsafeContent => {
+            "the note was rejected because it looks like a prompt injection or a secret".into()
+        }
+        _ => format!("vault error: {error:?}"),
+    }
 }
 pub(super) fn now_ms() -> i64 {
     std::time::SystemTime::now()

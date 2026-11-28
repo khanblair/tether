@@ -243,10 +243,15 @@ impl KnowledgeTools {
             .get("token_budget")
             .and_then(Value::as_u64)
             .unwrap_or(1_000);
+        let start = call
+            .payload
+            .get("start")
+            .and_then(Value::as_str)
+            .unwrap_or("index.md");
         let depth = usize::try_from(depth).map_err(|_| "invalid depth".to_owned())?;
         let budget = usize::try_from(budget).map_err(|_| "invalid token budget".to_owned())?;
         store
-            .map(string(&call.payload, "start")?, depth, budget)
+            .map(start, depth, budget)
             .map_err(|error| vault_error(&error))
     }
 }

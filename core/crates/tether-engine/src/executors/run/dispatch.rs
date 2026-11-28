@@ -29,10 +29,22 @@ impl RunTools {
         let cwd = parse_cwd(object, context)?;
         let timeout = parse_timeout(object)?;
         let background = self.parse_background(object)?;
+        let git_auth = self.parse_git_auth(object)?;
+        if git_auth {
+            self.validate_git_auth(&command, background, requested)?;
+        }
         self.validate_background(background, requested)?;
-        let route = self.route(&command, requested)?;
+        let route = if git_auth {
+            Route {
+                executor: Executor::Linux,
+                argv: None,
+                reason: "uses the approved GitHub login for one Linux git command".into(),
+            }
+        } else {
+            self.route(&command, requested)?
+        };
         self.validate_background_route(background, route.executor)?;
-        Ok((value, command, cwd, timeout, background, route))
+        Ok((value, command, cwd, timeout, background, git_auth, route))
     }
 
     fn validate_name(&self, name: &str) -> Result<(), String> {
@@ -65,6 +77,7 @@ impl RunTools {
             "cwd",
             "timeout_seconds",
             "background",
+            "git_auth",
         ];
         if object.keys().any(|key| !allowed.contains(&key.as_str())) {
             return Err(self.hinted("unknown run argument", RunErrorKind::UnknownArgument, false));
@@ -98,6 +111,70 @@ impl RunTools {
                 false,
             )
         })
+    }
+
+    fn parse_git_auth(&self, object: &serde_json::Map<String, Value>) -> Result<bool, String> {
+        let Some(value) = object.get("git_auth") else {
+            return Ok(false);
+        };
+        value.as_bool().ok_or_else(|| {
+            self.hinted(
+                "git_auth must be a boolean",
+                RunErrorKind::InvalidGitAuthArgument,
+                false,
+            )
+        })
+    }
+
+    fn validate_git_auth(
+        &self,
+        command: &str,
+        background: bool,
+        requested: Option<Executor>,
+    ) -> Result<(), String> {
+        if !self.availability().linux_ready {
+            return Err(self.hinted(
+                "Linux mode is not set up",
+                RunErrorKind::LinuxNotSetUp,
+                false,
+            ));
+        }
+        let network = (self.network_allowed)(&tether_types::SessionId::new(""));
+        if !network {
+            return Err(self.hinted(
+                "project network access is off",
+                RunErrorKind::GitAuthNetworkOff,
+                false,
+            ));
+        }
+        if background {
+            return Err(self.hinted(
+                "git_auth cannot be used for a background run",
+                RunErrorKind::GitAuthBackground,
+                network,
+            ));
+        }
+        if requested.is_some_and(|executor| executor != Executor::Linux) {
+            return Err(self.hinted(
+                "git_auth requires executor linux",
+                RunErrorKind::GitAuthExecutor,
+                network,
+            ));
+        }
+        super::git_auth::validate_command(command)
+            .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
+        if !self
+            .git_credentials
+            .as_ref()
+            .is_some_and(|provider| provider.has_token())
+        {
+            return Err(self.hinted(
+                "Sign in to GitHub in Settings first",
+                RunErrorKind::GitLogin,
+                network,
+            ));
+        }
+        Ok(())
     }
 
     fn validate_background(
@@ -154,7 +231,7 @@ impl RunTools {
         let spec = self.sandbox_spec(&argv, cwd, timeout, context)?;
         let cancel = context.cancel.clone();
         let runner = SandboxRunner::new(Arc::clone(&self.cache));
-        run_blocking(move |sink| runner.run(&spec, sink, &cancel), context)
+        run_blocking(move |sink| runner.run(&spec, sink, &cancel), context, None)
             .await
             .map_err(|error| self.hinted(error, RunErrorKind::SandboxRunFailed, false))
     }

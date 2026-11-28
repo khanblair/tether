@@ -104,7 +104,7 @@ async fn linux_run_without_saved_identity_keeps_only_safe_git_values() {
 
 #[tokio::test]
 async fn git_login_failures_get_the_hint_only_for_git_commands() {
-    let advice = "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. They use the person's GitHub login.";
+    let advice = "Next: the git command line has no GitHub login. Use git_push for pushing, or the git tools for the rest. If you must use the command line, run the same single git command again with git_auth: true and the person will be asked.";
     for marker in [
         "fatal: could not read Username for 'https://github.com'",
         "fatal: could not read Password for 'https://github.com'",

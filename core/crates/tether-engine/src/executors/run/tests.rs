@@ -3,11 +3,12 @@ use std::time::Duration;
 
 use super::super::{BackgroundProcesses, LinuxRunnerLike, LinuxRunners};
 use tether_linux::{LinuxError, LinuxRunReport, OutputSink, RunOutcome, RunRequest};
+use tether_secrets::Secret;
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
 
-use super::RunTools;
 use super::run_support::{append_user_args, format_result, parse_run_result, trim_output};
+use super::{GitCredentialProvider, RunTools};
 use crate::executors::{CiExecutor, CiRunRequest, ExecutorError, RunReport, RunStatus};
 use crate::permissions::Effect;
 use crate::permissions::rule_for;
@@ -16,6 +17,20 @@ use crate::tool_loop::{PrepareContext, ToolHandler};
 use tether_providers::BoxFuture;
 
 struct TestCi;
+
+struct TestGitCredentials {
+    signed_in: bool,
+}
+
+impl GitCredentialProvider for TestGitCredentials {
+    fn has_token(&self) -> bool {
+        self.signed_in
+    }
+
+    fn token(&self) -> Result<Secret, String> {
+        Ok(Secret::from_text("github-token-12345"))
+    }
+}
 
 impl CiExecutor for TestCi {
     fn run<'a>(
@@ -395,6 +410,178 @@ pub(super) fn run_tools_with_runner(
         .unwrap()
         .with_linux_provider(provider, Arc::new(TestCi), None, Arc::new(|_| false));
     (tools, guard)
+}
+
+fn git_auth_tools(
+    root: &std::path::Path,
+    runner: Arc<dyn LinuxRunnerLike>,
+    signed_in: bool,
+) -> (RunTools, PathGuard) {
+    let guard = PathGuard::new(root).unwrap();
+    let network_runner = Arc::clone(&runner);
+    let provider = Arc::new(move || {
+        Some(LinuxRunners {
+            network_off: Arc::clone(&runner),
+            network_on: Arc::clone(&network_runner),
+        })
+    });
+    let tools = RunTools::new(root.join("packs"))
+        .unwrap()
+        .with_linux_provider(provider, Arc::new(TestCi), None, Arc::new(|_| true))
+        .with_git_credentials(Arc::new(TestGitCredentials { signed_in }));
+    (tools, guard)
+}
+
+#[test]
+fn git_auth_prepare_accepts_one_approved_command_and_marks_the_login() {
+    let root = tempfile::tempdir().unwrap();
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(BackgroundRunner);
+    let (tools, guard) = git_auth_tools(root.path(), runner, true);
+    let call = tools
+        .prepare(
+            "run",
+            r#"{"command":"git push origin main","git_auth":true}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    assert_eq!(call.effect, Effect::Login);
+    assert_eq!(call.executor, Some(tether_types::Executor::Linux));
+    assert_eq!(
+        call.display_target(),
+        "[linux] git push origin main (uses your GitHub login)"
+    );
+    assert!(!call.payload.to_string().contains("github-token-12345"));
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "The git_auth refusal matrix keeps every safety case together."
+)]
+fn git_auth_prepare_refuses_every_unsafe_precondition() {
+    let root = tempfile::tempdir().unwrap();
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(BackgroundRunner);
+    let (tools, guard) = git_auth_tools(root.path(), runner, true);
+    let refusals = [
+        (
+            r#"{"command":"git push && echo x","git_auth":true}"#,
+            "simple git command",
+        ),
+        (
+            r#"{"command":"git status","git_auth":true}"#,
+            "does not allow git status",
+        ),
+        (
+            r#"{"command":"git -c x=y push","git_auth":true}"#,
+            "options before",
+        ),
+        (
+            r#"{"command":"git push https://example.com/o/r","git_auth":true}"#,
+            "only allows",
+        ),
+        (
+            r#"{"command":"git push git@example.com:o/r","git_auth":true}"#,
+            "scp-style",
+        ),
+        (
+            r#"{"command":"git push","git_auth":true,"background":true}"#,
+            "background",
+        ),
+        (
+            r#"{"command":"git push","git_auth":true,"executor":"sandbox"}"#,
+            "executor linux",
+        ),
+    ];
+    for (arguments, expected) in refusals {
+        let error = tools
+            .prepare("run", arguments, &PrepareContext { guard: &guard })
+            .unwrap_err();
+        assert!(error.contains(expected), "{arguments}: {error}");
+    }
+    for option in [
+        "-c",
+        "--config",
+        "--config-env",
+        "--exec-path",
+        "--upload-pack",
+        "--receive-pack",
+        "--exec",
+        "--ssh-command",
+        "--git-dir",
+        "--work-tree",
+        "--namespace",
+        "--template",
+    ] {
+        let arguments = format!(r#"{{"command":"git push {option}=x","git_auth":true}}"#);
+        let error = tools
+            .prepare("run", &arguments, &PrepareContext { guard: &guard })
+            .unwrap_err();
+        assert!(error.contains(option), "{arguments}: {error}");
+    }
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "The git_auth readiness matrix keeps each precondition assertion together."
+)]
+fn git_auth_prepare_checks_network_readiness_and_sign_in() {
+    let root = tempfile::tempdir().unwrap();
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(BackgroundRunner);
+    let guard = PathGuard::new(root.path()).unwrap();
+    let provider_runner = Arc::clone(&runner);
+    let provider = Arc::new(move || {
+        Some(LinuxRunners {
+            network_off: Arc::clone(&provider_runner),
+            network_on: Arc::clone(&provider_runner),
+        })
+    });
+    let offline = RunTools::new(root.path().join("packs"))
+        .unwrap()
+        .with_linux_provider(provider, Arc::new(TestCi), None, Arc::new(|_| false))
+        .with_git_credentials(Arc::new(TestGitCredentials { signed_in: true }));
+    assert!(
+        offline
+            .prepare(
+                "run",
+                r#"{"command":"git pull","git_auth":true}"#,
+                &PrepareContext { guard: &guard },
+            )
+            .unwrap_err()
+            .contains("network access is off")
+    );
+
+    let not_ready = RunTools::new(root.path().join("packs"))
+        .unwrap()
+        .with_linux_provider(
+            Arc::new(|| None),
+            Arc::new(TestCi),
+            None,
+            Arc::new(|_| true),
+        )
+        .with_git_credentials(Arc::new(TestGitCredentials { signed_in: true }));
+    assert!(
+        not_ready
+            .prepare(
+                "run",
+                r#"{"command":"git pull","git_auth":true}"#,
+                &PrepareContext { guard: &guard },
+            )
+            .unwrap_err()
+            .contains("Linux mode is not set up")
+    );
+
+    let (not_signed_in, guard) = git_auth_tools(root.path(), runner, false);
+    assert!(
+        not_signed_in
+            .prepare(
+                "run",
+                r#"{"command":"git pull","git_auth":true}"#,
+                &PrepareContext { guard: &guard },
+            )
+            .unwrap_err()
+            .contains("Sign in to GitHub in Settings first")
+    );
 }
 
 pub(super) fn env_value<'a>(environment: &'a [(String, String)], name: &str) -> Option<&'a str> {

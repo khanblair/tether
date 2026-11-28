@@ -141,12 +141,9 @@ fn github_remote(
     runtime: &CiRuntime,
     project: &tether_store::ProjectRecord,
 ) -> Result<String, ExecutorError> {
-    runtime
-        .store()
-        .map_err(|error| failed(error.to_string()))?
-        .project_remote(&project.id)
+    let store = runtime.store().map_err(|error| failed(error.to_string()))?;
+    crate::git::current_project_remote(&store, &runtime.root(project), &project.id)
         .map_err(|_| failed("project does not have a GitHub remote"))?
-        .and_then(|remote| remote.remote_url)
         .ok_or_else(|| failed("project does not have a GitHub remote"))
 }
 fn ensure_workflow(

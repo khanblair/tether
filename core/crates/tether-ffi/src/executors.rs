@@ -13,6 +13,7 @@ use tether_linux::{LinuxRunner, NetworkPolicy, ProotConfig, RootfsManager, Rootf
 use tether_sandbox::installed_programs;
 use tether_store::{Store, project_dir};
 use tether_types::{ProjectId, SessionId};
+use tether_vcs::Identity;
 
 use crate::{LinuxShellSession, LinuxShellSink, SessionRuntime};
 
@@ -247,12 +248,23 @@ pub(crate) fn session_run_tools(
     });
     let project_default = project_default(database_path, project_root, project_id);
     let remote_project = project_id.clone();
+    let identity_database = database_path.to_owned();
+    let identity_provider = Arc::new(move || {
+        Store::open(&identity_database)
+            .ok()
+            .and_then(|store| store.git_identity().ok().flatten())
+            .map(|identity| Identity {
+                name: identity.name,
+                email: identity.email,
+            })
+    });
     let linux_provider = live_linux_provider(&files_root, project_root);
     let packs_root = read_paths(&files_root)
         .map_or_else(|_| files_root.join("runtimes"), |paths| paths.packs_root);
     RunTools::new(packs_root).map(|tools| {
         tools
             .with_linux_provider(linux_provider, ci_executor(), project_default, network)
+            .with_git_identity(identity_provider)
             .with_project_id(Arc::new(move |_| remote_project.clone()))
     })
 }

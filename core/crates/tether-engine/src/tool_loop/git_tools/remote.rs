@@ -37,10 +37,15 @@ pub(super) async fn execute(
     setup: &RemoteSetup<'_>,
     cancel: &CancellationToken,
 ) -> Result<String, String> {
+    let remote_url = match call.tool.as_str() {
+        "git_push" | "pr_create" | "pr_status" => resolve_remote(setup)?,
+        "github_repo_create" => None,
+        _ => return Err("unknown git tool".into()),
+    };
     match call.tool.as_str() {
-        "git_push" => push_blocking(call, setup, cancel).await,
-        "pr_create" => create_pr(call, setup).await,
-        "pr_status" => status_pr(call, setup).await,
+        "git_push" => push_blocking(call, setup, remote_url, cancel).await,
+        "pr_create" => create_pr(call, setup, remote_url.as_deref()).await,
+        "pr_status" => status_pr(call, setup, remote_url.as_deref()).await,
         "github_repo_create" => create_repository(call, setup).await,
         _ => Err("unknown git tool".into()),
     }
@@ -61,12 +66,13 @@ struct PushJob {
 async fn push_blocking(
     call: &PreparedCall,
     setup: &RemoteSetup<'_>,
+    remote_url: Option<String>,
     cancel: &CancellationToken,
 ) -> Result<String, String> {
     let job = PushJob {
         call: call.clone(),
         root: setup.root.to_owned(),
-        remote_url: setup.remote_url.map(str::to_owned),
+        remote_url,
         default_branch: setup.default_branch.map(str::to_owned),
         transport: Arc::clone(setup.transport),
         cancel: cancel.clone(),
@@ -130,8 +136,12 @@ fn push_call(job: &PushJob) -> Result<String, String> {
         .join("\n"))
 }
 
-async fn create_pr(call: &PreparedCall, setup: &RemoteSetup<'_>) -> Result<String, String> {
-    let (owner, repo_name) = parse_remote(setup.remote_url)?;
+async fn create_pr(
+    call: &PreparedCall,
+    setup: &RemoteSetup<'_>,
+    remote_url: Option<&str>,
+) -> Result<String, String> {
+    let (owner, repo_name) = parse_remote(remote_url)?;
     // Preparation resolved and froze the head branch that the approval named.
     let head = string(&call.payload, "head")?.to_owned();
     let base = optional_string(&call.payload, "base")?
@@ -160,8 +170,12 @@ async fn create_pr(call: &PreparedCall, setup: &RemoteSetup<'_>) -> Result<Strin
     Ok(format!("PR #{}: {}", pr.number, pr.url))
 }
 
-async fn status_pr(call: &PreparedCall, setup: &RemoteSetup<'_>) -> Result<String, String> {
-    let (owner, repo_name) = parse_remote(setup.remote_url)?;
+async fn status_pr(
+    call: &PreparedCall,
+    setup: &RemoteSetup<'_>,
+    remote_url: Option<&str>,
+) -> Result<String, String> {
+    let (owner, repo_name) = parse_remote(remote_url)?;
     let repo = Repo::open(setup.root).map_err(|_| no_repository_error())?;
     let client = setup.github.client()?;
     let number = if let Some(number) = call.payload.get("number").and_then(Value::as_u64) {
@@ -272,6 +286,26 @@ fn parse_remote(remote_url: Option<&str>) -> Result<(String, String), String> {
         .ok_or_else(|| "project does not have a GitHub remote".to_owned())
 }
 
+fn resolve_remote(setup: &RemoteSetup<'_>) -> Result<Option<String>, String> {
+    let origin = Repo::open(setup.root)
+        .ok()
+        .and_then(|repo| repo.github_origin_url().ok().flatten());
+    let Some(origin) = origin else {
+        return Ok(setup.remote_url.map(str::to_owned));
+    };
+    if setup.remote_url != Some(origin.as_str()) {
+        setup
+            .remote_writer
+            .set_remote(&origin, setup.default_branch.unwrap_or("main"))?;
+        setup
+            .remote_state
+            .lock()
+            .map_err(|_| "Git remote state is unavailable".to_owned())?
+            .url = Some(origin.clone());
+    }
+    Ok(Some(origin))
+}
+
 fn create_error(error: GithubError) -> String {
     match error {
         GithubError::Validation { messages }
@@ -324,4 +358,145 @@ struct NoProgress;
 
 impl tether_vcs::PushProgress for NoProgress {
     fn update(&self, _phase: tether_vcs::PushPhase, _current: u64, _total: Option<u64>) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        GitRemoteWriter, GithubClientFactory, RemoteSetup, RemoteState, TransportFactory,
+        resolve_remote,
+    };
+    use std::sync::{Arc, Mutex};
+    use tether_vcs::{GithubClient, Repo};
+
+    struct NoTransport;
+
+    impl TransportFactory for NoTransport {
+        fn transport(&self) -> Result<Box<dyn tether_vcs::Transport>, String> {
+            Err("transport is not used".into())
+        }
+    }
+
+    struct NoGithub;
+
+    impl GithubClientFactory for NoGithub {
+        fn client(&self) -> Result<GithubClient, String> {
+            Err("GitHub is not used".into())
+        }
+    }
+
+    struct RecordingWriter(Mutex<Vec<(String, String)>>);
+
+    impl GitRemoteWriter for RecordingWriter {
+        fn set_remote(&self, remote_url: &str, default_branch: &str) -> Result<(), String> {
+            self.0
+                .lock()
+                .map_err(|_| "remote writer lock failed".to_owned())?
+                .push((remote_url.to_owned(), default_branch.to_owned()));
+            Ok(())
+        }
+    }
+
+    struct TestDependencies<'a> {
+        transport: &'a Arc<dyn TransportFactory>,
+        github: &'a Arc<dyn GithubClientFactory>,
+        writer: &'a Arc<dyn GitRemoteWriter>,
+    }
+
+    fn setup<'a>(
+        root: &'a std::path::Path,
+        stored: Option<&'a str>,
+        dependencies: &TestDependencies<'a>,
+        state: &'a Mutex<RemoteState>,
+    ) -> RemoteSetup<'a> {
+        RemoteSetup {
+            root,
+            remote_url: stored,
+            default_branch: Some("develop"),
+            transport: dependencies.transport,
+            github: dependencies.github,
+            remote_writer: dependencies.writer,
+            remote_state: state,
+        }
+    }
+
+    #[test]
+    fn valid_origin_wins_and_refreshes_saved_remote() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let repo = Repo::init(directory.path(), "main").expect("repo");
+        repo.add_remote("origin", "https://github.com/acme/current.git")
+            .expect("origin");
+        let recorder = Arc::new(RecordingWriter(Mutex::new(Vec::new())));
+        let writer: Arc<dyn GitRemoteWriter> = recorder.clone();
+        let transport: Arc<dyn TransportFactory> = Arc::new(NoTransport);
+        let github: Arc<dyn GithubClientFactory> = Arc::new(NoGithub);
+        let state = Mutex::new(RemoteState {
+            url: Some("https://github.com/acme/old.git".into()),
+            default_branch: Some("develop".into()),
+        });
+        let setup = setup(
+            directory.path(),
+            Some("https://github.com/acme/old.git"),
+            &TestDependencies {
+                transport: &transport,
+                github: &github,
+                writer: &writer,
+            },
+            &state,
+        );
+
+        assert_eq!(
+            resolve_remote(&setup).expect("remote"),
+            Some("https://github.com/acme/current.git".into())
+        );
+        assert_eq!(
+            state.lock().expect("state").url.as_deref(),
+            Some("https://github.com/acme/current.git")
+        );
+        assert_eq!(
+            recorder.0.lock().expect("writer").as_slice(),
+            &[(
+                "https://github.com/acme/current.git".into(),
+                "develop".into()
+            )]
+        );
+    }
+
+    #[test]
+    fn unsafe_or_missing_origin_falls_back_to_saved_remote() {
+        for origin in [
+            None,
+            Some("https://user:secret@github.com/acme/repo.git"),
+            Some("https://git.example.com/acme/repo.git"),
+            Some("http://github.com/acme/repo.git"),
+        ] {
+            let directory = tempfile::tempdir().expect("temporary directory");
+            let repo = Repo::init(directory.path(), "main").expect("repo");
+            let _ = origin.map(|origin| repo.add_remote("origin", origin).expect("origin"));
+            let recorder = Arc::new(RecordingWriter(Mutex::new(Vec::new())));
+            let writer: Arc<dyn GitRemoteWriter> = recorder.clone();
+            let transport: Arc<dyn TransportFactory> = Arc::new(NoTransport);
+            let github: Arc<dyn GithubClientFactory> = Arc::new(NoGithub);
+            let state = Mutex::new(RemoteState {
+                url: Some("https://github.com/acme/saved.git".into()),
+                default_branch: Some("main".into()),
+            });
+            let setup = setup(
+                directory.path(),
+                Some("https://github.com/acme/saved.git"),
+                &TestDependencies {
+                    transport: &transport,
+                    github: &github,
+                    writer: &writer,
+                },
+                &state,
+            );
+
+            assert_eq!(
+                resolve_remote(&setup).expect("remote"),
+                Some("https://github.com/acme/saved.git".into())
+            );
+            assert!(recorder.0.lock().expect("writer").is_empty());
+        }
+    }
 }

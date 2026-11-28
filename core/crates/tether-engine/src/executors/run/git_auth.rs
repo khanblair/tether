@@ -17,6 +17,20 @@ pub trait GitCredentialProvider: Send + Sync {
 /// The suffix displayed on an approval for a credentialed Git command.
 pub(super) const APPROVAL_SUFFIX: &str = " (uses your GitHub login)";
 
+pub(super) fn command_remote(command: &str) -> Result<Option<String>, String> {
+    let tokens = tokenize(command)?;
+    let subcommand_index = validate_program_and_subcommand(&tokens)?;
+    let positionals = validate_options(&tokens[subcommand_index + 1..], &tokens[subcommand_index])?;
+    Ok(positionals.first().cloned())
+}
+
+/// Returns the git subcommand (`push`, `clone`, and so on) after the usual checks.
+pub(super) fn git_subcommand(command: &str) -> Result<String, String> {
+    let tokens = tokenize(command)?;
+    let index = validate_program_and_subcommand(&tokens)?;
+    Ok(tokens[index].clone())
+}
+
 #[derive(Clone, Copy)]
 struct OptionRule {
     name: &'static str,

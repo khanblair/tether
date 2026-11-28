@@ -48,6 +48,9 @@ impl PreparedCall {
             .unwrap_or(false);
         match self.executor {
             Some(Executor::Sandbox) if self.tool == "run" => format!("[sandbox] {}", self.target),
+            Some(Executor::Linux) if self.tool == "run" && is_git_auth(self) => {
+                git_auth_display_target(self)
+            }
             Some(Executor::Linux) if self.tool == "run" => {
                 format!("[linux] {}{}", self.target, background_suffix(background))
             }
@@ -55,6 +58,35 @@ impl PreparedCall {
             _ => self.target.clone(),
         }
     }
+}
+
+fn is_git_auth(call: &PreparedCall) -> bool {
+    call.payload
+        .get("_git_auth")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
+fn git_auth_display_target(call: &PreparedCall) -> String {
+    let cwd = call
+        .payload
+        .get("_cwd")
+        .and_then(Value::as_str)
+        .filter(|cwd| !cwd.is_empty())
+        .unwrap_or(".");
+    let remotes = call
+        .payload
+        .get("_git_auth_remotes")
+        .and_then(Value::as_array)
+        .map(|remotes| {
+            remotes
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+        .unwrap_or_default();
+    format!("[linux] {}\nin {cwd}\nremote: {remotes}", call.target)
 }
 
 fn background_suffix(background: bool) -> &'static str {

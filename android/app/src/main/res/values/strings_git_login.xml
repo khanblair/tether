@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="approval_kind_git_login">Use your GitHub login</string>
+</resources>

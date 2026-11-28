@@ -11,6 +11,7 @@ enum class ApprovalKind {
     Network,
     Push,
     ForcePush,
+    GitLogin,
     PullRequest,
     GithubRepoCreate,
     GithubApi,
@@ -19,6 +20,7 @@ enum class ApprovalKind {
 
 /** The force push prefix the core puts on the target of a forced `git_push`. */
 private const val FORCE_PUSH_PREFIX = "FORCE "
+internal const val GIT_LOGIN_SUFFIX = " (uses your GitHub login)"
 
 /**
  * The kind of an approval, from its tool name and target. The core names the tools; a forced
@@ -29,6 +31,7 @@ fun approvalKind(
     target: String,
 ): ApprovalKind =
     when {
+        tool == "run" && target.endsWith(GIT_LOGIN_SUFFIX) -> ApprovalKind.GitLogin
         tool == "run" && target.endsWith(BACKGROUND_SUFFIX) -> ApprovalKind.Server
         tool == "git_push" && target.startsWith(FORCE_PUSH_PREFIX) -> ApprovalKind.ForcePush
         tool.startsWith("web_") -> ApprovalKind.Network

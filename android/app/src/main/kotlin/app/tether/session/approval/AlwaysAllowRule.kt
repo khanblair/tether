@@ -39,6 +39,7 @@ fun alwaysAllowRule(
     target: String,
 ): AlwaysAllowRule? =
     when {
+        tool == "run" && target.endsWith(GIT_LOGIN_SUFFIX) -> null
         tool == "run" -> commandRule(target)
         tool in EDIT_TOOLS -> editRule(target)
         else -> null

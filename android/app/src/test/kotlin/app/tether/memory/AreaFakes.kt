@@ -101,8 +101,9 @@ class FakeSkillsGateway(
 class FakeVaultGateway(
     val notes: MutableMap<String, VaultNote> = mutableMapOf(),
     val links: Map<String, VaultLinks> = emptyMap(),
-    val orphanPaths: List<String> = emptyList(),
+    val lintResult: VaultLint = VaultLint(emptyList(), emptyList(), emptyList()),
     val mapText: String = "",
+    val invalidPaths: Set<String> = emptySet(),
 ) : VaultGateway {
     val writes = mutableListOf<String>()
 
@@ -124,9 +125,21 @@ class FakeVaultGateway(
         return notes.values.filter { it.title.contains(query, ignoreCase = true) }.take(limit)
     }
 
+    override fun list(): List<VaultNote> {
+        failIfSet()
+        return notes.values.toList()
+    }
+
+    /** Like the core, a note in [invalidPaths] cannot be parsed, so [read] refuses it. */
     override fun read(path: String): VaultNote {
         failIfSet()
+        if (path in invalidPaths) throw AreaFailure(AreaProblem.InvalidNote)
         return notes[path] ?: throw AreaFailure(AreaProblem.NotFound)
+    }
+
+    override fun readRaw(path: String): String {
+        failIfSet()
+        return notes[path]?.source ?: throw AreaFailure(AreaProblem.NotFound)
     }
 
     override fun write(
@@ -134,6 +147,7 @@ class FakeVaultGateway(
         source: String,
     ): VaultNote {
         failIfSet()
+        if (path == LOG_NOTE && notes.containsKey(path)) throw AreaFailure(AreaProblem.AppendOnly)
         writes += "write:$path"
         return note(path, source).also { notes[path] = it }
     }
@@ -153,9 +167,9 @@ class FakeVaultGateway(
         return links[path] ?: throw AreaFailure(AreaProblem.NotFound)
     }
 
-    override fun orphans(): List<String> {
+    override fun lint(): VaultLint {
         failIfSet()
-        return orphanPaths
+        return lintResult
     }
 
     override fun map(

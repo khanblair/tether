@@ -5,6 +5,30 @@ use crate::{
     ToolCallId, ToolCallStatus, UsageSnapshot,
 };
 
+/// One answer option in a question shown to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuestionOption {
+    /// The label shown in the choice row.
+    pub label: String,
+    /// Optional supporting text shown below the label.
+    pub description: Option<String>,
+}
+
+/// One question shown to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuestionItem {
+    /// Optional short heading shown as a chip.
+    pub header: Option<String>,
+    /// The question text.
+    pub question: String,
+    /// Whether more than one option may be chosen.
+    pub multi_select: bool,
+    /// The available answer options.
+    pub options: Vec<QuestionOption>,
+    /// Whether the user may enter a custom answer.
+    pub allow_other: bool,
+}
+
 /// The limit scope that produced a budget event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BudgetScope {
@@ -191,6 +215,8 @@ pub enum CoreEvent {
         options: Vec<String>,
         /// Whether the user may type an answer.
         allow_free_text: bool,
+        /// The structured questions in this request.
+        questions: Vec<QuestionItem>,
     },
     /// The model submitted a plan for review.
     PlanReady {

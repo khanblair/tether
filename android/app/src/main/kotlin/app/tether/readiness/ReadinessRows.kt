@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherIcons
@@ -154,7 +155,7 @@ private fun readinessSummaryText(issueCount: Int): String =
     when (val summary = readinessSummary(issueCount)) {
         ReadinessSummary.Ready -> stringResource(R.string.readiness_ready)
         is ReadinessSummary.NeedsFixes ->
-            stringResource(R.plurals.readiness_things_to_fix, summary.count, summary.count)
+            pluralStringResource(R.plurals.readiness_things_to_fix, summary.count, summary.count)
     }
 
 @Composable

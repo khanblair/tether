@@ -54,12 +54,32 @@ data class ApprovalUi(
     val target: String,
 )
 
-/** A question the agent asked the user. [options] are the suggested answers. */
+/** One answer option in a question form. */
+data class OptionUi(
+    val label: String,
+    val description: String?,
+)
+
+/** One question in a question form. */
+data class QuestionItemUi(
+    val header: String?,
+    val question: String,
+    val multiSelect: Boolean,
+    val options: List<OptionUi>,
+    val allowOther: Boolean,
+)
+
+/** A question form the agent asked the user. */
 data class QuestionUi(
     val toolCallId: String,
-    val question: String,
-    val options: List<String>,
-    val allowFreeText: Boolean,
+    val questions: List<QuestionItemUi>,
+)
+
+/** One structured answer submitted for a question form. */
+data class QuestionAnswerUi(
+    val choices: List<String>,
+    val text: String?,
+    val skipped: Boolean,
 )
 
 /** The state of one checklist item. */

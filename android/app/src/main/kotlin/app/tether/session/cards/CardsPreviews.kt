@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import app.tether.design.TetherTheme
 import app.tether.design.ThemeMode
+import app.tether.design.tokens.TetherSpace
 import app.tether.session.agent.AgentLoopFailure
+import app.tether.session.agent.OptionUi
 import app.tether.session.agent.PlanUi
+import app.tether.session.agent.QuestionAnswerUi
+import app.tether.session.agent.QuestionItemUi
 import app.tether.session.agent.QuestionUi
 import app.tether.session.agent.TodoStatus
 import app.tether.session.agent.TodoUi
@@ -29,9 +32,58 @@ private val sampleTodos =
 private val sampleQuestion =
     QuestionUi(
         toolCallId = "call-1",
-        question = "The test expects a token to expire at its exact second. Which should change?",
-        options = listOf("Fix the code to match the test", "Fix the test to match the docs"),
-        allowFreeText = true,
+        questions =
+            listOf(
+                QuestionItemUi(
+                    header = "Expiry",
+                    question = "Which behavior should the token expiry check use?",
+                    multiSelect = false,
+                    options =
+                        listOf(
+                            OptionUi("Match the test", "Keeps the current regression covered."),
+                            OptionUi("Match the docs", "Preserves the documented behavior."),
+                        ),
+                    allowOther = true,
+                ),
+            ),
+    )
+
+private val sampleForm =
+    QuestionUi(
+        toolCallId = "call-3",
+        questions =
+            listOf(
+                sampleQuestion.questions.first(),
+                QuestionItemUi(
+                    header = "Scope",
+                    question = "Which areas should the change cover?",
+                    multiSelect = true,
+                    options =
+                        listOf(
+                            OptionUi("Unit tests", "Fast checks for the boundary."),
+                            OptionUi("Integration tests", "Checks the full request path."),
+                        ),
+                    allowOther = true,
+                ),
+                QuestionItemUi(
+                    header = null,
+                    question = "When should the fix land?",
+                    multiSelect = false,
+                    options =
+                        listOf(
+                            OptionUi("Now", null),
+                            OptionUi("After review", null),
+                        ),
+                    allowOther = false,
+                ),
+            ),
+    )
+
+private val sampleAnswers =
+    listOf(
+        QuestionAnswerUi(listOf("Match the test"), null, skipped = false),
+        QuestionAnswerUi(listOf("Unit tests", "Integration tests"), "UI tests", skipped = false),
+        QuestionAnswerUi(emptyList(), null, skipped = true),
     )
 
 private val samplePlan =
@@ -60,7 +112,7 @@ private fun Themed(
     content: @Composable () -> Unit,
 ) {
     TetherTheme(mode = mode) {
-        Column(modifier = Modifier.padding(16.dp)) { content() }
+        Column(modifier = Modifier.padding(TetherSpace.space4)) { content() }
     }
 }
 
@@ -96,35 +148,90 @@ internal fun ChecklistDarkPreview() =
 @Composable
 internal fun AskOpenPreview() =
     Themed(ThemeMode.Light) {
-        AskUserCard(sampleQuestion, null, "", false, null, {}, {}, {})
+        AskUserCard(
+            question = sampleQuestion,
+            answers = null,
+            selections = listOf(QuestionSelectionUi()),
+            busy = false,
+            failure = null,
+            onOption = { _, _ -> },
+            onOther = {},
+            onOtherText = { _, _ -> },
+            onSubmit = {},
+            onDecide = {},
+        )
     }
 
-@Preview(name = "Question with draft", showBackground = true)
+@Preview(name = "Question form", showBackground = true)
 @Composable
-internal fun AskDraftPreview() =
+internal fun AskFormPreview() =
     Themed(ThemeMode.Light) {
-        AskUserCard(sampleQuestion, null, "Keep the test as it is", false, null, {}, {}, {})
+        AskUserCard(
+            question = sampleForm,
+            answers = null,
+            selections = List(sampleForm.questions.size) { QuestionSelectionUi() },
+            busy = false,
+            failure = null,
+            onOption = { _, _ -> },
+            onOther = {},
+            onOtherText = { _, _ -> },
+            onSubmit = {},
+            onDecide = {},
+        )
     }
 
 @Preview(name = "Question failed", showBackground = true)
 @Composable
 internal fun AskFailedPreview() =
     Themed(ThemeMode.Light) {
-        AskUserCard(sampleQuestion, null, "", false, AgentLoopFailure.Busy, {}, {}, {})
+        AskUserCard(
+            question = sampleQuestion,
+            answers = null,
+            selections = listOf(QuestionSelectionUi()),
+            busy = false,
+            failure = AgentLoopFailure.Busy,
+            onOption = { _, _ -> },
+            onOther = {},
+            onOtherText = { _, _ -> },
+            onSubmit = {},
+            onDecide = {},
+        )
     }
 
 @Preview(name = "Question answered", showBackground = true)
 @Composable
 internal fun AskAnsweredPreview() =
     Themed(ThemeMode.Light) {
-        AskUserCard(sampleQuestion, "Fix the code to match the test", "", false, null, {}, {}, {})
+        AskUserCard(
+            question = sampleForm,
+            answers = sampleAnswers,
+            selections = emptyList(),
+            busy = false,
+            failure = null,
+            onOption = { _, _ -> },
+            onOther = {},
+            onOtherText = { _, _ -> },
+            onSubmit = {},
+            onDecide = {},
+        )
     }
 
 @Preview(name = "Question dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
 internal fun AskDarkPreview() =
     Themed(ThemeMode.Dark) {
-        AskUserCard(sampleQuestion, null, "", false, null, {}, {}, {})
+        AskUserCard(
+            question = sampleQuestion,
+            answers = null,
+            selections = listOf(QuestionSelectionUi()),
+            busy = false,
+            failure = null,
+            onOption = { _, _ -> },
+            onOther = {},
+            onOtherText = { _, _ -> },
+            onSubmit = {},
+            onDecide = {},
+        )
     }
 
 @Preview(name = "Plan default", showBackground = true)

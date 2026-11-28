@@ -7,6 +7,8 @@ import app.tether.session.agent.AgentLoopException
 import app.tether.session.agent.AgentLoopFailure
 import app.tether.session.agent.AgentLoopGateway
 import app.tether.session.agent.PlanUi
+import app.tether.session.agent.QuestionAnswerUi
+import app.tether.session.agent.QuestionItemUi
 import app.tether.session.agent.QuestionUi
 import app.tether.session.agent.TodoUi
 import kotlinx.coroutines.CoroutineDispatcher
@@ -30,7 +32,7 @@ data class CardsSource(
 /** A question the user answered, kept so the card can show the answer after the source clears. */
 data class AnsweredQuestion(
     val question: QuestionUi,
-    val answer: String,
+    val answers: List<QuestionAnswerUi>,
 )
 
 /** The sections of the plan card that can be collapsed. */
@@ -47,7 +49,8 @@ data class CardsUiState(
     val runChoiceOpen: Boolean = false,
     val editingPlan: Boolean = false,
     val planDraft: String = "",
-    val draft: String = "",
+    val selections: List<QuestionSelectionUi> = emptyList(),
+    val selectionQuestionId: String? = null,
     val answered: AnsweredQuestion? = null,
     val startedPlan: PlanUi? = null,
     val handledPlan: PlanUi? = null,
@@ -57,13 +60,15 @@ data class CardsUiState(
 )
 
 /**
- * What the cards show now. [question] and [answer] are the question on screen and its answer, if
- * the user gave one. [plan] and [planStarted] are the plan on screen and whether it was run.
+ * What the cards show now. [question] and [answers] are the question form on screen and its
+ * submitted answers, if the user gave one. [plan] and [planStarted] are the plan on screen and
+ * whether it was run.
  */
 data class CardsViewState(
     val todos: List<TodoUi>,
     val question: QuestionUi?,
-    val answer: String?,
+    val answers: List<QuestionAnswerUi>?,
+    val selections: List<QuestionSelectionUi>,
     val plan: PlanUi?,
     val planStarted: Boolean,
     val askFailure: AgentLoopFailure?,
@@ -125,19 +130,41 @@ class CardsViewModel(
         }
     }
 
-    /** Sets the free-text draft of the question card, cut to [ANSWER_MAX_CHARS]. */
-    fun setDraft(text: String) {
-        ui.update { it.copy(draft = text.take(ANSWER_MAX_CHARS)) }
+    /** Toggles one option in the question at [questionIndex]. */
+    fun toggleOption(
+        questionIndex: Int,
+        option: String,
+    ) {
+        updateSelection(questionIndex) { question, selection ->
+            toggleChoice(question, selection, option)
+        }
     }
 
-    /** Answers the question with one of its options. */
-    fun answerWithOption(option: String) {
-        answer(option)
+    /** Toggles the Other choice in the question at [questionIndex]. */
+    fun toggleOther(questionIndex: Int) {
+        updateSelection(questionIndex) { question, selection ->
+            toggleOtherSelection(question, selection)
+        }
     }
 
-    /** Sends the free-text draft. A blank draft sends nothing. */
-    fun sendDraft() {
-        answer(ui.value.draft)
+    /** Sets the Other text in the question at [questionIndex], keeping it within the limit. */
+    fun setOtherText(
+        questionIndex: Int,
+        text: String,
+    ) {
+        updateSelection(questionIndex) { _, selection ->
+            selection.copy(otherText = text.take(ANSWER_MAX_CHARS))
+        }
+    }
+
+    /** Submits the selected answers when every question is complete. */
+    fun submitAnswers() {
+        sendAnswers(skipAll = false)
+    }
+
+    /** Submits one skipped answer per question. */
+    fun decideForMe() {
+        sendAnswers(skipAll = true)
     }
 
     /** Opens the mode choice of Run this plan. */
@@ -200,14 +227,18 @@ class CardsViewModel(
         onPlanHandled()
     }
 
-    private fun answer(text: String) {
+    private fun sendAnswers(skipAll: Boolean) {
         val question = source.question.value
-        val clean = answerText(text)
-        if (question == null || clean == null || !canAnswer(question)) return
+        if (question == null || question.questions.isEmpty() || !canAnswer(question)) return
+        val selections = selectionsFor(question)
+        if (!skipAll && !canSubmit(question.questions, selections)) return
+        val answers = buildAnswers(question.questions, selections, skipAll)
         ui.update { it.copy(busy = true, failure = null, failedOn = null) }
         viewModelScope.launch {
             try {
-                withContext(io) { gateway.answerQuestion(sessionId, question.toolCallId, clean) }
+                withContext(io) {
+                    gateway.answerQuestions(sessionId, question.toolCallId, answers)
+                }
             } catch (error: AgentLoopException) {
                 failWith(error.reason, CardKind.Ask)
                 return@launch
@@ -215,12 +246,40 @@ class CardsViewModel(
             ui.update {
                 it.copy(
                     busy = false,
-                    answered = AnsweredQuestion(question, clean),
-                    draft = "",
+                    answered = AnsweredQuestion(question, answers),
                 )
             }
             onQuestionAnswered()
         }
+    }
+
+    private fun updateSelection(
+        questionIndex: Int,
+        transform: (QuestionItemUi, QuestionSelectionUi) -> QuestionSelectionUi,
+    ) {
+        val question = source.question.value ?: return
+        if (ui.value.busy || !canAnswer(question) || questionIndex !in question.questions.indices) {
+            return
+        }
+        val selections = selectionsFor(question).toMutableList()
+        val item = question.questions[questionIndex]
+        selections[questionIndex] = transform(item, selections[questionIndex])
+        ui.update {
+            it.copy(
+                selections = selections,
+                selectionQuestionId = question.toolCallId,
+                failure = null,
+                failedOn = null,
+            )
+        }
+    }
+
+    private fun selectionsFor(question: QuestionUi): List<QuestionSelectionUi> {
+        val current = ui.value
+        if (current.selectionQuestionId != question.toolCallId) {
+            return List(question.questions.size) { QuestionSelectionUi() }
+        }
+        return questionSelections(question.questions.size, current.selections)
     }
 
     /** True when no call is running and [question] has no answer yet. */
@@ -253,13 +312,19 @@ class CardsViewModel(
                 } else {
                     liveQuestion
                 }
-            val answer =
+            val answers =
                 if (answered != null &&
                     question == answered.question
                 ) {
-                    answered.answer
+                    answered.answers
                 } else {
                     null
+                }
+            val selections =
+                if (question != null && current.selectionQuestionId == question.toolCallId) {
+                    questionSelections(question.questions.size, current.selections)
+                } else {
+                    List(question?.questions?.size ?: 0) { QuestionSelectionUi() }
                 }
             val started = current.startedPlan
             val plan =
@@ -273,7 +338,8 @@ class CardsViewModel(
             return CardsViewState(
                 todos = todos,
                 question = question,
-                answer = answer,
+                answers = answers,
+                selections = selections,
                 plan = plan,
                 planStarted = started != null && plan == started,
                 askFailure = current.failure.takeIf { current.failedOn == CardKind.Ask },

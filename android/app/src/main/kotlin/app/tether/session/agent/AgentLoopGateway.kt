@@ -63,6 +63,13 @@ interface AgentLoopGateway {
         answer: String,
     )
 
+    /** Answers every question in one pending form. */
+    fun answerQuestions(
+        sessionId: String,
+        toolCallId: String,
+        answers: List<QuestionAnswerUi>,
+    )
+
     /** The checklist of [sessionId]. */
     fun todos(sessionId: String): List<TodoUi>
 
@@ -129,6 +136,18 @@ class CoreAgentLoopGateway(
         toolCallId: String,
         answer: String,
     ) = agentCall { runtime.value.answerQuestion(sessionId, toolCallId, answer) }
+
+    override fun answerQuestions(
+        sessionId: String,
+        toolCallId: String,
+        answers: List<QuestionAnswerUi>,
+    ) = agentCall {
+        runtime.value.answerQuestions(
+            sessionId,
+            toolCallId,
+            answers.map { it.toQuestionAnswerView() },
+        )
+    }
 
     override fun todos(sessionId: String): List<TodoUi> =
         agentCall { runtime.value.todos(sessionId).map { it.toTodoUi() } }

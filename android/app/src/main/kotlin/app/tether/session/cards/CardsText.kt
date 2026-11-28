@@ -4,14 +4,23 @@ import app.tether.R
 import app.tether.core.generated.PermissionModeView
 import app.tether.session.agent.AgentLoopFailure
 import app.tether.session.agent.PlanUi
+import app.tether.session.agent.QuestionAnswerUi
+import app.tether.session.agent.QuestionItemUi
 import app.tether.session.agent.TodoStatus
 import app.tether.session.agent.TodoUi
 
 /** The longest answer the question card sends, in characters. */
 const val ANSWER_MAX_CHARS = 500
 
-/** The question draft shows a character counter from this length on. */
+/** The Other field shows a character counter from this length on. */
 const val ANSWER_COUNTER_FROM = 400
+
+/** The current choices and Other field for one question. */
+data class QuestionSelectionUi(
+    val choices: Set<String> = emptySet(),
+    val otherSelected: Boolean = false,
+    val otherText: String = "",
+)
 
 /** How many checklist items are done, and how many there are. */
 data class ChecklistCounts(
@@ -50,6 +59,94 @@ fun answerText(draft: String): String? {
     val trimmed = draft.trim()
     if (trimmed.isEmpty()) return null
     return trimmed.take(ANSWER_MAX_CHARS).trimEnd()
+}
+
+/** True when [selection] gives [question] at least one valid answer. */
+fun isComplete(
+    question: QuestionItemUi,
+    selection: QuestionSelectionUi,
+): Boolean {
+    val validChoice = question.options.any { it.label in selection.choices }
+    val validOther =
+        question.allowOther &&
+            selection.otherSelected &&
+            answerText(selection.otherText) != null
+    return validChoice || validOther
+}
+
+/** True when every question has an answer in [selections]. */
+fun canSubmit(
+    questions: List<QuestionItemUi>,
+    selections: List<QuestionSelectionUi>,
+): Boolean =
+    questions.isNotEmpty() &&
+        questions.size == selections.size &&
+        questions.indices.all { index -> isComplete(questions[index], selections[index]) }
+
+/** Returns one empty selection for each question, preserving existing selections where present. */
+fun questionSelections(
+    questionCount: Int,
+    selections: List<QuestionSelectionUi>,
+): List<QuestionSelectionUi> =
+    List(questionCount) { index -> selections.getOrElse(index) { QuestionSelectionUi() } }
+
+/** Builds one structured answer per question, or one skipped answer per question. */
+fun buildAnswers(
+    questions: List<QuestionItemUi>,
+    selections: List<QuestionSelectionUi>,
+    skipAll: Boolean,
+): List<QuestionAnswerUi> =
+    questions.mapIndexed { index, question ->
+        if (skipAll) {
+            QuestionAnswerUi(choices = emptyList(), text = null, skipped = true)
+        } else {
+            val selection = selections.getOrElse(index) { QuestionSelectionUi() }
+            val choices =
+                question.options.mapNotNull { option ->
+                    option.label.takeIf { it in selection.choices }
+                }
+            val text =
+                if (question.allowOther && selection.otherSelected) {
+                    answerText(selection.otherText)
+                } else {
+                    null
+                }
+            QuestionAnswerUi(choices = choices, text = text, skipped = false)
+        }
+    }
+
+/** Applies a choice tap according to the question's single or multiple choice rules. */
+fun toggleChoice(
+    question: QuestionItemUi,
+    selection: QuestionSelectionUi,
+    label: String,
+): QuestionSelectionUi =
+    if (question.multiSelect) {
+        val choices =
+            if (label in selection.choices) {
+                selection.choices - label
+            } else {
+                selection.choices + label
+            }
+        selection.copy(choices = choices)
+    } else {
+        selection.copy(choices = setOf(label), otherSelected = false)
+    }
+
+/** Applies an Other tap and clears a single choice when the question is single-select. */
+fun toggleOtherSelection(
+    question: QuestionItemUi,
+    selection: QuestionSelectionUi,
+): QuestionSelectionUi {
+    if (!question.allowOther) return selection
+    return if (question.multiSelect) {
+        selection.copy(otherSelected = !selection.otherSelected)
+    } else {
+        selection.copy(
+            choices = emptySet(),
+            otherSelected = !selection.otherSelected,
+        )
+    }
 }
 
 /**

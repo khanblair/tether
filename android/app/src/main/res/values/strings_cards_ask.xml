@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="cards_ask_other">Other</string>
+    <string name="cards_ask_hint">Type your answer</string>
+    <string name="cards_ask_submit">Submit</string>
+    <string name="cards_ask_decide">Decide for me</string>
+    <string name="cards_ask_answered">Answered</string>
+    <string name="cards_ask_question_content_description">Question: %1$s</string>
+    <string name="cards_ask_other_content_description">Other answer</string>
+    <string name="cards_ask_submit_content_description">Submit answers</string>
+    <string name="cards_ask_decide_content_description">Let the agent decide the answers</string>
+    <string name="cards_ask_counter" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
+</resources>

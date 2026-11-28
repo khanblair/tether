@@ -132,13 +132,15 @@ private fun AskCard(
     val cards = ui.loop.cards
     AskUserCard(
         question = question,
-        answer = ui.cards.answer,
-        draft = ui.cards.ui.draft,
+        answers = ui.cards.answers,
+        selections = ui.cards.selections,
         busy = ui.cards.ui.busy,
         failure = ui.cards.askFailure,
-        onDraftChange = { cards.setDraft(it) },
-        onOption = { cards.answerWithOption(it) },
-        onSend = { cards.sendDraft() },
+        onOption = { index, option -> cards.toggleOption(index, option) },
+        onOther = { index -> cards.toggleOther(index) },
+        onOtherText = { index, text -> cards.setOtherText(index, text) },
+        onSubmit = { cards.submitAnswers() },
+        onDecide = { cards.decideForMe() },
         modifier = modifier,
     )
 }

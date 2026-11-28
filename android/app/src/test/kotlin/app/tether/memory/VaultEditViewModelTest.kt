@@ -135,4 +135,72 @@ class VaultEditViewModelTest {
             assertNull(vm.state.value.savedPath)
             assertFalse(vm.state.value.saving)
         }
+
+    @Test
+    fun an_invalid_note_opens_for_repair_with_its_raw_text() =
+        runTest(dispatcher) {
+            val broken = "# Broken, no frontmatter"
+            val gateway =
+                FakeVaultGateway(
+                    mutableMapOf("notes/broken.md" to note("notes/broken.md", broken)),
+                    invalidPaths = setOf("notes/broken.md"),
+                )
+            val vm = VaultEditViewModel(gateway, "notes/broken.md", dispatcher)
+            advanceUntilIdle()
+            assertEquals(broken, vm.state.value.source)
+            assertTrue(vm.state.value.existing)
+            assertNull(vm.state.value.problem)
+        }
+
+    @Test
+    fun the_log_offers_only_add_and_starts_with_an_empty_field() =
+        runTest(dispatcher) {
+            val gateway =
+                FakeVaultGateway(mutableMapOf("log.md" to note("log.md", "- first entry")))
+            val vm = VaultEditViewModel(gateway, "log.md", dispatcher)
+            advanceUntilIdle()
+            assertTrue(vm.state.value.appendOnly)
+            assertEquals(VaultEditMode.Append, vm.state.value.mode)
+            assertEquals("", vm.state.value.source)
+        }
+
+    @Test
+    fun the_editor_does_not_switch_the_log_to_replace() =
+        runTest(dispatcher) {
+            val gateway =
+                FakeVaultGateway(mutableMapOf("log.md" to note("log.md", "- first entry")))
+            val vm = VaultEditViewModel(gateway, "log.md", dispatcher)
+            advanceUntilIdle()
+            vm.onModeChange(VaultEditMode.Replace)
+            assertEquals(VaultEditMode.Append, vm.state.value.mode)
+            vm.onSourceChange("- second entry")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(listOf("append:log.md:- second entry"), gateway.writes)
+        }
+
+    @Test
+    fun an_ordinary_note_still_offers_replace() =
+        runTest(dispatcher) {
+            val gateway =
+                FakeVaultGateway(mutableMapOf("notes/auth.md" to note("notes/auth.md", original)))
+            val vm = VaultEditViewModel(gateway, "notes/auth.md", dispatcher)
+            advanceUntilIdle()
+            assertFalse(vm.state.value.appendOnly)
+            assertEquals(VaultEditMode.Replace, vm.state.value.mode)
+        }
+
+    @Test
+    fun a_replace_of_the_log_that_the_core_refuses_shows_the_append_only_problem() =
+        runTest(dispatcher) {
+            val gateway =
+                FakeVaultGateway(mutableMapOf("log.md" to note("log.md", "- first entry")))
+            val vm = VaultEditViewModel(gateway, null, dispatcher)
+            vm.onPathChange("log.md")
+            vm.onSourceChange("---\ndescription: Log\n---\nReplaced")
+            vm.save()
+            advanceUntilIdle()
+            assertEquals(AreaProblem.AppendOnly, vm.state.value.problem)
+            assertNull(vm.state.value.savedPath)
+        }
 }

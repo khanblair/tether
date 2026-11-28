@@ -7,11 +7,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use tether_providers::{BoxFuture, ToolSpec};
 use tether_store::Store;
-use tether_types::{CoreEvent, PermissionMode, Plan, SessionStatus, TodoItem, TodoStatus};
+use tether_types::{
+    CoreEvent, PermissionMode, Plan, QuestionItem, SessionStatus, TodoItem, TodoStatus,
+};
 
 use super::registry::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolOutput};
 use crate::permissions::Effect;
-use crate::{Answer, Asker, QuestionRequest};
+use crate::{Answer, Asker, QuestionAnswer, QuestionRequest};
 
 mod validation;
 use validation::{
@@ -54,7 +56,7 @@ pub const SESSION_TOOL_SPECS: [SessionToolSpec; 3] = [
     },
     SessionToolSpec {
         name: ASK_TOOL,
-        description: "Ask the user for a needed decision with optional answer choices.",
+        description: "Ask the person up to 4 related questions in one call when a decision blocks the work and the answer is not in the project. Put your recommended option first and end its label with (Recommended). Use multi_select for a choose-any list. Never ask in plain text when this tool exists.",
     },
     SessionToolSpec {
         name: PLAN_TOOL,
@@ -177,16 +179,8 @@ impl SessionTools {
         call: &PreparedCall,
         context: &mut ExecuteContext<'_>,
     ) -> Result<ToolOutput, String> {
-        let object = call
-            .payload
-            .as_object()
-            .ok_or("question arguments must be an object")?;
-        let question = required_string(object, "question")?.to_owned();
-        let options = strings(object, "options")?;
-        let allow_free_text = object
-            .get("allow_free_text")
-            .and_then(Value::as_bool)
-            .ok_or("allow_free_text must be a boolean")?;
+        let questions = validation::question_items(&call.payload)?;
+        let first = questions.first().ok_or("ask_user needs a question")?;
         if !self.asker.interactive() {
             return Ok(ToolOutput {
                 text: "No one is available to answer. Continue with your best assumption and say which assumption you made.".into(),
@@ -197,22 +191,25 @@ impl SessionTools {
             sink.on_event(CoreEvent::QuestionAsked {
                 session_id: context.session_id.clone(),
                 tool_call_id: context.tool_call_id.clone(),
-                question: question.clone(),
-                options: options.clone(),
-                allow_free_text,
+                question: first.question.clone(),
+                options: first
+                    .options
+                    .iter()
+                    .map(|option| option.label.clone())
+                    .collect(),
+                allow_free_text: first.allow_other,
+                questions: questions.clone(),
             });
         }
         let request = QuestionRequest {
             session_id: context.session_id.clone(),
             tool_call_id: context.tool_call_id.clone(),
-            question,
-            options: options.clone(),
-            allow_free_text,
+            questions: questions.clone(),
         };
         let answer = self.asker.ask(request, context.cancel.clone()).await;
         self.set_status(context, SessionStatus::RunningTool)?;
         Ok(ToolOutput {
-            text: answer_text(answer, &options),
+            text: answer_text(answer, &questions),
         })
     }
     fn set_status(
@@ -238,15 +235,69 @@ impl SessionTools {
     }
 }
 
-fn answer_text(answer: Answer, options: &[String]) -> String {
+fn answer_text(answer: Answer, questions: &[QuestionItem]) -> String {
     let text = match answer {
         Answer::Cancelled => "The user did not answer".to_owned(),
-        Answer::Text(text) if options.iter().any(|option| option == &text) => {
-            format!("The user chose: {text}")
-        }
-        Answer::Text(text) => format!("The user answered: {text}"),
+        Answer::Answers(answers) => questions
+            .iter()
+            .enumerate()
+            .map(|(index, question)| answer_block(index, question, answers.get(index)))
+            .collect::<Vec<_>>()
+            .join("\n\n"),
     };
     text.chars().take(4_000).collect()
+}
+
+fn answer_block(index: usize, question: &QuestionItem, answer: Option<&QuestionAnswer>) -> String {
+    let Some(answer) = answer else {
+        return format!("Question {}: skipped, decide for me", index + 1);
+    };
+    let heading = question
+        .header
+        .clone()
+        .unwrap_or_else(|| format!("Question {}", index + 1));
+    let kind = if question.multi_select {
+        "multiple choice"
+    } else {
+        "single choice"
+    };
+    let mut choices = answer.choices.clone();
+    let text_choice = answer
+        .text
+        .as_deref()
+        .filter(|text| question.options.iter().any(|option| option.label == *text));
+    if let Some(choice) = text_choice
+        && !choices.iter().any(|selected| selected == choice)
+    {
+        choices.push(choice.to_owned());
+    }
+    let result = if answer.skipped {
+        "skipped, decide for me".to_owned()
+    } else if choices.is_empty() {
+        answer.text.as_deref().map_or_else(
+            || "skipped, decide for me".to_owned(),
+            |text| format!("answered: {text}"),
+        )
+    } else {
+        let chosen = choices
+            .iter()
+            .map(|choice| format!("\"{choice}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        match answer
+            .text
+            .as_deref()
+            .filter(|text| Some(*text) != text_choice)
+        {
+            Some(text) => format!("chose {chosen} and answered: {text}"),
+            None => format!("chose {chosen}"),
+        }
+    };
+    if question.header.is_some() {
+        format!("{heading} ({kind}): {result}")
+    } else {
+        format!("{}\n{heading} ({kind}): {result}", question.question)
+    }
 }
 
 fn execute_plan(

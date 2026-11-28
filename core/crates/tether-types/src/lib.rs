@@ -17,7 +17,7 @@ mod usage;
 pub use error::CoreError;
 pub use event::{
     BudgetScope, CoreEvent, PreviewTarget, ProcessStatus, QualityCounts, QualityFindingRecord,
-    QualitySeverity,
+    QualitySeverity, QuestionItem, QuestionOption,
 };
 pub use ids::{MessageId, ProjectId, SessionId, ToolCallId};
 pub use message::{Message, MessagePart, Role};

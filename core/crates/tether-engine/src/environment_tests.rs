@@ -1,3 +1,4 @@
+use std::fs;
 use std::sync::{Arc, Mutex};
 
 use super::EnvironmentReport as PublicEnvironmentReport;
@@ -171,6 +172,93 @@ async fn actor_reads_environment_for_each_turn() {
     task.await.expect("actor task");
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the actor test checks request copies and saved transcript together"
+)]
+#[tokio::test]
+async fn actor_puts_changes_only_in_the_request_copy() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let path = directory.path().join("sessions.db");
+    let (store, id) = seeded_store(&path);
+    let provider = Arc::new(PromptProvider::default());
+    let state = Arc::new(MutableSource::new(report()));
+    let factory_provider = Arc::clone(&provider);
+    let factory = Arc::new(move || Ok(Arc::clone(&factory_provider) as Arc<dyn ChatProvider>));
+    let memory_root = directory.path().join("memory");
+    fs::create_dir_all(directory.path().join("skills").join("new-skill")).expect("skill directory");
+    let (actor, handle) = SessionActor::new_with_options(
+        store,
+        &id,
+        factory,
+        Arc::new(NoopSink),
+        SessionActorOptions {
+            tools: None,
+            prompt_sources: super::prompt::PromptSources {
+                memory_root: Some(memory_root),
+                ..super::prompt::PromptSources::default()
+            },
+            network: None,
+            environment: state.clone(),
+        },
+    )
+    .expect("actor");
+    let task = tokio::spawn(actor.run());
+
+    handle
+        .send_message("first".into())
+        .await
+        .expect("first turn");
+    provider.wait_for_prompt().await;
+    assert!(
+        !format!(
+            "{:?}",
+            provider.requests.lock().expect("provider lock")[0].messages
+        )
+        .contains("Environment changed since your last turn")
+    );
+
+    state.set_linux(LinuxState::Ready);
+    fs::write(
+        directory.path().join("skills/new-skill/SKILL.md"),
+        "---\nname: new-skill\ndescription: A new test skill.\n---\nUse it.",
+    )
+    .expect("skill file");
+    handle
+        .send_message("second".into())
+        .await
+        .expect("second turn");
+    provider.wait_for_prompt().await;
+    let requests = provider.requests.lock().expect("provider lock").clone();
+    let second = &requests[1].messages;
+    let second_text = format!("{:?}", second.last().expect("last request message").parts);
+    assert!(second_text.contains("New skill available: new-skill"));
+    assert!(second_text.contains("Environment changed since your last turn"));
+    assert!(
+        second_text.find("New skill available").expect("skill note")
+            < second_text
+                .find("Environment changed since your last turn")
+                .expect("environment notice")
+    );
+
+    handle
+        .send_message("third".into())
+        .await
+        .expect("third turn");
+    provider.wait_for_prompt().await;
+    let requests = provider.requests.lock().expect("provider lock").clone();
+    assert!(
+        !format!("{:?}", requests[2].messages).contains("Environment changed since your last turn")
+    );
+
+    drop(handle);
+    task.await.expect("actor task");
+    let saved = Store::open(&path).expect("saved store");
+    let saved_messages = saved.messages(&id).expect("saved messages");
+    assert!(!format!("{saved_messages:?}").contains("Environment changed since your last turn"));
+    assert!(!format!("{saved_messages:?}").contains("New skill available"));
+}
+
 fn build_prompt(source: &dyn EnvironmentSource) -> super::prompt::SystemPrompt {
     let environment = source.report();
     PromptBuilder::build(&PromptInputs {
@@ -196,6 +284,10 @@ impl MutableSource {
     fn set_network(&self, network: Option<bool>) {
         self.0.lock().expect("test lock").linux_network = network;
     }
+
+    fn set_linux(&self, linux: LinuxState) {
+        self.0.lock().expect("test lock").linux = linux;
+    }
 }
 
 impl EnvironmentSource for MutableSource {
@@ -206,6 +298,7 @@ impl EnvironmentSource for MutableSource {
 
 #[derive(Default)]
 struct PromptProvider {
+    requests: Mutex<Vec<ChatRequest>>,
     systems: Mutex<Vec<String>>,
     completed: Notify,
 }
@@ -226,6 +319,10 @@ impl ChatProvider for PromptProvider {
         _cancel: CancellationToken,
     ) -> BoxFuture<'a, Result<(), ProviderError>> {
         Box::pin(async move {
+            self.requests
+                .lock()
+                .expect("provider lock")
+                .push(request.clone());
             self.systems
                 .lock()
                 .expect("provider lock")

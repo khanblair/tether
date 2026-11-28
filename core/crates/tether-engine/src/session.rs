@@ -110,6 +110,7 @@ pub struct SessionActor {
     prompt_snapshot: Option<tether_store::PromptSnapshot>,
     network: Option<Arc<crate::network::NetworkControl>>,
     environment: Arc<dyn EnvironmentSource>,
+    previous_environment: Option<crate::environment_notice::EnvironmentSnapshot>,
     announced_skills: HashSet<String>,
 }
 

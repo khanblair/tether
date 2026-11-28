@@ -92,6 +92,7 @@ impl SessionActor {
                 prompt_snapshot,
                 network: options.network,
                 environment: options.environment,
+                previous_environment: None,
                 announced_skills: std::collections::HashSet::new(),
             },
             handle,

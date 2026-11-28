@@ -1,7 +1,7 @@
 //! The model-facing `run` tool and executor adapters.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::{BackgroundProcesses, CiExecutor, CiRunRequest, LinuxRunnerLike, RunReport};
@@ -30,8 +30,8 @@ use run_support::{format_result, guest_cwd, run_blocking, string};
 pub struct RunTools {
     packs_root: PathBuf,
     cache: Arc<ModuleCache>,
-    linux_off: Option<Arc<dyn LinuxRunnerLike>>,
-    linux_on: Option<Arc<dyn LinuxRunnerLike>>,
+    linux_provider: LinuxRunnersProvider,
+    linux_cache: Mutex<Option<LinuxRunners>>,
     ci: Arc<dyn CiExecutor>,
     ci_ready: bool,
     project_default: Option<Executor>,
@@ -39,6 +39,18 @@ pub struct RunTools {
     project_id: Arc<dyn Fn(&SessionId) -> ProjectId + Send + Sync>,
     background: Option<Arc<BackgroundProcesses>>,
 }
+
+/// The Linux runners for projects with network access on or off.
+#[derive(Clone)]
+pub struct LinuxRunners {
+    /// Runner with the project network disabled.
+    pub network_off: Arc<dyn LinuxRunnerLike>,
+    /// Runner with the project network enabled.
+    pub network_on: Arc<dyn LinuxRunnerLike>,
+}
+
+/// Supplies Linux runners and rereads readiness for each tool call.
+pub type LinuxRunnersProvider = Arc<dyn Fn() -> Option<LinuxRunners> + Send + Sync>;
 
 struct RunContext<'a> {
     session_id: SessionId,
@@ -63,8 +75,8 @@ impl RunTools {
         Ok(Self {
             packs_root,
             cache: Arc::new(cache),
-            linux_off: None,
-            linux_on: None,
+            linux_provider: Arc::new(|| None),
+            linux_cache: Mutex::new(None),
             ci: Arc::new(super::NotConfigured),
             ci_ready: false,
             project_default: None,
@@ -77,14 +89,37 @@ impl RunTools {
     /// Adds Linux, CI, project-default, and network dependencies to a handler.
     #[must_use]
     pub fn with_executors(
-        mut self,
+        self,
         linux: Option<Arc<LinuxRunner>>,
         ci: Arc<dyn CiExecutor>,
         project_default: Option<Executor>,
         network_allowed: Arc<dyn Fn(&SessionId) -> bool + Send + Sync>,
     ) -> Self {
-        self.linux_off = linux.map(|runner| runner as Arc<dyn LinuxRunnerLike>);
-        self.linux_on = self.linux_off.clone();
+        let runners = linux.map(|runner| {
+            let runner: Arc<dyn LinuxRunnerLike> = runner;
+            LinuxRunners {
+                network_off: Arc::clone(&runner),
+                network_on: runner,
+            }
+        });
+        self.with_linux_provider(
+            Arc::new(move || runners.clone()),
+            ci,
+            project_default,
+            network_allowed,
+        )
+    }
+
+    /// Adds a live Linux provider, CI, project-default, and network dependencies.
+    #[must_use]
+    pub fn with_linux_provider(
+        mut self,
+        linux_provider: LinuxRunnersProvider,
+        ci: Arc<dyn CiExecutor>,
+        project_default: Option<Executor>,
+        network_allowed: Arc<dyn Fn(&SessionId) -> bool + Send + Sync>,
+    ) -> Self {
+        self.linux_provider = linux_provider;
         self.ci_ready = ci.is_configured();
         self.ci = ci;
         self.project_default = project_default;
@@ -95,20 +130,26 @@ impl RunTools {
     /// Adds separate Linux runners for network-off and network-on projects.
     #[must_use]
     pub fn with_network_runners(
-        mut self,
+        self,
         // (network-off runner, network-on runner)
         runners: (Option<Arc<LinuxRunner>>, Option<Arc<LinuxRunner>>),
         ci: Arc<dyn CiExecutor>,
         project_default: Option<Executor>,
         network_allowed: Arc<dyn Fn(&SessionId) -> bool + Send + Sync>,
     ) -> Self {
-        self.linux_off = runners.0.map(|runner| runner as Arc<dyn LinuxRunnerLike>);
-        self.linux_on = runners.1.map(|runner| runner as Arc<dyn LinuxRunnerLike>);
-        self.ci_ready = ci.is_configured();
-        self.ci = ci;
-        self.project_default = project_default;
-        self.network_allowed = network_allowed;
-        self
+        let runners = match (runners.0, runners.1) {
+            (Some(network_off), Some(network_on)) => Some(LinuxRunners {
+                network_off: network_off as Arc<dyn LinuxRunnerLike>,
+                network_on: network_on as Arc<dyn LinuxRunnerLike>,
+            }),
+            _ => None,
+        };
+        self.with_linux_provider(
+            Arc::new(move || runners.clone()),
+            ci,
+            project_default,
+            network_allowed,
+        )
     }
 
     /// Supplies the project lookup used by remote executor requests.
@@ -133,7 +174,7 @@ impl RunTools {
     pub fn availability(&self) -> super::Availability {
         super::Availability {
             sandbox_programs: installed_programs(&self.packs_root),
-            linux_ready: self.linux_off.is_some() || self.linux_on.is_some(),
+            linux_ready: self.current_linux_runners().is_some(),
             ci_ready: self.ci_ready,
         }
     }
@@ -212,6 +253,18 @@ impl ToolHandler for RunTools {
 }
 
 impl RunTools {
+    pub(super) fn current_linux_runners(&self) -> Option<LinuxRunners> {
+        let provided = (self.linux_provider)();
+        let Ok(mut cache) = self.linux_cache.lock() else {
+            return None;
+        };
+        if let Some(runners) = provided {
+            return Some(cache.get_or_insert(runners).clone());
+        }
+        cache.take();
+        None
+    }
+
     async fn execute_call<'a>(
         &'a self,
         call: PreparedCall,
@@ -262,19 +315,18 @@ impl RunTools {
         context: &RunContext<'_>,
     ) -> Result<RunReport, String> {
         let network = (self.network_allowed)(&context.session_id);
-        let runner = if network {
-            self.linux_on.as_ref().or(self.linux_off.as_ref())
-        } else {
-            self.linux_off.as_ref().or(self.linux_on.as_ref())
-        }
-        .ok_or_else(|| {
+        let runners = self.current_linux_runners().ok_or_else(|| {
             self.hinted(
                 "Linux mode is not set up",
                 RunErrorKind::LinuxNotSetUp,
                 network,
             )
-        })?
-        .clone();
+        })?;
+        let runner = if network {
+            runners.network_on
+        } else {
+            runners.network_off
+        };
         let request = RunRequest {
             command: RunCommand::Shell(command.into()),
             cwd: guest_cwd(cwd),

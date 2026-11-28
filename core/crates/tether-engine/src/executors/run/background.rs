@@ -60,17 +60,17 @@ impl RunTools {
     }
 
     fn background_runner(&self, network: bool) -> Result<Arc<dyn LinuxRunnerLike>, String> {
-        let runner = if network {
-            self.linux_on.as_ref().or(self.linux_off.as_ref())
-        } else {
-            self.linux_off.as_ref().or(self.linux_on.as_ref())
-        };
-        runner.cloned().ok_or_else(|| {
+        let runners = self.current_linux_runners().ok_or_else(|| {
             self.hinted(
                 "Linux mode is not set up",
                 RunErrorKind::LinuxNotSetUp,
                 network,
             )
+        })?;
+        Ok(if network {
+            runners.network_on
+        } else {
+            runners.network_off
         })
     }
 

@@ -22,7 +22,7 @@ impl KnowledgeTools {
     ) -> Result<ToolOutput, String> {
         match call.tool.as_str() {
             SKILLS_LIST => Ok(ToolOutput {
-                text: list_skills(&self.catalog),
+                text: list_skills(&self.catalog()?),
             }),
             SKILL_VIEW => self.execute_skill_view(call),
             SKILL_MANAGE => self.execute_skill_manage(call),
@@ -35,25 +35,26 @@ impl KnowledgeTools {
 
     fn execute_skill_view(&self, call: &PreparedCall) -> Result<ToolOutput, String> {
         let name = string(&call.payload, "name")?;
+        let catalog = self.catalog()?;
         let text = call
             .payload
             .get("file")
             .and_then(Value::as_str)
             .map_or_else(
                 || {
-                    self.catalog
+                    catalog
                         .view(name)
                         .map(|view| view.document.body)
                         .map_err(|error| skill_error(&error))
                 },
                 |file| {
-                    self.catalog
+                    catalog
                         .read_file(name, file)
                         .map_err(|error| skill_error(&error))
                 },
             )?;
         if self
-            .catalog
+            .catalog()?
             .listed()
             .iter()
             .any(|skill| skill.name == name && skill.source == tether_skills::SkillSource::User)
@@ -70,6 +71,7 @@ impl KnowledgeTools {
     fn execute_skill_manage(&self, call: &PreparedCall) -> Result<ToolOutput, String> {
         let name = string(&call.payload, "name")?;
         let action = string(&call.payload, "action")?;
+        Self::ensure_user_name_available(&self.catalog()?, name)?;
         let file = call.payload.get("file").and_then(Value::as_str);
         let target = user_target(&self.user_dir, name, file)?;
         if action == "delete" {

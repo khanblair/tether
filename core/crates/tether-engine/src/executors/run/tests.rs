@@ -1,7 +1,7 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::super::{BackgroundProcesses, LinuxRunnerLike};
+use super::super::{BackgroundProcesses, LinuxRunnerLike, LinuxRunners};
 use tether_linux::{LinuxError, LinuxRunReport, OutputSink, RunOutcome, RunRequest};
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
@@ -337,6 +337,124 @@ fn run_tools(root: &std::path::Path) -> (RunTools, PathGuard) {
     (tools, guard)
 }
 
+fn run_tools_with_runner(
+    root: &std::path::Path,
+    runner: Arc<dyn LinuxRunnerLike>,
+) -> (RunTools, PathGuard) {
+    let guard = PathGuard::new(root).unwrap();
+    let provider = Arc::new(move || {
+        Some(LinuxRunners {
+            network_off: Arc::clone(&runner),
+            network_on: Arc::clone(&runner),
+        })
+    });
+    let tools = RunTools::new(root.join("packs"))
+        .unwrap()
+        .with_linux_provider(provider, Arc::new(TestCi), None, Arc::new(|_| false));
+    (tools, guard)
+}
+
+fn live_run_tools(ready: Arc<Mutex<bool>>) -> (RunTools, PathGuard) {
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let provider = Arc::new(move || {
+        if !*ready.lock().unwrap() {
+            return None;
+        }
+        let runner: Arc<dyn LinuxRunnerLike> = Arc::new(BackgroundRunner);
+        Some(LinuxRunners {
+            network_off: Arc::clone(&runner),
+            network_on: runner,
+        })
+    });
+    let tools = RunTools::new(root.path().join("packs"))
+        .unwrap()
+        .with_linux_provider(
+            provider,
+            Arc::new(crate::executors::NotConfigured),
+            None,
+            Arc::new(|_| false),
+        );
+    (tools, guard)
+}
+
+#[test]
+fn run_reads_linux_readiness_before_each_route() {
+    let ready = Arc::new(Mutex::new(false));
+    let (tools, guard) = live_run_tools(Arc::clone(&ready));
+    let args = r#"{"command":"npm test"}"#;
+    assert_eq!(
+        tools
+            .prepare("run", args, &PrepareContext { guard: &guard })
+            .unwrap_err(),
+        "no executor is available for npm test\nNext: ask the person to set up Linux mode in Settings, Executors. For git use the git tools, for GitHub use github_api, for a web page use web_fetch."
+    );
+
+    *ready.lock().unwrap() = true;
+    let call = tools
+        .prepare("run", args, &PrepareContext { guard: &guard })
+        .unwrap();
+    assert_eq!(call.executor, Some(tether_types::Executor::Linux));
+}
+
+#[test]
+fn run_stops_using_linux_when_readiness_is_lost() {
+    let ready = Arc::new(Mutex::new(true));
+    let (tools, guard) = live_run_tools(Arc::clone(&ready));
+    let args = r#"{"command":"npm test"}"#;
+    let call = tools
+        .prepare("run", args, &PrepareContext { guard: &guard })
+        .unwrap();
+    assert_eq!(call.executor, Some(tether_types::Executor::Linux));
+
+    *ready.lock().unwrap() = false;
+    assert_eq!(
+        tools
+            .prepare("run", args, &PrepareContext { guard: &guard })
+            .unwrap_err(),
+        "no executor is available for npm test\nNext: ask the person to set up Linux mode in Settings, Executors. For git use the git tools, for GitHub use github_api, for a web page use web_fetch."
+    );
+}
+
+#[test]
+fn linux_runner_cache_is_dropped_when_readiness_is_lost() {
+    let state = Arc::new(Mutex::new(1_u8));
+    let first_runner: Arc<dyn LinuxRunnerLike> = Arc::new(BackgroundRunner);
+    let second_runner: Arc<dyn LinuxRunnerLike> = Arc::new(BackgroundRunner);
+    let provider_state = Arc::clone(&state);
+    let first = Arc::clone(&first_runner);
+    let second = Arc::clone(&second_runner);
+    let provider = Arc::new(move || {
+        let generation = *provider_state.lock().unwrap();
+        let runner = match generation {
+            1 => Arc::clone(&first),
+            2 => Arc::clone(&second),
+            _ => return None,
+        };
+        Some(LinuxRunners {
+            network_off: Arc::clone(&runner),
+            network_on: runner,
+        })
+    });
+    let root = tempfile::tempdir().unwrap();
+    let tools = RunTools::new(root.path().join("packs"))
+        .unwrap()
+        .with_linux_provider(
+            provider,
+            Arc::new(crate::executors::NotConfigured),
+            None,
+            Arc::new(|_| false),
+        );
+
+    let cached = tools.current_linux_runners().unwrap();
+    *state.lock().unwrap() = 0;
+    assert!(tools.current_linux_runners().is_none());
+    *state.lock().unwrap() = 2;
+    let refreshed = tools.current_linux_runners().unwrap();
+    assert!(Arc::ptr_eq(&cached.network_off, &first_runner));
+    assert!(Arc::ptr_eq(&refreshed.network_off, &second_runner));
+}
+
 #[test]
 fn run_cwd_normalizes_the_root_and_clean_relative_folders() {
     let root = tempfile::tempdir().unwrap();
@@ -387,15 +505,12 @@ fn background_runs_refuse_sandbox_and_ci_with_the_same_error() {
 #[tokio::test]
 async fn background_run_returns_process_id_and_loopback_url() {
     let root = tempfile::tempdir().unwrap();
-    let guard = PathGuard::new(root.path()).unwrap();
     let sink: Arc<dyn crate::EventSink> = Arc::new(TestSink);
     let manager = Arc::new(BackgroundProcesses::new(
         tether_types::SessionId::new("session"),
         sink,
     ));
-    let mut tools = RunTools::new(root.path().join("packs")).unwrap();
-    tools.linux_off = Some(Arc::new(BackgroundRunner));
-    tools.linux_on = tools.linux_off.clone();
+    let (mut tools, guard) = run_tools_with_runner(root.path(), Arc::new(BackgroundRunner));
     tools.background = Some(Arc::clone(&manager));
     let call = tools
         .prepare(
@@ -427,16 +542,13 @@ async fn background_run_returns_process_id_and_loopback_url() {
 #[tokio::test]
 async fn background_run_forwards_logs_after_the_output_cap() {
     let root = tempfile::tempdir().unwrap();
-    let guard = PathGuard::new(root.path()).unwrap();
     let sink: Arc<dyn crate::EventSink> = Arc::new(TestSink);
     let manager = Arc::new(BackgroundProcesses::new(
         tether_types::SessionId::new("session"),
         sink,
     ));
-    let mut tools = RunTools::new(root.path().join("packs")).unwrap();
     let runner: Arc<dyn LinuxRunnerLike> = Arc::new(NoisyBackgroundRunner);
-    tools.linux_off = Some(Arc::clone(&runner));
-    tools.linux_on = Some(runner);
+    let (mut tools, guard) = run_tools_with_runner(root.path(), runner);
     tools.background = Some(Arc::clone(&manager));
     let call = tools
         .prepare(
@@ -471,16 +583,13 @@ async fn background_run_forwards_logs_after_the_output_cap() {
 #[tokio::test]
 async fn background_run_adds_the_network_next_step_to_initial_output() {
     let root = tempfile::tempdir().unwrap();
-    let guard = PathGuard::new(root.path()).unwrap();
     let sink: Arc<dyn crate::EventSink> = Arc::new(TestSink);
     let manager = Arc::new(BackgroundProcesses::new(
         tether_types::SessionId::new("session"),
         sink,
     ));
-    let mut tools = RunTools::new(root.path().join("packs")).unwrap();
     let runner: Arc<dyn LinuxRunnerLike> = Arc::new(NetworkBackgroundRunner);
-    tools.linux_off = Some(Arc::clone(&runner));
-    tools.linux_on = Some(runner);
+    let (mut tools, guard) = run_tools_with_runner(root.path(), runner);
     tools.background = Some(Arc::clone(&manager));
     let call = tools
         .prepare(

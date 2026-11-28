@@ -213,6 +213,8 @@ impl SessionActor {
         &mut self,
         messages: &mut [tether_types::Message],
     ) -> Result<(), CoreError> {
+        self.announced_skills
+            .extend(agent_created_skill_names(messages));
         let Some(catalog) = self.live_skill_catalog()? else {
             return Ok(());
         };
@@ -259,12 +261,16 @@ impl SessionActor {
             .store
             .is_project_trusted(&self.session.project_id)
             .map_err(super::store_error)?;
-        Ok(Some(SkillsCatalog::discover(DiscoverInput {
+        let mut catalog = SkillsCatalog::discover(DiscoverInput {
             project_root: self.prompt_sources.project_root.as_deref(),
             project_trusted: trusted,
             user_dir: &user_dir,
             bundled: &[],
-        })))
+        });
+        for name in self.store.disabled_skills().map_err(super::store_error)? {
+            catalog.set_disabled(&name, true);
+        }
+        Ok(Some(catalog))
     }
 
     fn snapshot_skill_names(&self) -> HashSet<String> {
@@ -278,6 +284,23 @@ impl SessionActor {
                     .collect::<HashSet<_>>()
             })
     }
+}
+
+fn agent_created_skill_names(messages: &[tether_types::Message]) -> HashSet<String> {
+    messages
+        .iter()
+        .flat_map(|message| message.parts.iter())
+        .filter_map(|part| match part {
+            MessagePart::ToolResult {
+                is_error: false,
+                text,
+                ..
+            } => text
+                .strip_prefix("skill create completed: ")
+                .map(str::to_owned),
+            _ => None,
+        })
+        .collect()
 }
 
 fn skill_name(line: &str) -> Option<String> {

@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use tether_engine::{SessionActor, SessionActorOptions, ToolRuntime};
+use tether_engine::{SessionActor, SessionActorOptions, SkillCatalogSource, ToolRuntime};
 use tether_skills::{DiscoverInput, SkillsCatalog, skills_index};
 use tether_store::{BlobStore, SessionRecord, Store, project_dir};
 use tether_types::SessionId;
@@ -180,12 +180,21 @@ pub(super) fn session_tool_runtime(
         Store::open(wiring.database_path).map_err(|_| SessionRuntimeError::Unavailable)?;
     let knowledge_store =
         Store::open(wiring.database_path).map_err(|_| SessionRuntimeError::Unavailable)?;
-    let catalog = skill_catalog(
-        store,
-        Some(&project_root),
-        wiring.files_root,
-        &session.project_id,
-    )?;
+    let catalog_database = wiring.database_path.to_owned();
+    let catalog_project_root = project_root.clone();
+    let catalog_files_root = wiring.files_root.to_owned();
+    let catalog_project_id = session.project_id.clone();
+    let catalog_source: SkillCatalogSource = Arc::new(move || {
+        let catalog_store = Store::open(&catalog_database)
+            .map_err(|_| "could not open the skill catalog store".to_owned())?;
+        skill_catalog(
+            &catalog_store,
+            Some(&catalog_project_root),
+            &catalog_files_root,
+            &catalog_project_id,
+        )
+        .map_err(|_| "could not discover skills".to_owned())
+    });
     let background = Arc::new(tether_engine::BackgroundProcesses::new(
         session.id.clone(),
         Arc::clone(&wiring.sink),
@@ -215,7 +224,7 @@ pub(super) fn session_tool_runtime(
         tether_engine::WebTools::new().map_err(|_| SessionRuntimeError::Unavailable)?,
     ));
     handlers.push(Arc::new(tether_engine::KnowledgeTools::new(
-        catalog,
+        catalog_source,
         wiring.files_root.join("skills"),
         wiring.files_root.join("memory"),
         wiring.files_root.join("memory").join("vault"),

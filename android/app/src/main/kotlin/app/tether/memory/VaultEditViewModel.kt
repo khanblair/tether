@@ -22,7 +22,8 @@ enum class VaultEditMode {
 
 /**
  * What the note editor shows. [existing] is true when the note is already in the vault; only then
- * can the user choose [VaultEditMode.Append]. [savedPath] is set once the note is written.
+ * can the user choose [VaultEditMode.Append]. [appendOnly] is true for the log, which can only be
+ * added to. [savedPath] is set once the note is written.
  */
 @Immutable
 data class VaultEditUiState(
@@ -30,6 +31,7 @@ data class VaultEditUiState(
     val source: String = "",
     val mode: VaultEditMode = VaultEditMode.Replace,
     val existing: Boolean = false,
+    val appendOnly: Boolean = false,
     val loading: Boolean = true,
     val saving: Boolean = false,
     val pathProblem: AreaProblem? = null,
@@ -39,7 +41,8 @@ data class VaultEditUiState(
 
 /**
  * State holder for the note editor. [notePath] is null for a new note. The path is checked here
- * before the core sees it, so the reason shows under the field.
+ * before the core sees it, so the reason shows under the field. The text is read with
+ * `readRaw`, so a note that does not parse still opens for repair.
  */
 class VaultEditViewModel(
     private val gateway: VaultGateway,
@@ -59,16 +62,12 @@ class VaultEditViewModel(
             mutableState.value = mutableState.value.copy(loading = false)
         } else {
             viewModelScope.launch {
-                val result = callCore(io) { gateway.read(notePath) }
+                val result = callCore(io) { gateway.readRaw(notePath) }
                 mutableState.value =
                     result.fold(
-                        onSuccess = { note ->
-                            savedSource = note.source
-                            mutableState.value.copy(
-                                source = note.source,
-                                existing = true,
-                                loading = false,
-                            )
+                        onSuccess = { source ->
+                            savedSource = source
+                            startExisting(notePath, source)
                         },
                         onFailure = {
                             mutableState.value.copy(
@@ -79,6 +78,24 @@ class VaultEditViewModel(
                     )
             }
         }
+    }
+
+    /**
+     * The editor state for a note already in the vault. The log starts in Append mode with an
+     * empty field, because it can only be added to.
+     */
+    private fun startExisting(
+        notePath: String,
+        source: String,
+    ): VaultEditUiState {
+        val appendOnly = notePath == LOG_NOTE
+        return mutableState.value.copy(
+            source = if (appendOnly) "" else source,
+            mode = if (appendOnly) VaultEditMode.Append else VaultEditMode.Replace,
+            existing = true,
+            appendOnly = appendOnly,
+            loading = false,
+        )
     }
 
     /** Records the note path. A new note can still change its path; an existing one is fixed. */
@@ -99,6 +116,7 @@ class VaultEditViewModel(
     fun onModeChange(mode: VaultEditMode) {
         val current = mutableState.value
         if (mode == current.mode) return
+        if (current.appendOnly && mode == VaultEditMode.Replace) return
         val source = if (mode == VaultEditMode.Append) "" else savedSource
         if (current.mode == VaultEditMode.Replace) savedSource = current.source
         mutableState.value = current.copy(mode = mode, source = source, problem = null)

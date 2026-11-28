@@ -31,7 +31,7 @@
     <string name="memory_problem_not_found">That entry or note no longer exists. Reload and try again.</string>
     <string name="memory_problem_over_cap">That would go over the size limit. Shorten the text or remove an entry first.</string>
     <string name="memory_problem_invalid_entry">An entry needs text, and it cannot contain the section sign (§).</string>
-    <string name="memory_problem_unsafe">This entry has blocked content, such as an instruction to ignore earlier rules, a credential, or hidden characters. Reword it.</string>
+    <string name="memory_problem_unsafe">This text has blocked content, such as an instruction to ignore earlier rules, a credential, or hidden characters. Reword it.</string>
 
     <!-- Skills. -->
     <string name="skills_title">Skills</string>
@@ -53,7 +53,7 @@
     <string name="vault_sync">Sync</string>
     <string name="vault_search_placeholder">Search notes by title, tag, or text</string>
     <string name="vault_search_clear">Clear search</string>
-    <string name="vault_standard_hint">The index and the log appear here when they exist. Search to find any other note.</string>
+    <string name="vault_standard_hint">Every note in the vault is listed here. Search to narrow the list.</string>
     <string name="vault_no_hits">No notes match this search.</string>
     <string name="vault_new_note">New note</string>
     <string name="vault_tab_notes">Notes</string>
@@ -79,10 +79,6 @@
     <string name="vault_map_title">Map</string>
     <string name="vault_map_empty">The map has no lines yet.</string>
     <string name="vault_lint_title">Lint</string>
-    <string name="vault_lint_orphans">Notes with no links (%1$d)</string>
-    <string name="vault_lint_none">Every note has a link into it.</string>
-    <string name="vault_lint_not_checked_title">Not checked yet</string>
-    <string name="vault_lint_not_checked">Unresolved links and missing descriptions are not checked yet. The core has no lint call for them.</string>
-    <string name="vault_sync_na_title">Sync and export</string>
-    <string name="vault_sync_na_body">Sync needs a shared folder, and the core does not expose it yet. The vault stays on this phone.</string>
+    <string name="vault_lint_orphans">Orphan notes (%1$d)</string>
+    <string name="vault_lint_none">None</string>
 </resources>

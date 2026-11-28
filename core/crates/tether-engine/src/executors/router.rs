@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use tether_types::Executor;
 
+use super::hints::Failure;
 mod tokenizer;
 pub use tokenizer::{ShellFeature, tokenize};
 
@@ -57,13 +58,15 @@ pub enum RouteError {
         reason: String,
     },
     /// No configured executor can run the command.
-    #[error("no executor is available for {command}; set up Linux mode or CI")]
+    #[error("no executor is available for {command}")]
     NoExecutor {
         /// Command that could not be routed.
         command: String,
     },
     /// Git commands must use the dedicated git tools.
-    #[error("git is not a run target; use the git tools")]
+    #[error(
+        "git on the command line needs Linux mode, which is not set up. Use the git tools instead: git_status, git_diff, git_log, git_branch, git_commit, git_push, git_init, and github_repo_create."
+    )]
     GitTools,
     /// The command contains a shell feature and cannot be tokenized for sandbox use.
     #[error("command uses {0}")]
@@ -84,20 +87,32 @@ impl Router {
         if let Some(executor) = input.requested {
             return explicit_route(executor, input);
         }
-        if let Some(executor) = input.project_default
-            && is_available(executor, &input.availability)
-        {
-            return Ok(route_for(
-                executor,
-                input,
-                "uses the project default executor",
-            ));
+        if let Some(route) = project_default_route(input) {
+            return route;
         }
         builtin_route(input)
     }
 }
 
+fn project_default_route(input: &RouteInput) -> Option<Result<Route, RouteError>> {
+    let executor = input.project_default?;
+    if !is_available(executor, &input.availability) {
+        return None;
+    }
+    if executor == Executor::Sandbox && command_starts_with_git(&input.command) {
+        return Some(Err(RouteError::GitTools));
+    }
+    Some(Ok(route_for(
+        executor,
+        input,
+        "uses the project default executor",
+    )))
+}
+
 fn explicit_route(executor: Executor, input: &RouteInput) -> Result<Route, RouteError> {
+    if executor == Executor::Sandbox && command_starts_with_git(&input.command) {
+        return Err(RouteError::GitTools);
+    }
     if executor == Executor::Sandbox {
         let tokens =
             tokenize(&input.command).map_err(|feature| RouteError::ExplicitUnavailable {
@@ -143,7 +158,7 @@ fn builtin_route(input: &RouteInput) -> Result<Route, RouteError> {
         return Err(RouteError::InvalidCommand);
     };
     if program == "git" {
-        return Err(RouteError::GitTools);
+        return git_route(input);
     }
     if is_host_tool(program) {
         return host_fallback(input, &format!("{program} requires Linux mode"));
@@ -186,6 +201,9 @@ fn is_host_tool(program: &str) -> bool {
 }
 
 fn shell_fallback(feature: ShellFeature, input: &RouteInput) -> Result<Route, RouteError> {
+    if command_starts_with_git(&input.command) {
+        return git_route(input);
+    }
     if input.availability.linux_ready {
         return Ok(route_for(
             Executor::Linux,
@@ -203,6 +221,17 @@ fn shell_fallback(feature: ShellFeature, input: &RouteInput) -> Result<Route, Ro
     Err(RouteError::NoExecutor {
         command: input.command.clone(),
     })
+}
+
+fn git_route(input: &RouteInput) -> Result<Route, RouteError> {
+    if input.availability.linux_ready {
+        return Ok(route_for(
+            Executor::Linux,
+            input,
+            "git on the command line runs in Linux mode",
+        ));
+    }
+    Err(RouteError::GitTools)
 }
 
 fn host_fallback(input: &RouteInput, detail: &str) -> Result<Route, RouteError> {
@@ -279,6 +308,39 @@ fn validate_command(command: &str) -> Result<(), RouteError> {
         return Err(RouteError::InvalidCommand);
     }
     Ok(())
+}
+
+fn command_starts_with_git(command: &str) -> bool {
+    let trimmed = command.trim_start();
+    let Some(rest) = trimmed.strip_prefix("git") else {
+        return false;
+    };
+    rest.is_empty()
+        || rest.chars().next().is_some_and(|character| {
+            character.is_whitespace() || matches!(character, '|' | '&' | ';' | '<' | '>')
+        })
+}
+
+/// Classifies a route error for the shared hint table.
+pub(crate) fn route_failure(error: &RouteError) -> Failure {
+    match error {
+        RouteError::InvalidCommand | RouteError::Shell(_) => Failure::BadArgument,
+        RouteError::ExplicitUnavailable { executor, reason } => match executor {
+            Executor::Linux => Failure::LinuxNotSetUp,
+            Executor::Ci => Failure::CiNotConfigured,
+            Executor::Sandbox => reason
+                .strip_prefix("no verified runtime pack provides ")
+                .map_or(Failure::BadArgument, |program| {
+                    Failure::SandboxMissingPack {
+                        program: program.to_owned(),
+                    }
+                }),
+        },
+        RouteError::NoExecutor { command } => Failure::NoExecutor {
+            command: command.clone(),
+        },
+        RouteError::GitTools => Failure::GitNeedsLinux,
+    }
 }
 
 #[cfg(test)]

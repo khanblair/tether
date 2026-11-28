@@ -102,10 +102,7 @@ fn router_keeps_toolchains_in_linux_mode_even_when_named_by_a_pack() {
 #[test]
 fn router_reports_missing_executor_and_explicit_unavailability() {
     let error = Router::route(&input("npm test", availability(&[], false, false))).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "no executor is available for npm test; set up Linux mode or CI"
-    );
+    assert_eq!(error.to_string(), "no executor is available for npm test");
 
     let mut request = input("python", availability(&["python"], false, false));
     request.requested = Some(Executor::Linux);
@@ -117,9 +114,40 @@ fn router_reports_missing_executor_and_explicit_unavailability() {
 }
 
 #[test]
-fn router_rejects_git_as_a_run_target() {
-    let error = Router::route(&input("git status", availability(&[], true, true))).unwrap_err();
-    assert_eq!(error, RouteError::GitTools);
+fn router_runs_simple_git_in_linux_mode() {
+    let route = Router::route(&input("git status", availability(&[], true, true))).unwrap();
+    assert_eq!(route.executor, Executor::Linux);
+    assert_eq!(route.reason, "git on the command line runs in Linux mode");
+}
+
+#[test]
+fn router_runs_shell_git_in_linux_mode() {
+    let route = Router::route(&input(
+        "git add -A && git commit -m change",
+        availability(&[], true, true),
+    ))
+    .unwrap();
+    assert_eq!(route.executor, Executor::Linux);
+    assert_eq!(route.reason, "git on the command line runs in Linux mode");
+}
+
+#[test]
+fn router_points_git_to_tools_when_linux_is_missing() {
+    let error = Router::route(&input("git status", availability(&[], false, true))).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "git on the command line needs Linux mode, which is not set up. Use the git tools instead: git_status, git_diff, git_log, git_branch, git_commit, git_push, git_init, and github_repo_create."
+    );
+}
+
+#[test]
+fn explicit_sandbox_git_still_points_to_tools() {
+    let mut request = input("git status", availability(&["git"], true, true));
+    request.requested = Some(Executor::Sandbox);
+    assert_eq!(
+        Router::route(&request).unwrap_err().to_string(),
+        "git on the command line needs Linux mode, which is not set up. Use the git tools instead: git_status, git_diff, git_log, git_branch, git_commit, git_push, git_init, and github_repo_create."
+    );
 }
 
 #[test]

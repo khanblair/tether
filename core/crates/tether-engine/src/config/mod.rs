@@ -110,6 +110,8 @@ pub enum ConfigOrigin {
 pub struct EffectiveConfig {
     /// Effective default executor.
     pub executor_default: Executor,
+    /// Explicit executor default, or none when automatic routing should choose.
+    pub executor_default_explicit: Option<Executor>,
     /// Source of the executor default.
     pub executor_origin: ConfigOrigin,
     /// Effective allowed program names.
@@ -163,6 +165,7 @@ impl Default for EffectiveConfig {
     fn default() -> Self {
         Self {
             executor_default: Executor::Sandbox,
+            executor_default_explicit: None,
             executor_origin: ConfigOrigin::BuiltIn,
             allowed_commands: Vec::new(),
             allowed_commands_origin: ConfigOrigin::BuiltIn,
@@ -267,6 +270,7 @@ pub fn effective_config(
     apply_layer(&mut result, project, ConfigOrigin::Project);
     if let Some(executor) = session.executor_default {
         result.executor_default = executor;
+        result.executor_default_explicit = Some(executor);
         result.executor_origin = ConfigOrigin::Session;
     }
     result
@@ -276,6 +280,7 @@ pub fn effective_config(
 fn apply_layer(result: &mut EffectiveConfig, layer: &ProjectConfig, origin: ConfigOrigin) {
     if layer.executor_set {
         result.executor_default = layer.executor.default;
+        result.executor_default_explicit = Some(layer.executor.default);
         result.executor_origin = origin;
     }
     if layer.permissions_set {

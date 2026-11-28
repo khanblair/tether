@@ -4,18 +4,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{
-    BackgroundProcesses, CiExecutor, CiRunRequest, LinuxRunnerLike, RouteInput, Router, RunReport,
-};
+use super::{BackgroundProcesses, CiExecutor, CiRunRequest, LinuxRunnerLike, RunReport};
 use crate::ToolHandler;
+use crate::executors::hints::{
+    Failure, HintContext, RunErrorKind, next_step, run_failure, with_hint,
+};
 use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolOutput};
 use serde_json::{Value, json};
 use tether_linux::{LinuxRunner, RunCommand, RunRequest};
 use tether_providers::{BoxFuture, ToolSpec};
-use tether_sandbox::{
-    ExtraMount, ModuleCache, RunLimits, RunSpec, SandboxRunner, installed_programs, program_for,
-};
+use tether_sandbox::{ModuleCache, installed_programs};
 use tether_types::{Executor, ProjectId, SessionId};
 use tokio_util::sync::CancellationToken;
 
@@ -23,12 +22,10 @@ const OUTPUT_HEAD: usize = 4_000;
 const OUTPUT_TAIL: usize = 12_000;
 
 mod background;
+mod dispatch;
 mod run_support;
 pub use run_support::{ParsedRun, RunOutcome, parse_run_result};
-use run_support::{
-    append_user_args, format_result, guest_cwd, parse_cwd, parse_executor, parse_timeout,
-    run_blocking, string,
-};
+use run_support::{format_result, guest_cwd, run_blocking, string};
 /// Dependencies used by the `run` tool.
 pub struct RunTools {
     packs_root: PathBuf,
@@ -59,7 +56,10 @@ impl RunTools {
     /// # Errors
     /// Returns an error when the Wasmtime engine cannot start.
     pub fn new(packs_root: PathBuf) -> Result<Self, String> {
-        let cache = ModuleCache::new().map_err(|error| format!("{error:?}"))?;
+        let cache = ModuleCache::new().map_err(|error| {
+            let failure = run_failure(RunErrorKind::SandboxCacheFailed);
+            with_hint(format!("{error:?}"), &failure, HintContext::default())
+        })?;
         Ok(Self {
             packs_root,
             cache: Arc::new(cache),
@@ -143,7 +143,7 @@ impl ToolHandler for RunTools {
     fn specs(&self) -> Vec<ToolSpec> {
         vec![ToolSpec {
             name: "run".into(),
-            description: "Run a command through the executor router. Use it for tests, scripts, and local build commands.".into(),
+            description: "Run a command through the router. Programs from installed runtime packs use the sandbox; npm, pip, cargo, git, shell pipelines, and background servers use Linux mode. For git use the git tools or run git in Linux mode, for GitHub use github_api, for a web page use web_fetch.".into(),
             input_schema_json: json!({
                 "type":"object",
                 "properties": {
@@ -171,9 +171,13 @@ impl ToolHandler for RunTools {
             .argv
             .as_ref()
             .map_or_else(|| command.clone(), |argv| argv.join(" "));
-        let payload_object = payload
-            .as_object_mut()
-            .ok_or("tool arguments must be an object")?;
+        let payload_object = payload.as_object_mut().ok_or_else(|| {
+            self.hinted(
+                "tool arguments must be an object",
+                RunErrorKind::ArgumentsNotObject,
+                false,
+            )
+        })?;
         if let Some(entry) = payload_object.get_mut("cwd") {
             *entry = Value::String(cwd.clone());
         }
@@ -208,59 +212,6 @@ impl ToolHandler for RunTools {
 }
 
 impl RunTools {
-    fn prepare_payload(
-        &self,
-        name: &str,
-        args_json: &str,
-        context: &PrepareContext<'_>,
-    ) -> Result<PreparedRun, String> {
-        if name != "run" {
-            return Err("unknown tool".into());
-        }
-        let value: Value = serde_json::from_str(args_json).map_err(|_| "invalid JSON arguments")?;
-        let object = value
-            .as_object()
-            .ok_or("tool arguments must be an object")?;
-        let allowed = [
-            "command",
-            "executor",
-            "cwd",
-            "timeout_seconds",
-            "background",
-        ];
-        if object.keys().any(|key| !allowed.contains(&key.as_str())) {
-            return Err("unknown run argument".into());
-        }
-        let command = object
-            .get("command")
-            .and_then(Value::as_str)
-            .filter(|command| !command.is_empty())
-            .ok_or("command must be a non-empty string")?
-            .to_owned();
-        let requested = object.get("executor").map(parse_executor).transpose()?;
-        let cwd = parse_cwd(object, context)?;
-        let timeout = parse_timeout(object)?;
-        let background = object
-            .get("background")
-            .map(|value| value.as_bool().ok_or("background must be a boolean"))
-            .transpose()?
-            .unwrap_or(false);
-        if background && requested.is_some_and(|executor| executor != Executor::Linux) {
-            return Err("background runs need Linux mode".into());
-        }
-        let route = Router::route(&RouteInput {
-            command: command.clone(),
-            requested,
-            project_default: self.project_default,
-            availability: self.availability(),
-        })
-        .map_err(|error| error.to_string())?;
-        if background && route.executor != Executor::Linux {
-            return Err("background runs need Linux mode".into());
-        }
-        Ok((value, command, cwd, timeout, background, route))
-    }
-
     async fn execute_call<'a>(
         &'a self,
         call: PreparedCall,
@@ -273,7 +224,13 @@ impl RunTools {
             sink: context.sink,
             workspace: context.guard.root().to_owned(),
         };
-        let executor = call.executor.ok_or("run executor was not selected")?;
+        let executor = call.executor.ok_or_else(|| {
+            self.hinted(
+                "run executor was not selected",
+                RunErrorKind::RunExecutorMissing,
+                false,
+            )
+        })?;
         let command = string(&call.payload, "command")?;
         let cwd = string(&call.payload, "_cwd")?;
         let timeout = call.payload.get("_timeout").and_then(Value::as_u64);
@@ -297,62 +254,6 @@ impl RunTools {
         })
     }
 
-    async fn run_sandbox(
-        &self,
-        call: &PreparedCall,
-        cwd: &str,
-        timeout: Option<u64>,
-        context: &RunContext<'_>,
-    ) -> Result<RunReport, String> {
-        let argv = call
-            .payload
-            .get("_argv")
-            .and_then(Value::as_array)
-            .ok_or("sandbox argv was not prepared")?
-            .iter()
-            .map(|value| {
-                value
-                    .as_str()
-                    .map(str::to_owned)
-                    .ok_or("sandbox argv is invalid")
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let program = argv.first().ok_or("sandbox command is empty")?;
-        let pack = program_for(&self.packs_root, program).map_err(|error| format!("{error}"))?;
-        let (module_bytes, prefix, mounts, env) = pack
-            .run_spec_parts(program)
-            .map_err(|error| format!("{error}"))?;
-        let module = self
-            .cache
-            .load(&module_bytes)
-            .map_err(|error| format!("{error:?}"))?;
-        let workspace = tether_sandbox::WasiContextSpec::new(&context.workspace)
-            .map_err(|error| format!("sandbox workspace failed: {error:?}"))?;
-        let extra_mounts = mounts
-            .into_iter()
-            .map(|mount| ExtraMount {
-                host: pack.root().join(mount.path),
-                guest: mount.guest,
-            })
-            .collect();
-        let spec = RunSpec {
-            module,
-            argv: append_user_args(prefix, &argv),
-            workspace,
-            cwd: guest_cwd(cwd),
-            pack_root: pack.root().to_owned(),
-            extra_mounts,
-            extra_env: env,
-            limits: RunLimits {
-                timeout: Duration::from_secs(timeout.unwrap_or(60)),
-                ..RunLimits::default()
-            },
-        };
-        let cancel = context.cancel.clone();
-        let runner = SandboxRunner::new(Arc::clone(&self.cache));
-        run_blocking(move |sink| runner.run(&spec, sink, &cancel), context).await
-    }
-
     async fn run_linux(
         &self,
         command: &str,
@@ -366,7 +267,13 @@ impl RunTools {
         } else {
             self.linux_off.as_ref().or(self.linux_on.as_ref())
         }
-        .ok_or("Linux mode is not set up")?
+        .ok_or_else(|| {
+            self.hinted(
+                "Linux mode is not set up",
+                RunErrorKind::LinuxNotSetUp,
+                network,
+            )
+        })?
         .clone();
         let request = RunRequest {
             command: RunCommand::Shell(command.into()),
@@ -376,10 +283,15 @@ impl RunTools {
             output_cap_bytes: 1024 * 1024,
         };
         let cancel = context.cancel.clone();
-        let result = run_blocking(move |sink| runner.run(&request, sink, &cancel), context).await?;
+        let result = run_blocking(move |sink| runner.run(&request, sink, &cancel), context)
+            .await
+            .map_err(|error| self.hinted(error, RunErrorKind::LinuxFailed, network))?;
         let mut result = result;
         if !network && tether_linux::classify_network_failure(&result.output) {
-            result.output.push_str("\nThe network is off for this project. Tell the user they can turn it on in the project settings, then retry.");
+            result.output.push('\n');
+            result
+                .output
+                .push_str(&next_step(&Failure::NetworkOff, self.hint_context(network)));
         }
         Ok(result)
     }
@@ -390,10 +302,41 @@ impl RunTools {
             project_id: (self.project_id)(&context.session_id),
             cancel: context.cancel.clone(),
         };
-        self.ci
-            .run(request, context.sink)
-            .await
-            .map_err(|error| error.to_string())
+        self.ci.run(request, context.sink).await.map_err(|error| {
+            let kind = match error {
+                super::ExecutorError::NotConfigured => RunErrorKind::CiNotConfigured,
+                super::ExecutorError::Failed(_) => RunErrorKind::CiFailed,
+            };
+            self.hinted(error.to_string(), kind, false)
+        })
+    }
+
+    fn hint_context(&self, network_allowed: bool) -> HintContext {
+        let availability = self.availability();
+        HintContext {
+            linux_ready: availability.linux_ready,
+            network_allowed,
+            ci_configured: availability.ci_ready,
+        }
+    }
+
+    fn hinted(
+        &self,
+        message: impl Into<String>,
+        kind: RunErrorKind,
+        network_allowed: bool,
+    ) -> String {
+        let failure = run_failure(kind);
+        self.hinted_failure(message, &failure, network_allowed)
+    }
+
+    fn hinted_failure(
+        &self,
+        message: impl Into<String>,
+        failure: &Failure,
+        network_allowed: bool,
+    ) -> String {
+        with_hint(message, failure, self.hint_context(network_allowed))
     }
 }
 #[cfg(test)]

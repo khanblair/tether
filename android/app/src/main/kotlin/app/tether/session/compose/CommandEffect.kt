@@ -10,6 +10,7 @@ enum class CommandScreen {
     Skills,
     Memory,
     Vault,
+    Doctor,
     Help,
 }
 

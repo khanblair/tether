@@ -132,6 +132,7 @@ fun TetherNavHost(module: AppModule) {
                 previewRoutes(module = module, nav = nav)
                 linuxRoutes(module = module, nav = nav)
                 runsRoutes(module = module, nav = nav)
+                readinessRoutes(module = module, nav = nav)
                 composable("share-project") {
                     val projects by produceState(emptyList<ProjectSummary>()) {
                         value = withContext(Dispatchers.IO) { module.home.projects.projects() }

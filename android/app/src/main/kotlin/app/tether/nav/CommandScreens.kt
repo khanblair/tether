@@ -34,6 +34,7 @@ internal fun openCommandScreen(
             CommandScreen.Memory -> MEMORY_ROUTE
             CommandScreen.Vault -> if (arguments == "lint") VAULT_LINT_ROUTE else VAULT_ROUTE
             CommandScreen.Linux -> linuxPath(projectId)
+            CommandScreen.Doctor -> readinessPath(projectId)
             CommandScreen.Context, CommandScreen.Help -> null
         }
     if (path == null) missing() else nav.open(path)

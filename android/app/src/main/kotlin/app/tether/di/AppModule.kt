@@ -41,6 +41,8 @@ import app.tether.projectarchive.ProjectArchiveGateway
 import app.tether.projectarchive.createProjectArchiveGateway
 import app.tether.providers.CoreProviderGateway
 import app.tether.providers.ProviderGateway
+import app.tether.readiness.CoreReadinessGateway
+import app.tether.readiness.ReadinessGateway
 import app.tether.runs.CoreRunsGateway
 import app.tether.runs.RunsGateway
 import app.tether.session.CoreSessionGateway
@@ -171,6 +173,11 @@ class AppModule(
 
     /** The local run history over the same lazy session runtime as executor settings. */
     val runsGateway: RunsGateway by lazy { CoreRunsGateway(executorSessionRuntime) }
+
+    /** The live agent readiness report over the same lazy session runtime. */
+    val readinessGateway: ReadinessGateway by lazy {
+        CoreReadinessGateway(executorSessionRuntime)
+    }
 
     /** Stores platform executor paths for the Linux and sandbox runtimes. */
     fun configureExecutors(paths: ExecutorPathsView) {

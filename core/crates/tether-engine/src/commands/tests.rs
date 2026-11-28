@@ -8,9 +8,25 @@ fn builtin_declares_every_f7_command_once() {
         .iter()
         .map(|command| command.name.as_str())
         .collect();
-    assert_eq!(names.len(), 23);
+    assert_eq!(names.len(), 24);
     assert_eq!(names.iter().filter(|name| **name == "help").count(), 1);
     assert!(names.contains(&"init"));
+}
+
+#[test]
+fn doctor_is_an_open_command() {
+    let resolved = CommandRegistry::builtin()
+        .resolve("/doctor", &Capabilities::empty(), &[])
+        .expect("doctor command");
+    assert_eq!(
+        resolved.command.description,
+        "Show what the agent can do right now"
+    );
+    assert!(matches!(
+        resolved.command.kind,
+        CommandKind::Open(Screen::Doctor)
+    ));
+    assert_eq!(resolved.arguments, "");
 }
 
 #[test]

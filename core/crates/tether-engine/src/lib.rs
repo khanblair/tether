@@ -65,8 +65,8 @@ pub use tool_loop::mcp_tools::{
 };
 pub use tool_loop::session_tools::{SESSION_TOOL_SPECS, SessionToolSpec, SessionTools};
 pub use tool_loop::{
-    ExecuteContext, PrepareContext, PreparedCall, RegistryError, ToolHandler, ToolOutput,
-    ToolRegistry,
+    EnvironmentTool, ExecuteContext, PrepareContext, PreparedCall, RegistryError, ToolHandler,
+    ToolOutput, ToolRegistry,
 };
 pub use tool_loop::{ToolLoop, ToolLoopContext, ToolLoopResult};
 
@@ -74,6 +74,7 @@ use std::sync::Arc;
 
 pub use tether_providers::BoxFuture;
 use tether_types::CoreEvent;
+pub use tether_types::{QuestionItem, QuestionOption};
 use tether_types::{SessionId, ToolCallId};
 use tokio_util::sync::CancellationToken;
 
@@ -97,21 +98,58 @@ pub struct QuestionRequest {
     pub session_id: SessionId,
     /// Provider call identifier.
     pub tool_call_id: ToolCallId,
-    /// Question text.
-    pub question: String,
-    /// Tappable answer options.
-    pub options: Vec<String>,
-    /// Whether typed answers are accepted.
-    pub allow_free_text: bool,
+    /// Questions shown together in one form.
+    pub questions: Vec<QuestionItem>,
+}
+
+impl QuestionRequest {
+    /// Creates a request from the original single-question contract.
+    #[must_use]
+    pub fn single(
+        session_id: SessionId,
+        tool_call_id: ToolCallId,
+        question: String,
+        options: Vec<String>,
+        allow_other: bool,
+    ) -> Self {
+        Self {
+            session_id,
+            tool_call_id,
+            questions: vec![QuestionItem {
+                header: None,
+                question,
+                multi_select: false,
+                options: options
+                    .into_iter()
+                    .map(|label| QuestionOption {
+                        label,
+                        description: None,
+                    })
+                    .collect(),
+                allow_other,
+            }],
+        }
+    }
 }
 
 /// The answer returned by the platform for a question.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
-    /// Text selected or entered by the user.
-    Text(String),
+    /// Structured answers, one for each requested question.
+    Answers(Vec<QuestionAnswer>),
     /// The question ended without an answer.
     Cancelled,
+}
+
+/// One structured answer to a question.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuestionAnswer {
+    /// Labels selected from the available options.
+    pub choices: Vec<String>,
+    /// Text entered through the Other field.
+    pub text: Option<String>,
+    /// Whether the user asked the agent to decide.
+    pub skipped: bool,
 }
 
 /// Resolves questions without blocking the tool loop thread.

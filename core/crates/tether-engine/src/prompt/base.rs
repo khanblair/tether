@@ -55,7 +55,7 @@ fn conditional_lines(names: &HashSet<&str>) -> Vec<String> {
         lines.push("Use todo_write for a multi-step checklist when it is available.".to_owned());
     }
     if names.contains("ask_user") {
-        lines.push("Use ask_user only when blocked and it is available.".to_owned());
+        lines.push("Use ask_user when a decision blocks the work and the answer is not in the project; group related questions, recommend an option, and never ask in plain text when it is available.".to_owned());
     }
     if names.contains("submit_plan") {
         lines.push("Use submit_plan to finish a plan when it is available.".to_owned());
@@ -65,10 +65,13 @@ fn conditional_lines(names: &HashSet<&str>) -> Vec<String> {
         lines.push("If github_api says GitHub is not signed in, tell the user to sign in under Settings, GitHub.".to_owned());
     }
     if names.contains("git_push") {
-        lines.push("For git, use the git tools (git_status, git_commit, git_push, and the others) and github_repo_create, not the git command line: they need no Linux mode.".to_owned());
+        lines.push("For git, prefer the git tools (git_status, git_commit, git_push, and the others) and github_repo_create: they need no Linux mode. The git command line also works in Linux mode, so when a git tool fails or cannot do the job, try it there.".to_owned());
     }
     if names.contains("skill_manage") {
         lines.push("When the user asks to add or change a skill, use skill_manage and keep the standard SKILL.md format; when the user types /<skill name>, load that skill with skill_view.".to_owned());
+    }
+    if names.contains("environment") {
+        lines.push("Call environment when you are unsure what is available.".to_owned());
     }
     lines
 }

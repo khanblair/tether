@@ -14,20 +14,24 @@ use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) mod ci_tools;
+mod environment_tool;
 mod file_tools;
 pub(crate) mod git_tools;
 pub(crate) mod knowledge_tools;
 pub(crate) mod mcp_tools;
 mod registry;
 pub(crate) mod session_tools;
+mod streak;
 mod stream;
 use crate::permissions::{self, Decision, PermissionRequest};
 use crate::quality::{self, GateReport, PendingChange, QualityGate};
 use crate::{ApprovalAnswer, ApprovalRequest};
+pub use environment_tool::EnvironmentTool;
 pub use registry::{
     ExecuteContext, PrepareContext, PreparedCall, RegistryError, ToolHandler, ToolOutput,
     ToolRegistry,
 };
+use streak::FailureStreak;
 use stream::response;
 #[cfg(test)]
 mod path_tests;
@@ -162,6 +166,7 @@ impl ToolLoop {
     ) -> Result<ToolLoopResult, CoreError> {
         request.tools = self.specs();
         let mut usage = UsageSnapshot::default();
+        let mut failure_streak = FailureStreak::default();
         for exchange in 1..=MAX_EXCHANGES {
             if let Some(budget) = budget {
                 let session = context
@@ -261,7 +266,11 @@ impl ToolLoop {
                 let prepared = match prepare {
                     Ok(prepared) => prepared,
                     Err(error) => {
-                        append_tool_result(context, &mut request, &call.id, true, &error)?;
+                        let text = truncate(&error);
+                        let text = failure_streak
+                            .failure_hint(&call.name, &text)
+                            .map_or(text.clone(), |hint| format!("{text}\n{hint}"));
+                        append_tool_result(context, &mut request, &call.id, true, &text)?;
                         continue;
                     }
                 };
@@ -356,6 +365,7 @@ impl ToolLoop {
                 };
                 let (is_error, text, status) = match result {
                     Ok(execution) => {
+                        failure_streak.success();
                         exchange_changes.extend(execution.changes);
                         (false, truncate(&execution.text), ToolCallStatus::Succeeded)
                     }
@@ -363,9 +373,20 @@ impl ToolLoop {
                         if error == "denied by the user"
                             || error.starts_with("denied by the user:") =>
                     {
-                        (true, truncate(&error), ToolCallStatus::Denied)
+                        let text = truncate(&error);
+                        let text = failure_streak
+                            .failure_hint(&call.name, &text)
+                            .map_or(text.clone(), |hint| format!("{text}\n{hint}"));
+                        (true, text, ToolCallStatus::Denied)
                     }
-                    Err(error) => (true, truncate(&error), ToolCallStatus::Blocked),
+                    Err(error) => {
+                        let text = truncate(&error);
+                        if let Some(hint) = failure_streak.failure_hint(&call.name, &text) {
+                            (true, format!("{text}\n{hint}"), ToolCallStatus::Blocked)
+                        } else {
+                            (true, text, ToolCallStatus::Blocked)
+                        }
+                    }
                 };
                 if staged_skill {
                     context

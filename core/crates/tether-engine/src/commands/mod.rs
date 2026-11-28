@@ -110,6 +110,8 @@ pub enum Screen {
     Cost,
     /// Context report.
     Context,
+    /// Environment readiness report.
+    Doctor,
     /// Help screen.
     Help,
 }

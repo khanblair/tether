@@ -80,7 +80,9 @@ fn base_names_only_tools_present_in_the_registry() {
     });
     assert!(with_tools.text.contains("Use run"));
     assert!(with_tools.text.contains("todo_write"));
-    assert!(with_tools.text.contains("ask_user"));
+    assert!(with_tools.text.contains(
+        "Use ask_user when a decision blocks the work and the answer is not in the project; group related questions, recommend an option, and never ask in plain text when it is available."
+    ));
     assert!(with_tools.text.contains("submit_plan"));
     assert!(!with_tools.text.contains("Bypass"));
 
@@ -110,13 +112,29 @@ fn base_mentions_github_api_only_when_it_is_available() {
 
 #[test]
 fn base_mentions_git_tools_only_when_git_push_is_available() {
-    let without_tool = PromptBuilder::build(&inputs(&[], "today"));
-    let line = "For git, use the git tools (git_status, git_commit, git_push, and the others) and github_repo_create, not the git command line: they need no Linux mode.";
+    let environment = test_environment();
+    let without_tool = PromptBuilder::build(&inputs(&[], "today", environment.clone()));
+    let line = "For git, prefer the git tools (git_status, git_commit, git_push, and the others) and github_repo_create: they need no Linux mode. The git command line also works in Linux mode, so when a git tool fails or cannot do the job, try it there.";
     assert!(!without_tool.text.contains(line));
 
     let tools = [spec("git_push")];
-    let with_tool = PromptBuilder::build(&inputs(&tools, "today"));
+    let with_tool = PromptBuilder::build(&inputs(&tools, "today", environment));
     assert!(with_tool.text.contains(line));
+}
+
+#[test]
+fn base_mentions_environment_only_when_it_is_available() {
+    let environment = test_environment();
+    let without_tool = PromptBuilder::build(&inputs(&[], "today", environment.clone()));
+    assert!(!without_tool.text.contains("Call environment"));
+
+    let tools = [spec("environment")];
+    let with_tool = PromptBuilder::build(&inputs(&tools, "today", environment));
+    assert!(
+        with_tool
+            .text
+            .contains("Call environment when you are unsure what is available.")
+    );
 }
 
 #[test]

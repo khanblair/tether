@@ -2,7 +2,9 @@ use std::fs;
 use std::sync::{Arc, Mutex};
 
 use super::EnvironmentReport as PublicEnvironmentReport;
-use super::environment::{CiState, EnvironmentReport, EnvironmentSource, GitState, LinuxState};
+use super::environment::{
+    CiState, EnvironmentIssueKind, EnvironmentReport, EnvironmentSource, GitState, LinuxState,
+};
 use super::prompt::{PromptBuilder, PromptInputs};
 use super::{EventSink, SessionActor, SessionActorOptions};
 use tether_providers::{
@@ -83,6 +85,114 @@ fn network_off_adds_only_the_network_advice() {
         "The project network is off, so commands that need the internet fail. Tell the person to turn on Allow network access for this project."
     ));
     assert!(!value.render_block().contains("Without Linux mode"));
+}
+
+#[test]
+fn issues_report_each_kind_with_the_exact_fix_text() {
+    let cases = [
+        (
+            EnvironmentIssueKind::LinuxNotSetUp,
+            "Linux mode is not set up.",
+            "Settings, Executors, Linux mode, Install.",
+        ),
+        (
+            EnvironmentIssueKind::LinuxNeedsRepair,
+            "Linux mode needs repair.",
+            "Settings, Executors, Linux mode, Repair.",
+        ),
+        (
+            EnvironmentIssueKind::NetworkOff,
+            "The project network is off, so Linux mode commands cannot reach the internet.",
+            "Settings, Executors, Allow network access.",
+        ),
+        (
+            EnvironmentIssueKind::GitHubSignedOut,
+            "Not signed in to GitHub.",
+            "Settings, GitHub, Sign in.",
+        ),
+        (
+            EnvironmentIssueKind::IdentityNotSet,
+            "No git identity is saved, so commits in Linux mode have no author.",
+            "Settings, GitHub, Edit Git identity.",
+        ),
+        (
+            EnvironmentIssueKind::NoRepository,
+            "This project is not a git repository yet.",
+            "Ask the agent to run git_init, or clone a repository.",
+        ),
+        (
+            EnvironmentIssueKind::WorkspaceUnavailable,
+            "The project folder could not be opened, so the agent has no tools.",
+            "Check the project folder in Projects.",
+        ),
+    ];
+    for (kind, text, fix) in cases {
+        let value = issue_case_report(kind);
+        let found = value
+            .issues()
+            .into_iter()
+            .find(|issue| issue.kind == kind)
+            .expect("issue");
+        assert_eq!(found.text, text);
+        assert_eq!(found.fix, fix);
+    }
+}
+
+fn issue_case_report(kind: EnvironmentIssueKind) -> EnvironmentReport {
+    let mut value = report();
+    value.linux = LinuxState::Ready;
+    value.linux_network = Some(true);
+    value.git = GitState {
+        repository: true,
+        branch: Some("main".into()),
+        remote: None,
+        github_user: Some("owner".into()),
+        identity_set: true,
+    };
+    match kind {
+        EnvironmentIssueKind::LinuxNotSetUp => value.linux = LinuxState::NotSetUp,
+        EnvironmentIssueKind::LinuxNeedsRepair => value.linux = LinuxState::NeedsRepair,
+        EnvironmentIssueKind::NetworkOff => value.linux_network = Some(false),
+        EnvironmentIssueKind::GitHubSignedOut => value.git.github_user = None,
+        EnvironmentIssueKind::IdentityNotSet => value.git.identity_set = false,
+        EnvironmentIssueKind::NoRepository => value.git.repository = false,
+        EnvironmentIssueKind::WorkspaceUnavailable => value.workspace_open = false,
+    }
+    value
+}
+
+#[test]
+fn network_issue_requires_ready_linux() {
+    let mut value = report();
+    value.linux_network = Some(false);
+    assert!(
+        !value
+            .issues()
+            .iter()
+            .any(|issue| issue.kind == EnvironmentIssueKind::NetworkOff)
+    );
+}
+
+#[test]
+fn issues_have_the_fixed_order() {
+    let mut value = report();
+    value.linux = LinuxState::NotSetUp;
+    value.linux_network = Some(false);
+    value.git.github_user = None;
+    value.git.identity_set = false;
+    value.git.repository = false;
+    value.workspace_open = false;
+    let kinds: Vec<_> = value.issues().into_iter().map(|issue| issue.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            EnvironmentIssueKind::LinuxNotSetUp,
+            EnvironmentIssueKind::GitHubSignedOut,
+            EnvironmentIssueKind::IdentityNotSet,
+            EnvironmentIssueKind::NoRepository,
+            EnvironmentIssueKind::WorkspaceUnavailable,
+        ]
+    );
 }
 
 #[test]

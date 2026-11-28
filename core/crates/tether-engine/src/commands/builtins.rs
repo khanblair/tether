@@ -124,6 +124,12 @@ fn view_commands() -> Vec<Command> {
             None,
         ),
         open(
+            "doctor",
+            "Show what the agent can do right now",
+            Screen::Doctor,
+            None,
+        ),
+        open(
             "skills",
             "List skills; open one; install one",
             Screen::Skills,

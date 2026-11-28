@@ -13,6 +13,36 @@ pub enum LinuxState {
     NeedsRepair,
 }
 
+/// A problem that prevents one environment capability from being used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnvironmentIssueKind {
+    /// Linux mode has not been installed.
+    LinuxNotSetUp,
+    /// Linux mode needs repair.
+    LinuxNeedsRepair,
+    /// Linux mode cannot use the project network.
+    NetworkOff,
+    /// No GitHub account is saved.
+    GitHubSignedOut,
+    /// No commit identity is saved.
+    IdentityNotSet,
+    /// The workspace is not a Git repository.
+    NoRepository,
+    /// The project workspace could not be opened.
+    WorkspaceUnavailable,
+}
+
+/// One actionable problem in an environment report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnvironmentIssue {
+    /// Stable issue category for platform mapping.
+    pub kind: EnvironmentIssueKind,
+    /// Short explanation shown to the person.
+    pub text: String,
+    /// Words that tell the person how to fix the problem.
+    pub fix: String,
+}
+
 /// The state of the CI executor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CiState {
@@ -59,6 +89,24 @@ pub struct EnvironmentReport {
 }
 
 impl EnvironmentReport {
+    /// Returns the report's problems in stable display order.
+    #[must_use]
+    pub fn issues(&self) -> Vec<EnvironmentIssue> {
+        let mut issues = Vec::new();
+        if let Some(value) = linux_issue(self.linux) {
+            issues.push(value);
+        }
+        if self.linux == LinuxState::Ready && self.linux_network == Some(false) {
+            issues.push(issue(
+                EnvironmentIssueKind::NetworkOff,
+                "The project network is off, so Linux mode commands cannot reach the internet.",
+                "Settings, Executors, Allow network access.",
+            ));
+        }
+        issues.extend(git_issues(&self.git, self.workspace_open));
+        issues
+    }
+
     /// Renders the short environment block for the system prompt.
     #[must_use]
     pub fn render_block(&self) -> String {
@@ -109,6 +157,63 @@ impl EnvironmentReport {
         }
         lines.join("\n")
     }
+}
+
+fn issue(kind: EnvironmentIssueKind, text: &str, fix: &str) -> EnvironmentIssue {
+    EnvironmentIssue {
+        kind,
+        text: text.to_owned(),
+        fix: fix.to_owned(),
+    }
+}
+
+fn linux_issue(state: LinuxState) -> Option<EnvironmentIssue> {
+    match state {
+        LinuxState::NotSetUp => Some(issue(
+            EnvironmentIssueKind::LinuxNotSetUp,
+            "Linux mode is not set up.",
+            "Settings, Executors, Linux mode, Install.",
+        )),
+        LinuxState::NeedsRepair => Some(issue(
+            EnvironmentIssueKind::LinuxNeedsRepair,
+            "Linux mode needs repair.",
+            "Settings, Executors, Linux mode, Repair.",
+        )),
+        LinuxState::Ready => None,
+    }
+}
+
+fn git_issues(git: &GitState, workspace_open: bool) -> Vec<EnvironmentIssue> {
+    let mut issues = Vec::new();
+    if git.github_user.is_none() {
+        issues.push(issue(
+            EnvironmentIssueKind::GitHubSignedOut,
+            "Not signed in to GitHub.",
+            "Settings, GitHub, Sign in.",
+        ));
+    }
+    if !git.identity_set {
+        issues.push(issue(
+            EnvironmentIssueKind::IdentityNotSet,
+            "No git identity is saved, so commits in Linux mode have no author.",
+            "Settings, GitHub, Edit Git identity.",
+        ));
+    }
+    if !git.repository {
+        issues.push(issue(
+            EnvironmentIssueKind::NoRepository,
+            "This project is not a git repository yet.",
+            "Ask the agent to run git_init, or clone a repository.",
+        ));
+    }
+    if !workspace_open {
+        issues.push(issue(
+            EnvironmentIssueKind::WorkspaceUnavailable,
+            "The project folder could not be opened, so the agent has no tools.",
+            "Check the project folder in Projects.",
+        ));
+    }
+    issues
 }
 
 /// Supplies a fresh environment report to a session actor.

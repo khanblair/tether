@@ -285,7 +285,7 @@ fn quality_report_event_keeps_every_field() {
 }
 
 #[test]
-fn session_control_events_convert_every_field() {
+fn todo_event_converts_every_field() {
     let todo = CoreEventView::from(CoreEvent::TodoUpdated {
         session_id: sid(),
         items: vec![TodoItem {
@@ -303,6 +303,10 @@ fn session_control_events_convert_every_field() {
             }],
         }
     );
+}
+
+#[test]
+fn question_event_converts_every_field() {
     let question = CoreEventView::from(CoreEvent::QuestionAsked {
         session_id: sid(),
         tool_call_id: cid(),

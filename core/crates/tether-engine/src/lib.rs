@@ -18,6 +18,9 @@ pub mod network;
 pub mod notify;
 mod path_utils;
 pub mod permissions;
+pub mod project_profile;
+#[cfg(test)]
+mod project_profile_tests;
 pub mod prompt;
 mod provider_connection;
 mod quality;

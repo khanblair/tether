@@ -2,6 +2,8 @@
 
 use tether_types::PermissionMode;
 
+use crate::project_profile::ProjectProfile;
+
 /// The state of the local Linux mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinuxState {
@@ -86,6 +88,8 @@ pub struct EnvironmentReport {
     pub mode: PermissionMode,
     /// The number of skills visible to the session.
     pub skills: usize,
+    /// The detected project stack and safe commands, when available.
+    pub profile: Option<ProjectProfile>,
 }
 
 impl EnvironmentReport {
@@ -150,11 +154,12 @@ impl EnvironmentReport {
                 self.skills
             ),
         ];
-        if self.linux != LinuxState::Ready {
-            lines.push("Without Linux mode you cannot run npm, pip, git on the command line, or shell pipelines. Use the git tools for git, github_api for GitHub, and web_fetch for the web, and tell the person that Linux mode is needed for the rest.".to_owned());
-        } else if self.linux_network == Some(false) {
-            lines.push("The project network is off, so commands that need the internet fail. Tell the person to turn on Allow network access for this project.".to_owned());
-        }
+        append_linux_lines(
+            &mut lines,
+            self.linux,
+            self.linux_network,
+            self.profile.as_ref(),
+        );
         lines.join("\n")
     }
 }
@@ -244,6 +249,7 @@ impl EnvironmentSource for NoEnvironment {
             },
             mode: PermissionMode::Ask,
             skills: 0,
+            profile: None,
         }
     }
 }
@@ -318,4 +324,41 @@ fn github_label(user: Option<&str>) -> String {
         || "not signed in".to_owned(),
         |name| format!("signed in as {name}"),
     )
+}
+
+fn append_linux_lines(
+    lines: &mut Vec<String>,
+    linux: LinuxState,
+    network: Option<bool>,
+    profile: Option<&ProjectProfile>,
+) {
+    if linux != LinuxState::Ready {
+        lines.push("Without Linux mode you cannot run npm, pip, git on the command line, or shell pipelines. Use the git tools for git, github_api for GitHub, and web_fetch for the web, and tell the person that Linux mode is needed for the rest.".to_owned());
+        return;
+    }
+    if let Some(profile) = profile {
+        lines.push(project_type_line(profile));
+        if !profile.commands.is_empty() {
+            lines.push(format!("Commands: {}.", profile.commands.join(", ")));
+        }
+    }
+    if network == Some(false) {
+        lines.push("The project network is off, so commands that need the internet fail. Tell the person to turn on Allow network access for this project.".to_owned());
+    }
+}
+
+fn project_type_line(profile: &ProjectProfile) -> String {
+    let stacks = profile.stacks.join(", ");
+    let package_manager = profile.commands.iter().find_map(|command| {
+        command
+            .split_once(' ')
+            .map(|(program, _)| program)
+            .filter(|program| matches!(*program, "npm" | "pnpm" | "bun" | "yarn"))
+    });
+    match package_manager {
+        Some(manager) if profile.stacks.iter().any(|stack| stack == "Node") => {
+            format!("Project type: {stacks} ({manager}).")
+        }
+        _ => format!("Project type: {stacks}."),
+    }
 }

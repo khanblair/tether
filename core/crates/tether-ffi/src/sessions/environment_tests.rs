@@ -192,6 +192,23 @@ fn skills_count_uses_the_same_live_catalog() {
 }
 
 #[test]
+fn project_profile_is_read_again_for_each_report() {
+    let fixture = Fixture::new();
+    let source = fixture.source(true);
+    fs::write(
+        fixture.workspace.join("package.json"),
+        r#"{"scripts":{"build":"unsafe"}}"#,
+    )
+    .expect("package");
+
+    let profile = source.report().profile.expect("profile");
+    assert_eq!(profile.commands, ["npm run build"]);
+
+    fs::remove_file(fixture.workspace.join("package.json")).expect("remove package");
+    assert!(source.report().profile.is_none());
+}
+
+#[test]
 #[expect(
     clippy::too_many_lines,
     reason = "The readiness fixture moves one project through several environment states."

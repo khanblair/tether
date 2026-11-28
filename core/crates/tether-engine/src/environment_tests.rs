@@ -32,6 +32,7 @@ fn report() -> EnvironmentReport {
         },
         mode: PermissionMode::Ask,
         skills: 0,
+        profile: None,
     }
 }
 
@@ -73,6 +74,50 @@ fn packs_linux_network_and_git_state_render_together() {
         value.render_block(),
         "Project: Demo (working folder /workspace)\nPlatform: Android\nRun: sandbox packs: cargo, node; Linux mode ready; CI not configured\nNetwork for Linux mode: on\nGit: repository yes, branch main, remote khanblair/vela-hotel, GitHub signed in as khanblair, identity set\nMode: Ask (auto-allows reads; other actions ask the user)\nSkills: 11. Memory and the vault slice load once when the session starts; memory changes show from the next session, so use vault_search for current notes."
     );
+}
+
+#[test]
+fn ready_linux_renders_the_project_profile() {
+    let mut value = report();
+    value.linux = LinuxState::Ready;
+    value.profile = Some(super::project_profile::ProjectProfile {
+        stacks: vec!["Node".into(), "Vite".into()],
+        commands: vec![
+            "npm run dev".into(),
+            "npm run build".into(),
+            "npm test".into(),
+        ],
+    });
+
+    let block = value.render_block();
+    assert!(block.contains("Project type: Node, Vite (npm)."));
+    assert!(block.contains("Commands: npm run dev, npm run build, npm test."));
+}
+
+#[test]
+fn project_profile_waits_for_ready_linux() {
+    let mut value = report();
+    value.profile = Some(super::project_profile::ProjectProfile {
+        stacks: vec!["Rust".into()],
+        commands: vec!["cargo build".into()],
+    });
+
+    assert!(!value.render_block().contains("Project type:"));
+    assert!(!value.render_block().contains("Commands: cargo build."));
+}
+
+#[test]
+fn project_profile_without_commands_renders_only_its_type() {
+    let mut value = report();
+    value.linux = LinuxState::Ready;
+    value.profile = Some(super::project_profile::ProjectProfile {
+        stacks: vec!["Make".into()],
+        commands: Vec::new(),
+    });
+
+    let block = value.render_block();
+    assert!(block.contains("Project type: Make."));
+    assert!(!block.contains("Commands:"));
 }
 
 #[test]

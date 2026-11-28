@@ -87,7 +87,7 @@ fn base_names_only_tools_present_in_the_registry() {
     assert!(!with_tools.text.contains("Bypass"));
 
     let skill_tools = [spec("skill_manage")];
-    let with_skill_tools = PromptBuilder::build(&inputs(&skill_tools, "today"));
+    let with_skill_tools = PromptBuilder::build(&inputs(&skill_tools, "today", test_environment()));
     assert!(with_skill_tools.text.contains(
         "When the user asks to add or change a skill, use skill_manage and keep the standard SKILL.md format; when the user types /<skill name>, load that skill with skill_view."
     ));

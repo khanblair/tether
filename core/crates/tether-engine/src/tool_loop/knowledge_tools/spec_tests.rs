@@ -27,14 +27,17 @@ fn skill_manage_describes_the_agent_skills_file_format() {
 fn knowledge_tools() -> (KnowledgeTools, PathBuf) {
     let root = std::env::temp_dir().join(format!("tether-knowledge-{}", std::process::id()));
     let user_dir = root.join("skills");
-    let catalog = SkillsCatalog::discover(DiscoverInput {
-        project_root: None,
-        project_trusted: false,
-        user_dir: &user_dir,
-        bundled: &[],
+    let source_dir = user_dir.clone();
+    let source: super::SkillCatalogSource = Arc::new(move || {
+        Ok(SkillsCatalog::discover(DiscoverInput {
+            project_root: None,
+            project_trusted: false,
+            user_dir: &source_dir,
+            bundled: &[],
+        }))
     });
     let tools = KnowledgeTools::new(
-        catalog,
+        source,
         user_dir,
         root.join("memory"),
         root.join("vault"),

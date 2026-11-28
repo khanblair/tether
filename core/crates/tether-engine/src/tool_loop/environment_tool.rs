@@ -173,7 +173,7 @@ mod tests {
             )
             .await
             .expect("output");
-        assert!(output.text.contains("Project: Demo"));
+        assert!(output.text.contains("Project: \"Demo\""));
         assert!(!output.text.contains("Missing:"));
     }
 

@@ -12,10 +12,6 @@
 
     <!-- Question card: the agent asks, and the user picks an option or types an answer. -->
     <string name="cards_ask_title">The agent asks</string>
-    <string name="cards_ask_hint">Type your answer</string>
-    <string name="cards_ask_send">Send</string>
-    <string name="cards_ask_answered">Your answer</string>
-    <string name="cards_ask_counter" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
 
     <!-- Plan card: the plan from Plan mode, and what to do with it. -->
     <string name="cards_plan_title">Plan</string>

@@ -2,6 +2,8 @@ use super::{ScanVerdictView, SkillDownloader, SkillScopeView, SkillsRuntime, Ski
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use tether_store::{Store, project_dir};
+use tether_types::ProjectId;
 use tether_workspace::archive::{CreateOptions, create_zip};
 
 struct FakeDownloader(Vec<u8>);
@@ -113,4 +115,88 @@ fn expired_quarantine_is_removed_by_the_injected_clock() {
                 .next()
                 .is_none()
     );
+}
+
+fn project_id(app: &Path, trusted: bool) -> ProjectId {
+    let database = app.join("databases/tether.db");
+    let mut store = Store::open(&database).unwrap();
+    let project = store.create_project("Trusted project", 1).unwrap();
+    if trusted {
+        store.trust_project(&project.id, 2).unwrap();
+    }
+    project.id
+}
+
+#[test]
+fn trusted_project_scope_uses_the_given_database() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    let project_id = project_id(&app, true);
+    let database = app.join("databases/tether.db");
+    let skills = app.join("files/skills");
+    let runtime =
+        SkillsRuntime::with_database(skills.to_str().unwrap(), database.to_str().unwrap()).unwrap();
+
+    let root = runtime
+        .scope_root(&SkillScopeView::Project {
+            project_id: project_id.as_str().to_owned(),
+        })
+        .unwrap();
+
+    let store = Store::open(&database).unwrap();
+    let project = store.load_project(&project_id).unwrap().unwrap();
+    assert_eq!(
+        root,
+        project_dir(&app.join("files/workspaces"), &project).join(".tether/skills")
+    );
+    assert!(!app.join("files/db").exists());
+}
+
+#[test]
+fn untrusted_project_scope_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    let project_id = project_id(&app, false);
+    let runtime = SkillsRuntime::with_database(
+        app.join("files/skills").to_str().unwrap(),
+        app.join("databases/tether.db").to_str().unwrap(),
+    )
+    .unwrap();
+
+    assert!(matches!(
+        runtime.scope_root(&SkillScopeView::Project {
+            project_id: project_id.as_str().to_owned(),
+        }),
+        Err(SkillsRuntimeError::NotTrusted)
+    ));
+}
+
+#[test]
+fn project_scope_without_a_database_is_unavailable() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    let runtime = SkillsRuntime::new(app.join("files/skills").to_str().unwrap()).unwrap();
+
+    assert!(matches!(
+        runtime.scope_root(&SkillScopeView::Project {
+            project_id: "project-id".into(),
+        }),
+        Err(SkillsRuntimeError::Unavailable)
+    ));
+    assert!(!app.join("files/db").exists());
+}
+
+#[test]
+fn invalid_database_paths_are_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let skills = dir.path().join("app/files/skills");
+
+    assert!(matches!(
+        SkillsRuntime::with_database(skills.to_str().unwrap(), ""),
+        Err(SkillsRuntimeError::InvalidPath)
+    ));
+    assert!(matches!(
+        SkillsRuntime::with_database(skills.to_str().unwrap(), "databases/tether.db"),
+        Err(SkillsRuntimeError::InvalidPath)
+    ));
 }

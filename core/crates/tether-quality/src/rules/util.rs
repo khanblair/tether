@@ -133,8 +133,10 @@ pub(crate) fn has_changed_line(ctx: &RuleContext<'_>, line: u32) -> bool {
 }
 
 pub(crate) fn parse_comment_code(language: Language, text: &str) -> bool {
+    if !language.is_supported() {
+        return false;
+    }
     let stripped = text.trim();
-    let _ = language;
     let source = stripped.to_owned();
     let Ok(parsed) = crate::parse(language, &source) else {
         return false;

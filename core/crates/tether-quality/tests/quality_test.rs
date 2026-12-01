@@ -113,3 +113,57 @@ fn manifest_reader_collects_supported_packages() {
     assert!(manifest.declared_packages.contains("requests"));
     assert!(manifest.declared_packages.contains("example.com/app"));
 }
+
+#[cfg(not(feature = "swift"))]
+#[test]
+fn registry_reports_one_unavailable_language_finding_per_language() {
+    use std::path::Path;
+
+    let python =
+        "# TODO: implement\ndef _unused(value, other, third, fourth, fifth, sixth):\n    pass\n";
+    let findings = Registry::default().run(
+        &Batch {
+            files: vec![
+                change("first.swift", None, Some("let value = 1\n")),
+                change("second.swift", None, Some("let other = 2\n")),
+                change("sample.py", None, Some(python)),
+            ],
+        },
+        &Thresholds::default(),
+        &ProjectManifest::default(),
+    );
+    let unavailable: Vec<_> = findings
+        .iter()
+        .filter(|finding| finding.rule_id == "quality.language_unavailable")
+        .collect();
+    assert_eq!(unavailable.len(), 1);
+    assert_eq!(unavailable[0].path, PathBuf::from("first.swift"));
+    assert_eq!(unavailable[0].line, 1);
+    assert_eq!(unavailable[0].severity, Severity::Info);
+    assert_eq!(
+        unavailable[0].message,
+        "Syntax rules were skipped for Swift files: the grammar is not included in this build."
+    );
+    assert!(
+        findings
+            .iter()
+            .any(|finding| finding.path == Path::new("sample.py"))
+    );
+}
+
+#[cfg(feature = "swift")]
+#[test]
+fn registry_does_not_report_an_unavailable_swift_grammar() {
+    let findings = Registry::default().run(
+        &Batch {
+            files: vec![change("sample.swift", None, Some("let value = 1\n"))],
+        },
+        &Thresholds::default(),
+        &ProjectManifest::default(),
+    );
+    assert!(
+        !findings
+            .iter()
+            .any(|finding| finding.rule_id == "quality.language_unavailable")
+    );
+}

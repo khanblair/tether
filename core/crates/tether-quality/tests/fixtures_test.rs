@@ -5,6 +5,63 @@ use std::path::Path;
 use tether_quality::{Batch, FileChange, Language, ProjectManifest, Registry, Thresholds, parse};
 
 #[test]
+fn every_language_reports_grammar_support() {
+    let always_supported = [
+        Language::Python,
+        Language::JavaScript,
+        Language::TypeScript,
+        Language::Tsx,
+        Language::Rust,
+        Language::Go,
+        Language::Kotlin,
+        Language::Java,
+        Language::C,
+        Language::Html,
+        Language::Css,
+        Language::Json,
+        Language::Yaml,
+        Language::Toml,
+        Language::Markdown,
+    ];
+    assert!(always_supported.into_iter().all(Language::is_supported));
+
+    #[cfg(feature = "swift")]
+    assert!(Language::Swift.is_supported());
+    #[cfg(not(feature = "swift"))]
+    assert!(!Language::Swift.is_supported());
+    #[cfg(feature = "cpp")]
+    assert!(Language::Cpp.is_supported());
+    #[cfg(not(feature = "cpp"))]
+    assert!(!Language::Cpp.is_supported());
+    #[cfg(feature = "ruby")]
+    assert!(Language::Ruby.is_supported());
+    #[cfg(not(feature = "ruby"))]
+    assert!(!Language::Ruby.is_supported());
+    #[cfg(feature = "php")]
+    assert!(Language::Php.is_supported());
+    #[cfg(not(feature = "php"))]
+    assert!(!Language::Php.is_supported());
+    #[cfg(feature = "bash")]
+    assert!(Language::Bash.is_supported());
+    #[cfg(not(feature = "bash"))]
+    assert!(!Language::Bash.is_supported());
+}
+
+#[cfg(not(feature = "swift"))]
+#[test]
+fn parse_reports_an_unsupported_swift_grammar() {
+    let Err(error) = parse(Language::Swift, "let value = 1") else {
+        panic!("Swift is unavailable");
+    };
+    assert!(matches!(
+        error,
+        tether_quality::QualityError::UnsupportedLanguage {
+            language: Language::Swift
+        }
+    ));
+}
+
+#[test]
 fn every_language_fixture_parses_without_errors() {
     let fixtures = [
         (Language::Python, "python/basic.py"),
@@ -29,6 +86,9 @@ fn every_language_fixture_parses_without_errors() {
         (Language::Bash, "bash/basic.sh"),
     ];
     for (language, relative) in fixtures {
+        if !language.is_supported() {
+            continue;
+        }
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")
             .join(relative);

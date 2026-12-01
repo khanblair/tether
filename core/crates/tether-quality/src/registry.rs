@@ -1,6 +1,6 @@
 //! Rule registry and batch execution.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use crate::language::ParsedFile;
 use crate::rules::{self, util::is_error_region};
@@ -35,14 +35,20 @@ impl Registry {
         thresholds: &Thresholds,
         manifest: &ProjectManifest,
     ) -> Vec<Finding> {
+        let mut unavailable = BTreeMap::new();
         let parsed: Vec<Option<ParsedFile>> = batch
             .files
             .iter()
             .map(|file| {
-                file.new_text.as_deref().and_then(|source| {
-                    crate::Language::from_path(&file.path)
-                        .and_then(|language| crate::parse(language, source).ok())
-                })
+                let source = file.new_text.as_deref()?;
+                let language = crate::Language::from_path(&file.path)?;
+                if !language.is_supported() {
+                    unavailable
+                        .entry(language)
+                        .or_insert_with(|| file.path.clone());
+                    return None;
+                }
+                crate::parse(language, source).ok()
             })
             .collect();
         let changes: Vec<_> = batch
@@ -50,7 +56,7 @@ impl Registry {
             .iter()
             .map(|file| changed_lines(file.old_text.as_deref(), file.new_text.as_deref()))
             .collect();
-        let mut findings = Vec::new();
+        let mut findings = unavailable_findings(unavailable);
         for rule in &self.rules {
             if thresholds.disabled_rules.contains(rule.id()) {
                 continue;
@@ -96,6 +102,25 @@ impl Registry {
         });
         deduplicate(findings, thresholds.max_findings)
     }
+}
+
+fn unavailable_findings(
+    unavailable: BTreeMap<crate::Language, std::path::PathBuf>,
+) -> Vec<Finding> {
+    unavailable
+        .into_iter()
+        .map(|(language, path)| Finding {
+            rule_id: "quality.language_unavailable".to_owned(),
+            severity: crate::Severity::Info,
+            path,
+            line: 1,
+            end_line: 1,
+            message: format!(
+                "Syntax rules were skipped for {language:?} files: the grammar is not included in this build."
+            ),
+            advice: "Build with the matching language feature to enable syntax rules.".to_owned(),
+        })
+        .collect()
 }
 
 fn intersects(finding: &Finding, ranges: &[std::ops::RangeInclusive<u32>]) -> bool {

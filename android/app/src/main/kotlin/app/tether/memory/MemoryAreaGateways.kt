@@ -16,15 +16,17 @@ class MemoryAreaGateways(
 
 /**
  * Creates the memory, skills, vault, and approval gateways over the app's files folder.
+ * [databasePath] is the app database, which the skills runtime reads for project trust.
  * [sessionRuntime] is the app's shared session runtime, which holds the approval switches.
  */
 fun createMemoryAreaGateways(
     filesDir: File,
+    databasePath: String,
     sessionRuntime: Lazy<SessionRuntime>,
 ): MemoryAreaGateways =
     MemoryAreaGateways(
         memory = createMemoryGateway(filesDir),
-        skills = createSkillsGateway(filesDir),
+        skills = createSkillsGateway(filesDir, databasePath),
         vault = createVaultGateway(filesDir),
         knowledge = CoreKnowledgeSettingsGateway(sessionRuntime),
     )
@@ -38,10 +40,16 @@ fun createMemoryGateway(filesDir: File): MemoryGateway {
     return CoreMemoryGateway(lazy { MemoryRuntime(dir) })
 }
 
-/** The skills gateway over `<filesDir>/skills`. The folder is created here. */
-fun createSkillsGateway(filesDir: File): SkillsGateway {
+/**
+ * The skills gateway over `<filesDir>/skills`. The folder is created here. The runtime gets the
+ * app database path, because project-scope skills check project trust there.
+ */
+fun createSkillsGateway(
+    filesDir: File,
+    databasePath: String,
+): SkillsGateway {
     val dir = filesDir.resolve("skills").apply { mkdirs() }.absolutePath
-    return CoreSkillsGateway(lazy { SkillsRuntime(dir) })
+    return CoreSkillsGateway(lazy { SkillsRuntime.withDatabase(dir, databasePath) })
 }
 
 /**

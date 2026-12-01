@@ -99,6 +99,9 @@ class FakeStorage(
         clears++
         return clearResult
     }
+
+    override fun clearCaches(): CacheClearResult =
+        CacheClearResult(freedBytes = 0L, failed = !clearUpdateCache())
 }
 
 /** Notification state in memory. Channel importance is set per id; a missing id has none. */

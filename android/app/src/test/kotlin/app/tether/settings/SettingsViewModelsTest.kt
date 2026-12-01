@@ -442,7 +442,7 @@ class DataViewModelTest {
         val vm = DataViewModel(storage, onCacheCleared = { cleared++ }, io = dispatcher)
         dispatcher.scheduler.advanceUntilIdle()
 
-        vm.clearUpdateCache()
+        vm.clearCaches()
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(1, storage.clears)
         assertEquals(1, cleared)
@@ -456,7 +456,7 @@ class DataViewModelTest {
         val vm = DataViewModel(storage, onCacheCleared = { cleared++ }, io = dispatcher)
         dispatcher.scheduler.advanceUntilIdle()
 
-        vm.clearUpdateCache()
+        vm.clearCaches()
         dispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(vm.state.value.cacheFailed)

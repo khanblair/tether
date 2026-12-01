@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Storage screen: summary. -->
+    <string name="storage_used_by_tether">Used by Tether</string>
+    <string name="storage_free_of">%1$s free of %2$s</string>
+
+    <!-- Storage screen: the app. -->
+    <string name="storage_section_app">The app</string>
+    <string name="storage_app_size">App size</string>
+    <string name="storage_app_data">Data</string>
+    <string name="storage_app_cache">Cache</string>
+    <string name="storage_open_app_info">Open Android app info</string>
+    <string name="storage_check_updates">Check for updates</string>
+
+    <!-- Storage screen: sections and badges. -->
+    <string name="storage_section_work">Your work</string>
+    <string name="storage_section_rebuild">Can be rebuilt</string>
+    <string name="storage_section_rewind">Rewind data</string>
+    <string name="storage_section_private">Private</string>
+    <string name="storage_badge_your_data">Your data</string>
+    <string name="storage_badge_rebuildable">Can be rebuilt</string>
+    <string name="storage_badge_optional">Optional</string>
+    <string name="storage_badge_contains_keys">Contains keys</string>
+
+    <!-- Storage screen: category names, shown as row titles and in the bar. -->
+    <string name="storage_category_projects">Projects</string>
+    <string name="storage_category_sessions">Sessions and history</string>
+    <string name="storage_category_memory">Memory, vault and skills</string>
+    <string name="storage_category_linux">Linux mode</string>
+    <string name="storage_category_runtimes">Sandbox packs</string>
+    <string name="storage_category_caches">Caches</string>
+    <string name="storage_category_rewind">Checkpoints</string>
+    <string name="storage_category_keys">Keys</string>
+    <string name="storage_category_crash">Crash report</string>
+
+    <!-- Storage screen: one-line meanings under the row titles. -->
+    <string name="storage_meaning_projects">Your project files on this phone.</string>
+    <string name="storage_meaning_sessions">Chats, messages, and run history.</string>
+    <string name="storage_meaning_memory">Your notes, vault notes, and skills.</string>
+    <string name="storage_meaning_linux">The Linux system that runs commands.</string>
+    <string name="storage_meaning_runtimes">Tool packs for the sandbox.</string>
+    <string name="storage_meaning_caches">Temporary files. Clearing them keeps your projects and history.</string>
+    <string name="storage_meaning_rewind">The file copies behind Rewind.</string>
+    <string name="storage_meaning_keys">Saved provider keys. Only the size is shown.</string>
+    <string name="storage_meaning_crash">The last crash log.</string>
+
+    <!-- Storage bar. -->
+    <string name="storage_bar_other">Other</string>
+    <string name="storage_bar_part">%1$s %2$s</string>
+
+    <!-- Clear caches: the confirmation sheet and the result. -->
+    <string name="storage_clear_caches">Clear caches</string>
+    <string name="storage_clear_caches_title">Clear caches?</string>
+    <string name="storage_clear_caches_body">This frees %1$s.</string>
+    <string name="storage_clear_caches_removes">This removes update downloads, zip files being prepared, and camera photos waiting to attach.</string>
+    <string name="storage_clear_caches_stays">This stays: your projects, sessions, and history.</string>
+    <string name="storage_clear_failed">Some files could not be deleted. Try again.</string>
+    <string name="settings_area_cache_cleared_amount">Cleared %1$s.</string>
+    <string name="storage_cancel">Cancel</string>
+    <string name="storage_confirm_prompt">Type %1$s to confirm</string>
+</resources>

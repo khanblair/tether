@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Projects storage: the project actions for archiving. -->
+    <string name="archive_file_action">Archive to file</string>
+    <string name="restore_file_action">Restore from file</string>
+    <string name="archive_file_badge">Archived</string>
+    <string name="archive_file_saved_detail">Saved in %1$s, %2$s. %3$s of history.</string>
+
+    <!-- Archive to file: explain and choose. -->
+    <string name="archive_file_title">Archive to file</string>
+    <string name="archive_file_explain">Saves your project to a file you choose, then removes its files from this phone to free space. Your chats and history stay.</string>
+    <string name="archive_file_include_ignored">Include files your .gitignore hides, like node_modules and .env</string>
+    <string name="archive_file_include_help">Including them makes the file bigger.</string>
+    <string name="archive_file_choose">Choose where to save</string>
+    <string name="archive_file_cancel">Cancel</string>
+
+    <!-- Archive to file: save and check. -->
+    <string name="archive_file_saving">Saving and checking your project.</string>
+
+    <!-- Archive to file: confirm the removal. -->
+    <string name="archive_file_remove_title">Remove the files from this phone?</string>
+    <string name="archive_file_remove_body">Your project is saved in %1$s (%2$s). Keep that file safe: it is the only copy of these files once they are removed.</string>
+    <plurals name="archive_file_removes">
+        <item quantity="one">This removes: %1$d file, %2$s from the project folder.</item>
+        <item quantity="other">This removes: %1$d files, %2$s from the project folder.</item>
+    </plurals>
+    <string name="archive_file_not_in_file">These are NOT in the saved file and will be deleted:</string>
+    <string name="archive_file_entry">%1$s, %2$s</string>
+    <string name="archive_file_entry_more">and more</string>
+    <string name="archive_file_stays">This stays: your chats and history.</string>
+    <string name="archive_file_remove_confirm">Remove files</string>
+
+    <!-- Archive to file: results. -->
+    <string name="archive_file_done">Archived %1$s. %2$s freed.</string>
+    <string name="archive_file_busy">A session is running in this project. Stop it first.</string>
+    <string name="archive_file_changed">The project changed while it was being saved. Try again.</string>
+    <string name="archive_file_not_checked">The saved file could not be checked. Nothing was removed.</string>
+    <string name="archive_file_failed">The project could not be archived.</string>
+    <string name="archive_file_close">Close</string>
+
+    <!-- Projects storage: delete a project that is archived. -->
+    <plurals name="archive_file_delete_archived_removes">
+        <item quantity="one">This removes: %1$d session, %2$s of history, and the Rewind data for them.</item>
+        <item quantity="other">This removes: %1$d sessions, %2$s of history, and the Rewind data for them.</item>
+    </plurals>
+    <string name="archive_file_delete_archived_body">The project has no files on this phone. Its files are only in the file you saved. Deleting the project does not delete that file.</string>
+    <string name="archive_file_delete_archived_stays">This stays: the file you saved.</string>
+
+    <!-- Restore from file. -->
+    <string name="restore_file_title">Restore from file</string>
+    <string name="restore_file_waiting">Choose the .zip file this project was saved in.</string>
+    <string name="restore_file_restoring">Restoring the project files.</string>
+    <string name="restore_file_restored">Restored %1$s.</string>
+    <string name="restore_file_mismatch">That is not the file this project was saved in.</string>
+    <string name="restore_file_failed">The project could not be restored.</string>
+</resources>

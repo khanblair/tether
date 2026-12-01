@@ -8,6 +8,9 @@ mod packages;
 mod proot;
 mod rootfs;
 mod rootfs_io;
+mod rootfs_remove;
+#[cfg(test)]
+mod rootfs_remove_tests;
 mod runner;
 mod shell;
 
@@ -21,6 +24,7 @@ pub use proot::{
     classify_network_failure,
 };
 pub use rootfs::{NoopProgress, RootfsManager, RootfsProgress, RootfsStatus};
+pub use rootfs_remove::{LinuxUsage, RemoveReport};
 pub use runner::{
     LinuxRunReport, LinuxRunner, RunCommand, RunOutcome, RunRequest, RunRequestCommand, RunSpec,
 };

@@ -1,0 +1,95 @@
+use std::path::Path;
+
+use rusqlite::Connection;
+
+use crate::Store;
+use crate::migrations::{MIGRATIONS, apply, latest};
+
+#[test]
+fn migration_eighteen_adds_pruned_and_keeps_existing_rows_live() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tether.db");
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        apply(&mut conn, &MIGRATIONS[..17]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO projects (id, name, path, created_at) VALUES ('p', 'p', 'p', 1);
+             INSERT INTO sessions (id, project_id, provider, model_id, mode, status, created_at, updated_at)
+             VALUES ('s', 'p', 'openai', 'm', 'ask', 'idle', 1, 1);
+             INSERT INTO checkpoints (id, session_id, created_at) VALUES ('c', 's', 1);
+             INSERT INTO checkpoint_files (checkpoint_id, path, blob_hash, existed)
+             VALUES ('c', 'file', '0000000000000000000000000000000000000000000000000000000000000000', 1);",
+        )
+        .unwrap();
+        assert_eq!(apply(&mut conn, MIGRATIONS).unwrap(), latest(MIGRATIONS));
+    }
+
+    let store = Store::open(&path).unwrap();
+    let checkpoint = store.load_checkpoint("c").unwrap().unwrap();
+    assert!(!checkpoint.files[0].pruned);
+    let pruned: bool = store
+        .conn
+        .query_row("SELECT pruned FROM checkpoint_files", [], |row| row.get(0))
+        .unwrap();
+    assert!(!pruned);
+    let columns: i64 = store
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('checkpoint_files') WHERE name = 'pruned'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(columns, 1);
+}
+
+#[test]
+fn migration_nineteen_keeps_existing_project_archives_empty() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    apply(&mut connection, &MIGRATIONS[..18]).unwrap();
+    connection
+        .execute(
+            "INSERT INTO projects (id, name, path, created_at) VALUES ('p', 'p', 'p', 1)",
+            [],
+        )
+        .unwrap();
+    apply(&mut connection, MIGRATIONS).unwrap();
+    let archive: (Option<i64>, Option<String>, Option<String>, Option<i64>) = connection
+        .query_row(
+            "SELECT archived_at, archive_name, archive_sha256, archive_bytes
+             FROM projects WHERE id = 'p'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(archive, (None, None, None, None));
+}
+
+#[test]
+fn a_fresh_database_has_the_pruned_column_and_newer_databases_are_refused() {
+    let store = Store::open_in_memory().unwrap();
+    let column: String = store
+        .conn
+        .query_row(
+            "SELECT name FROM pragma_table_info('checkpoint_files') WHERE name = 'pruned'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(column, "pruned");
+
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.pragma_update(None, "user_version", latest(MIGRATIONS) + 1)
+        .unwrap();
+    let error = apply(&mut conn, MIGRATIONS).unwrap_err();
+    assert!(matches!(error, crate::StoreError::TooNew { .. }));
+}
+
+#[test]
+fn migration_test_paths_are_real() {
+    assert!(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("migrations")
+            .exists()
+    );
+}

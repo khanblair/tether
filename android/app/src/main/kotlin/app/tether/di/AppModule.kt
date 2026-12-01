@@ -1,6 +1,7 @@
 package app.tether.di
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import app.tether.R
 import app.tether.appearance.AppearanceController
@@ -11,6 +12,7 @@ import app.tether.core.generated.ExecutorPathsView
 import app.tether.core.generated.ProjectRuntime
 import app.tether.core.generated.ProviderSettings
 import app.tether.core.generated.SessionRuntime
+import app.tether.core.generated.StorageRuntime
 import app.tether.core.generated.Updater
 import app.tether.core.keystoreSecretVault
 import app.tether.design.ThemeMode
@@ -65,6 +67,8 @@ import app.tether.settings.github.createGithubGateway
 import app.tether.settings.mcp.McpGateway
 import app.tether.settings.mcp.createMcpGateway
 import app.tether.share.ShareInbox
+import app.tether.storage.CoreStorageGateway
+import app.tether.storage.StorageGateway
 import app.tether.theme.PrefsThemeStore
 import app.tether.theme.ThemeController
 import app.tether.updates.CoreUpdateGateway
@@ -97,6 +101,13 @@ class AppModule(
             .apply { mkdirs() }
             .absolutePath
     val vault = keystoreSecretVault(context.filesDir.resolve("secrets"))
+
+    /** Storage sizes, deletes, retention, and removing Linux mode and packs, through the core. */
+    val storageGateway: StorageGateway by lazy {
+        CoreStorageGateway(
+            lazy { StorageRuntime(databasePath, context.filesDir.absolutePath, workspacesRoot) },
+        )
+    }
 
     /** The public client ID of the GitHub OAuth app for the device flow. Blank when not set. */
     private val githubClientId: String = context.getString(R.string.github_oauth_client_id)
@@ -259,7 +270,14 @@ class AppModule(
         UpdatesController(
             gateway =
                 CoreUpdateGateway(
-                    lazy { Updater(context.cacheDir.resolve("updates").absolutePath) },
+                    lazy {
+                        // The release has an arm64 APK and a universal one, and the updater picks
+                        // by the device's ABIs, so an x86_64 device is not offered an arm64 file.
+                        Updater.withAbis(
+                            context.cacheDir.resolve("updates").absolutePath,
+                            Build.SUPPORTED_ABIS.toList(),
+                        )
+                    },
                 ),
             installer = createUpdateInstaller(context),
             store = PrefsUpdateStore(context),

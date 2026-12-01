@@ -3,10 +3,13 @@ package app.tether.nav
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -31,6 +34,8 @@ import app.tether.settings.ProfileScreen
 import app.tether.settings.ProfileViewModel
 import app.tether.settings.SettingsDeps
 import app.tether.shell.PlaceholderScreen
+import app.tether.storage.reset.ResetViewModel
+import app.tether.storage.reset.appDataResetFor
 import app.tether.workspace.WorkspaceScreen
 import app.tether.workspace.WorkspaceViewModel
 import app.tether.workspace.suggestedWorkspacePath
@@ -189,6 +194,9 @@ private fun NavGraphBuilder.systemRoutes(
         )
     }
     dataRoutes(module, nav)
+    storageProjectsRoutes(module, nav)
+    storageRetentionRoutes(module, nav)
+    storageMachineRoutes(module, nav)
 }
 
 /** The workspace location screen. */
@@ -223,14 +231,24 @@ private fun NavGraphBuilder.workspaceRoutes(
     }
 }
 
-/** The data screen. Its clear action confirms through the snackbar host. */
+/** The storage screen. Its clear action confirms first, then reports through the snackbar. */
 private fun NavGraphBuilder.dataRoutes(
     module: AppModule,
     nav: TetherNav,
 ) {
     composable(SETTINGS_DATA_ROUTE) {
-        val deps = settingsDepsOf(LocalContext.current)
-        val cleared = stringResource(R.string.settings_area_cache_cleared)
+        val appContext = LocalContext.current.applicationContext
+        val deps = settingsDepsOf(appContext)
+        val resetViewModel: ResetViewModel =
+            viewModel(
+                factory =
+                    viewModelFactory {
+                        initializer {
+                            ResetViewModel(appDataResetFor(appContext, module.storageGateway))
+                        }
+                    },
+            )
+        val resetState by resetViewModel.state.collectAsStateWithLifecycle()
         DataScreen(
             viewModel =
                 viewModel(
@@ -239,13 +257,25 @@ private fun NavGraphBuilder.dataRoutes(
                             initializer {
                                 DataViewModel(
                                     deps.storage,
-                                    onCacheCleared = { module.messages.show(cleared) },
+                                    onCacheCleared = { freed ->
+                                        module.messages.show(
+                                            appContext.getString(
+                                                R.string.settings_area_cache_cleared_amount,
+                                                Formatter.formatShortFileSize(appContext, freed),
+                                            ),
+                                        )
+                                    },
+                                    appStats = deps.appStats,
                                 )
                             }
                         },
                 ),
             onBack = nav::back,
             onOpenWorkspace = { nav.open(SETTINGS_WORKSPACE_ROUTE) },
+            onOpenCategory = { category -> openStorageCategory(nav, category) },
+            onOpenUpdates = { nav.go(Route.About) },
+            resetState = resetState,
+            onReset = resetViewModel::confirm,
         )
     }
 }

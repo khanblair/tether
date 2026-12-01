@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Storage: Linux mode screen. -->
+    <string name="storage_machine_linux_title">Linux mode</string>
+    <string name="storage_machine_linux_intro">A Linux environment on your phone. You can set it up again at any time.</string>
+    <string name="storage_machine_linux_not_installed">Linux mode is not installed.</string>
+    <string name="storage_machine_linux_parts_title">What it uses</string>
+    <string name="storage_machine_part_root">Linux system</string>
+    <string name="storage_machine_part_cache">Download of the image</string>
+    <string name="storage_machine_part_previous">Previous version</string>
+    <string name="storage_machine_part_other">Other files</string>
+    <string name="storage_machine_action_download">Remove the download</string>
+    <string name="storage_machine_action_download_note">Linux keeps working. The image is downloaded again when it is needed.</string>
+    <string name="storage_machine_action_previous">Remove the previous version</string>
+    <string name="storage_machine_action_previous_note">Kept after an update. Linux keeps working without it.</string>
+    <string name="storage_machine_action_remove_all">Remove Linux mode</string>
+    <string name="storage_machine_load_failed">Could not read the Linux mode storage. Try again later.</string>
+
+    <!-- Storage: Linux mode confirmations. -->
+    <string name="storage_machine_download_title">Remove the download?</string>
+    <string name="storage_machine_download_body">The image is downloaded again when Linux mode needs it. Linux keeps working.</string>
+    <string name="storage_machine_download_removes">This removes: the downloaded image, %1$s.</string>
+    <string name="storage_machine_download_confirm">Remove the download</string>
+    <string name="storage_machine_previous_title">Remove the previous version?</string>
+    <string name="storage_machine_previous_body">The older system kept after an update is removed. Linux keeps working.</string>
+    <string name="storage_machine_previous_removes">This removes: the previous version, %1$s.</string>
+    <string name="storage_machine_previous_confirm">Remove the previous version</string>
+    <string name="storage_machine_remove_title">Remove Linux mode?</string>
+    <string name="storage_machine_remove_body">Linux mode is removed from this phone. You can set it up again at any time.</string>
+    <string name="storage_machine_remove_removes">This removes: Linux mode and everything installed in it, %1$s.</string>
+    <string name="storage_machine_remove_stays">This stays: your projects, your history, and your settings.</string>
+    <string name="storage_machine_remove_word">remove</string>
+    <string name="storage_machine_remove_confirm">Remove Linux mode</string>
+    <string name="storage_machine_running">Linux mode is running. Close the shell and stop servers first.</string>
+
+    <!-- Storage: sandbox packs screen. -->
+    <string name="storage_machine_packs_title">Sandbox packs</string>
+    <string name="storage_machine_packs_intro">Runtime packs let the sandbox run scripts. They are downloaded when needed.</string>
+    <string name="storage_machine_packs_empty">No packs are installed.</string>
+    <string name="storage_machine_pack_title">%1$s %2$s</string>
+    <string name="storage_machine_pack_remove">Remove</string>
+    <string name="storage_machine_pack_remove_title">Remove %1$s %2$s?</string>
+    <string name="storage_machine_pack_remove_body">The sandbox downloads this pack again when it needs it.</string>
+    <string name="storage_machine_pack_remove_removes">This removes: %1$s %2$s, %3$s.</string>
+    <string name="storage_machine_pack_remove_stays">This stays: your projects and your history.</string>
+    <string name="storage_machine_pack_remove_confirm">Remove the pack</string>
+    <string name="storage_machine_prune">Remove old versions</string>
+    <string name="storage_machine_prune_title">Remove old versions?</string>
+    <string name="storage_machine_prune_body">Keeps the newest version of each pack and removes the rest.</string>
+    <string name="storage_machine_prune_confirm">Remove old versions</string>
+    <string name="storage_machine_packs_load_failed">Could not read the packs. Try again later.</string>
+
+    <!-- Storage: results shared by both screens. -->
+    <string name="storage_machine_removed">Removed %1$s.</string>
+    <string name="storage_machine_busy">A session is running in this project. Stop it first.</string>
+    <string name="storage_machine_failed">That could not be removed. Try again later.</string>
+</resources>

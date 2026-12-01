@@ -221,14 +221,18 @@ class LinuxActivity(
         updateService()
     }
 
+    /** The activity right now: whether a shell is open, how many servers run, and setup state. */
+    @Synchronized
+    fun currentState(): LinuxActivityState =
+        LinuxActivityState(
+            shellOpen = sources.values.any { it.shellOpen },
+            runningProcesses = sources.values.sumOf { it.runningProcesses },
+            linuxReady = linuxReady,
+        )
+
     @Synchronized
     private fun updateService() {
-        val state =
-            LinuxActivityState(
-                shellOpen = sources.values.any { it.shellOpen },
-                runningProcesses = sources.values.sumOf { it.runningProcesses },
-                linuxReady = linuxReady,
-            )
+        val state = currentState()
         val desired = desiredService(state, mode)
         when (desired) {
             ServiceAction.Stop -> {

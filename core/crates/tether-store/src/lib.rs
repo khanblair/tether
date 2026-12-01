@@ -4,7 +4,11 @@
 //! tasks that need them.
 
 mod approvals;
+mod blob_prune;
+#[cfg(test)]
+mod blob_prune_tests;
 mod budgets;
+mod checkpoint_inputs;
 mod checkpoints;
 mod context;
 #[cfg(test)]
@@ -13,12 +17,18 @@ mod db;
 mod error;
 mod mcp_servers;
 mod migrations;
+#[cfg(test)]
+mod migrations_tests;
 mod models;
 #[cfg(test)]
 mod models_tests;
 mod permission_rules;
 #[cfg(test)]
 mod permission_rules_tests;
+mod project_delete;
+#[cfg(test)]
+mod project_delete_tests;
+mod project_metadata;
 mod project_network;
 #[cfg(test)]
 mod project_network_tests;
@@ -28,6 +38,9 @@ mod projects;
 mod projects_tests;
 mod prompt_snapshots;
 mod provider_configs;
+mod retention;
+#[cfg(test)]
+mod retention_tests;
 pub mod run_history;
 #[cfg(test)]
 mod schema_tests;
@@ -59,6 +72,7 @@ mod usage;
 mod usage_tests;
 
 pub use approvals::ApprovalRecord;
+pub use blob_prune::PruneReport;
 pub use budgets::BudgetSettings;
 pub use checkpoints::{BlobStore, Checkpoint, CheckpointFile, SnapshotInput};
 pub use context::{CompactionRecord, new_compaction_id};
@@ -66,7 +80,9 @@ pub use db::Store;
 pub use error::StoreError;
 pub use mcp_servers::{McpServerHeaderRecord, McpServerRecord, McpToolSettingRecord};
 pub use models::{CATALOG_TTL_MS, catalog_is_fresh};
-pub use projects::{GitIdentity, ProjectDefaults, ProjectRecord, ProjectRemote, project_dir};
+pub use project_delete::ProjectStorage;
+pub use project_metadata::{GitIdentity, ProjectRemote};
+pub use projects::{ProjectArchive, ProjectDefaults, ProjectRecord, project_dir};
 pub use prompt_snapshots::PromptSnapshot;
 pub use session_fts::SessionSearchHit;
 pub use sessions::SessionRecord;

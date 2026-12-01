@@ -155,4 +155,10 @@ pub enum StoreError {
     /// A skill setting key is not one of the supported approval switches.
     #[error("unknown skill setting")]
     InvalidSkillSetting,
+    /// A retention setting is outside its supported values.
+    #[error("invalid setting")]
+    InvalidSetting,
+    /// A project has a session in an active turn or approval.
+    #[error("project has a running session")]
+    ProjectBusy,
 }

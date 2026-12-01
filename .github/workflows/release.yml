@@ -6,6 +6,8 @@ name: Release
 # Skip one merge with "[skip release]" in the PR title, or stop all merges by setting the
 # repository variable AUTO_RELEASE to false. Docs-only merges never release.
 # Signing secrets: run `just release-signing` once (docs/development.md section 11).
+# The full build ships two APKs (D51): tether-full-<tag>.apk with the arm64 library only, and
+# tether-full-universal-<tag>.apk with arm64 and x86_64. The updater picks one by device ABI.
 
 on:
   push:
@@ -110,31 +112,83 @@ jobs:
           echo "$TETHER_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "TETHER_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Build signed release artifacts
+      # Two Gradle runs write the same output path, so each APK is copied out right after its run.
+      - name: Build the signed arm64 full APK
         env:
           TETHER_KEYSTORE_PASSWORD: ${{ secrets.TETHER_KEYSTORE_PASSWORD }}
           TETHER_KEY_ALIAS: ${{ secrets.TETHER_KEY_ALIAS }}
           TETHER_KEY_PASSWORD: ${{ secrets.TETHER_KEY_PASSWORD }}
           TETHER_GITHUB_CLIENT_ID: ${{ vars.TETHER_GITHUB_CLIENT_ID }}
-        run: ./gradlew --no-daemon assembleFullRelease bundlePlayRelease
+        run: |
+          ./gradlew --no-daemon assembleFullRelease -Ptether.abis=arm64-v8a
+          mkdir -p "$RUNNER_TEMP/apks"
+          cp app/build/outputs/apk/full/release/app-full-release.apk "$RUNNER_TEMP/apks/full-arm64.apk"
         working-directory: android
 
-      - name: Verify the APK is signed with the pinned key
+      - name: Build the signed universal full APK and the Play bundle
+        env:
+          TETHER_KEYSTORE_PASSWORD: ${{ secrets.TETHER_KEYSTORE_PASSWORD }}
+          TETHER_KEY_ALIAS: ${{ secrets.TETHER_KEY_ALIAS }}
+          TETHER_KEY_PASSWORD: ${{ secrets.TETHER_KEY_PASSWORD }}
+          TETHER_GITHUB_CLIENT_ID: ${{ vars.TETHER_GITHUB_CLIENT_ID }}
+        run: |
+          ./gradlew --no-daemon assembleFullRelease bundlePlayRelease
+          cp app/build/outputs/apk/full/release/app-full-release.apk "$RUNNER_TEMP/apks/full-universal.apk"
+        working-directory: android
+
+      - name: Check which ABIs each APK carries
+        run: |
+          if unzip -l "$RUNNER_TEMP/apks/full-arm64.apk" | grep -q 'lib/x86_64/'; then
+            echo "::error::The arm64 APK holds x86_64 libraries. The tether.abis property did not narrow the build."
+            exit 1
+          fi
+          for abi in arm64-v8a x86_64; do
+            if ! unzip -l "$RUNNER_TEMP/apks/full-universal.apk" | grep -q "lib/$abi/"; then
+              echo "::error::The universal APK has no $abi libraries."
+              exit 1
+            fi
+          done
+          if ! unzip -l "$RUNNER_TEMP/apks/full-arm64.apk" | grep -q 'lib/arm64-v8a/libproot.so'; then
+            echo "::error::The arm64 APK has no PRoot library."
+            exit 1
+          fi
+
+      - name: Verify both APKs are signed with the pinned key
         env:
           TETHER_CERT_SHA256: ${{ vars.TETHER_CERT_SHA256 }}
         run: |
-          out="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/full/release/app-full-release.apk)"
-          echo "$out"
-          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$out" | head -n 1)"
-          if [ "$actual" != "$TETHER_CERT_SHA256" ]; then
-            echo "::error::The APK is signed with a different key than the one pinned in TETHER_CERT_SHA256. Users could not update. Check the signing secrets."
-            exit 1
-          fi
+          for apk in "$RUNNER_TEMP/apks/full-arm64.apk" "$RUNNER_TEMP/apks/full-universal.apk"; do
+            out="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk")"
+            echo "$out"
+            actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$out" | head -n 1)"
+            if [ "$actual" != "$TETHER_CERT_SHA256" ]; then
+              echo "::error::$(basename "$apk") is signed with a different key than the one pinned in TETHER_CERT_SHA256. Users could not update. Check the signing secrets."
+              exit 1
+            fi
+          done
+
+      # Fails the release when an artifact grew more than 10% over tools/apk-size-baseline.json (P12-02).
+      # After a deliberate change, run `just apk-size-baseline` and commit the new baseline.
+      - name: Report sizes and check them against the baseline
+        run: |
+          status=0
+          report="$RUNNER_TEMP/sizes.md"
+          : > "$report"
+          for spec in \
+            "full-arm64=$RUNNER_TEMP/apks/full-arm64.apk" \
+            "full-universal=$RUNNER_TEMP/apks/full-universal.apk" \
+            "play-aab=android/app/build/outputs/bundle/playRelease/app-play-release.aab"; do
+            tools/apk-size.sh "${spec#*=}" --name "${spec%%=*}" --baseline tools/apk-size-baseline.json >> "$report" || status=1
+          done
+          cat "$report"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       - name: Collect artifacts and checksums
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/full/release/app-full-release.apk "dist/tether-full-$TAG.apk"
+          cp "$RUNNER_TEMP/apks/full-arm64.apk" "dist/tether-full-$TAG.apk"
+          cp "$RUNNER_TEMP/apks/full-universal.apk" "dist/tether-full-universal-$TAG.apk"
           cp android/app/build/outputs/bundle/playRelease/app-play-release.aab "dist/tether-play-$TAG.aab"
           (cd dist && sha256sum * > SHA256SUMS)
           cat dist/SHA256SUMS
@@ -142,7 +196,9 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Tether $TAG" --generate-notes --latest
+        run: |
+          notes="Install tether-full-$TAG.apk on a phone (arm64). tether-full-universal-$TAG.apk also carries x86_64, for emulators and Chromebooks. SHA256SUMS lists all files."
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Tether $TAG" --notes "$notes" --generate-notes --latest
 
       # Best effort: keep core/Cargo.toml equal to the newest tag. The release is already
       # published, and the next run works from the tags if this push is refused or loses a race.

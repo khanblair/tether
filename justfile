@@ -40,11 +40,20 @@ test-core:
 test-android:
     cd android && ./gradlew testFullDebugUnitTest testPlayDebugUnitTest :core-bridge:testDebugUnitTest :designsystem:testDebugUnitTest
 
-# Tests for slop-lint and the version scripts.
+# Tests for slop-lint, the version scripts, and the APK size script.
 test-tools:
     cd tools/slop-lint && cargo test
     tools/bump-version.sh --self-test
     tools/release-version.sh --self-test
+    tools/apk-size.sh --self-test
+
+# Print what is inside an APK or AAB, part by part (add --name <key> --baseline tools/apk-size-baseline.json to check it).
+apk-size file:
+    tools/apk-size.sh {{file}}
+
+# Record the sizes of the three release artifacts as the new baseline, after a deliberate size change.
+apk-size-baseline full_arm64 full_universal play_aab:
+    tools/apk-size.sh --write-baseline tools/apk-size-baseline.json full-arm64={{full_arm64}} full-universal={{full_universal}} play-aab={{play_aab}}
 
 # Build the full-flavor PRoot libraries and copy them into its arm64 source set.
 proot:

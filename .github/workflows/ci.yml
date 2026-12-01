@@ -99,6 +99,8 @@ jobs:
         run: tools/bump-version.sh --self-test
       - name: Release version self test
         run: tools/release-version.sh --self-test
+      - name: APK size script self test
+        run: tools/apk-size.sh --self-test
       - name: No commit touches more than 15 files
         if: github.event_name == 'pull_request'
         env:

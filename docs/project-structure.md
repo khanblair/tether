@@ -42,8 +42,8 @@ tether/
 │   └── crates/
 │       ├── tether-types/      ids, message, model catalog, session, text, usage, error, event (CoreEvent); no UniFFI code
 │       ├── tether-store/      SQLite storage: schema, migrations, sessions, projects, checkpoints, approvals, budgets, MCP servers, skills
-│       │   ├── migrations/{0001_init,0002_message_fts,0003_checkpoints,0004_approvals,0005_prompt_snapshot,0006_session_todos,0007_project_trust,0008_project_network,0009_git_identity,0010_budgets,0011_context,0012_mcp_servers,0013_skills_memory,0014_session_reasoning,0015_session_archive,0016_project_root}.sql
-│       │   └── src/{lib,db,error,migrations,models,projects,sessions,session_rows,session_load,session_search,session_archive,session_fts,session_context,session_plans,checkpoints,approvals,permission_rules,project_trust,project_network,prompt_snapshots,provider_configs,todos,usage,budgets,context,mcp_servers,skill_settings}.rs; test modules (*_tests.rs, tests.rs)
+│       │   ├── migrations/{0001_init,0002_message_fts,0003_checkpoints,0004_approvals,0005_prompt_snapshot,0006_session_todos,0007_project_trust,0008_project_network,0009_git_identity,0010_budgets,0011_context,0012_mcp_servers,0013_skills_memory,0014_session_reasoning,0015_session_archive,0016_project_root,0017_github_token_info,0018_checkpoint_pruned,0019_project_archive}.sql
+│       │   └── src/{lib,db,error,migrations,models,projects,sessions,session_rows,session_load,session_search,session_archive,session_fts,session_context,session_plans,checkpoints,approvals,permission_rules,project_trust,project_network,prompt_snapshots,provider_configs,todos,usage,budgets,context,mcp_servers,skill_settings,blob_prune,project_delete,project_metadata,retention,checkpoint_inputs}.rs; test modules (*_tests.rs, tests.rs)
 │       ├── tether-engine/     Sessions, turn loop, permissions, executors, tool loop, checkpoints, prompts, config, quality gate, updates
 │       │   ├── src/{lib,budget,checkpoint_capture,context,network,notify,provider_connection,rewind,session,session_provider,tool_loop,usage}.rs; folders commands/, config/, executors/, permissions/, prompt/, quality/, session/, updates/; test modules (*_tests.rs, tests.rs)
 │       │   └── src/tool_loop/     Folders ci_tools/, git_tools/, knowledge_tools/, mcp_tools/, session_tools/; file_tools.rs, registry.rs, stream.rs
@@ -51,7 +51,7 @@ tether/
 │       ├── tether-providers/  lib.rs (ChatProvider, ModelCatalog), catalog.rs, pricing/ and data/prices/, request.rs, event.rs, error.rs, sse.rs (SseParser), client.rs (shared HTTP client), anthropic/ (adapter), openai/ (adapter), gemini/ (adapter), openai_compat/ (adapter), deepseek.rs, openrouter.rs, transport.rs (shared request and stream code)
 │       ├── tether-ffi/        UniFFI surface, builds libtether_core.so
 │       │   ├── uniffi.toml
-│       │   └── src/{lib,approvals,archive,callbacks,ci,ci_service,ci_types,commands,config,context,executors,executors_download,executors_http,files,files_bytes,git,git_clone,git_support,git_types,github,knowledge,mcp,mcp_support,mcp_types,memory,network,notify,project_location,projects,provider_settings,quality,questions,resume,secrets,session_control,sessions,skills,skills_install,updater,usage,vault,vault_archive,vault_manifest,vault_sync}.rs; folders sessions/ (open, prompt, provider, recovery, user_runs, ux), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), views/ (approval, checkpoint, context, error, event, event_from, plan, project, question, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
+│       │   └── src/{lib,approvals,archive,callbacks,ci,ci_service,ci_types,commands,config,context,executors,executors_download,executors_http,files,files_bytes,git,git_clone,git_support,git_types,github,knowledge,mcp,mcp_support,mcp_types,memory,network,notify,project_location,projects,provider_settings,quality,questions,resume,secrets,session_control,sessions,skills,skills_install,updater,storage,storage_archive,storage_archive_verify,storage_delete,storage_machine,storage_reset,storage_retention,storage_views,usage,vault,vault_archive,vault_manifest,vault_sync}.rs; folders sessions/ (open, prompt, provider, recovery, user_runs, ux), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), views/ (approval, checkpoint, context, error, event, event_from, plan, project, question, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
 │       ├── tether-quality/    Quality gate: smell and slop rules, prose checks, review parsing, highlighting
 │       │   ├── data/{generic_names.txt,slop_patterns.toml,slop_words.txt} (shared with slop-lint)
 │       │   └── src/{lib,highlight,language,manifest,model,prose,registry,report,review,thresholds}.rs; rules/{mod,slop,smell,smell_text,tests_rules,util}.rs; tests/ (integration tests, Markdown and Rust fixtures)
@@ -65,10 +65,12 @@ tether/
 │       │   └── src/{lib,files,snapshot}.rs; vault/{mod,sync,tools}.rs; test modules in files/, vault/
 │       ├── tether-vcs/        Git and GitHub: clone, local repo operations, smart HTTP push, GitHub API, OAuth, PAT check
 │       │   └── src/{lib,clone,oauth,pat,repo,test_support}.rs; folders repo/ (checkout, diff, helpers, log, ops, stageable), push/ (mod, http, protocol), github/ (client, helpers, mod); test modules (*_tests.rs, tests.rs)
-│       ├── tether-sandbox/    Wasmtime WASI sandbox: module cache, runner, limits, runtime pack install and verify
-│       │   └── src/{lib,limits,module_cache,output_pipe,pack,pack_catalog,pack_cleanup,pack_install,pack_io,pack_layout,pack_replace,runner,runner_result,runner_support,runner_validation,test_support,wasi_context}.rs; test modules (pack_tests.rs, runner_tests.rs)
+│       ├── tether-sandbox/    Wasmtime WASI sandbox: module cache, runner, limits, runtime pack install, verify, and remove
+│       │   └── src/{lib,limits,module_cache,output_pipe,pack,pack_catalog,pack_cleanup,pack_install,pack_io,pack_layout,pack_remove,pack_replace,runner,runner_result,runner_support,runner_validation,test_support,wasi_context}.rs; test modules (pack_tests.rs, runner_tests.rs)
 │       ├── tether-linux/      Linux mode: PRoot runs, Alpine root filesystem, apk packages, PTY shell
-│       │   └── src/{lib,error,extract,manifest,packages,proot,rootfs,rootfs_io,runner,shell}.rs; tests/ (integration and hardening tests)
+│       │   └── src/{lib,error,extract,manifest,packages,proot,rootfs,rootfs_io,rootfs_remove,runner,shell}.rs; tests/ (integration and hardening tests)
+│       ├── tether-backup/     In-app backup file: manifest, zip create, read and extract, optional passphrase encryption (ChaCha20-Poly1305 and Argon2id)
+│       │   └── src/{lib,manifest,create,create_support,read,crypt}.rs; test modules (*_tests.rs)
 │       ├── tether-linux-tools/ Linux manifest key generation, signing, and verification binary
 │       │   └── src/main.rs; tests/cli.rs
 │       ├── tether-ci/         GitHub Actions client, workflow file, failure log parser, run poller
@@ -99,6 +101,12 @@ tether/
 │   │           ├── session/voice/                  The Listening sheet, the speech recognizer wrapper, and its levels
 │   │           ├── git/                            Git screen, changes and branches tabs, diff screen and view, unified diff parser
 │   │           ├── projectarchive/                 Project ZIP import and export screens, export sheet, view models
+│   │           ├── storage/                        Storage gateway over the core, app and free space reads, size bar, typed confirmation sheet
+│   │           ├── storage/projects/               Projects storage screen, project actions and delete sheets, start-up cleanup
+│   │           ├── storage/archive/                Archive to file and Restore from file sheets and view models
+│   │           ├── storage/retention/              History and Rewind data screens and retention choices
+│   │           ├── storage/machine/                Linux mode and runtime pack storage screens
+│   │           ├── storage/reset/                  Delete all app data
 │   │           ├── settings/github/                GitHub account, clone, and Git identity screens, device code panel
 │   │           ├── settings/mcp/                   MCP server list, server detail, add sheet, tool rows, MCP gateway
 │   │           ├── settings/executors/             Executors screen, Linux setup card, runtime packs, CI runs screen
@@ -117,6 +125,7 @@ tether/
 │   ├── site/{build.ts, site.css}   Builds the Pages site from docs/
 │   ├── prototype/             Clickable mobile UI prototype (HTML, CSS, JavaScript; no build step)
 │   ├── proot/{build.sh,check-binaries.sh}  PRoot build and binary checks
+│   ├── apk-size.sh  apk-size-baseline.json  APK size table and the release size gate
 │   └── gen-bindings.sh  gen-icons.ts  check-file-length.sh  check-commit-size.sh  check-smell-fixtures.sh  bump-version.sh  release-version.sh  setup.sh  setup-release-signing.sh
 └── .github/
     ├── workflows/{ci.yml, pr.yml, release.yml, pages.yml}
@@ -252,7 +261,16 @@ core/
     │       ├── skills.rs      Read-only skill discovery
     │       ├── skills_install.rs  Skill quarantine, installation, and prune-only upkeep
     │       ├── skills_install/    api.rs (install entry points), download.rs (validated codeload ZIP), github_url.rs (URL parsing), preview.rs (quarantine preview), quarantine.rs (quarantine folders), scope.rs (storage roots, name checks), tree.rs (skill tree walk), upkeep.rs (usage scan, archive moves), views.rs (install records)
-    │       ├── updater.rs     Check and download full-build updates
+    │       ├── storage.rs     StorageRuntime object: app database and folders, project sizes, blob cleanup, StorageError
+    │       ├── storage_views.rs  Storage views and folder size helpers
+    │       ├── storage_delete.rs Project delete with a trash folder, so a kill mid-delete finishes at next start
+    │       ├── storage_retention.rs  Retention settings and the checkpoint and history cleanup that applies them
+    │       ├── storage_machine.rs    Linux mode and runtime pack sizes and removals
+    │       ├── storage_reset.rs  Delete all app data: private children and database files, never external project folders
+    │       ├── storage_archive.rs  Archive a project folder to a verified zip and restore it
+    │       ├── storage_archive_verify.rs  Folder against zip check and zip hash
+    │       ├── storage_tests.rs, storage_archive_tests.rs  Test modules
+    │       ├── updater.rs     Check and download full-build updates, picking the APK by device ABI
     │       ├── usage.rs       Usage and budget runtime
     │       ├── vault.rs       Private Markdown vault operations
     │       ├── vault_archive.rs  ZIP import and export for the vault
@@ -341,18 +359,29 @@ core/
     │       ├── pack.rs              Signed runtime pack manifests and streaming verification
     │       ├── pack_install.rs      Atomic pack installation and on-device integrity checks
     │       ├── pack_replace.rs      Atomic replacement of verified packs
+    │       ├── pack_remove.rs       Remove one pack, prune old versions, and size installed packs
     │       ├── pack_catalog.rs      Queries over verified installed packs
     │       ├── pack_cleanup.rs      Cleanup helpers for failed pack replacement
     │       ├── pack_io.rs           Streaming pack file hashing
     │       ├── pack_layout.rs        Staging, layout, and manifest writes for pack installs
     │       ├── test_support.rs      Shared WASI test fixtures
     │       └── *_tests.rs           Test modules (pack_tests.rs, runner_tests.rs)
+    ├── tether-backup/
+    │   └── src/
+    │       ├── lib.rs           Backup file format, errors, and the Progress trait
+    │       ├── manifest.rs      Backup manifest: version, app and schema versions, entries, projects
+    │       ├── create.rs        Builds the zip from a BackupInput, optionally encrypts it, and verifies the result
+    │       ├── create_support.rs  Zip writing helpers
+    │       ├── read.rs          Inspect, verify, and extract a backup
+    │       ├── crypt.rs         Passphrase encryption: Argon2id key, ChaCha20-Poly1305 STREAM, 64 KiB chunks, TBKE1 header
+    │       └── *_tests.rs       Test modules
     ├── tether-linux/
     │   ├── src/
     │   │   ├── lib.rs         Linux mode: process execution and Alpine root filesystem management
     │   │   ├── error.rs       LinuxError
     │   │   ├── rootfs.rs      Root filesystem manager: cache check, status, progress, install
     │   │   ├── rootfs_io.rs   Cache and file-index checks for the root filesystem
+    │   │   ├── rootfs_remove.rs  Size the root filesystem parts and remove the download cache, the previous root, or all of it
     │   │   ├── manifest.rs    Root filesystem manifest, image checks, and the fetcher trait
     │   │   ├── extract.rs     Extract and repair the root filesystem archive
     │   │   ├── proot.rs       PRoot command plan, network policy, and session kinds
@@ -412,7 +441,10 @@ core/
     │   │   ├── 0013_skills_memory.sql     Skill settings, disabled skills, staged skill changes, usage, and the skills block in prompt snapshots
     │   │   ├── 0014_session_reasoning.sql Saved reasoning effort per session
     │   │   ├── 0015_session_archive.sql  Archived session state
-    │   │   └── 0016_project_root.sql     Per-project roots and the saved root for new projects
+    │   │   ├── 0016_project_root.sql     Per-project roots and the saved root for new projects
+    │   │   ├── 0017_github_token_info.sql  GitHub token details
+    │   │   ├── 0018_checkpoint_pruned.sql  Marks a checkpoint file whose blob was removed by retention
+    │   │   └── 0019_project_archive.sql  Archive name, hash, size, and time of a project saved to a file
     │   └── src/
     │       ├── lib.rs               SQLite storage: schema, migrations, queries
     │       ├── db.rs                Connection: open, set up, migrate
@@ -439,6 +471,11 @@ core/
     │       ├── context.rs           Persisted context compaction and interrupted-turn operations
     │       ├── mcp_servers.rs       MCP server, header-reference, and tool-setting queries
     │       ├── skill_settings.rs    Settings and small records for skills, memory, and vault tools
+    │       ├── blob_prune.rs        Removes blobs no checkpoint row references, with a 15 minute grace period
+    │       ├── checkpoint_inputs.rs Checkpoint file reads used by pruning and rewind
+    │       ├── project_delete.rs    Deletes a project's rows and reports what is left to remove
+    │       ├── project_metadata.rs  Project size and archive metadata reads
+    │       ├── retention.rs         Retention settings and age-based cleanup of checkpoint files and sessions
     │       └── *_tests.rs, tests.rs, checkpoints/tests.rs, session_fts/tests.rs  Test modules (schema_tests.rs covers 0001)
     ├── tether-connectors/
     │   └── src/
@@ -528,8 +565,6 @@ android/
 │       │   └── res/
 │       │       ├── values/strings.xml  All user-facing strings
 │       │       ├── xml/network_security_config.xml  No cleartext
-│       │       ├── xml/backup_rules.xml  Backup exclusions
-│       │       ├── xml/data_extraction_rules.xml  Device transfer exclusions
 │       │       ├── values/themes.xml  Window background from the bg token
 │       │       ├── drawable/ic_launcher_foreground.xml  Logo as a vector, gradients included
 │       │       ├── drawable/ic_launcher_monochrome.xml  Single color logo for themed icons

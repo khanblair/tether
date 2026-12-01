@@ -46,6 +46,8 @@ AI agents do not add libraries. They propose them in the PR description and stop
 | `rusqlite` | Latest, feature `bundled` | SQLite | Bundled SQLite gives the same version on every device |
 | `zeroize` | 1.x | Wipe secret bytes when they are dropped | The standard way to clear memory so the compiler cannot optimize it away. Added by P1-03; the owner approves it when merging that pull request (code-standards 13.4) |
 | `blake3` | 1.x | Blob hashing | Fast content addressing |
+| `chacha20poly1305` | 0.10, feature `stream` | Authenticated encryption of backup files with the STREAM construction | Encryption of user data is security-sensitive, so it uses an audited RustCrypto implementation and not our own framing. The STREAM mode detects a changed, reordered, or cut-off backup. Pure Rust, small. Added by P12-21; the owner approves it when merging that pull request (code-standards 13.4) |
+| `argon2` | 0.5, no default features, feature `alloc` | Turns the backup passphrase into a key (Argon2id) | The memory-hard function recommended for passwords, so a stolen backup is slow to guess against. Added by P12-21 with `chacha20poly1305` |
 | `zstd` | Latest | Blob compression | Good ratio and speed on phones |
 | `tempfile` | Latest | Atomic checkpoint file restore and temporary test workspaces | Creates a private temporary file beside each restore target before replacement |
 | `ignore` | Latest | Walk files with `.gitignore` rules | From ripgrep; fast and correct |

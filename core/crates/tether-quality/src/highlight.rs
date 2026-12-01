@@ -55,13 +55,10 @@ pub fn highlight(language: Language, source: &str) -> Vec<HighlightSpan> {
     let Some(query) = highlights_query(language) else {
         return Vec::new();
     };
-    let config = HighlightConfiguration::new(
-        language.ts_language(),
-        format!("{language:?}"),
-        query,
-        "",
-        "",
-    );
+    let Some(ts_language) = language.ts_language() else {
+        return Vec::new();
+    };
+    let config = HighlightConfiguration::new(ts_language, format!("{language:?}"), query, "", "");
     let Ok(mut config) = config else {
         return Vec::new();
     };
@@ -148,9 +145,18 @@ fn highlights_query(language: Language) -> Option<&'static str> {
         Language::Rust => Some(tree_sitter_rust::HIGHLIGHTS_QUERY),
         Language::Go => Some(tree_sitter_go::HIGHLIGHTS_QUERY),
         Language::Java => Some(tree_sitter_java::HIGHLIGHTS_QUERY),
+        #[cfg(feature = "swift")]
         Language::Swift => Some(tree_sitter_swift::HIGHLIGHTS_QUERY),
+        #[cfg(not(feature = "swift"))]
+        Language::Swift => None,
+        #[cfg(feature = "ruby")]
         Language::Ruby => Some(tree_sitter_ruby::HIGHLIGHTS_QUERY),
+        #[cfg(not(feature = "ruby"))]
+        Language::Ruby => None,
+        #[cfg(feature = "php")]
         Language::Php => Some(tree_sitter_php::HIGHLIGHTS_QUERY),
+        #[cfg(not(feature = "php"))]
+        Language::Php => None,
         Language::Html => Some(tree_sitter_html::HIGHLIGHTS_QUERY),
         Language::Css => Some(tree_sitter_css::HIGHLIGHTS_QUERY),
         Language::Json => Some(tree_sitter_json::HIGHLIGHTS_QUERY),

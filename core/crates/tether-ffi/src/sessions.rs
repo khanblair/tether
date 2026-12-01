@@ -64,6 +64,9 @@ pub enum SessionRuntimeError {
     /// A checkpoint snapshot failed its hash or size check.
     #[error("checkpoint snapshot is corrupt")]
     CorruptSnapshot,
+    /// Retention removed the blob needed for a file rewind.
+    #[error("checkpoint snapshot is unavailable")]
+    CheckpointUnavailable,
     /// A checkpoint path failed the workspace guard.
     #[error("checkpoint path is invalid")]
     InvalidPath,

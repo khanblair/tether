@@ -36,6 +36,14 @@ mod shell;
 mod skills;
 mod skills_install;
 mod skills_samples;
+mod storage;
+mod storage_archive;
+mod storage_archive_verify;
+mod storage_delete;
+mod storage_machine;
+mod storage_reset;
+mod storage_retention;
+mod storage_views;
 mod updater;
 mod usage;
 mod vault;
@@ -97,6 +105,14 @@ pub use skills_install::{
     ScanSeverityView, ScanVerdictView, SkillScopeView, SkillStateView, UpkeepActionView,
 };
 pub use skills_samples::SampleSkillView;
+pub use storage::{StorageError, StorageRuntime};
+pub use storage_archive::{
+    ArchiveReportView, ArchiveVerifyView, NotArchivedView, RestoreArchiveReportView,
+};
+pub use storage_delete::{DeleteFilesView, DeleteProjectReportView};
+pub use storage_machine::{LinuxUsageView, PackUsageView, RemoveReportView};
+pub use storage_retention::{RetentionReportView, RetentionView};
+pub use storage_views::{ProjectStorageView, PruneReportView};
 pub use updater::{DownloadProgress, ReleaseView, UpdateCheckView, Updater, UpdaterError};
 pub use usage::{UsageRuntime, UsageRuntimeError};
 pub use vault::{
@@ -149,6 +165,10 @@ impl TetherCore {
     }
 }
 
+#[cfg(test)]
+mod storage_archive_tests;
+#[cfg(test)]
+mod storage_tests;
 #[cfg(test)]
 mod uniffi_name_tests;
 

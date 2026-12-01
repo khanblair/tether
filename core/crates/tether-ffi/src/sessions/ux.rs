@@ -254,6 +254,9 @@ pub(super) fn map_rewind_error(error: &tether_engine::SessionActorError) -> Sess
         SessionActorError::Rewind(RewindError::CorruptSnapshot) => {
             SessionRuntimeError::CorruptSnapshot
         }
+        SessionActorError::Rewind(RewindError::SnapshotPruned) => {
+            SessionRuntimeError::CheckpointUnavailable
+        }
         SessionActorError::Rewind(RewindError::InvalidPath) => SessionRuntimeError::InvalidPath,
         _ => SessionRuntimeError::Unavailable,
     }

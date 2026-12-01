@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Projects storage screen. -->
+    <string name="storage_projects_title">Projects</string>
+    <string name="storage_projects_intro">Your projects on this phone, largest first. Deleting a project cannot be undone.</string>
+    <string name="storage_projects_empty">No projects on this phone.</string>
+    <string name="storage_projects_load_failed">Could not read the projects. Try again later.</string>
+    <string name="storage_projects_folder_badge">In a folder you chose</string>
+    <plurals name="storage_projects_detail">
+        <item quantity="one">%1$s in files, %2$s of history, %3$d session</item>
+        <item quantity="other">%1$s in files, %2$s of history, %3$d sessions</item>
+    </plurals>
+    <plurals name="storage_projects_sessions">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+
+    <!-- Projects storage: the sheet for one project. -->
+    <string name="storage_projects_folder_note">This project is in a folder you chose. Removing it from Tether keeps the files in that folder.</string>
+    <string name="storage_projects_action_delete">Delete project</string>
+    <string name="storage_projects_action_remove">Remove from Tether</string>
+    <string name="storage_projects_action_delete_files">Delete files too</string>
+
+    <!-- Projects storage: delete a project in the app's folder. -->
+    <string name="storage_projects_delete_title">Delete %1$s?</string>
+    <string name="storage_projects_delete_body">This deletes the project, its sessions, and its history. This cannot be undone.</string>
+    <string name="storage_projects_delete_removes">This removes: the project files (%1$s), %2$s, and the Rewind data for them.</string>
+    <string name="storage_projects_delete_stays">This stays: your GitHub repository and any copy you pushed or exported.</string>
+
+    <!-- Projects storage: remove a project from Tether and keep its folder. -->
+    <string name="storage_projects_remove_title">Remove %1$s from Tether?</string>
+    <string name="storage_projects_remove_body">The project, its sessions, and its history leave Tether. Your files stay in the folder you chose.</string>
+    <string name="storage_projects_remove_removes">This removes: %1$s, and the Rewind data for them.</string>
+    <string name="storage_projects_remove_stays">This stays: the folder and every file in it, and your GitHub repository.</string>
+    <string name="storage_projects_remove_confirm">Remove from Tether</string>
+
+    <!-- Projects storage: delete a project and its folder. -->
+    <string name="storage_projects_delete_files_title">Delete %1$s and its files?</string>
+    <string name="storage_projects_delete_files_body">This deletes the project, its sessions, its history, and the folder you chose with every file in it. This cannot be undone.</string>
+    <string name="storage_projects_delete_files_removes">This removes: the folder (%1$s) and every file in it, %2$s, and the Rewind data for them.</string>
+    <string name="storage_projects_delete_files_stays">This stays: your GitHub repository and any copy you pushed or exported.</string>
+    <string name="storage_projects_delete_files_confirm">Delete project and files</string>
+
+    <!-- Projects storage: results. -->
+    <string name="storage_projects_busy">A session is running in this project. Stop it first.</string>
+    <string name="storage_projects_failed">The project could not be deleted.</string>
+    <string name="storage_projects_deleted">Deleted %1$s. %2$s freed.</string>
+</resources>

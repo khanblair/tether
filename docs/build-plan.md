@@ -255,6 +255,34 @@ Goal: the agent loads skills on demand, keeps small capped memory, and uses an O
 
 Testing approach: parser fixtures from the Agent Skills spec; property tests for the wikilink parser; a rebuild test for the index; prompt-cache tests that compare the prefix before and after a write; planted-secret and planted-instruction fixtures; sync tests with a fake shared folder.
 
+## P12. Size and storage
+
+Goal: a smaller install, and one Storage screen where the user sees what the app holds and can export, archive, back up, or permanently delete it. Decisions D51 and D52 in progress-tracker.md fix the choices.
+
+| ID | Task | Feature | Done when | Depends on |
+|---|---|---|---|---|
+| P12-01 | Fix: the skills runtime opens the real database (`databases/tether.db`), not `db/tether.db` | F21 | A project-scope skill action reads trust from the real database through the given path; no `files/db` folder is created | P11-02 |
+| P12-02 | Size report script `tools/apk-size.sh` and a CI size gate | F19 | CI prints the size table in the job summary; a test build that adds 5 MB fails the gate | P0-16 |
+| P12-03 | Release `full` APK for arm64 only, plus a separate universal APK | F19 | `tether-full-v<version>.apk` is 19 MB or smaller; `tether-full-universal-v<version>.apk` holds both ABIs; both are signed and listed in `SHA256SUMS`; the Play AAB is unchanged | P12-02 |
+| P12-04 | The updater picks its APK asset by device ABI | F19 | A test with fake ABI lists picks the right asset for arm64, x86_64 only, and both; the checksum comes from `SHA256SUMS` for the chosen file | P12-03, P1-20 |
+| P12-05 | Spike: per-flavor native library packaging for `play` | F19 | A written decision with measured numbers: the saving, or why it is not possible | P12-03 |
+| P12-06 | Core size profile: largest crates and grammar objects | F19 | The numbers are recorded in `development.md` | P12-02 |
+| P12-07 | Optional grammars: Swift, C++, Ruby, PHP, and Bash behind Cargo features, off in the release default | F12 | The core library is at least 10 MB smaller; quality tests pass for every kept language and degrade cleanly for a dropped one | P8-01 |
+| P12-08 | Storage screen: measure every folder, app size, and free space; category rows; rename Data to Storage | F2 | Every folder in the data map that exists shows a size; sizes load off the main thread; the screen is titled Storage | P12-01 |
+| P12-09 | Clear caches: one action with a confirmation that names what goes | F2 | Space returns and the message shows the amount; the update cache clear asks first | P12-08 |
+| P12-10 | Checkpoint blob cleanup after session and project delete | F9 | A session delete followed by cleanup leaves no unreferenced blob; shared blobs stay | P2-07 |
+| P12-11 | Delete a project, with a typed confirmation and a Back up first link | F2 | A project, its sessions, and its blobs are gone; a running session blocks it; a kill mid-delete finishes at next start | P12-10, P12-08 |
+| P12-12 | Remove Linux mode, remove a sandbox pack, prune old versions, trim kept downloads | F10 | Each action frees the measured space; projects and history are untouched | P12-08, P7-02 |
+| P12-13 | Turn Android cloud backup off in v1 | F19 | The manifest and `mobile.md` agree; a test reads the manifest | none |
+| P12-14 | Archive a project to a file, with Restore | F2 | A project round-trips with byte-identical files; the history stays | P12-11 |
+| P12-15 | In-app backup: create | F2 | A backup of a seeded app opens and verifies; no key material is in the file | P12-13 |
+| P12-16 | In-app backup: restore | F2 | A restore into a clean install brings back history and chosen projects; missing keys are listed | P12-15 |
+| P12-17 | Delete all app data | F19 | After it, the app starts in onboarding with no files and no Keystore entries | P12-11 |
+| P12-18 | Retention: Rewind data kept 30 days by default and adjustable; a history setting | F9 | A 31 day old checkpoint loses its blobs and is listed as unavailable; conversation-only rewind still works; the setting applies without a restart | P12-10 |
+| P12-19 | Bound growth: offload large tool results to the blob store; trim `skills/.archive` by age | F2 | Database growth per session drops, with numbers recorded; archived skills older than the limit are removed | P12-10 |
+| P12-20 | Fix the docs and tracker rows that disagree with the code (database path, logs, P2-01) | F2 | `architecture.md` and `progress-tracker.md` match the code | P12-01 |
+| P12-21 | Optional passphrase encryption for backups | F2 | Plain and encrypted backups both round-trip; a wrong passphrase fails cleanly and changes nothing | P12-15 |
+
 ## P10. Release
 
 Goal: v1.0 meets every success criterion and ships.

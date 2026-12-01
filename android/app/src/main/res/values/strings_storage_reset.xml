@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Delete all app data, at the bottom of the Storage screen. -->
+    <string name="storage_reset_section_title">Danger zone</string>
+    <string name="storage_reset_row_title">Delete all app data</string>
+    <string name="storage_reset_row_subtitle">Returns Tether to how it was on the first day.</string>
+    <string name="storage_reset_sheet_title">Delete all app data?</string>
+    <string name="storage_reset_sheet_body">This deletes everything Tether keeps on this phone and closes the app.</string>
+    <string name="storage_reset_detail_size">About %1$s will be deleted from this phone.</string>
+    <string name="storage_reset_detail_removes">This removes: your projects in the app, chat history, Rewind data, memory, vault notes, skills, settings, and saved keys.</string>
+    <string name="storage_reset_detail_keeps">This stays: projects in a folder you chose, your GitHub repositories, and any backup or zip you saved.</string>
+    <string name="storage_reset_required_word">delete</string>
+    <string name="storage_reset_confirm">Delete everything</string>
+    <string name="storage_reset_cancel">Cancel</string>
+    <string name="storage_reset_failed">Nothing was deleted. Try again.</string>
+    <string name="storage_reset_closing">Everything is deleted. Tether is closing.</string>
+</resources>

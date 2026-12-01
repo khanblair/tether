@@ -45,6 +45,22 @@ class LinuxActivityTest {
     }
 
     @Test
+    fun current_state_reports_open_shells_servers_and_setup_readiness() {
+        val service = FakeLinuxServiceController()
+        val tracker = LinuxActivity(LinuxBackgroundController(emptyStore()), service)
+        assertEquals(LinuxActivityState(false, 0, false), tracker.currentState())
+
+        tracker.reportLinuxReady(true)
+        tracker.openSource("shell")
+        tracker.reportShell("shell", true)
+        tracker.reportServers("shell", 2)
+        assertEquals(LinuxActivityState(true, 2, true), tracker.currentState())
+
+        tracker.removeSource("shell")
+        assertEquals(LinuxActivityState(false, 0, true), tracker.currentState())
+    }
+
+    @Test
     fun tracker_sums_two_sources_and_ignores_a_late_report_from_a_closed_source() {
         val service = FakeLinuxServiceController()
         val tracker = LinuxActivity(LinuxBackgroundController(emptyStore()), service)

@@ -155,7 +155,11 @@ class AppModule(
     val memoryArea: MemoryAreaGateways =
         run {
             migrateLegacyVault(context.filesDir)
-            createMemoryAreaGateways(context.filesDir, lazy { executorSessionRuntime.value })
+            createMemoryAreaGateways(
+                context.filesDir,
+                databasePath,
+                lazy { executorSessionRuntime.value },
+            )
         }
 
     /** GitHub sign-in, the Git identity, and cloning. The runtime opens on the first call. */

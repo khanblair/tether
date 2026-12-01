@@ -1385,6 +1385,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_constructor_skillsruntime_new(
     ): Int
+    external fun uniffi_tether_core_checksum_constructor_skillsruntime_with_database(
+    ): Int
     external fun uniffi_tether_core_checksum_constructor_updater_new(
     ): Int
     external fun uniffi_tether_core_checksum_constructor_usageruntime_new(
@@ -1886,6 +1888,8 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_free_skillsruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_constructor_skillsruntime_new(`skillsDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_constructor_skillsruntime_with_database(`skillsDir`: RustBuffer.ByValue,`databasePath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_method_skillsruntime_list(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2762,6 +2766,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_skillsruntime_new() and 0xFFFF) != 52726) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_constructor_skillsruntime_with_database() and 0xFFFF) != 55444) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_updater_new() and 0xFFFF) != 29951) {
@@ -14481,11 +14488,32 @@ open class SkillsRuntime: Disposable, AutoCloseable, SkillsRuntimeInterface
 
 
     
-    
+    companion object {
+        
     /**
-     * @suppress
+     * Opens the skill directory and records the app database path.
+     *
+     * The database and its parent directory are opened only when a project
+     * scope is resolved.
+     *
+     * # Errors
+     * Returns an invalid directory or database path, or an I/O failure.
      */
-    companion object
+    @Throws(SkillsRuntimeException::class) fun `withDatabase`(`skillsDir`: kotlin.String, `databasePath`: kotlin.String): SkillsRuntime {
+            return FfiConverterTypeSkillsRuntime.lift(
+    uniffiRustCallWithError(SkillsRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_skillsruntime_with_database(
+    
+        
+        FfiConverterString.lower(`skillsDir`),
+        FfiConverterString.lower(`databasePath`),_status)
+}
+    )
+    }
+    
+
+        
+    }
     
 }
 

@@ -176,10 +176,34 @@ just release        # builds signed fullRelease APK and playRelease bundle
 ```
 
 Outputs:
-- `android/app/build/outputs/apk/full/release/` one universal APK (arm64-v8a and x86_64). Per-ABI split APKs are planned for P10
+- `android/app/build/outputs/apk/full/release/` one APK. It is universal (arm64-v8a and x86_64) unless you add `-Ptether.abis=arm64-v8a`, which builds the arm64-only APK. The release workflow builds both and publishes `tether-full-<tag>.apk` (arm64 only) and `tether-full-universal-<tag>.apk` (D51). The updater picks one by device ABI
 - `android/app/build/outputs/bundle/playRelease/` an Android App Bundle for Play
 
 Release builds enable R8 and resource shrinking. JNA and UniFFI classes are kept by `core-bridge/consumer-rules.pro` and `app/proguard-rules.pro`. Without signing variables the release build is unsigned, so `just release` is only useful with them set.
+
+### App size
+
+Sizes of `v0.0.17`, measured on an unsigned release build that matched the published file:
+
+| Artifact | Size |
+|---|---|
+| `full` APK, both ABIs | 32.8 MB |
+| `play` bundle | 60.4 MB |
+
+Inside the `full` APK, the two copies of `libtether_core.so` are 26.7 MB (81%): x86_64 14.0 MB and arm64 12.7 MB. The dex is 4.7 MB, resources 1.1 MB (the five fonts are 0.9 MB raw of that), PRoot 0.3 MB. On disk each core copy is about 48 to 52 MB, and an arm64 phone holds the APK plus the extracted arm64 libraries, about 81 MB, because `useLegacyPackaging = true` is needed to run PRoot from `nativeLibraryDir`.
+
+Tools and rules:
+- `just apk-size <file>` prints a table of an APK or AAB by part. `tools/apk-size.sh <file> --name <key> --baseline tools/apk-size-baseline.json` also fails when the file grew more than 10% over the recorded baseline.
+- `release.yml` runs that check for `full-arm64`, `full-universal`, and `play-aab`, writes the tables to the job summary, and fails the release on growth. After a size change you chose, run `just apk-size-baseline <arm64 apk> <universal apk> <aab>` and commit the new baseline.
+- The size script has a self test (`tools/apk-size.sh --self-test`) that CI runs.
+
+Native library packaging (P12-05): `useLegacyPackaging = true` applies to both flavors, because AGP 9.5.1 has no per-variant switch (the variant `JniLibsPackaging` has only `excludes`, `pickFirsts`, and `keepDebugSymbols`). `play` has no PRoot and does not need extraction. `-Ptether.legacyJniPackaging=false` turns it off for one Gradle run: the libraries then stay uncompressed in the bundle and are mapped in place, so an arm64 phone holds the core once (48.2 MB) instead of the compressed copy (12.7 MB) plus the extracted one, about 12.7 MB less on disk. The core is already 16 KB aligned (the `LOAD` segments are `0x4000` with the pinned NDK 27.1 and cargo-ndk 4.1.2). The release workflow does not use the property yet. Adopting it needs a device check that a Play build loads the libraries from the bundle. Never use it for `full`.
+
+Profile of the arm64 core (48.2 MB, release profile `opt-level = "s"`, thin LTO, one codegen unit, stripped, `panic = "unwind"`). Read with `llvm-readelf` and `llvm-size` from the NDK:
+- Sections: `.rodata` 22.28 MB (46.2%), `.text` 18.03 MB (37.4%), `.eh_frame` 3.03 MB, `.rela.dyn` 1.58 MB, `.gcc_except_table` 1.44 MB, `.data.rel.ro` 1.16 MB, `.eh_frame_hdr` 0.48 MB. The unwind tables are 4.95 MB (10.3%) and stay, because UniFFI turns panics into errors and needs unwinding.
+- The 20 tree-sitter grammars are 22.8 MB of text and rodata before linking. The largest are Swift 3.97 MB, Kotlin 3.27 MB, C++ 3.26 MB, TypeScript and TSX 2.71 MB, Ruby 2.00 MB, PHP 1.94 MB, Bash 1.30 MB, and Rust 1.05 MB.
+- The wasmtime and cranelift family (27 crates), `gix` (54 crates), and the network crates are the largest Rust crates by `.rlib` size (276 MB, 74 MB, and 59 MB of rlibs). Those are pre-link sizes, so they rank suspects and are not shares of the final library.
+- Not measured: dex compile output on a phone, the Play per-device download, and the Linux image and package sizes. `cargo bloat` is not installed here, so exact per-crate shares of the final library are open.
 
 ## 10. Targets
 

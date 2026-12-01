@@ -105,10 +105,14 @@ fn walk_folder(
     current: &Path,
     prepared: &mut PreparedInput,
 ) -> Result<(), BackupError> {
-    let entries = fs::read_dir(current).map_err(io_error)?;
-    for entry in entries {
-        let entry = entry.map_err(io_error)?;
-        visit_folder_entry(folder, &entry, prepared)?;
+    let mut entries = fs::read_dir(current)
+        .map_err(io_error)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(io_error)?;
+    // Visit in name order: read_dir order differs by platform, and the manifest must not.
+    entries.sort_by_key(fs::DirEntry::file_name);
+    for entry in &entries {
+        visit_folder_entry(folder, entry, prepared)?;
     }
     Ok(())
 }

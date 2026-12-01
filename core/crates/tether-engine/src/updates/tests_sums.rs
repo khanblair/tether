@@ -26,3 +26,16 @@ fn sums_decode_uppercase_and_mixed_case_hex_to_exact_bytes() {
         assert_eq!(sums::digest_for(body.as_bytes(), "app.apk"), Ok(expected));
     }
 }
+
+#[test]
+fn checksum_for_selected_asset_uses_its_exact_name() {
+    let arm64 = "11".repeat(32);
+    let universal = "22".repeat(32);
+    let body =
+        format!("{arm64}  tether-full-v0.0.3.apk\n{universal}  tether-full-universal-v0.0.3.apk\n");
+    let expected = [0x22; 32];
+    assert_eq!(
+        sums::digest_for(body.as_bytes(), "tether-full-universal-v0.0.3.apk"),
+        Ok(expected)
+    );
+}

@@ -1,14 +1,15 @@
 //! Content-addressed snapshots taken before an edit batch.
 
-use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use rusqlite::{OptionalExtension, params};
 use tether_types::{MessageId, SessionId};
 use ulid::Ulid;
 
+use crate::checkpoint_inputs::checkpoint_files;
 use crate::{Store, StoreError};
 
 const MAX_BLOB_BYTES: u64 = 16 * 1024 * 1024;
@@ -17,7 +18,7 @@ const MAX_COMPRESSED_BYTES: u64 = MAX_BLOB_BYTES + 128 * 1024;
 /// A private folder containing zstd-compressed, BLAKE3-addressed snapshots.
 #[derive(Debug, Clone)]
 pub struct BlobStore {
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 impl BlobStore {
@@ -54,6 +55,7 @@ impl BlobStore {
         let path = self.path_for(&hash)?;
         if path.try_exists()? {
             self.get(&hash)?;
+            renew_blob_age(&path);
             return Ok(hash);
         }
         let parent = path.parent().ok_or_else(|| {
@@ -137,6 +139,13 @@ impl BlobStore {
     }
 }
 
+/// Sets a reused blob's modified time to now, so a cleanup pass treats it as
+/// young until its checkpoint rows are saved. Best effort: a failure here must
+/// not fail the checkpoint, so the error is ignored.
+fn renew_blob_age(path: &Path) {
+    let _renewed = File::open(path).and_then(|file| file.set_modified(SystemTime::now()));
+}
+
 fn remove_temporary(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -154,6 +163,8 @@ pub struct CheckpointFile {
     pub blob_hash: Option<String>,
     /// Whether the file existed before the batch.
     pub existed: bool,
+    /// Whether retention has pruned the blob while keeping this checkpoint row.
+    pub pruned: bool,
 }
 
 /// A saved edit batch checkpoint.
@@ -309,8 +320,8 @@ impl Store {
         )?;
         for file in &files {
             tx.execute(
-                "INSERT INTO checkpoint_files (checkpoint_id, path, blob_hash, existed) VALUES (?1, ?2, ?3, ?4)",
-                params![id, file.path.to_string_lossy(), file.blob_hash.as_deref(), file.existed],
+                "INSERT INTO checkpoint_files (checkpoint_id, path, blob_hash, existed, pruned) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![id, file.path.to_string_lossy(), file.blob_hash.as_deref(), file.existed, file.pruned],
             )?;
         }
         tx.commit()?;
@@ -344,7 +355,7 @@ impl Store {
             Err(error) => return Err(error.into()),
         };
         let mut statement = self.conn.prepare(
-            "SELECT path, blob_hash, existed FROM checkpoint_files WHERE checkpoint_id = ?1 ORDER BY path",
+            "SELECT path, blob_hash, existed, pruned FROM checkpoint_files WHERE checkpoint_id = ?1 ORDER BY path",
         )?;
         let files = statement
             .query_map([id], |row| {
@@ -352,6 +363,7 @@ impl Store {
                     path: PathBuf::from(row.get::<_, String>(0)?),
                     blob_hash: row.get(1)?,
                     existed: row.get(2)?,
+                    pruned: row.get(3)?,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -363,38 +375,6 @@ impl Store {
             files,
         }))
     }
-}
-
-fn checkpoint_files(
-    blobs: &BlobStore,
-    snapshots: &[SnapshotInput],
-) -> Result<Vec<CheckpointFile>, StoreError> {
-    let mut seen = HashSet::new();
-    let mut files = Vec::with_capacity(snapshots.len());
-    for snapshot in snapshots {
-        if !valid_path(&snapshot.path) || !seen.insert(&snapshot.path) {
-            return Err(StoreError::InvalidCheckpointPath);
-        }
-        let blob_hash = snapshot
-            .content
-            .as_deref()
-            .map(|content| blobs.put(content))
-            .transpose()?;
-        files.push(CheckpointFile {
-            path: snapshot.path.clone(),
-            existed: blob_hash.is_some(),
-            blob_hash,
-        });
-    }
-    files.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok(files)
-}
-
-fn valid_path(path: &Path) -> bool {
-    !path.as_os_str().is_empty()
-        && path
-            .components()
-            .all(|part| matches!(part, Component::Normal(name) if name != ".git"))
 }
 
 #[cfg(test)]

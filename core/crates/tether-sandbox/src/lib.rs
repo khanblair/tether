@@ -9,6 +9,9 @@ mod pack_cleanup;
 mod pack_install;
 mod pack_io;
 mod pack_layout;
+mod pack_remove;
+#[cfg(test)]
+mod pack_remove_tests;
 mod pack_replace;
 #[cfg(test)]
 mod pack_tests;
@@ -29,5 +32,6 @@ pub use pack::{
 };
 pub use pack_catalog::installed_programs;
 pub use pack_install::{InstalledPack, RunSpecParts, install_pack, program_for};
+pub use pack_remove::{PackUsage, RemoveReport, packs_disk_usage, prune_old_versions, remove_pack};
 pub use runner::{ExtraMount, RunOutcome, RunReport, RunSpec, SandboxRunner};
 pub use wasi_context::{ContextError, OutputChannel, OutputSink, StreamWriter, WasiContextSpec};

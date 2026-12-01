@@ -70,6 +70,10 @@ impl RootfsManager {
         }
     }
 
+    pub(crate) fn storage_root(&self) -> &Path {
+        &self.linux_root
+    }
+
     /// Installs an image from a verified manifest, reusing a verified cache.
     ///
     /// # Errors

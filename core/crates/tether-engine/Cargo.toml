@@ -6,6 +6,10 @@ rust-version.workspace = true
 publish.workspace = true
 description = "Engine: sessions, turn loop, permissions, executor router, checkpoints."
 
+[features]
+default = ["extra-languages"]
+extra-languages = ["tether-quality/extra-languages"]
+
 [dependencies]
 tether-types.workspace = true
 tether-store.workspace = true
@@ -24,7 +28,7 @@ tokio.workspace = true
 tokio-util.workspace = true
 
 tether-sandbox = { path = "../tether-sandbox" }
-tether-quality = { path = "../tether-quality" }
+tether-quality = { path = "../tether-quality", default-features = false }
 tether-mcp = { path = "../tether-mcp" }
 tether-connectors = { path = "../tether-connectors" }
 tether-ci = { path = "../tether-ci" }

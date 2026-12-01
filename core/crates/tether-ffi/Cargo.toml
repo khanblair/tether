@@ -16,11 +16,14 @@ path = "src/bin/uniffi-bindgen.rs"
 required-features = ["cli"]
 
 [features]
+default = ["extra-languages"]
 # Needed only to run the binding generator: `cargo run --features cli --bin uniffi-bindgen`.
 cli = ["uniffi/cli"]
+extra-languages = ["tether-engine/extra-languages", "tether-quality/extra-languages"]
 
 [dependencies]
-tether-engine.workspace = true
+tether-backup = { path = "../tether-backup" }
+tether-engine = { path = "../tether-engine", default-features = false }
 tether-memory = { path = "../tether-memory" }
 tether-secrets.workspace = true
 tether-skills = { path = "../tether-skills" }
@@ -33,7 +36,7 @@ tokio-util.workspace = true
 uniffi.workspace = true
 
 tether-sandbox = { path = "../tether-sandbox" }
-tether-quality = { path = "../tether-quality" }
+tether-quality = { path = "../tether-quality", default-features = false }
 tether-mcp = { path = "../tether-mcp" }
 tether-connectors = { path = "../tether-connectors" }
 tether-ci = { path = "../tether-ci" }
@@ -43,6 +46,8 @@ tether-vcs = { path = "../tether-vcs" }
 toml.workspace = true
 
 serde_json.workspace = true
+sha2.workspace = true
+zip.workspace = true
 rusqlite.workspace = true
 
 reqwest.workspace = true

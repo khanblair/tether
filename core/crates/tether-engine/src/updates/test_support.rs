@@ -148,6 +148,7 @@ pub(crate) fn local_config(base_url: &str) -> UpdateConfig {
         api_base: base_url.into(),
         repo: "khanblair/tether".into(),
         asset_prefix: "tether-full-".into(),
+        device_abis: Vec::new(),
         allow_local_http: true,
     }
 }
@@ -188,6 +189,30 @@ pub(crate) fn release_json(
     let body = notes.map_or("null".into(), |notes| format!("{notes:?}"));
     format!(
         r#"{{"tag_name":"{tag}","body":{body},"draft":{draft},"prerelease":{prerelease},"published_at":"2026-11-19T00:00:00Z","assets":[{{"name":"tether-full-{tag}.apk","size":{apk_size},"browser_download_url":"{apk_url}"}},{{"name":"SHA256SUMS","size":64,"browser_download_url":"{sums_url}"}}]}}"#
+    )
+}
+
+pub(crate) fn release_json_with_apks(
+    tag: &str,
+    notes: Option<&str>,
+    flags: (bool, bool),
+    apks: &[(&str, u64, &str)],
+    sums_url: &str,
+) -> String {
+    let (draft, prerelease) = flags;
+    let body = notes.map_or("null".into(), |notes| format!("{notes:?}"));
+    let assets = apks
+        .iter()
+        .map(|(name, size, url)| {
+            format!(r#"{{"name":"{name}","size":{size},"browser_download_url":"{url}"}}"#)
+        })
+        .chain(std::iter::once(format!(
+            r#"{{"name":"SHA256SUMS","size":64,"browser_download_url":"{sums_url}"}}"#
+        )))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"{{"tag_name":"{tag}","body":{body},"draft":{draft},"prerelease":{prerelease},"published_at":"2026-11-19T00:00:00Z","assets":[{assets}]}}"#
     )
 }
 

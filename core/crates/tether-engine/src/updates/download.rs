@@ -12,7 +12,7 @@ use super::sums::digest_for;
 use super::{Asset, MAX_APK_BYTES, Release, UpdateConfig, UpdateError, valid_asset_url};
 
 const MAX_SUMS_BYTES: usize = 64 * 1024;
-const APK_PREFIX: &str = "tether-full-v";
+const APK_PREFIX: &str = "tether-full-";
 
 pub(crate) struct Request<'a> {
     pub(crate) config: &'a UpdateConfig,
@@ -65,7 +65,7 @@ async fn run_inner(
 }
 
 fn validate_release(config: &UpdateConfig, release: &Release) -> Result<(), UpdateError> {
-    let expected_name = format!("{}v{}.apk", config.asset_prefix, release.version);
+    let expected_name = super::release::asset_name(config, &release.version);
     if release.apk.name != expected_name
         || !is_apk_name(&release.apk.name)
         || release.sums.name != "SHA256SUMS"
@@ -106,11 +106,16 @@ async fn remove_stale_files(dir: &Path, current_name: &str) -> Result<(), Update
     Ok(())
 }
 
-fn is_apk_name(name: &str) -> bool {
+/// Checks whether a cached file name is one of the release APK variants.
+pub(super) fn is_apk_name(name: &str) -> bool {
     let Some(version) = name
         .strip_prefix(APK_PREFIX)
         .and_then(|value| value.strip_suffix(".apk"))
     else {
+        return false;
+    };
+    let version = version.strip_prefix("universal-").unwrap_or(version);
+    let Some(version) = version.strip_prefix('v') else {
         return false;
     };
     let mut parts = version.split('.');

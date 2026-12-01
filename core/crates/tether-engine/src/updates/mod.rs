@@ -27,6 +27,8 @@ pub struct UpdateConfig {
     pub repo: String,
     /// Prefix used by the release APK asset.
     pub asset_prefix: String,
+    /// Device ABIs in Android's supported order.
+    pub device_abis: Vec<String>,
     #[cfg(test)]
     pub(crate) allow_local_http: bool,
 }
@@ -39,9 +41,17 @@ impl UpdateConfig {
             api_base: "https://api.github.com".to_owned(),
             repo: "khanblair/tether".to_owned(),
             asset_prefix: "tether-full-".to_owned(),
+            device_abis: Vec::new(),
             #[cfg(test)]
             allow_local_http: false,
         }
+    }
+
+    /// Sets the device ABIs used to choose the release APK asset.
+    #[must_use]
+    pub fn with_device_abis(mut self, abis: Vec<String>) -> Self {
+        self.device_abis = abis;
+        self
     }
 }
 

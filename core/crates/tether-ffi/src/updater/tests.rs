@@ -12,11 +12,19 @@ struct FakeChecker {
 }
 
 impl Checker for FakeChecker {
-    fn check(&self, _current_version: &str) -> Result<UpdateCheck, UpdateError> {
+    fn check(
+        &self,
+        _config: &UpdateConfig,
+        _current_version: &str,
+    ) -> Result<UpdateCheck, UpdateError> {
         self.check_result.lock().unwrap().clone()
     }
 
-    fn download(&self, request: DownloadRequest<'_>) -> Result<PathBuf, UpdateError> {
+    fn download(
+        &self,
+        _config: &UpdateConfig,
+        request: DownloadRequest<'_>,
+    ) -> Result<PathBuf, UpdateError> {
         (request.progress)(0, request.release.apk.size);
         (request.progress)(request.release.apk.size, request.release.apk.size);
         self.download_result.lock().unwrap().clone()
@@ -121,11 +129,19 @@ struct BlockingChecker {
 }
 
 impl Checker for BlockingChecker {
-    fn check(&self, _current_version: &str) -> Result<UpdateCheck, UpdateError> {
+    fn check(
+        &self,
+        _config: &UpdateConfig,
+        _current_version: &str,
+    ) -> Result<UpdateCheck, UpdateError> {
         Ok(UpdateCheck::Available(release()))
     }
 
-    fn download(&self, request: DownloadRequest<'_>) -> Result<PathBuf, UpdateError> {
+    fn download(
+        &self,
+        _config: &UpdateConfig,
+        request: DownloadRequest<'_>,
+    ) -> Result<PathBuf, UpdateError> {
         self.started.send(()).unwrap();
         // A broken cancel must fail the test, not hang it: give up after five seconds.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);

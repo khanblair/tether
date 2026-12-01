@@ -99,7 +99,7 @@ fn newer_release(
     source: GitHubRelease,
     version: Version,
 ) -> Result<UpdateCheck, UpdateError> {
-    let apk_name = format!("{}v{}.apk", config.asset_prefix, version.as_bare());
+    let apk_name = asset_name(config, &version.as_bare());
     let apk = source
         .assets
         .iter()
@@ -133,6 +133,62 @@ fn newer_release(
     }))
 }
 
+/// Selects the release APK name for the configured device ABIs and version.
+pub(crate) fn asset_name(config: &UpdateConfig, version: &str) -> String {
+    let has_arm64 = config.device_abis.iter().any(|abi| abi == "arm64-v8a");
+    if config.device_abis.is_empty() || has_arm64 {
+        format!("{}v{version}.apk", config.asset_prefix)
+    } else {
+        format!("{}universal-v{version}.apk", config.asset_prefix)
+    }
+}
+
 fn trim_notes(value: &str) -> String {
     value.chars().take(MAX_NOTES_CHARS).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(abis: &[&str]) -> UpdateConfig {
+        UpdateConfig::github().with_device_abis(abis.iter().map(|abi| (*abi).to_owned()).collect())
+    }
+
+    #[test]
+    fn asset_name_uses_arm64_name_for_empty_abis() {
+        assert_eq!(asset_name(&config(&[]), "1.2.3"), "tether-full-v1.2.3.apk");
+    }
+
+    #[test]
+    fn asset_name_uses_arm64_name_when_arm64_is_supported() {
+        assert_eq!(
+            asset_name(&config(&["arm64-v8a"]), "1.2.3"),
+            "tether-full-v1.2.3.apk"
+        );
+    }
+
+    #[test]
+    fn asset_name_uses_arm64_name_when_arm64_is_first() {
+        assert_eq!(
+            asset_name(&config(&["arm64-v8a", "armeabi-v7a"]), "1.2.3"),
+            "tether-full-v1.2.3.apk"
+        );
+    }
+
+    #[test]
+    fn asset_name_uses_universal_name_for_x86_64() {
+        assert_eq!(
+            asset_name(&config(&["x86_64"]), "1.2.3"),
+            "tether-full-universal-v1.2.3.apk"
+        );
+    }
+
+    #[test]
+    fn asset_name_uses_universal_name_without_arm64() {
+        assert_eq!(
+            asset_name(&config(&["armeabi-v7a"]), "1.2.3"),
+            "tether-full-universal-v1.2.3.apk"
+        );
+    }
 }

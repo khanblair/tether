@@ -99,28 +99,44 @@ struct DownloadRequest<'a> {
 }
 
 trait Checker: Send + Sync {
-    fn check(&self, current_version: &str) -> Result<UpdateCheck, UpdateError>;
-    fn download(&self, request: DownloadRequest<'_>) -> Result<PathBuf, UpdateError>;
+    fn check(
+        &self,
+        config: &UpdateConfig,
+        current_version: &str,
+    ) -> Result<UpdateCheck, UpdateError>;
+    fn download(
+        &self,
+        config: &UpdateConfig,
+        request: DownloadRequest<'_>,
+    ) -> Result<PathBuf, UpdateError>;
 }
 
 struct EngineChecker;
 
 impl Checker for EngineChecker {
-    fn check(&self, current_version: &str) -> Result<UpdateCheck, UpdateError> {
+    fn check(
+        &self,
+        config: &UpdateConfig,
+        current_version: &str,
+    ) -> Result<UpdateCheck, UpdateError> {
         let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| UpdateError::Network)?;
-        runtime.block_on(updates::check(&UpdateConfig::github(), current_version))
+        runtime.block_on(updates::check(config, current_version))
     }
 
-    fn download(&self, request: DownloadRequest<'_>) -> Result<PathBuf, UpdateError> {
+    fn download(
+        &self,
+        config: &UpdateConfig,
+        request: DownloadRequest<'_>,
+    ) -> Result<PathBuf, UpdateError> {
         let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| UpdateError::Storage)?;
         runtime.block_on(updates::download(
-            &UpdateConfig::github(),
+            config,
             request.release,
             request.dir,
             request.progress,
@@ -133,6 +149,7 @@ impl Checker for EngineChecker {
 #[derive(uniffi::Object)]
 pub struct Updater {
     download_dir: PathBuf,
+    abis: Vec<String>,
     checker: Arc<dyn Checker>,
     release: Mutex<Option<Release>>,
     active_cancel: Mutex<Option<Arc<CancellationToken>>>,
@@ -150,15 +167,27 @@ impl Updater {
         ))
     }
 
+    /// Creates an updater for `download_dir` with the device's supported ABIs.
+    #[uniffi::constructor(name = "with_abis")]
+    #[must_use]
+    pub fn with_abis(download_dir: String, abis: Vec<String>) -> Arc<Self> {
+        Arc::new(Self::with_abis_and_checker(
+            PathBuf::from(download_dir),
+            abis,
+            Arc::new(EngineChecker),
+        ))
+    }
+
     /// Checks GitHub for a release. Kotlin must call this off the main thread.
     ///
     /// # Errors
     /// Returns an [`UpdaterError`] when the release check fails.
     #[allow(clippy::needless_pass_by_value)]
     pub fn check(&self, current_version: String) -> Result<UpdateCheckView, UpdaterError> {
+        let config = UpdateConfig::github().with_device_abis(self.abis.clone());
         let result = self
             .checker
-            .check(&current_version)
+            .check(&config, &current_version)
             .map_err(UpdaterError::from)?;
         if let UpdateCheck::Available(release) = &result {
             let mut cached = self.release.lock().map_err(|_| UpdaterError::Storage)?;
@@ -179,6 +208,7 @@ impl Updater {
         progress: Arc<dyn DownloadProgress>,
     ) -> Result<String, UpdaterError> {
         let release = self.cached_release(&version)?;
+        let config = UpdateConfig::github().with_device_abis(self.abis.clone());
         let token = Arc::new(CancellationToken::new());
         {
             let mut active = self
@@ -190,12 +220,15 @@ impl Updater {
         let callback = |downloaded, total| progress.on_progress(downloaded, total);
         let result = self
             .checker
-            .download(DownloadRequest {
-                release: &release,
-                dir: &self.download_dir,
-                progress: &callback,
-                cancel: (*token).clone(),
-            })
+            .download(
+                &config,
+                DownloadRequest {
+                    release: &release,
+                    dir: &self.download_dir,
+                    progress: &callback,
+                    cancel: (*token).clone(),
+                },
+            )
             .map_err(UpdaterError::from);
         self.clear_cancel(&token)?;
         let path = result?;
@@ -214,8 +247,17 @@ impl Updater {
 
 impl Updater {
     fn with_checker(download_dir: PathBuf, checker: Arc<dyn Checker>) -> Self {
+        Self::with_abis_and_checker(download_dir, Vec::new(), checker)
+    }
+
+    fn with_abis_and_checker(
+        download_dir: PathBuf,
+        abis: Vec<String>,
+        checker: Arc<dyn Checker>,
+    ) -> Self {
         Self {
             download_dir,
+            abis,
             checker,
             release: Mutex::new(None),
             active_cancel: Mutex::new(None),

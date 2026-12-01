@@ -33,6 +33,9 @@ pub enum RewindError {
     /// A saved blob failed its size or hash check.
     #[error("checkpoint snapshot is corrupt")]
     CorruptSnapshot,
+    /// Retention removed a blob needed to restore workspace files.
+    #[error("checkpoint snapshot is unavailable")]
+    SnapshotPruned,
     /// A saved path failed the workspace guard.
     #[error("checkpoint path is invalid")]
     InvalidPath,
@@ -70,6 +73,13 @@ pub fn rewind_checkpoint(
         store.validate_rewind_anchor(session_id, message_id)?;
     }
     if scope != RewindScope::Conversation {
+        if chain
+            .iter()
+            .flat_map(|checkpoint| &checkpoint.files)
+            .any(|file| file.pruned)
+        {
+            return Err(RewindError::SnapshotPruned);
+        }
         for (target, bytes) in file_plan(&chain, guard, blobs)? {
             restore_file(&target, bytes.as_deref())?;
         }
@@ -182,7 +192,7 @@ mod tests {
     use tokio::sync::mpsc;
     use tokio_util::sync::CancellationToken;
 
-    use super::{RewindError, RewindScope, rewind_checkpoint};
+    use super::{RewindError, RewindScope, rewind_checkpoint, rewind_conversation_only};
     use crate::{
         SessionActor, ToolRuntime,
         session_tests::{Recorder, next_event},
@@ -366,6 +376,36 @@ mod tests {
                 .iter()
                 .all(|message| !message.rewound)
         );
+    }
+
+    #[test]
+    fn pruned_snapshot_aborts_file_restore_but_allows_conversation_rewind() {
+        let (root, mut store, session, checkpoint, blobs) = fixture();
+        let workspace = root.path().join("workspace");
+        let before_note = fs::read(workspace.join("note.txt")).unwrap();
+        let before_new = fs::read(workspace.join("new.txt")).unwrap();
+        rusqlite::Connection::open(root.path().join("store.db"))
+            .unwrap()
+            .execute(
+                "UPDATE checkpoint_files SET pruned = 1 WHERE checkpoint_id = ?1",
+                [&checkpoint],
+            )
+            .unwrap();
+        let guard = PathGuard::new(&workspace).unwrap();
+        assert!(matches!(
+            rewind_checkpoint(
+                &mut store,
+                &session,
+                &checkpoint,
+                RewindScope::Files,
+                &guard,
+                &blobs,
+            ),
+            Err(RewindError::SnapshotPruned)
+        ));
+        assert_eq!(fs::read(workspace.join("note.txt")).unwrap(), before_note);
+        assert_eq!(fs::read(workspace.join("new.txt")).unwrap(), before_new);
+        rewind_conversation_only(&mut store, &session, &checkpoint).unwrap();
     }
 
     #[test]

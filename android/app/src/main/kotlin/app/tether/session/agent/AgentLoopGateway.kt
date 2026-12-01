@@ -195,6 +195,7 @@ private fun SessionRuntimeException.agentFailure(): AgentLoopFailure =
         -> AgentLoopFailure.Unavailable
         is SessionRuntimeException.EmptyInput,
         is SessionRuntimeException.CorruptSnapshot,
+        is SessionRuntimeException.CheckpointUnavailable,
         is SessionRuntimeException.InvalidPath,
         is SessionRuntimeException.BypassNeedsConfirmation,
         is SessionRuntimeException.InstructionsTooLong,

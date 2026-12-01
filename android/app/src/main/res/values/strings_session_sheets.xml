@@ -113,6 +113,7 @@
     <string name="session_error_corrupt">A saved file copy is damaged, so nothing was restored.</string>
     <string name="session_error_invalid_path">A saved path is not allowed, so nothing was restored.</string>
     <string name="session_error_rewind">The rewind could not run.</string>
+    <string name="session_error_checkpoint_unavailable">Those files were removed to free space, so only the conversation can be rewound.</string>
 
     <!-- Message search and its drawer entry. -->
     <string name="session_search_title">Search</string>

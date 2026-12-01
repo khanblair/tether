@@ -1313,6 +1313,42 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_skillsruntime_sample_skills_notice(
     ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_archive_project_files(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_restore_project_archive(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_verify_project_archive(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_delete_project(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_finish_pending_deletes(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_linux_remove_all(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_linux_remove_download_cache(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_linux_remove_previous(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_linux_usage(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_runtime_pack_remove(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_runtime_packs_prune_old(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_runtime_packs_usage(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_reset_all_data(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_apply_retention(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_retention(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_set_retention(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_project_storage(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_storageruntime_prune_blobs(
+    ): Int
     external fun uniffi_tether_core_checksum_method_downloadprogress_on_progress(
     ): Int
     external fun uniffi_tether_core_checksum_method_updater_cancel(
@@ -1387,7 +1423,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_constructor_skillsruntime_with_database(
     ): Int
+    external fun uniffi_tether_core_checksum_constructor_storageruntime_new(
+    ): Int
     external fun uniffi_tether_core_checksum_constructor_updater_new(
+    ): Int
+    external fun uniffi_tether_core_checksum_constructor_updater_with_abis(
     ): Int
     external fun uniffi_tether_core_checksum_constructor_usageruntime_new(
     ): Int
@@ -1913,6 +1953,48 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_skillsruntime_sample_skills_notice(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_clone_storageruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_free_storageruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_constructor_storageruntime_new(`databasePath`: RustBuffer.ByValue,`filesRoot`: RustBuffer.ByValue,`workspacesRoot`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_method_storageruntime_archive_project_files(`ptr`: Long,`projectId`: RustBuffer.ByValue,`zipPath`: RustBuffer.ByValue,`zipName`: RustBuffer.ByValue,`includeIgnored`: Byte,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_restore_project_archive(`ptr`: Long,`projectId`: RustBuffer.ByValue,`zipPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_verify_project_archive(`ptr`: Long,`projectId`: RustBuffer.ByValue,`zipPath`: RustBuffer.ByValue,`includeIgnored`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_delete_project(`ptr`: Long,`projectId`: RustBuffer.ByValue,`files`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_finish_pending_deletes(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    external fun uniffi_tether_core_fn_method_storageruntime_linux_remove_all(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_linux_remove_download_cache(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_linux_remove_previous(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_linux_usage(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_runtime_pack_remove(`ptr`: Long,`id`: RustBuffer.ByValue,`version`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_runtime_packs_prune_old(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_runtime_packs_usage(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_reset_all_data(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_apply_retention(`ptr`: Long,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_retention(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_set_retention(`ptr`: Long,`view`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_storageruntime_project_storage(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_storageruntime_prune_blobs(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_clone_downloadprogress(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_free_downloadprogress(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1926,6 +2008,8 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_free_updater(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_constructor_updater_new(`downloadDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_constructor_updater_with_abis(`downloadDir`: RustBuffer.ByValue,`abis`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_method_updater_cancel(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -2660,6 +2744,60 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_skillsruntime_sample_skills_notice() and 0xFFFF) != 3506) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_archive_project_files() and 0xFFFF) != 28872) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_restore_project_archive() and 0xFFFF) != 11105) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_verify_project_archive() and 0xFFFF) != 7233) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_delete_project() and 0xFFFF) != 62737) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_finish_pending_deletes() and 0xFFFF) != 21408) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_linux_remove_all() and 0xFFFF) != 2946) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_linux_remove_download_cache() and 0xFFFF) != 12386) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_linux_remove_previous() and 0xFFFF) != 4983) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_linux_usage() and 0xFFFF) != 51645) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_runtime_pack_remove() and 0xFFFF) != 3900) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_runtime_packs_prune_old() and 0xFFFF) != 57247) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_runtime_packs_usage() and 0xFFFF) != 55148) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_reset_all_data() and 0xFFFF) != 16039) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_apply_retention() and 0xFFFF) != 62824) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_retention() and 0xFFFF) != 3406) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_set_retention() and 0xFFFF) != 55845) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_project_storage() and 0xFFFF) != 31127) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_storageruntime_prune_blobs() and 0xFFFF) != 59432) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_downloadprogress_on_progress() and 0xFFFF) != 47177) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2771,7 +2909,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_constructor_skillsruntime_with_database() and 0xFFFF) != 55444) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_constructor_storageruntime_new() and 0xFFFF) != 48973) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_constructor_updater_new() and 0xFFFF) != 29951) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_constructor_updater_with_abis() and 0xFFFF) != 64573) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_usageruntime_new() and 0xFFFF) != 22148) {
@@ -14638,6 +14782,874 @@ public object FfiConverterTypeSkillsRuntime: FfiConverter<SkillsRuntime, Long> {
 
 
 /**
+ * Owns the paths used by blocking storage operations.
+ */
+public interface StorageRuntimeInterface {
+    
+    /**
+     * Moves a verified private project folder to its saved archive state.
+     *
+     * The folder is verified against the ZIP at `zip_path` right before it moves, and the
+     * saved hash and size come from that check, not from the caller.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `Busy`, `AlreadyArchived`, `ArchiveMismatch`, `InvalidPath`, or a storage error.
+     */
+    fun `archiveProjectFiles`(`projectId`: kotlin.String, `zipPath`: kotlin.String, `zipName`: kotlin.String, `includeIgnored`: kotlin.Boolean, `nowMs`: kotlin.Long): ArchiveReportView
+    
+    /**
+     * Restores a saved project archive after verifying its saved SHA-256.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `NotArchived`, `ArchiveMismatch`, `InvalidPath`, or a storage error.
+     */
+    fun `restoreProjectArchive`(`projectId`: kotlin.String, `zipPath`: kotlin.String): RestoreArchiveReportView
+    
+    /**
+     * Verifies a user-selected project archive without changing the project.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `ArchiveMismatch` for the first changed or missing file.
+     */
+    fun `verifyProjectArchive`(`projectId`: kotlin.String, `zipPath`: kotlin.String, `includeIgnored`: kotlin.Boolean): ArchiveVerifyView
+    
+    /**
+     * Deletes a project, its rows, and optionally its files.
+     *
+     * Private folders move to a trash folder before the database transaction. External
+     * folders are removed after the rows are deleted. All methods block. Kotlin must call
+     * them off the main thread.
+     *
+     * # Errors
+     * Returns `NotFound`, `Busy`, `InvalidPath`, or a storage error.
+     */
+    fun `deleteProject`(`projectId`: kotlin.String, `files`: DeleteFilesView): DeleteProjectReportView
+    
+    /**
+     * Finishes private project deletes left in `.trash` by a killed process.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a filesystem error when the trash folder cannot be inspected or removed.
+     */
+    fun `finishPendingDeletes`(): kotlin.UInt
+    
+    /**
+     * Removes all Linux mode storage.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be removed.
+     */
+    fun `linuxRemoveAll`(): RemoveReportView
+    
+    /**
+     * Removes downloaded Linux mode archives.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be removed.
+     */
+    fun `linuxRemoveDownloadCache`(): RemoveReportView
+    
+    /**
+     * Removes previous and partial Linux mode roots.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be removed.
+     */
+    fun `linuxRemovePrevious`(): RemoveReportView
+    
+    /**
+     * Measures Linux mode storage below `files_root/linux`.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be inspected.
+     */
+    fun `linuxUsage`(): LinuxUsageView
+    
+    /**
+     * Removes one runtime pack or one version of it.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when the pack cannot be removed.
+     */
+    fun `runtimePackRemove`(`id`: kotlin.String, `version`: kotlin.String?): RemoveReportView
+    
+    /**
+     * Removes old runtime pack versions and staging folders.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when runtime packs cannot be pruned.
+     */
+    fun `runtimePacksPruneOld`(): RemoveReportView
+    
+    /**
+     * Measures installed runtime packs below `files_root/runtimes`.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when runtime packs cannot be inspected.
+     */
+    fun `runtimePacksUsage`(): List<PackUsageView>
+    
+    /**
+     * Removes private files and database sidecars while preserving external project folders.
+     *
+     * Kotlin must clear Android caches and Keystore entries, then exit the app. All methods
+     * block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `InvalidPath` for a relative path or filesystem root.
+     */
+    fun `resetAllData`(): RemoveReportView
+    
+    /**
+     * Applies enabled retention rules at the supplied Unix millisecond time.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a storage or filesystem error when cleanup cannot run.
+     */
+    fun `applyRetention`(`nowMs`: kotlin.Long): RetentionReportView
+    
+    /**
+     * Reads checkpoint and history retention settings.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `InvalidSetting` for malformed saved settings.
+     */
+    fun `retention`(): RetentionView
+    
+    /**
+     * Saves both retention settings without partially changing an invalid request.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `InvalidSetting` when either value is unsupported.
+     */
+    fun `setRetention`(`view`: RetentionView)
+    
+    /**
+     * Returns per-project file, session, and transcript storage totals.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns an unavailable or filesystem error when the totals cannot be read.
+     */
+    fun `projectStorage`(): List<ProjectStorageView>
+    
+    /**
+     * Removes old unreferenced checkpoint blobs after a 15 minute grace period.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns an unavailable or filesystem error when the cleanup cannot run.
+     */
+    fun `pruneBlobs`(): PruneReportView
+    
+    companion object
+}
+
+/**
+ * Owns the paths used by blocking storage operations.
+ */
+open class StorageRuntime: Disposable, AutoCloseable, StorageRuntimeInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    /**
+     * Creates a storage runtime without opening or creating any storage.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `InvalidPath` when a path is relative or is the filesystem root.
+     */
+    constructor(`databasePath`: kotlin.String, `filesRoot`: kotlin.String, `workspacesRoot`: kotlin.String) :
+        this(UniffiWithHandle, 
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_storageruntime_new(
+    
+        
+        FfiConverterString.lower(`databasePath`),
+        FfiConverterString.lower(`filesRoot`),
+        FfiConverterString.lower(`workspacesRoot`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_tether_core_fn_free_storageruntime(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_tether_core_fn_clone_storageruntime(handle, status)
+        }
+    }
+
+    
+    /**
+     * Moves a verified private project folder to its saved archive state.
+     *
+     * The folder is verified against the ZIP at `zip_path` right before it moves, and the
+     * saved hash and size come from that check, not from the caller.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `Busy`, `AlreadyArchived`, `ArchiveMismatch`, `InvalidPath`, or a storage error.
+     */
+    @Throws(StorageException::class)override fun `archiveProjectFiles`(`projectId`: kotlin.String, `zipPath`: kotlin.String, `zipName`: kotlin.String, `includeIgnored`: kotlin.Boolean, `nowMs`: kotlin.Long): ArchiveReportView {
+            return FfiConverterTypeArchiveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_archive_project_files(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterString.lower(`zipPath`),
+        FfiConverterString.lower(`zipName`),
+        FfiConverterBoolean.lower(`includeIgnored`),
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Restores a saved project archive after verifying its saved SHA-256.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `NotArchived`, `ArchiveMismatch`, `InvalidPath`, or a storage error.
+     */
+    @Throws(StorageException::class)override fun `restoreProjectArchive`(`projectId`: kotlin.String, `zipPath`: kotlin.String): RestoreArchiveReportView {
+            return FfiConverterTypeRestoreArchiveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_restore_project_archive(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterString.lower(`zipPath`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Verifies a user-selected project archive without changing the project.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `ArchiveMismatch` for the first changed or missing file.
+     */
+    @Throws(StorageException::class)override fun `verifyProjectArchive`(`projectId`: kotlin.String, `zipPath`: kotlin.String, `includeIgnored`: kotlin.Boolean): ArchiveVerifyView {
+            return FfiConverterTypeArchiveVerifyView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_verify_project_archive(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterString.lower(`zipPath`),
+        FfiConverterBoolean.lower(`includeIgnored`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Deletes a project, its rows, and optionally its files.
+     *
+     * Private folders move to a trash folder before the database transaction. External
+     * folders are removed after the rows are deleted. All methods block. Kotlin must call
+     * them off the main thread.
+     *
+     * # Errors
+     * Returns `NotFound`, `Busy`, `InvalidPath`, or a storage error.
+     */
+    @Throws(StorageException::class)override fun `deleteProject`(`projectId`: kotlin.String, `files`: DeleteFilesView): DeleteProjectReportView {
+            return FfiConverterTypeDeleteProjectReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_delete_project(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterTypeDeleteFilesView.lower(`files`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Finishes private project deletes left in `.trash` by a killed process.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a filesystem error when the trash folder cannot be inspected or removed.
+     */
+    @Throws(StorageException::class)override fun `finishPendingDeletes`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_finish_pending_deletes(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes all Linux mode storage.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be removed.
+     */
+    @Throws(StorageException::class)override fun `linuxRemoveAll`(): RemoveReportView {
+            return FfiConverterTypeRemoveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_linux_remove_all(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes downloaded Linux mode archives.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be removed.
+     */
+    @Throws(StorageException::class)override fun `linuxRemoveDownloadCache`(): RemoveReportView {
+            return FfiConverterTypeRemoveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_linux_remove_download_cache(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes previous and partial Linux mode roots.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be removed.
+     */
+    @Throws(StorageException::class)override fun `linuxRemovePrevious`(): RemoveReportView {
+            return FfiConverterTypeRemoveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_linux_remove_previous(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Measures Linux mode storage below `files_root/linux`.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when Linux storage cannot be inspected.
+     */
+    @Throws(StorageException::class)override fun `linuxUsage`(): LinuxUsageView {
+            return FfiConverterTypeLinuxUsageView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_linux_usage(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes one runtime pack or one version of it.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when the pack cannot be removed.
+     */
+    @Throws(StorageException::class)override fun `runtimePackRemove`(`id`: kotlin.String, `version`: kotlin.String?): RemoveReportView {
+            return FfiConverterTypeRemoveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_runtime_pack_remove(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterOptionalString.lower(`version`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes old runtime pack versions and staging folders.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when runtime packs cannot be pruned.
+     */
+    @Throws(StorageException::class)override fun `runtimePacksPruneOld`(): RemoveReportView {
+            return FfiConverterTypeRemoveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_runtime_packs_prune_old(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Measures installed runtime packs below `files_root/runtimes`.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a path or I/O error when runtime packs cannot be inspected.
+     */
+    @Throws(StorageException::class)override fun `runtimePacksUsage`(): List<PackUsageView> {
+            return FfiConverterSequenceTypePackUsageView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_runtime_packs_usage(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes private files and database sidecars while preserving external project folders.
+     *
+     * Kotlin must clear Android caches and Keystore entries, then exit the app. All methods
+     * block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `InvalidPath` for a relative path or filesystem root.
+     */
+    @Throws(StorageException::class)override fun `resetAllData`(): RemoveReportView {
+            return FfiConverterTypeRemoveReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_reset_all_data(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Applies enabled retention rules at the supplied Unix millisecond time.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns a storage or filesystem error when cleanup cannot run.
+     */
+    @Throws(StorageException::class)override fun `applyRetention`(`nowMs`: kotlin.Long): RetentionReportView {
+            return FfiConverterTypeRetentionReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_apply_retention(
+        it,
+        
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Reads checkpoint and history retention settings.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `InvalidSetting` for malformed saved settings.
+     */
+    @Throws(StorageException::class)override fun `retention`(): RetentionView {
+            return FfiConverterTypeRetentionView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_retention(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Saves both retention settings without partially changing an invalid request.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns `InvalidSetting` when either value is unsupported.
+     */
+    @Throws(StorageException::class)override fun `setRetention`(`view`: RetentionView)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_set_retention(
+        it,
+        
+        FfiConverterTypeRetentionView.lower(`view`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Returns per-project file, session, and transcript storage totals.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns an unavailable or filesystem error when the totals cannot be read.
+     */
+    @Throws(StorageException::class)override fun `projectStorage`(): List<ProjectStorageView> {
+            return FfiConverterSequenceTypeProjectStorageView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_project_storage(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes old unreferenced checkpoint blobs after a 15 minute grace period.
+     *
+     * All methods block. Kotlin must call them off the main thread.
+     *
+     * # Errors
+     * Returns an unavailable or filesystem error when the cleanup cannot run.
+     */
+    @Throws(StorageException::class)override fun `pruneBlobs`(): PruneReportView {
+            return FfiConverterTypePruneReportView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StorageException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_storageruntime_prune_blobs(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeStorageRuntime: FfiConverter<StorageRuntime, Long> {
+    override fun lower(value: StorageRuntime): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): StorageRuntime {
+        return StorageRuntime(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): StorageRuntime {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: StorageRuntime) = 8UL
+
+    override fun write(value: StorageRuntime, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * The object the platform layer holds for the life of the process.
  */
 public interface TetherCoreInterface {
@@ -15127,11 +16139,25 @@ open class Updater: Disposable, AutoCloseable, UpdaterInterface
 
 
     
-    
+    companion object {
+        
     /**
-     * @suppress
-     */
-    companion object
+     * Creates an updater for `download_dir` with the device's supported ABIs.
+     */ fun `withAbis`(`downloadDir`: kotlin.String, `abis`: List<kotlin.String>): Updater {
+            return FfiConverterTypeUpdater.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_updater_with_abis(
+    
+        
+        FfiConverterString.lower(`downloadDir`),
+        FfiConverterSequenceString.lower(`abis`),_status)
+}
+    )
+    }
+    
+
+        
+    }
     
 }
 
@@ -16614,6 +17640,108 @@ public object FfiConverterTypeVaultRuntime: FfiConverter<VaultRuntime, Long> {
 
 
 /**
+ * The number of bytes removed from a project folder.
+ */
+data class ArchiveReportView (
+    /**
+     * Regular file bytes freed from the project folder.
+     */
+    var `bytesFreed`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArchiveReportView: FfiConverterRustBuffer<ArchiveReportView> {
+    override fun read(buf: ByteBuffer): ArchiveReportView {
+        return ArchiveReportView(
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ArchiveReportView) = (
+            FfiConverterULong.allocationSize(value.`bytesFreed`)
+    )
+
+    override fun write(value: ArchiveReportView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`bytesFreed`, buf)
+    }
+}
+
+
+
+/**
+ * The files and hash found while verifying a project archive.
+ */
+data class ArchiveVerifyView (
+    /**
+     * Number of selected project files.
+     */
+    var `files`: kotlin.ULong
+    , 
+    /**
+     * Bytes in the selected project files.
+     */
+    var `bytes`: kotlin.ULong
+    , 
+    /**
+     * Lowercase SHA-256 of the ZIP file.
+     */
+    var `sha256`: kotlin.String
+    , 
+    /**
+     * Top-level project entries omitted from the archive.
+     */
+    var `notArchived`: List<NotArchivedView>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArchiveVerifyView: FfiConverterRustBuffer<ArchiveVerifyView> {
+    override fun read(buf: ByteBuffer): ArchiveVerifyView {
+        return ArchiveVerifyView(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeNotArchivedView.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ArchiveVerifyView) = (
+            FfiConverterULong.allocationSize(value.`files`) +
+            FfiConverterULong.allocationSize(value.`bytes`) +
+            FfiConverterString.allocationSize(value.`sha256`) +
+            FfiConverterSequenceTypeNotArchivedView.allocationSize(value.`notArchived`)
+    )
+
+    override fun write(value: ArchiveVerifyView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`files`, buf)
+            FfiConverterULong.write(value.`bytes`, buf)
+            FfiConverterString.write(value.`sha256`, buf)
+            FfiConverterSequenceTypeNotArchivedView.write(value.`notArchived`, buf)
+    }
+}
+
+
+
+/**
  * Configured daily and default session budgets.
  */
 data class BudgetView (
@@ -17539,6 +18667,61 @@ public object FfiConverterTypeDayUsageView: FfiConverterRustBuffer<DayUsageView>
             FfiConverterULong.write(value.`tokensIn`, buf)
             FfiConverterULong.write(value.`tokensOut`, buf)
             FfiConverterULong.write(value.`costMicros`, buf)
+    }
+}
+
+
+
+/**
+ * Result of deleting one project.
+ */
+data class DeleteProjectReportView (
+    /**
+     * Regular file bytes freed from the project folder.
+     */
+    var `filesBytesFreed`: kotlin.ULong
+    , 
+    /**
+     * Blob files removed after the project rows were deleted.
+     */
+    var `blobFilesRemoved`: kotlin.ULong
+    , 
+    /**
+     * Compressed blob bytes freed after the project rows were deleted.
+     */
+    var `blobBytesFreed`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeleteProjectReportView: FfiConverterRustBuffer<DeleteProjectReportView> {
+    override fun read(buf: ByteBuffer): DeleteProjectReportView {
+        return DeleteProjectReportView(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DeleteProjectReportView) = (
+            FfiConverterULong.allocationSize(value.`filesBytesFreed`) +
+            FfiConverterULong.allocationSize(value.`blobFilesRemoved`) +
+            FfiConverterULong.allocationSize(value.`blobBytesFreed`)
+    )
+
+    override fun write(value: DeleteProjectReportView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`filesBytesFreed`, buf)
+            FfiConverterULong.write(value.`blobFilesRemoved`, buf)
+            FfiConverterULong.write(value.`blobBytesFreed`, buf)
     }
 }
 
@@ -18822,6 +20005,69 @@ public object FfiConverterTypeInterruptionView: FfiConverterRustBuffer<Interrupt
 
 
 /**
+ * Linux mode disk usage.
+ */
+data class LinuxUsageView (
+    /**
+     * Bytes below the installed Alpine root.
+     */
+    var `rootBytes`: kotlin.ULong
+    , 
+    /**
+     * Bytes in downloaded archives.
+     */
+    var `cacheBytes`: kotlin.ULong
+    , 
+    /**
+     * Bytes in previous and partial roots.
+     */
+    var `previousBytes`: kotlin.ULong
+    , 
+    /**
+     * Bytes in other Linux storage.
+     */
+    var `otherBytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLinuxUsageView: FfiConverterRustBuffer<LinuxUsageView> {
+    override fun read(buf: ByteBuffer): LinuxUsageView {
+        return LinuxUsageView(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LinuxUsageView) = (
+            FfiConverterULong.allocationSize(value.`rootBytes`) +
+            FfiConverterULong.allocationSize(value.`cacheBytes`) +
+            FfiConverterULong.allocationSize(value.`previousBytes`) +
+            FfiConverterULong.allocationSize(value.`otherBytes`)
+    )
+
+    override fun write(value: LinuxUsageView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`rootBytes`, buf)
+            FfiConverterULong.write(value.`cacheBytes`, buf)
+            FfiConverterULong.write(value.`previousBytes`, buf)
+            FfiConverterULong.write(value.`otherBytes`, buf)
+    }
+}
+
+
+
+/**
  * A header supplied while adding an MCP server.
  */
 data class McpHeaderInput (
@@ -19469,6 +20715,108 @@ public object FfiConverterTypeNewSessionPreviewView: FfiConverterRustBuffer<NewS
 
 
 /**
+ * A top-level project entry omitted from an archive.
+ */
+data class NotArchivedView (
+    /**
+     * Relative top-level entry path.
+     */
+    var `path`: kotlin.String
+    , 
+    /**
+     * Bytes below the entry, or zero for a symlink.
+     */
+    var `bytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeNotArchivedView: FfiConverterRustBuffer<NotArchivedView> {
+    override fun read(buf: ByteBuffer): NotArchivedView {
+        return NotArchivedView(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: NotArchivedView) = (
+            FfiConverterString.allocationSize(value.`path`) +
+            FfiConverterULong.allocationSize(value.`bytes`)
+    )
+
+    override fun write(value: NotArchivedView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`path`, buf)
+            FfiConverterULong.write(value.`bytes`, buf)
+    }
+}
+
+
+
+/**
+ * One installed runtime pack version and its size.
+ */
+data class PackUsageView (
+    /**
+     * Pack identifier.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * Installed version.
+     */
+    var `version`: kotlin.String
+    , 
+    /**
+     * Regular file bytes below the version folder.
+     */
+    var `bytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePackUsageView: FfiConverterRustBuffer<PackUsageView> {
+    override fun read(buf: ByteBuffer): PackUsageView {
+        return PackUsageView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PackUsageView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`version`) +
+            FfiConverterULong.allocationSize(value.`bytes`)
+    )
+
+    override fun write(value: PackUsageView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`version`, buf)
+            FfiConverterULong.write(value.`bytes`, buf)
+    }
+}
+
+
+
+/**
  * One approval waiting for the user.
  */
 data class PendingApprovalView (
@@ -19800,6 +21148,101 @@ public object FfiConverterTypeProcessView: FfiConverterRustBuffer<ProcessView> {
 
 
 /**
+ * Storage totals for one project.
+ */
+data class ProjectStorageView (
+    /**
+     * Project id.
+     */
+    var `projectId`: kotlin.String
+    , 
+    /**
+     * Project display name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * Bytes below the project folder.
+     */
+    var `filesBytes`: kotlin.ULong
+    , 
+    /**
+     * Number of saved sessions.
+     */
+    var `sessionCount`: kotlin.ULong
+    , 
+    /**
+     * Bytes in saved message parts.
+     */
+    var `historyBytes`: kotlin.ULong
+    , 
+    /**
+     * Whether the project folder is inside private app storage.
+     */
+    var `inPrivateStorage`: kotlin.Boolean
+    , 
+    /**
+     * Name of the saved archive, when the project is archived.
+     */
+    var `archivedName`: kotlin.String?
+    , 
+    /**
+     * Size of the saved archive in bytes, or zero when not archived.
+     */
+    var `archivedBytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProjectStorageView: FfiConverterRustBuffer<ProjectStorageView> {
+    override fun read(buf: ByteBuffer): ProjectStorageView {
+        return ProjectStorageView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProjectStorageView) = (
+            FfiConverterString.allocationSize(value.`projectId`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterULong.allocationSize(value.`filesBytes`) +
+            FfiConverterULong.allocationSize(value.`sessionCount`) +
+            FfiConverterULong.allocationSize(value.`historyBytes`) +
+            FfiConverterBoolean.allocationSize(value.`inPrivateStorage`) +
+            FfiConverterOptionalString.allocationSize(value.`archivedName`) +
+            FfiConverterULong.allocationSize(value.`archivedBytes`)
+    )
+
+    override fun write(value: ProjectStorageView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`projectId`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterULong.write(value.`filesBytes`, buf)
+            FfiConverterULong.write(value.`sessionCount`, buf)
+            FfiConverterULong.write(value.`historyBytes`, buf)
+            FfiConverterBoolean.write(value.`inPrivateStorage`, buf)
+            FfiConverterOptionalString.write(value.`archivedName`, buf)
+            FfiConverterULong.write(value.`archivedBytes`, buf)
+    }
+}
+
+
+
+/**
  * Usage retained for one project.
  */
 data class ProjectUsageView (
@@ -20086,6 +21529,53 @@ public object FfiConverterTypeProviderStatusView: FfiConverterRustBuffer<Provide
             FfiConverterTypeConnectionStatusView.write(value.`status`, buf)
             FfiConverterUInt.write(value.`modelCount`, buf)
             FfiConverterOptionalLong.write(value.`testedAtMs`, buf)
+    }
+}
+
+
+
+/**
+ * Result of pruning unreferenced checkpoint blobs.
+ */
+data class PruneReportView (
+    /**
+     * Number of blob files removed.
+     */
+    var `filesRemoved`: kotlin.ULong
+    , 
+    /**
+     * Compressed bytes freed.
+     */
+    var `bytesFreed`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePruneReportView: FfiConverterRustBuffer<PruneReportView> {
+    override fun read(buf: ByteBuffer): PruneReportView {
+        return PruneReportView(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PruneReportView) = (
+            FfiConverterULong.allocationSize(value.`filesRemoved`) +
+            FfiConverterULong.allocationSize(value.`bytesFreed`)
+    )
+
+    override fun write(value: PruneReportView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`filesRemoved`, buf)
+            FfiConverterULong.write(value.`bytesFreed`, buf)
     }
 }
 
@@ -20732,6 +22222,210 @@ public object FfiConverterTypeReleaseView: FfiConverterRustBuffer<ReleaseView> {
             FfiConverterString.write(value.`publishedAt`, buf)
             FfiConverterString.write(value.`apkName`, buf)
             FfiConverterULong.write(value.`apkSizeBytes`, buf)
+    }
+}
+
+
+
+/**
+ * Result of removing Linux or runtime pack storage.
+ */
+data class RemoveReportView (
+    /**
+     * Regular file bytes freed.
+     */
+    var `bytesFreed`: kotlin.ULong
+    , 
+    /**
+     * Files, directories, and symlinks removed.
+     */
+    var `pathsRemoved`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRemoveReportView: FfiConverterRustBuffer<RemoveReportView> {
+    override fun read(buf: ByteBuffer): RemoveReportView {
+        return RemoveReportView(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RemoveReportView) = (
+            FfiConverterULong.allocationSize(value.`bytesFreed`) +
+            FfiConverterULong.allocationSize(value.`pathsRemoved`)
+    )
+
+    override fun write(value: RemoveReportView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`bytesFreed`, buf)
+            FfiConverterULong.write(value.`pathsRemoved`, buf)
+    }
+}
+
+
+
+/**
+ * The files and bytes restored from a project archive.
+ */
+data class RestoreArchiveReportView (
+    /**
+     * Number of regular files restored.
+     */
+    var `files`: kotlin.ULong
+    , 
+    /**
+     * Regular file bytes restored.
+     */
+    var `bytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRestoreArchiveReportView: FfiConverterRustBuffer<RestoreArchiveReportView> {
+    override fun read(buf: ByteBuffer): RestoreArchiveReportView {
+        return RestoreArchiveReportView(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RestoreArchiveReportView) = (
+            FfiConverterULong.allocationSize(value.`files`) +
+            FfiConverterULong.allocationSize(value.`bytes`)
+    )
+
+    override fun write(value: RestoreArchiveReportView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`files`, buf)
+            FfiConverterULong.write(value.`bytes`, buf)
+    }
+}
+
+
+
+/**
+ * Result of applying storage retention.
+ */
+data class RetentionReportView (
+    /**
+     * Checkpoint file rows marked as pruned.
+     */
+    var `checkpointsPruned`: kotlin.ULong
+    , 
+    /**
+     * Blob files removed by cleanup.
+     */
+    var `blobFilesRemoved`: kotlin.ULong
+    , 
+    /**
+     * Compressed blob bytes freed by cleanup.
+     */
+    var `blobBytesFreed`: kotlin.ULong
+    , 
+    /**
+     * Old non-running sessions deleted.
+     */
+    var `sessionsDeleted`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRetentionReportView: FfiConverterRustBuffer<RetentionReportView> {
+    override fun read(buf: ByteBuffer): RetentionReportView {
+        return RetentionReportView(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RetentionReportView) = (
+            FfiConverterULong.allocationSize(value.`checkpointsPruned`) +
+            FfiConverterULong.allocationSize(value.`blobFilesRemoved`) +
+            FfiConverterULong.allocationSize(value.`blobBytesFreed`) +
+            FfiConverterULong.allocationSize(value.`sessionsDeleted`)
+    )
+
+    override fun write(value: RetentionReportView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`checkpointsPruned`, buf)
+            FfiConverterULong.write(value.`blobFilesRemoved`, buf)
+            FfiConverterULong.write(value.`blobBytesFreed`, buf)
+            FfiConverterULong.write(value.`sessionsDeleted`, buf)
+    }
+}
+
+
+
+/**
+ * Saved storage retention settings.
+ */
+data class RetentionView (
+    /**
+     * Number of days to keep checkpoint files, or zero for forever.
+     */
+    var `checkpointDays`: kotlin.UInt
+    , 
+    /**
+     * Number of days to keep history, or zero for forever.
+     */
+    var `historyDays`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRetentionView: FfiConverterRustBuffer<RetentionView> {
+    override fun read(buf: ByteBuffer): RetentionView {
+        return RetentionView(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RetentionView) = (
+            FfiConverterUInt.allocationSize(value.`checkpointDays`) +
+            FfiConverterUInt.allocationSize(value.`historyDays`)
+    )
+
+    override fun write(value: RetentionView, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`checkpointDays`, buf)
+            FfiConverterUInt.write(value.`historyDays`, buf)
     }
 }
 
@@ -24018,6 +25712,49 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
 
 
 /**
+ * Whether project files should be deleted with the project rows.
+ */
+
+enum class DeleteFilesView {
+    
+    /**
+     * Delete the project folder.
+     */
+    DELETE,
+    /**
+     * Keep the project folder and delete only database rows.
+     */
+    KEEP;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeleteFilesView: FfiConverterRustBuffer<DeleteFilesView> {
+    override fun read(buf: ByteBuffer) = try {
+        DeleteFilesView.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: DeleteFilesView) = 4UL
+
+    override fun write(value: DeleteFilesView, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * Stable issue categories shown by the readiness screen.
  */
 
@@ -26958,6 +28695,15 @@ sealed class SessionRuntimeException: kotlin.Exception() {
     }
     
     /**
+     * Retention removed the blob needed for a file rewind.
+     */
+    class CheckpointUnavailable(
+        ) : SessionRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
      * A checkpoint path failed the workspace guard.
      */
     class InvalidPath(
@@ -27026,11 +28772,12 @@ public object FfiConverterTypeSessionRuntimeError : FfiConverterRustBuffer<Sessi
             3 -> SessionRuntimeException.EmptyInput()
             4 -> SessionRuntimeException.Busy()
             5 -> SessionRuntimeException.CorruptSnapshot()
-            6 -> SessionRuntimeException.InvalidPath()
-            7 -> SessionRuntimeException.Unavailable()
-            8 -> SessionRuntimeException.BypassNeedsConfirmation()
-            9 -> SessionRuntimeException.InstructionsTooLong()
-            10 -> SessionRuntimeException.InvalidWorkingMode()
+            6 -> SessionRuntimeException.CheckpointUnavailable()
+            7 -> SessionRuntimeException.InvalidPath()
+            8 -> SessionRuntimeException.Unavailable()
+            9 -> SessionRuntimeException.BypassNeedsConfirmation()
+            10 -> SessionRuntimeException.InstructionsTooLong()
+            11 -> SessionRuntimeException.InvalidWorkingMode()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -27054,6 +28801,10 @@ public object FfiConverterTypeSessionRuntimeError : FfiConverterRustBuffer<Sessi
                 4UL
             )
             is SessionRuntimeException.CorruptSnapshot -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is SessionRuntimeException.CheckpointUnavailable -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
@@ -27102,24 +28853,28 @@ public object FfiConverterTypeSessionRuntimeError : FfiConverterRustBuffer<Sessi
                 buf.putInt(5)
                 Unit
             }
-            is SessionRuntimeException.InvalidPath -> {
+            is SessionRuntimeException.CheckpointUnavailable -> {
                 buf.putInt(6)
                 Unit
             }
-            is SessionRuntimeException.Unavailable -> {
+            is SessionRuntimeException.InvalidPath -> {
                 buf.putInt(7)
                 Unit
             }
-            is SessionRuntimeException.BypassNeedsConfirmation -> {
+            is SessionRuntimeException.Unavailable -> {
                 buf.putInt(8)
                 Unit
             }
-            is SessionRuntimeException.InstructionsTooLong -> {
+            is SessionRuntimeException.BypassNeedsConfirmation -> {
                 buf.putInt(9)
                 Unit
             }
-            is SessionRuntimeException.InvalidWorkingMode -> {
+            is SessionRuntimeException.InstructionsTooLong -> {
                 buf.putInt(10)
+                Unit
+            }
+            is SessionRuntimeException.InvalidWorkingMode -> {
+                buf.putInt(11)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -27745,6 +29500,230 @@ public object FfiConverterTypeSkillsRuntimeError : FfiConverterRustBuffer<Skills
             }
             is SkillsRuntimeException.AlreadyInstalled -> {
                 buf.putInt(12)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+
+
+/**
+ * A storage operation failed.
+ */
+sealed class StorageException: kotlin.Exception() {
+    
+    /**
+     * One of the supplied paths or identifiers is invalid.
+     */
+    class InvalidPath(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The requested project or storage entry does not exist.
+     */
+    class NotFound(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A project has a running session and cannot be changed.
+     */
+    class Busy(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A retention setting is not supported.
+     */
+    class InvalidSetting(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The database or storage service is unavailable.
+     */
+    class Unavailable(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A filesystem operation failed.
+     */
+    class Io(
+        
+        /**
+         * Short operation detail for diagnostics.
+         */
+        val `detail`: kotlin.String
+        ) : StorageException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    /**
+     * The archive does not match the project or the saved archive.
+     */
+    class ArchiveMismatch(
+        
+        /**
+         * The first path or archive mismatch detail.
+         */
+        val `detail`: kotlin.String
+        ) : StorageException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    /**
+     * The project already has an archive saved.
+     */
+    class AlreadyArchived(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The project has no restorable archive.
+     */
+    class NotArchived(
+        ) : StorageException() {
+        override val message
+            get() = ""
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<StorageException> {
+        override fun lift(error_buf: RustBuffer.ByValue): StorageException = FfiConverterTypeStorageError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeStorageError : FfiConverterRustBuffer<StorageException> {
+    override fun read(buf: ByteBuffer): StorageException {
+        
+
+        return when(buf.getInt()) {
+            1 -> StorageException.InvalidPath()
+            2 -> StorageException.NotFound()
+            3 -> StorageException.Busy()
+            4 -> StorageException.InvalidSetting()
+            5 -> StorageException.Unavailable()
+            6 -> StorageException.Io(
+                FfiConverterString.read(buf),
+                )
+            7 -> StorageException.ArchiveMismatch(
+                FfiConverterString.read(buf),
+                )
+            8 -> StorageException.AlreadyArchived()
+            9 -> StorageException.NotArchived()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: StorageException): ULong {
+        return when(value) {
+            is StorageException.InvalidPath -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.NotFound -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.Busy -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.InvalidSetting -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.Unavailable -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.Io -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is StorageException.ArchiveMismatch -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is StorageException.AlreadyArchived -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StorageException.NotArchived -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: StorageException, buf: ByteBuffer) {
+        when(value) {
+            is StorageException.InvalidPath -> {
+                buf.putInt(1)
+                Unit
+            }
+            is StorageException.NotFound -> {
+                buf.putInt(2)
+                Unit
+            }
+            is StorageException.Busy -> {
+                buf.putInt(3)
+                Unit
+            }
+            is StorageException.InvalidSetting -> {
+                buf.putInt(4)
+                Unit
+            }
+            is StorageException.Unavailable -> {
+                buf.putInt(5)
+                Unit
+            }
+            is StorageException.Io -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is StorageException.ArchiveMismatch -> {
+                buf.putInt(7)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is StorageException.AlreadyArchived -> {
+                buf.putInt(8)
+                Unit
+            }
+            is StorageException.NotArchived -> {
+                buf.putInt(9)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -29766,6 +31745,62 @@ public object FfiConverterSequenceTypeModelView: FfiConverterRustBuffer<List<Mod
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeNotArchivedView: FfiConverterRustBuffer<List<NotArchivedView>> {
+    override fun read(buf: ByteBuffer): List<NotArchivedView> {
+        val len = buf.getInt()
+        return List<NotArchivedView>(len) {
+            FfiConverterTypeNotArchivedView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<NotArchivedView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeNotArchivedView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<NotArchivedView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeNotArchivedView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePackUsageView: FfiConverterRustBuffer<List<PackUsageView>> {
+    override fun read(buf: ByteBuffer): List<PackUsageView> {
+        val len = buf.getInt()
+        return List<PackUsageView>(len) {
+            FfiConverterTypePackUsageView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PackUsageView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePackUsageView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PackUsageView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePackUsageView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypePendingApprovalView: FfiConverterRustBuffer<List<PendingApprovalView>> {
     override fun read(buf: ByteBuffer): List<PendingApprovalView> {
         val len = buf.getInt()
@@ -29868,6 +31903,34 @@ public object FfiConverterSequenceTypeProcessView: FfiConverterRustBuffer<List<P
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeProcessView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeProjectStorageView: FfiConverterRustBuffer<List<ProjectStorageView>> {
+    override fun read(buf: ByteBuffer): List<ProjectStorageView> {
+        val len = buf.getInt()
+        return List<ProjectStorageView>(len) {
+            FfiConverterTypeProjectStorageView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ProjectStorageView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeProjectStorageView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ProjectStorageView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeProjectStorageView.write(it, buf)
         }
     }
 }

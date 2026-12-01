@@ -202,6 +202,7 @@ Native library packaging (P12-05): `useLegacyPackaging = true` applies to both f
 Profile of the arm64 core (48.2 MB, release profile `opt-level = "s"`, thin LTO, one codegen unit, stripped, `panic = "unwind"`). Read with `llvm-readelf` and `llvm-size` from the NDK:
 - Sections: `.rodata` 22.28 MB (46.2%), `.text` 18.03 MB (37.4%), `.eh_frame` 3.03 MB, `.rela.dyn` 1.58 MB, `.gcc_except_table` 1.44 MB, `.data.rel.ro` 1.16 MB, `.eh_frame_hdr` 0.48 MB. The unwind tables are 4.95 MB (10.3%) and stay, because UniFFI turns panics into errors and needs unwinding.
 - The 20 tree-sitter grammars are 22.8 MB of text and rodata before linking. The largest are Swift 3.97 MB, Kotlin 3.27 MB, C++ 3.26 MB, TypeScript and TSX 2.71 MB, Ruby 2.00 MB, PHP 1.94 MB, Bash 1.30 MB, and Rust 1.05 MB.
+- Result of P12-07 (measured on a local unsigned arm64 release build): with the five optional grammars off, the core library is 38.5 MB (12.3 MB inside the APK), 9.7 MB less than 48.2 MB, and the whole `full` arm64 APK is 18.04 MB (18,913,626 bytes), under the 19 MB target of P12-03.
 - The wasmtime and cranelift family (27 crates), `gix` (54 crates), and the network crates are the largest Rust crates by `.rlib` size (276 MB, 74 MB, and 59 MB of rlibs). Those are pre-link sizes, so they rank suspects and are not shares of the final library.
 - Not measured: dex compile output on a phone, the Play per-device download, and the Linux image and package sizes. `cargo bloat` is not installed here, so exact per-crate shares of the final library are open.
 

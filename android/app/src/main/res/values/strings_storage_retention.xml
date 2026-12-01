@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rewind data screen. -->
+    <string name="storage_retention_rewind_title">Rewind data</string>
+    <string name="storage_retention_rewind_summary">The saved files behind Rewind. You use them to undo what the agent changed.</string>
+    <string name="storage_retention_keep_rewind_for">Keep Rewind data for</string>
+    <string name="storage_retention_prune_explainer">Old turns stay in the Rewind list. Their saved files are removed to free space. You can still rewind the conversation for those turns, but a files rewind says the files were removed.</string>
+    <string name="storage_retention_section_clean_up">Clean up</string>
+    <string name="storage_retention_remove_unused">Remove unused data</string>
+    <string name="storage_retention_remove_unused_subtitle">Saved files that no turn refers to. Nothing you can rewind to is lost.</string>
+    <string name="storage_retention_remove_older">Remove older Rewind data now</string>
+    <string name="storage_retention_remove_older_subtitle">Frees the saved files of turns older than the choice above.</string>
+    <string name="storage_retention_choose_time_first">Choose a time first.</string>
+    <string name="storage_retention_removed_amount">Removed %1$s.</string>
+    <string name="storage_retention_nothing_to_remove">Nothing to remove.</string>
+    <string name="storage_retention_remove_older_title">Remove older Rewind data?</string>
+    <string name="storage_retention_remove_older_body">This removes the saved files of changes older than %1$s. You can still rewind the conversation for those turns, but not the files.</string>
+    <string name="storage_retention_remove_older_sessions">Sessions with no activity for %1$s are also deleted when the app starts.</string>
+    <string name="storage_retention_remove_older_confirm">Remove old data</string>
+
+    <!-- Retention period labels, shared by both screens. -->
+    <string name="storage_retention_period_7_days">7 days</string>
+    <string name="storage_retention_period_14_days">14 days</string>
+    <string name="storage_retention_period_30_days">30 days</string>
+    <string name="storage_retention_period_90_days">90 days</string>
+    <string name="storage_retention_period_forever">For ever</string>
+    <string name="storage_retention_period_1_year">1 year</string>
+    <string name="storage_retention_period_6_months">6 months</string>
+    <string name="storage_retention_period_3_months">3 months</string>
+
+    <!-- Sessions and history screen. -->
+    <string name="storage_retention_history_title">Sessions and history</string>
+    <string name="storage_retention_history_intro">Your chats are kept on this phone.</string>
+    <string name="storage_retention_keep_history_for">Keep chat history for</string>
+    <string name="storage_retention_delete_old_title">Delete old chats?</string>
+    <string name="storage_retention_delete_old_body">Sessions with no activity for %1$s are deleted when the app starts. This cannot be undone.</string>
+    <string name="storage_retention_keep_only">Keep %1$s only</string>
+    <string name="storage_retention_space_by_project">Space used by projects</string>
+    <string name="storage_retention_projects_empty">No project has saved chats yet.</string>
+    <string name="storage_retention_projects_note">To delete one project\'s chats, open Projects.</string>
+
+    <!-- Shared by both screens. -->
+    <string name="storage_retention_cancel">Cancel</string>
+    <string name="storage_retention_busy">A session is running in this project. Stop it first.</string>
+    <string name="storage_retention_failed">Storage did not change. Try again.</string>
+</resources>

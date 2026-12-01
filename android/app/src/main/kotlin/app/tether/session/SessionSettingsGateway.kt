@@ -66,6 +66,9 @@ enum class SessionFailure {
     CORRUPT_SNAPSHOT,
     INVALID_PATH,
     UNAVAILABLE,
+
+    /** A file rewind needs files that retention removed to free space. */
+    CHECKPOINT_UNAVAILABLE,
     OTHER,
 }
 
@@ -319,6 +322,7 @@ internal fun SessionRuntimeException.failure(): SessionFailure =
         is SessionRuntimeException.Busy -> SessionFailure.BUSY
         is SessionRuntimeException.CorruptSnapshot -> SessionFailure.CORRUPT_SNAPSHOT
         is SessionRuntimeException.InvalidPath -> SessionFailure.INVALID_PATH
+        is SessionRuntimeException.CheckpointUnavailable -> SessionFailure.CHECKPOINT_UNAVAILABLE
         is SessionRuntimeException.MissingKey, is SessionRuntimeException.Unavailable ->
             SessionFailure.UNAVAILABLE
         // These come from the plan, bypass, and instructions calls, which have no screen yet.

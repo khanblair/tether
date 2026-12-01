@@ -7,17 +7,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tether.MainActivity
 import app.tether.R
+import app.tether.TetherApp
 import app.tether.files.FilesGateway
 import app.tether.home.ProjectsSource
 import app.tether.messages.AppMessages
 import app.tether.preview.INDEX_FILE
 import app.tether.providers.ProviderGateway
 import app.tether.session.compose.CommandScreen
+import app.tether.storage.projects.pruneRewindAfterSessionDelete
 
 /** The sheets a session screen can open. */
 enum class SessionSheetKind { Model, Mode, Menu, Rename, Rewind, Delete }
@@ -216,11 +219,13 @@ private fun SessionDeleteHost(
     onDismiss: () -> Unit,
 ) {
     val deleted = stringResource(R.string.session_deleted_toast)
+    val module = (LocalContext.current.applicationContext as? TetherApp)?.module
     val viewModel: SessionDeleteViewModel =
         viewModel(
             key = "delete-${open.token}",
             factory =
                 SessionDeleteViewModel.factory(deps) {
+                    module?.let(::pruneRewindAfterSessionDelete)
                     onDismiss()
                     env.messages.show(deleted)
                     env.sessionsChanged()

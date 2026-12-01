@@ -181,6 +181,8 @@ private fun RewindFailure(failure: SessionFailure?) {
         when (failure) {
             SessionFailure.CORRUPT_SNAPSHOT -> stringResource(R.string.session_error_corrupt)
             SessionFailure.INVALID_PATH -> stringResource(R.string.session_error_invalid_path)
+            SessionFailure.CHECKPOINT_UNAVAILABLE ->
+                stringResource(R.string.session_error_checkpoint_unavailable)
             else -> stringResource(R.string.session_error_rewind)
         }
     InlineBanner(text = text, tone = BannerTone.Danger)

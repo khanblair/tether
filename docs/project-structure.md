@@ -565,6 +565,8 @@ android/
 │       │   └── res/
 │       │       ├── values/strings.xml  All user-facing strings
 │       │       ├── xml/network_security_config.xml  No cleartext
+│       │       ├── xml/data_extraction_rules.xml  Excludes every domain from cloud backup and device transfer
+│       │       ├── xml/backup_rules.xml  Excludes every domain from full backup (Android 11 and earlier)
 │       │       ├── values/themes.xml  Window background from the bg token
 │       │       ├── drawable/ic_launcher_foreground.xml  Logo as a vector, gradients included
 │       │       ├── drawable/ic_launcher_monochrome.xml  Single color logo for themed icons

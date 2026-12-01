@@ -239,6 +239,12 @@ pub enum QualityError {
         /// The grammar error text.
         message: String,
     },
+    /// The selected language grammar was not included in this build.
+    #[error("the {language:?} grammar is not included in this build")]
+    UnsupportedLanguage {
+        /// The language whose grammar is unavailable.
+        language: Language,
+    },
     /// The parser could not be created.
     #[error("could not create a tree-sitter parser")]
     Parser,
@@ -275,37 +281,58 @@ impl Language {
         }
     }
 
+    /// Reports whether the grammar for this language is in this build.
+    #[must_use]
+    pub fn is_supported(self) -> bool {
+        self.ts_language().is_some()
+    }
+
     /// Returns the tree-sitter grammar for this language.
     #[must_use]
-    pub fn ts_language(self) -> TsLanguage {
+    pub fn ts_language(self) -> Option<TsLanguage> {
         match self {
-            Self::Python => tree_sitter_python::LANGUAGE.into(),
-            Self::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
-            Self::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-            Self::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
-            Self::Rust => tree_sitter_rust::LANGUAGE.into(),
-            Self::Go => tree_sitter_go::LANGUAGE.into(),
-            Self::Kotlin => tree_sitter_kotlin_ng::LANGUAGE.into(),
-            Self::Java => tree_sitter_java::LANGUAGE.into(),
-            Self::Swift => tree_sitter_swift::LANGUAGE.into(),
-            Self::C => tree_sitter_c::LANGUAGE.into(),
-            Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
-            Self::Ruby => tree_sitter_ruby::LANGUAGE.into(),
-            Self::Php => tree_sitter_php::LANGUAGE_PHP.into(),
-            Self::Html => tree_sitter_html::LANGUAGE.into(),
-            Self::Css => tree_sitter_css::LANGUAGE.into(),
-            Self::Json => tree_sitter_json::LANGUAGE.into(),
-            Self::Yaml => tree_sitter_yaml::LANGUAGE.into(),
-            Self::Toml => tree_sitter_toml_ng::LANGUAGE.into(),
-            Self::Markdown => tree_sitter_md::LANGUAGE.into(),
-            Self::Bash => tree_sitter_bash::LANGUAGE.into(),
+            Self::Python => Some(tree_sitter_python::LANGUAGE.into()),
+            Self::JavaScript => Some(tree_sitter_javascript::LANGUAGE.into()),
+            Self::TypeScript => Some(tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()),
+            Self::Tsx => Some(tree_sitter_typescript::LANGUAGE_TSX.into()),
+            Self::Rust => Some(tree_sitter_rust::LANGUAGE.into()),
+            Self::Go => Some(tree_sitter_go::LANGUAGE.into()),
+            Self::Kotlin => Some(tree_sitter_kotlin_ng::LANGUAGE.into()),
+            Self::Java => Some(tree_sitter_java::LANGUAGE.into()),
+            #[cfg(feature = "swift")]
+            Self::Swift => Some(tree_sitter_swift::LANGUAGE.into()),
+            #[cfg(not(feature = "swift"))]
+            Self::Swift => None,
+            Self::C => Some(tree_sitter_c::LANGUAGE.into()),
+            #[cfg(feature = "cpp")]
+            Self::Cpp => Some(tree_sitter_cpp::LANGUAGE.into()),
+            #[cfg(not(feature = "cpp"))]
+            Self::Cpp => None,
+            #[cfg(feature = "ruby")]
+            Self::Ruby => Some(tree_sitter_ruby::LANGUAGE.into()),
+            #[cfg(not(feature = "ruby"))]
+            Self::Ruby => None,
+            #[cfg(feature = "php")]
+            Self::Php => Some(tree_sitter_php::LANGUAGE_PHP.into()),
+            #[cfg(not(feature = "php"))]
+            Self::Php => None,
+            Self::Html => Some(tree_sitter_html::LANGUAGE.into()),
+            Self::Css => Some(tree_sitter_css::LANGUAGE.into()),
+            Self::Json => Some(tree_sitter_json::LANGUAGE.into()),
+            Self::Yaml => Some(tree_sitter_yaml::LANGUAGE.into()),
+            Self::Toml => Some(tree_sitter_toml_ng::LANGUAGE.into()),
+            Self::Markdown => Some(tree_sitter_md::LANGUAGE.into()),
+            #[cfg(feature = "bash")]
+            Self::Bash => Some(tree_sitter_bash::LANGUAGE.into()),
+            #[cfg(not(feature = "bash"))]
+            Self::Bash => None,
         }
     }
 }
 
 /// Returns the tree-sitter grammar for a language.
 #[must_use]
-pub fn ts_language(language: Language) -> TsLanguage {
+pub fn ts_language(language: Language) -> Option<TsLanguage> {
     language.ts_language()
 }
 
@@ -333,9 +360,12 @@ impl ParsedFile {
 ///
 /// Returns an error when tree-sitter rejects the grammar.
 pub fn parse(language: Language, source: &str) -> Result<ParsedFile, QualityError> {
+    let Some(ts_language) = language.ts_language() else {
+        return Err(QualityError::UnsupportedLanguage { language });
+    };
     let mut parser = Parser::new();
     parser
-        .set_language(&language.ts_language())
+        .set_language(&ts_language)
         .map_err(|error| QualityError::Language {
             language,
             message: error.to_string(),

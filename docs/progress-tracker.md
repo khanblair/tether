@@ -1,6 +1,6 @@
 # Progress tracker
 
-Last updated: 28 Nov 2026.
+Last updated: 01 Dec 2026.
 
 ## How to update this file
 
@@ -53,6 +53,7 @@ Current phase in full; later phases are tracked here once their phase starts. Ta
 
 | ID | Task | Owner | Status | PR | Notes |
 |---|---|---|---|---|---|
+| P12-01 | Skills runtime opens the real database | Codex (Luna) with Claude | In review | #264 | Issue #243. Project-scope skill trust read `files/db/tether.db`, an empty copy, instead of `databases/tether.db`. `SkillsRuntime.withDatabase` takes the path; a project scope without one is unavailable. 1,351 Rust tests pass. Not run on a device |
 | P4 to P9, P11 (round 2) | Backend round 2: CI executor, MCP manager and `web_fetch`, skill, memory, session search, and vault tools, skill install through quarantine, project and vault zip FFI, quality gate on edit batches, run tool completion, tests and fixes for Git, context, Linux, sandbox, MCP, and web | Blair with Codex, Haiku, and Claude | In review | #206 | Draft. Not wired to any screen. Not done: the commit gate and `/review` and linter integration (P8-07, P8-08, P8-09), provider-native web search and image input, log redaction (P1-18), redaction and injection tests (P11-16), the CI progress seam (no session or tool call id yet), every screen. Nothing ran on a device or against a real provider, GitHub account, or runtime pack |
 | P7-07 | Linux mode setup screen and `/linux` shell | Codex | In review | | C13 Android wiring is implemented. Gradle checks and emulator verification remain with Claude and Blair. |
 | C14 | Linux background foreground service setting | Codex | In review | | Pure activity tracker, full-flavor service, Play no-op, setting picker, tests, and docs are implemented. Gradle checks and emulator verification remain with Claude and Blair. |
@@ -199,6 +200,7 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Who | What happened | Next |
 |---|---|---|---|
+| 2026-12-01 | Codex | P12-01 core fix: `SkillsRuntime.with_database` records the real database path, project scope reads trust from it, and `new` stays unavailable for project scope. Focused skills-install tests pass. The full FFI test run still has eight sandbox-blocked loopback download failures | Claude reviews the Rust change; regenerate bindings outside this session |
 | 2026-12-01 | Blair with Claude, Codex (Luna), and Haiku | Measured the install size (a local unsigned release build matched the 32.8 MB APK) and mapped what the app stores on the phone, then scoped size and storage work as P12 with decisions D51 and D52. Created the 21 P12 tasks and issues. P12-01 (the skills runtime opened `files/db/tether.db`, not the real `databases/tether.db`) is first | Fix P12-01, then the install size tasks, then the Storage screen, deletion, archive, and backup |
 | 2026-11-28 | Blair with Claude, Codex (Luna), and `gpt-6-sol` | `gpt-6-sol` reviewed PR #228 (3 blockers, 7 majors, 2 minors). Luna fixed each one, Haiku fixed Luna's follow-up gaps, and Claude read the git login code again and closed two more: a section header with a key on the same line, and `git clone` inside a repository. The askpass script now matches the exact host | Blair tries the git login in Linux mode, the readiness fixes, and a question with long answers |
 | 2026-11-28 | Blair with Claude and Codex (Luna) | Agent environment awareness built on `feat/agent-environment`: the live environment report and prompt block, next-move errors, live Linux readiness and skill catalog, change notices, command line git in Linux mode (identity, no prompts, safe directory, one remote, `curl`), the `git_auth` login with approval and hardening, the `environment` tool, the failure streak hint, project profile detection, the `ask_user` form, and the Agent readiness screen with `/doctor`. Up to four Codex sessions ran at once, so I ran the full Rust and Android checks after each round | `gpt-6-sol` reviews the spec and the changes; Blair tries a repo and push session, `/doctor`, a question with checkboxes, and `git push` from Linux mode with `git_auth` |
@@ -317,6 +319,7 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Files | Change | PR |
 |---|---|---|---|
+| 2026-12-01 | `core/crates/tether-ffi/src/{skills.rs,skills_install.rs,skills_install/scope.rs,skills_install_tests.rs}` | P12-01: pass the real database path into project-scope skill trust checks; add constructor and regression tests | #264 |
 | 2026-11-28 | `core/crates/tether-memory/src/{files,lib,safety}.rs` and `vault/*`, `core/crates/tether-ffi/src/{lib,vault,vault_views,vault_archive,vault_sync}.rs` and tests, `core/crates/tether-engine/src/tool_loop*`, Android `memory/{Vault*,Knowledge*,SafVaultFolder,Memory*,SkillsMemoryHubScreen,SkillsScreens}.kt`, `session/{InlineStyles,MarkdownInline,MarkdownText}.kt`, `nav/MemoryRoutes.kt`, `di/AppModule.kt`, strings, bindings | Memory and Vault gaps | [#225](https://github.com/khanblair/tether/pull/225) |
 | 2026-11-28 | `core/crates/tether-skills/{src/{lib,frontmatter,frontmatter_tests,samples,samples_tests}.rs,samples/**}`, `core/crates/tether-ffi/src/{skills_samples,commands_skills,commands}.rs` and tests, `core/crates/tether-engine/src/{tool_loop/knowledge_tools/mod.rs,prompt/*}`, Android `memory/Sample*`, `memory/SkillsGateway.kt`, `CommandEffectTable.kt`, `ListRow.kt`, bindings | Real SKILL.md parsing, bundled sample skills, gallery, skill slash commands | [#225](https://github.com/khanblair/tether/pull/225) |
 | 2026-11-28 | Core: `tether-engine` environment, notices, profile, run executors, permissions, `environment` tool, streak, `ask_user`; `tether-ffi` environment and question views; `tether-linux` git baseline; Android: `readiness/`, `session/cards/AskUserForm.kt`, approval kind and strings; generated bindings | Environment awareness, git login, question form, readiness screen | |
@@ -415,6 +418,7 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Doc | Change |
 |---|---|---|
+| 2026-12-01 | progress-tracker | Recorded the P12-01 implementation and verification limits |
 | 2026-12-01 | build-plan, progress-tracker | P12 Size and storage section (21 tasks), phase row, and decisions D51 and D52 |
 | 2026-11-28 | specs/agent-environment-awareness, architecture, ui-rules, progress-tracker | Wrote the git login checks (config allow-list, repository pin, baseline, network recheck, askpass host) and the review fixes | |
 | 2026-11-28 | architecture, ui-rules, specs/agent-environment-awareness, progress-tracker | Added the agent's view of its environment, the readiness screen, the question form, and the login approval; fixed the frozen snapshot and skill-saving lines to match the code; wrote what was built against the plan |

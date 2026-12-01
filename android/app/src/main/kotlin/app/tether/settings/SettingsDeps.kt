@@ -2,6 +2,8 @@ package app.tether.settings
 
 import android.content.Context
 import app.tether.di.AppModule
+import app.tether.storage.AppStatsSource
+import app.tether.storage.SystemAppStatsSource
 
 /**
  * The settings screens' data sources. The app creates one for its lifetime, so each runtime opens
@@ -21,7 +23,7 @@ class SettingsDeps(
     /** The saved model lists through the core. */
     val models: ModelCatalogGateway = createModelCatalogGateway(module.databasePath, module.vault)
 
-    /** Storage sizes and the update cache. */
+    /** Storage sizes and the caches. The vault lives inside the memory folder (D48). */
     val storage: StorageSource =
         FileStorageSource(
             databaseFile = context.getDatabasePath("tether.db"),
@@ -34,9 +36,17 @@ class SettingsDeps(
             secrets = context.filesDir.resolve("secrets"),
             memory = context.filesDir.resolve("memory"),
             skills = context.filesDir.resolve("skills"),
-            vault = context.filesDir.resolve("vault"),
+            vault = context.filesDir.resolve("memory/vault"),
             crashReport = context.filesDir.resolve("crash/last.txt"),
+            linux = context.filesDir.resolve("linux"),
+            runtimes = context.filesDir.resolve("runtimes"),
+            stagingCaches =
+                listOf("exports", "imports", "vault-export", "vault-import", "camera")
+                    .map(context.cacheDir::resolve),
         )
+
+    /** The app's own sizes and the device's free space, from the system. */
+    val appStats: AppStatsSource = SystemAppStatsSource(context)
 
     /** Notification state from the system. */
     val notifications: NotificationSource = SystemNotificationSource(context)

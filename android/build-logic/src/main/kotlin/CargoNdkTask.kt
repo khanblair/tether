@@ -21,6 +21,9 @@ abstract class CargoNdkTask
     ) : DefaultTask() {
         @get:Input abstract val release: Property<Boolean>
 
+        /** False builds the core without the optional grammars (Swift, C++, Ruby, PHP, Bash). */
+        @get:Input abstract val extraLanguages: Property<Boolean>
+
         @get:Input abstract val abis: ListProperty<String>
 
         @get:Input abstract val packageName: Property<String>
@@ -56,6 +59,7 @@ abstract class CargoNdkTask
                     add("-p")
                     add(packageName.get())
                     if (release.get()) add("--release")
+                    if (!extraLanguages.get()) add("--no-default-features")
                 }
             exec.exec {
                 workingDir(rustDir.get())

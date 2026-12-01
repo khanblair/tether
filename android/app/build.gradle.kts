@@ -60,9 +60,18 @@ android {
         jniLibs {
             // Linux mode runs libproot.so from nativeLibraryDir, the only place Android lets an app
             // execute a file from, so the libraries must be extracted at install time. AGP refuses
-            // extractNativeLibs in a manifest and has no per-variant switch, so this applies to both
-            // flavors (docs/specs/linux-spike.md section 5).
-            useLegacyPackaging = true
+            // extractNativeLibs in a manifest, and its variant API (JniLibsPackaging) has only
+            // excludes, pickFirsts, and keepDebugSymbols, so there is no per-flavor switch
+            // (docs/specs/linux-spike.md section 5). The default stays true for both flavors.
+            // The play flavor has no PRoot. A Play bundle built with
+            // -Ptether.legacyJniPackaging=false keeps the libraries uncompressed in the bundle and
+            // maps them in place, which saves about 12.7 MB on disk per arm64 phone (P12-05). Do
+            // not use it for the full flavor, and check it on a device before the release uses it.
+            useLegacyPackaging =
+                providers
+                    .gradleProperty("tether.legacyJniPackaging")
+                    .map(String::toBoolean)
+                    .getOrElse(true)
         }
     }
 

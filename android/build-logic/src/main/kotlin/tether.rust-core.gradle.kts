@@ -23,6 +23,14 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                     group = "rust"
                     description = "Builds libtether_core.so for ${targetAbis.joinToString()}."
                     release.set(isRelease)
+                    // Release builds drop the five optional grammars (D51, P12-07). Debug builds keep
+                    // them. -Ptether.extraLanguages=true or =false overrides either way.
+                    extraLanguages.set(
+                        providers
+                            .gradleProperty("tether.extraLanguages")
+                            .map(String::toBoolean)
+                            .orElse(!isRelease),
+                    )
                     abis.set(targetAbis)
                     packageName.set("tether-ffi")
                     ndkDir.set(sdkComponents.ndkDirectory.map { it.asFile.absolutePath })

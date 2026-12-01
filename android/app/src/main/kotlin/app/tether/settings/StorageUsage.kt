@@ -2,6 +2,13 @@ package app.tether.settings
 
 import app.tether.workspace.WorkspaceDataPaths
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 
 /** Bytes used on this phone by each kind of stored data. */
 data class StorageUsage(
@@ -14,6 +21,9 @@ data class StorageUsage(
     val skills: Long = 0L,
     val vault: Long = 0L,
     val crashReport: Long = 0L,
+    val linux: Long = 0L,
+    val runtimes: Long = 0L,
+    val stagingCaches: Long = 0L,
 ) {
     /** The bytes that the app keeps for projects and sessions, excluding the update cache. */
     val appData: Long
@@ -26,6 +36,10 @@ data class StorageUsage(
                 skills +
                 vault +
                 crashReport
+
+    /** Every byte Tether keeps on the phone: the app data plus the rebuildable folders. */
+    val total: Long
+        get() = appData + linux + runtimes + updateCache + stagingCaches
 }
 
 /** The kinds of local data shown on the Data screen. */
@@ -63,9 +77,15 @@ fun dataLocations(
         DataLocation(DataLocationKind.CrashReport, paths.crashReport, usage.crashReport),
     )
 
+/** What a cache clear removed. [failed] is true when a file stayed behind. */
+data class CacheClearResult(
+    val freedBytes: Long,
+    val failed: Boolean,
+)
+
 /**
- * Reads the storage sizes and clears the update cache. Calls touch the disk, so run them off the
- * main thread.
+ * Reads the storage sizes and clears the caches. Calls touch the disk, so run them off the main
+ * thread.
  */
 interface StorageSource {
     /** The current sizes. */
@@ -79,11 +99,20 @@ interface StorageSource {
      * path. False when a file stayed.
      */
     fun clearUpdateCache(): Boolean
+
+    /**
+     * Empties the update cache and the staging caches. The folders stay.
+     * [CacheClearResult.freedBytes] is the size before the clear minus the size left. Sources
+     * that cannot measure the bytes report 0 here.
+     */
+    fun clearCaches(): CacheClearResult
 }
 
 /**
  * The real source over the app's files. The database counts with its write-ahead log and shared
- * memory.
+ * memory. Folders are walked and cleared without following symbolic links.
+ *
+ * [memory] is the notes folder and may contain [vault]; the vault is counted once, under the vault.
  */
 class FileStorageSource(
     private val databaseFile: File,
@@ -96,6 +125,9 @@ class FileStorageSource(
     private val skills: File? = null,
     private val vault: File? = null,
     private val crashReport: File? = null,
+    private val linux: File? = null,
+    private val runtimes: File? = null,
+    private val stagingCaches: List<File> = emptyList(),
 ) : StorageSource {
     override fun usage(): StorageUsage =
         StorageUsage(
@@ -104,10 +136,13 @@ class FileStorageSource(
             checkpointBlobs = directorySize(checkpointBlobs),
             updateCache = directorySize(updateCache),
             secrets = optionalDirectorySize(secrets),
-            memory = optionalDirectorySize(memory),
+            memory = memoryNotesSize(),
             skills = optionalDirectorySize(skills),
             vault = optionalDirectorySize(vault),
             crashReport = optionalDirectorySize(crashReport),
+            linux = optionalDirectorySize(linux),
+            runtimes = optionalDirectorySize(runtimes),
+            stagingCaches = stagingCaches.sumOf(::directorySize),
         )
 
     override fun paths(): WorkspaceDataPaths =
@@ -122,12 +157,28 @@ class FileStorageSource(
             crashReport = crashReport?.absolutePath.orEmpty(),
         )
 
-    override fun clearUpdateCache(): Boolean =
-        updateCache
-            .listFiles()
-            .orEmpty()
-            .map { it.deleteRecursively() }
-            .all { it }
+    override fun clearUpdateCache(): Boolean = clearContents(updateCache)
+
+    override fun clearCaches(): CacheClearResult {
+        val folders = listOf(updateCache) + stagingCaches
+        val before = folders.sumOf(::directorySize)
+        val updateCleared = clearUpdateCache()
+        val stagingCleared = stagingCaches.map(::clearContents)
+        val after = folders.sumOf(::directorySize)
+        return CacheClearResult(
+            freedBytes = (before - after).coerceAtLeast(0L),
+            failed = !updateCleared || stagingCleared.any { !it },
+        )
+    }
+
+    /** The notes folder without the vault. The vault is counted once, under the vault. */
+    private fun memoryNotesSize(): Long {
+        val notes = memory ?: return 0L
+        val vaultInside =
+            vault?.takeIf { it.toPath().normalize().startsWith(notes.toPath().normalize()) }
+        val vaultBytes = vaultInside?.let(::directorySize) ?: 0L
+        return (directorySize(notes) - vaultBytes).coerceAtLeast(0L)
+    }
 
     private companion object {
         val DATABASE_SUFFIXES = listOf("", "-wal", "-shm")
@@ -135,13 +186,72 @@ class FileStorageSource(
 }
 
 /**
- * The size of [file], or the sum of every file under it when it is a folder. A missing path is 0.
+ * The bytes of the regular files under [file], without following symbolic links. A link counts as
+ * 0 bytes and its target is never read. A missing path is 0.
  */
-fun directorySize(file: File): Long =
-    when {
-        file.isFile -> file.length()
-        file.isDirectory -> file.walkTopDown().filter(File::isFile).sumOf(File::length)
-        else -> 0L
-    }
+fun directorySize(file: File): Long {
+    var bytes = 0L
+    Files.walkFileTree(
+        file.toPath(),
+        object : SimpleFileVisitor<Path>() {
+            override fun visitFile(
+                path: Path,
+                attrs: BasicFileAttributes,
+            ): FileVisitResult {
+                if (attrs.isRegularFile) bytes += attrs.size()
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun visitFileFailed(
+                path: Path,
+                exc: IOException,
+            ): FileVisitResult = FileVisitResult.CONTINUE
+        },
+    )
+    return bytes
+}
 
 private fun optionalDirectorySize(file: File?): Long = file?.let(::directorySize) ?: 0L
+
+/**
+ * Deletes everything inside [folder] and keeps the folder. Symbolic links are removed as links and
+ * never followed, so a link cannot reach files outside the folder. False when anything stayed.
+ */
+internal fun clearContents(folder: File): Boolean {
+    val path = folder.toPath()
+    if (Files.isSymbolicLink(path)) return false
+    return folder
+        .listFiles()
+        .orEmpty()
+        .map { deleteTreeWithoutFollowing(it.toPath()) }
+        .all { it }
+}
+
+@Suppress("SwallowedException")
+private fun deleteTreeWithoutFollowing(root: Path): Boolean =
+    try {
+        Files.walkFileTree(
+            root,
+            object : SimpleFileVisitor<Path>() {
+                override fun visitFile(
+                    path: Path,
+                    attrs: BasicFileAttributes,
+                ): FileVisitResult {
+                    Files.delete(path)
+                    return FileVisitResult.CONTINUE
+                }
+
+                override fun postVisitDirectory(
+                    dir: Path,
+                    exc: IOException?,
+                ): FileVisitResult {
+                    if (exc != null) throw exc
+                    Files.delete(dir)
+                    return FileVisitResult.CONTINUE
+                }
+            },
+        )
+        !Files.exists(root, LinkOption.NOFOLLOW_LINKS)
+    } catch (error: IOException) {
+        false
+    }

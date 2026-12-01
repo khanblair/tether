@@ -9,7 +9,8 @@ use crate::{Store, StoreError};
 
 const PROJECT_COLUMNS: &str = "SELECT p.id, p.name, p.path, p.root, p.created_at,
     COALESCE(MAX(s.updated_at), p.created_at), COUNT(s.id),
-    p.default_provider, p.default_model_id, p.default_mode
+    p.default_provider, p.default_model_id, p.default_mode,
+    p.archived_at, p.archive_name, p.archive_sha256, p.archive_bytes
     FROM projects p LEFT JOIN sessions s ON s.project_id = p.id AND s.archived = 0";
 
 /// A saved project and its current session activity.
@@ -35,6 +36,21 @@ pub struct ProjectRecord {
     pub default_model_id: Option<String>,
     /// Default permission mode for new sessions.
     pub default_mode: Option<PermissionMode>,
+    /// Archive metadata when the project files are archived.
+    pub archive: Option<ProjectArchive>,
+}
+
+/// Saved metadata for an archived project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectArchive {
+    /// Time when the project was archived, in Unix milliseconds.
+    pub archived_at_ms: i64,
+    /// Name shown for the saved archive file.
+    pub name: String,
+    /// SHA-256 of the saved archive, or none for metadata-only archives.
+    pub sha256: Option<String>,
+    /// Size of the saved archive file in bytes.
+    pub bytes: u64,
 }
 
 /// Optional project settings to apply when a new session starts.
@@ -44,30 +60,6 @@ pub struct ProjectDefaults {
     pub model: Option<ModelRef>,
     /// Saved permission mode, if set.
     pub mode: Option<PermissionMode>,
-}
-
-/// The remote metadata saved for one project.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProjectRemote {
-    /// The repository's remote URL.
-    pub remote_url: Option<String>,
-    /// The repository's default branch.
-    pub default_branch: Option<String>,
-}
-
-/// The commit identity saved for the current user.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GitIdentity {
-    /// GitHub login, when the identity came from GitHub.
-    pub login: Option<String>,
-    /// Author and committer name.
-    pub name: String,
-    /// Author and committer email.
-    pub email: String,
-    /// Identity source, either `github` or `manual`.
-    pub source: String,
-    /// Update time in Unix milliseconds.
-    pub updated_at: i64,
 }
 
 type ProjectRow = (
@@ -81,6 +73,10 @@ type ProjectRow = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
 );
 
 impl Store {
@@ -122,99 +118,6 @@ impl Store {
         Ok(())
     }
 
-    /// Reads a project's remote URL and default branch.
-    ///
-    /// # Errors
-    /// Returns an error when SQLite cannot read the project.
-    pub fn project_remote(&self, id: &ProjectId) -> Result<Option<ProjectRemote>, StoreError> {
-        self.conn
-            .query_row(
-                "SELECT remote_url, default_branch FROM projects WHERE id = ?1",
-                [id.as_str()],
-                |row| {
-                    Ok(ProjectRemote {
-                        remote_url: row.get(0)?,
-                        default_branch: row.get(1)?,
-                    })
-                },
-            )
-            .optional()
-            .map_err(Into::into)
-    }
-
-    /// Saves a project's remote URL and default branch.
-    ///
-    /// # Errors
-    /// Returns an error when the project is absent or SQLite cannot update it.
-    pub fn set_project_remote(
-        &self,
-        id: &ProjectId,
-        remote_url: &str,
-        default_branch: &str,
-    ) -> Result<(), StoreError> {
-        let changed = self.conn.execute(
-            "UPDATE projects SET remote_url = ?2, default_branch = ?3 WHERE id = ?1",
-            params![id.as_str(), remote_url, default_branch],
-        )?;
-        (changed == 1)
-            .then_some(())
-            .ok_or(StoreError::MissingProject)
-    }
-
-    /// Reads the single saved Git identity.
-    ///
-    /// # Errors
-    /// Returns an error when SQLite cannot read the identity.
-    pub fn git_identity(&self) -> Result<Option<GitIdentity>, StoreError> {
-        self.conn
-            .query_row(
-                "SELECT login, name, email, source, updated_at FROM git_identity WHERE id = 1",
-                [],
-                |row| {
-                    Ok(GitIdentity {
-                        login: row.get(0)?,
-                        name: row.get(1)?,
-                        email: row.get(2)?,
-                        source: row.get(3)?,
-                        updated_at: row.get(4)?,
-                    })
-                },
-            )
-            .optional()
-            .map_err(Into::into)
-    }
-
-    /// Replaces the saved Git identity.
-    ///
-    /// # Errors
-    /// Returns an error when SQLite cannot write the identity.
-    pub fn set_git_identity(&self, identity: &GitIdentity) -> Result<(), StoreError> {
-        self.conn.execute(
-            "INSERT INTO git_identity (id, login, name, email, source, updated_at)
-             VALUES (1, ?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT(id) DO UPDATE SET login = excluded.login, name = excluded.name,
-                 email = excluded.email, source = excluded.source, updated_at = excluded.updated_at",
-            params![
-                identity.login,
-                identity.name,
-                identity.email,
-                identity.source,
-                identity.updated_at
-            ],
-        )?;
-        Ok(())
-    }
-
-    /// Removes the saved Git identity.
-    ///
-    /// # Errors
-    /// Returns an error when SQLite cannot delete the identity.
-    pub fn clear_git_identity(&self) -> Result<(), StoreError> {
-        self.conn
-            .execute("DELETE FROM git_identity WHERE id = 1", [])?;
-        Ok(())
-    }
-
     /// Creates a project with a unique, safe workspace directory name.
     ///
     /// # Errors
@@ -243,6 +146,7 @@ impl Store {
             default_provider: None,
             default_model_id: None,
             default_mode: None,
+            archive: None,
         })
     }
 
@@ -318,6 +222,48 @@ impl Store {
         })
     }
 
+    /// Saves the archive metadata for a project.
+    ///
+    /// # Errors
+    /// Returns `MissingProject` for an unknown id, or a database or counter error.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The store API matches the archive metadata contract"
+    )]
+    pub fn mark_project_archived(
+        &mut self,
+        id: &ProjectId,
+        archived_at_ms: i64,
+        name: &str,
+        sha256: &str,
+        bytes: u64,
+    ) -> Result<(), StoreError> {
+        let bytes = i64::try_from(bytes).map_err(|_| StoreError::SessionCounterOverflow)?;
+        let changed = self.conn.execute(
+            "UPDATE projects SET archived_at = ?2, archive_name = ?3,
+             archive_sha256 = ?4, archive_bytes = ?5 WHERE id = ?1",
+            params![id.as_str(), archived_at_ms, name, sha256, bytes],
+        )?;
+        (changed == 1)
+            .then_some(())
+            .ok_or(StoreError::MissingProject)
+    }
+
+    /// Clears the archive metadata for a project.
+    ///
+    /// # Errors
+    /// Returns `MissingProject` for an unknown id, or a database error.
+    pub fn clear_project_archive(&self, id: &ProjectId) -> Result<(), StoreError> {
+        let changed = self.conn.execute(
+            "UPDATE projects SET archived_at = NULL, archive_name = NULL,
+             archive_sha256 = NULL, archive_bytes = NULL WHERE id = ?1",
+            [id.as_str()],
+        )?;
+        (changed == 1)
+            .then_some(())
+            .ok_or(StoreError::MissingProject)
+    }
+
     /// Removes a project row after workspace creation fails.
     ///
     /// # Errors
@@ -341,6 +287,10 @@ fn project_row(row: &Row<'_>) -> rusqlite::Result<ProjectRow> {
         row.get(7)?,
         row.get(8)?,
         row.get(9)?,
+        row.get(10)?,
+        row.get(11)?,
+        row.get(12)?,
+        row.get(13)?,
     ))
 }
 
@@ -361,6 +311,18 @@ fn decode_project(row: ProjectRow) -> Result<ProjectRecord, StoreError> {
         default_mode: row
             .9
             .map(|value| crate::sessions::parse_enum("default_mode", value))
+            .transpose()?,
+        archive: row
+            .10
+            .map(|archived_at_ms| -> Result<ProjectArchive, StoreError> {
+                Ok(ProjectArchive {
+                    archived_at_ms,
+                    name: row.11.clone().unwrap_or_default(),
+                    sha256: row.12.clone(),
+                    bytes: u64::try_from(row.13.unwrap_or_default())
+                        .map_err(|_| StoreError::SessionCounterOverflow)?,
+                })
+            })
             .transpose()?,
     })
 }

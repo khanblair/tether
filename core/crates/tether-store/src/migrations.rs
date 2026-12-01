@@ -81,6 +81,14 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         version: 17,
         sql: include_str!("../migrations/0017_github_token_info.sql"),
     },
+    Migration {
+        version: 18,
+        sql: include_str!("../migrations/0018_checkpoint_pruned.sql"),
+    },
+    Migration {
+        version: 19,
+        sql: include_str!("../migrations/0019_project_archive.sql"),
+    },
 ];
 
 /// The schema version kept in `PRAGMA user_version`. A new database reports 0.

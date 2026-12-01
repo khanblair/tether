@@ -1,6 +1,6 @@
 use tether_types::{ModelRef, PermissionMode, ProjectId, Provider};
 
-use crate::{GitIdentity, Store, StoreError, project_dir};
+use crate::{GitIdentity, ProjectArchive, Store, StoreError, project_dir};
 
 fn model() -> ModelRef {
     ModelRef {
@@ -213,4 +213,42 @@ fn git_identity_migration_applies_to_a_0008_database() {
             .unwrap(),
         "git_identity"
     );
+}
+
+#[test]
+fn project_archive_mark_and_clear_round_trip() {
+    let mut store = Store::open_in_memory().unwrap();
+    let project = store.create_project("Archive", 100).unwrap();
+    assert_eq!(project.archive, None);
+    store
+        .mark_project_archived(&project.id, 200, "archive.zip", "abc123", 42)
+        .unwrap();
+    assert_eq!(
+        store.load_project(&project.id).unwrap().unwrap().archive,
+        Some(ProjectArchive {
+            archived_at_ms: 200,
+            name: "archive.zip".into(),
+            sha256: Some("abc123".into()),
+            bytes: 42,
+        })
+    );
+    store.clear_project_archive(&project.id).unwrap();
+    assert_eq!(
+        store.load_project(&project.id).unwrap().unwrap().archive,
+        None
+    );
+}
+
+#[test]
+fn project_archive_mark_and_clear_reject_unknown_projects() {
+    let mut store = Store::open_in_memory().unwrap();
+    let missing = ProjectId::new("missing");
+    assert!(matches!(
+        store.mark_project_archived(&missing, 1, "archive.zip", "abc", 1),
+        Err(StoreError::MissingProject)
+    ));
+    assert!(matches!(
+        store.clear_project_archive(&missing),
+        Err(StoreError::MissingProject)
+    ));
 }

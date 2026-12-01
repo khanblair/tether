@@ -93,6 +93,7 @@ pub enum SkillsRuntimeError {
 #[derive(uniffi::Object)]
 pub struct SkillsRuntime {
     pub(crate) root: std::path::PathBuf,
+    pub(crate) database_path: Option<std::path::PathBuf>,
     pub(crate) clock: Arc<dyn Fn() -> i64 + Send + Sync>,
 }
 
@@ -108,6 +109,31 @@ impl SkillsRuntime {
         fs::create_dir_all(root).map_err(|_| SkillsRuntimeError::Unavailable)?;
         Ok(Arc::new(Self {
             root: root.to_path_buf(),
+            database_path: None,
+            clock: Arc::new(crate::skills_install::system_now_ms),
+        }))
+    }
+
+    /// Opens the skill directory and records the app database path.
+    ///
+    /// The database and its parent directory are opened only when a project
+    /// scope is resolved.
+    ///
+    /// # Errors
+    /// Returns an invalid directory or database path, or an I/O failure.
+    #[uniffi::constructor(name = "with_database")]
+    pub fn with_database(
+        skills_dir: &str,
+        database_path: &str,
+    ) -> Result<Arc<Self>, SkillsRuntimeError> {
+        let root = checked_directory(skills_dir).ok_or(SkillsRuntimeError::InvalidPath)?;
+        let database_path = checked_database_path(database_path)
+            .ok_or(SkillsRuntimeError::InvalidPath)?
+            .to_path_buf();
+        fs::create_dir_all(root).map_err(|_| SkillsRuntimeError::Unavailable)?;
+        Ok(Arc::new(Self {
+            root: root.to_path_buf(),
+            database_path: Some(database_path),
             clock: Arc::new(crate::skills_install::system_now_ms),
         }))
     }
@@ -232,6 +258,11 @@ fn valid_folder(folder: &str) -> bool {
 
 fn is_symlink(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink())
+}
+
+fn checked_database_path(path: &str) -> Option<&Path> {
+    let value = checked_directory(path)?;
+    value.is_absolute().then_some(value)
 }
 
 fn skill_folders(root: &Path) -> Result<Vec<String>, SkillsRuntimeError> {

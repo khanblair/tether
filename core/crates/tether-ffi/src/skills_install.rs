@@ -49,7 +49,19 @@ use crate::skills::{SkillsRuntime, SkillsRuntimeError};
 #[cfg(test)]
 impl SkillsRuntime {
     fn with_clock(root: PathBuf, clock: Arc<dyn Fn() -> i64 + Send + Sync>) -> Arc<Self> {
-        Arc::new(Self { root, clock })
+        Self::with_database_for_tests(root, None, clock)
+    }
+
+    fn with_database_for_tests(
+        root: PathBuf,
+        database_path: Option<PathBuf>,
+        clock: Arc<dyn Fn() -> i64 + Send + Sync>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            root,
+            database_path,
+            clock,
+        })
     }
 }
 

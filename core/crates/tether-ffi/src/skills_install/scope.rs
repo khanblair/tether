@@ -12,15 +12,24 @@ impl SkillsRuntime {
     pub(super) fn scope_root(&self, scope: &SkillScopeView) -> Result<PathBuf, SkillsRuntimeError> {
         match scope {
             SkillScopeView::User => Ok(self.root.clone()),
-            SkillScopeView::Project { project_id } => project_skill_root(&self.root, project_id),
+            SkillScopeView::Project { project_id } => {
+                let database_path = self
+                    .database_path
+                    .as_deref()
+                    .ok_or(SkillsRuntimeError::Unavailable)?;
+                project_skill_root(&self.root, database_path, project_id)
+            }
         }
     }
 }
 
-fn project_skill_root(root: &Path, project_id: &str) -> Result<PathBuf, SkillsRuntimeError> {
+fn project_skill_root(
+    root: &Path,
+    database_path: &Path,
+    project_id: &str,
+) -> Result<PathBuf, SkillsRuntimeError> {
     let app = root.parent().ok_or(SkillsRuntimeError::Unavailable)?;
-    let store =
-        Store::open(&app.join("db/tether.db")).map_err(|_| SkillsRuntimeError::Unavailable)?;
+    let store = Store::open(database_path).map_err(|_| SkillsRuntimeError::Unavailable)?;
     let id = ProjectId::new(project_id.to_owned());
     if !store
         .is_project_trusted(&id)

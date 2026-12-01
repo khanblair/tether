@@ -80,7 +80,7 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `SearchScreen` | Message search with scope chips and the match in bold. App module | `viewModel`, `hasProject`, `onBack`, `onOpenSession` | idle, loading, hits, nothing found | P1 | Built |
 | `ImportProjectScreen` | Import a project ZIP: pick a file, name the project, import | `state`, `onChooseFile`, `onNameChange`, `onImport`, `onCancel`, `onImported` | idle, picked, importing, done, failed, name too long, too large | P2 | Built |
 | `ExportProjectSheet` | Export a project as a ZIP, with an option to include ignored files | `state`, `onIncludeIgnoredChange`, `onChooseDestination`, `onTryAgain`, `onExported`, `onDismiss` | editing, exporting, failed | P2 | Built |
-| `TetherDialog` | Confirmation dialog | `title`, `body`, `confirm`, `dismiss`, `destructive` | default, destructive | P1 | Planned |
+| `TetherDialog` | Confirmation dialog | `title`, `body`, `confirm`, `dismiss`, `destructive` | default, destructive | P1 | Planned. Destructive storage actions use `ConfirmDestructiveSheet` instead |
 | `TwoPaneScaffold` | Expanded and large layouts | `primary`, `detail`, `list` | compact, medium, expanded, large | P10 | Planned |
 
 ## Transcript
@@ -207,6 +207,15 @@ All components start as **Planned**. Screenshot tests start with the first featu
 |---|---|---|---|---|---|
 | `AppearanceScreen` | Live preview and controls for theme, interface size, text size, and accent color | `appearance`, `theme`, change lambdas, `onBack` | light, dark, 200% font, narrow, custom picker open | P1 | In progress |
 | `WorkspaceScreen` | Shows the effective projects folder and saves the folder used by new projects | `state`, `sharedFolderAllowed`, `onChoose`, `onPathChange`, `onSave`, `onUsePrivate`, `onBack` | private, custom, path error, permission needed, 200% font, narrow | P1 | In progress |
+| `ConfirmDestructiveSheet` | The confirmation before a delete: names the thing and its size, what is removed and what stays, optional typed confirmation | `title`, `body`, `details`, `confirmLabel`, `cancelLabel`, `requiredText`, `busy`, `confirmBlocked`, `failureText` | default, typed text required, busy, blocked, failed | P12 | Built |
+| `StorageBar` | Stacked bar of what Tether uses, by category, with a text legend; neutral tones only | `segments` | populated, empty | P12 | Built |
+| `StorageScreen` (`DataScreen`) | The Storage screen: summary, The app, category groups, Where your data lives, Danger zone | `viewModel`, `onOpenCategory`, `onOpenWorkspace`, `onOpenUpdates`, `resetState`, `onReset` | loading, populated, clearing caches, cache failed | P12 | Built |
+| `ProjectsStorageScreen` | Projects by size, with delete (typed project name) and, for a project in a chosen folder, Remove from Tether or Delete files too | `viewModel` | loading, empty, deleting, busy, failed | P12 | Built |
+| `RewindStorageScreen` | Keep Rewind data for 7, 14, 30, or 90 days or for ever, remove unused data, remove older data now | `viewModel` | loading, saving, cleaning, failed | P12 | Built |
+| `HistoryStorageScreen` | Keep chat history for ever, 1 year, 6 months, or 3 months, with a confirmation for a shorter choice | `viewModel` | loading, saving, failed | P12 | Built |
+| `LinuxStorageScreen` | Linux mode size by part, remove the download, the previous version, or Linux mode (blocked while it runs) | `viewModel` | not installed, loading, removing, running, failed | P12 | Built |
+| `PacksStorageScreen` | Sandbox pack versions with sizes, remove one, or remove old versions | `viewModel` | empty, loading, removing, failed | P12 | Built |
+| `DeleteAllDataSection` | The Danger zone row and its typed confirmation; returns the app to a first run | `state`, `sizeBytes`, `onConfirm` | idle, busy, failed, closing | P12 | Built |
 | `DataLocations` | Read-only paths and sizes for local Tether data; the projects row opens Workspace folder | `paths`, `usage`, `onOpenWorkspace` | loading, populated, custom projects path | P1 | In progress |
 | `AccentSwatchRow` | Built-in and custom accent color choices with selected state | `selectedId`, `customArgb`, `onSelect`, `onOpenCustom` | each swatch selected, custom selected, narrow scroll | P1 | In progress |
 | `CustomAccentPicker` | Hue, saturation, and validated hex controls for a custom accent | `initialArgb`, `onAccentSelected` | valid hex, empty hex, invalid length, invalid characters, adjusted color | P1 | In progress |

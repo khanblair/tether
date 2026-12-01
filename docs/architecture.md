@@ -30,7 +30,7 @@ Status: draft 0.1, 18 Nov 2026.
 │   sandbox instances        libproot.so → Alpine rootfs │                  │
 │   (/workspace mounted)     (/workspace bind-mounted)   │                  │
 │                                                        │                  │
-│   App private storage: workspaces/, db/, blobs/, memory/, skills/, ...    │
+│   App private storage: workspaces/, databases/, blobs/, memory/, skills/  │
 └────────────────────────────────────────────────────────┼──────────────────┘
                                                          ▼
           Anthropic · OpenAI · Gemini · DeepSeek · OpenRouter · GitHub (API, git, Actions)
@@ -256,7 +256,7 @@ The check, download, and verification live in `tether-engine` (`updates`) and ru
 
 ## 7. Data model
 
-SQLite database at `files/db/tether.db`, WAL mode, foreign keys on. IDs are ULIDs stored as text. Times are Unix milliseconds.
+SQLite database at `databases/tether.db` (Android's own database folder, next to `files/`, not inside it), WAL mode, foreign keys on. IDs are ULIDs stored as text. Times are Unix milliseconds.
 
 | Table | Columns | Notes |
 |---|---|---|
@@ -279,9 +279,8 @@ SQLite database at `files/db/tether.db`, WAL mode, foreign keys on. IDs are ULID
 | `mcp_servers` | id, name, url, transport, secret_ref, enabled | |
 | `usage_daily` | day, provider, model_id, project_id, tokens_in, tokens_out, cost_micros | for charts and budgets; `day` is a UTC date, `YYYY-MM-DD`; no foreign key on `project_id`, so cost history outlives a deleted project |
 | `message_fts` | FTS5 virtual table over text parts: part_id, session_id, message_id, body | migration 0002 backfills rows and triggers track edits and rewinds; bundled SQLite with FTS5 |
-| `vault_notes` | path, title, description, type, tags_json, updated_at, hash | rebuildable index of the vault folder |
-| `vault_links` | src_path, dst_path, heading, kind, resolved | wikilinks and backlinks; `resolved = 0` means the target note does not exist yet |
-| `skill_index` | name, scope, path, description, last_used_at, state | state: active, stale, archived; rebuildable from the skill folders |
+| `vault_notes`, `vault_links` | Planned, not created by any migration | The SQLite vault index is deferred (D48). The core builds the note and link map from the vault files on every read (section 14). When built: `vault_notes` holds path, title, description, type, tags_json, updated_at, hash, and `vault_links` holds src_path, dst_path, heading, kind, resolved (0 means the target note does not exist yet) |
+| `skill_usage`, `skill_disabled`, `skill_settings`, `skill_changes` | Skill state kept in the database | The list of skills is read from the skill folders on every start. There is no `skill_index` table |
 
 P2-07 stores edit snapshots as zstd-compressed files under a private blob folder, named by BLAKE3 hash. The engine captures prior bytes through `PathGuard` before approved tool edits; the store writes blobs and `checkpoints` and `checkpoint_files` rows, including paths that did not exist. Identical content has one file. Cleanup of unreferenced blobs and shared storage for large tool results and run output remain pending.
 
@@ -369,20 +368,24 @@ All under the app's private `files/` directory unless noted.
 | Path | Contents |
 |---|---|
 | `workspaces/<project-path>/` or `<project-root>/<project-path>/` | Project files and `.git`; the path uses a name slug and a ULID suffix. Existing projects use the root saved on their row, while NULL uses the private default |
-| `db/tether.db` | SQLite database |
-| `blobs/<aa>/<hash>` | Content-addressed blobs |
+| `../databases/tether.db` (outside `files/`) | SQLite database with its `-wal` and `-shm` files |
+| `blobs/<aa>/<hash>` | Content-addressed checkpoint snapshots (the data behind Rewind), zstd, deduplicated. Unreferenced blobs are removed by the cleanup in `Storage` (P12-10); a snapshot can also be pruned by retention while its row stays |
 | `secrets/<ref>.bin` | The bytes `SecretsPlatform.wrap` returned (AES-GCM with a Keystore key: 12-byte IV, ciphertext, tag), after a 5-byte header (`TSEC` and a format version). `<ref>` allows only `a-z`, `0-9`, `-`, and `_`, up to 64 characters |
 | `memory/MEMORY.md`, `memory/USER.md` | Agent notes and user profile, capped in size (F22) |
 | `memory/vault/` | The Obsidian-compatible vault: plain Markdown notes, `index.md`, `log.md` (F23) |
 | `skills/<category>/<name>/SKILL.md` | User skills, with optional `references/`, `templates/`, `scripts/`, `assets/` (F21) |
 | `skills/.quarantine/`, `skills/.archive/` | Skills awaiting approval; skills archived by the upkeep job |
 | `runtimes/<pack>/<version>/` | Runtime pack `.wasm` files and the precompiled `.cwasm` for this device |
-| `linux/rootfs/alpine/` | Alpine root filesystem (`full` flavor) |
-| `linux/tmp/` | PRoot temp directory |
-| `logs/core-<date>.log` | Rotating core logs, 7 days, 5 MB each, secrets redacted |
-| `cache/` (Android cache dir) | Model catalog, fetched web pages; Android may clear it |
+| `linux/rootfs/alpine/` | Alpine root filesystem (`full` flavor). `alpine.previous/` and `alpine.partial/` sit next to it while a replace is in progress or after one |
+| `linux/cache/` | The downloaded root filesystem image and its `.part` files |
+| `linux/tmp/`, `linux/etc/`, `linux/git-baseline.json` | PRoot temp directory, generated network and askpass files, and the Git baseline |
+| `executors/paths.conf` | Executor paths and the public keys that verify packs and the root filesystem; rewritten at app start |
+| `crash/last.txt` | The last crash report (one file, overwritten) |
+| `workspaces/.trash/` | A private project folder waiting to be deleted; finished at the next app start |
+| `logs/core-<date>.log` | Planned. Nothing writes core logs yet (found in the P12 review), so the redaction layer is not wired to a log file (S7) |
+| `cache/updates/`, `cache/exports/`, `cache/imports/`, `cache/vault-export/`, `cache/vault-import/`, `cache/camera/` (Android cache dir) | The downloaded update APK (256 MiB cap, older ones removed), zip staging, and camera photos waiting to attach. Android may clear them. The model catalog is in the database, not in a cache file |
 
-Backups: `secrets/`, `linux/`, `runtimes/`, `blobs/`, `logs/`, and `cache/` are excluded from Android backup and device transfer. Workspaces are excluded by default with a setting to include them. `memory/` and `skills/` are included, because they are the user's own notes; they never hold secrets (writes are scanned, section 14).
+Backups: Android cloud backup and phone-to-phone transfer are off (`allowBackup="false"`, D52), because a cloud restore returned chat history without its projects, checkpoint blobs, or keys, and Android caps cloud backup at 25 MB. The in-app backup is manual and local. Keys never go into it: they are wrapped by this phone's Keystore and cannot move to another phone.
 
 ## 10. Security model
 

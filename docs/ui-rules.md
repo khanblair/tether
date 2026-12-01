@@ -160,8 +160,9 @@ Compact (phone portrait), from top to bottom:
 - Appearance replaces the inline theme control on the main Settings list. It contains the live
   preview, theme, interface size, text size, accent color, custom color picker, and reset actions.
 - The accent picker is not in the prototype; added by decision D41.
-- Data shows the path and size of projects, the database, secrets, checkpoints, memory, skills,
-  vault, and the crash report. The projects row opens Workspace folder.
+- Storage (the screen that was called Data; route `settings/data`, decision D52) shows, top to bottom: a summary card (the total Tether uses, the free space on the phone, and a stacked bar with a text legend, in neutral tones and never the accent color), The app (app size, data, cache, Open Android app info, Check for updates), then the categories in groups: Your work (Projects, Sessions and history, Memory, vault and skills; badge Your data), Can be rebuilt (Linux mode, Sandbox packs, Caches with Clear caches; badge Can be rebuilt), Rewind data (badge Optional), Private (Keys, size only; badge Contains keys), and Where your data lives (the paths; the projects path opens Workspace folder). Delete all app data is the only item in the Danger zone at the bottom.
+- A category row is tappable only when it has a detail screen: Projects (size by project, delete), Sessions and history (history retention), Memory, vault and skills (opens Skills and memory), Rewind data (retention, remove unused data), Linux mode (remove the download, the previous version, or Linux mode), and Sandbox packs (remove a pack or old versions). Caches and Keys have no detail screen.
+- Every delete on these screens uses one confirmation sheet that names what is deleted and its size, says what stays, and asks for typed text when the loss is permanent (a project, files in a chosen folder, Linux mode, Delete all app data). The confirm button is off while the action runs or is blocked, and Cancel always works.
 - Workspace folder shows the effective projects folder and whether it is private or custom. It
   keeps the text field inside the scrolling settings page.
 - Destructive actions (delete project, remove Linux mode, clear data) are at the bottom of their group, in `color.danger`, and need confirmation that names the thing being deleted.

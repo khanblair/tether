@@ -955,6 +955,30 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_tethercore_emit_test_event(
     ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_create(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_create_from_template(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_delete(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_duplicate(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_evaluate_sheet(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_export(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_export_csv_sheet(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_filter_data(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_get(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_list(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_save(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_templates(
+    ): Int
     external fun uniffi_tether_core_checksum_method_eventsink_on_event(
     ): Int
     external fun uniffi_tether_core_checksum_method_networkplatform_is_online(
@@ -982,6 +1006,12 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_ciruntime_list_ci_runs(
     ): Int
     external fun uniffi_tether_core_checksum_method_ciruntime_workflow_proposal(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_drawerruntime_restore_defaults(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_drawerruntime_set_visibility(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_drawerruntime_visibility(
     ): Int
     external fun uniffi_tether_core_checksum_method_executorprogress_on_progress(
     ): Int
@@ -1098,6 +1128,36 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_qualityruntime_effective_quality(
     ): Int
     external fun uniffi_tether_core_checksum_method_qualityruntime_list_quality_rules(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_claim_due(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_create(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_create_from_template(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_delete(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_due(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_finish_run(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_get(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_history(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_list(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_recover_interrupted(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_run_now(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_set_enabled(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_stop(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_templates(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_scheduleruntime_update(
     ): Int
     external fun uniffi_tether_core_checksum_method_secretvault_delete(
     ): Int
@@ -1399,7 +1459,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_constructor_tethercore_new(
     ): Int
+    external fun uniffi_tether_core_checksum_constructor_artifactruntime_new(
+    ): Int
     external fun uniffi_tether_core_checksum_constructor_ciruntime_new(
+    ): Int
+    external fun uniffi_tether_core_checksum_constructor_drawerruntime_new(
     ): Int
     external fun uniffi_tether_core_checksum_constructor_filesruntime_new(
     ): Int
@@ -1414,6 +1478,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_constructor_providersettings_new(
     ): Int
     external fun uniffi_tether_core_checksum_constructor_qualityruntime_new(
+    ): Int
+    external fun uniffi_tether_core_checksum_constructor_scheduleruntime_new(
     ): Int
     external fun uniffi_tether_core_checksum_constructor_secretvault_new(
     ): Int
@@ -1471,6 +1537,36 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_tether_core_fn_method_tethercore_emit_test_event(`ptr`: Long,`message`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_tether_core_fn_clone_artifactruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_free_artifactruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_constructor_artifactruntime_new(`root`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_method_artifactruntime_create(`ptr`: Long,`kind`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`payloadJson`: RustBuffer.ByValue,`sourceProjectId`: RustBuffer.ByValue,`sourceSessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_create_from_template(`ptr`: Long,`templateId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_delete(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_artifactruntime_duplicate(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_evaluate_sheet(`ptr`: Long,`id`: RustBuffer.ByValue,`sheetIndex`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_export(`ptr`: Long,`id`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_export_csv_sheet(`ptr`: Long,`id`: RustBuffer.ByValue,`sheetIndex`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_filter_data(`ptr`: Long,`id`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_get(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_list(`ptr`: Long,`query`: RustBuffer.ByValue,`kind`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_save(`ptr`: Long,`id`: RustBuffer.ByValue,`expectedRevision`: Long,`title`: RustBuffer.ByValue,`payloadJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_templates(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_clone_eventsink(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_free_eventsink(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1528,6 +1624,18 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_ciruntime_list_ci_runs(`ptr`: Long,`projectId`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_ciruntime_workflow_proposal(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_clone_drawerruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_free_drawerruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_constructor_drawerruntime_new(`databasePath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_method_drawerruntime_restore_defaults(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_drawerruntime_set_visibility(`ptr`: Long,`value`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_drawerruntime_visibility(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_clone_executorprogress(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -1698,6 +1806,42 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_qualityruntime_effective_quality(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_qualityruntime_list_quality_rules(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_clone_scheduleruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_free_scheduleruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_constructor_scheduleruntime_new(`root`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_method_scheduleruntime_claim_due(`ptr`: Long,`id`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_create(`ptr`: Long,`draft`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_create_from_template(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_delete(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_scheduleruntime_due(`ptr`: Long,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_finish_run(`ptr`: Long,`runId`: RustBuffer.ByValue,`status`: RustBuffer.ByValue,`reason`: RustBuffer.ByValue,`sessionId`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_get(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_history(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_list(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_recover_interrupted(`ptr`: Long,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_method_scheduleruntime_run_now(`ptr`: Long,`id`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_set_enabled(`ptr`: Long,`id`: RustBuffer.ByValue,`enabled`: Byte,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_stop(`ptr`: Long,`id`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_templates(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_scheduleruntime_update(`ptr`: Long,`id`: RustBuffer.ByValue,`draft`: RustBuffer.ByValue,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_clone_secretvault(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -2207,6 +2351,42 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_tethercore_emit_test_event() and 0xFFFF) != 57350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_create() and 0xFFFF) != 17362) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_create_from_template() and 0xFFFF) != 29075) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_delete() and 0xFFFF) != 58279) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_duplicate() and 0xFFFF) != 55833) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_evaluate_sheet() and 0xFFFF) != 30044) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_export() and 0xFFFF) != 53285) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_export_csv_sheet() and 0xFFFF) != 13322) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_filter_data() and 0xFFFF) != 6612) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_get() and 0xFFFF) != 18375) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_list() and 0xFFFF) != 4668) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_save() and 0xFFFF) != 48914) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_templates() and 0xFFFF) != 6793) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_eventsink_on_event() and 0xFFFF) != 54286) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2247,6 +2427,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_ciruntime_workflow_proposal() and 0xFFFF) != 50826) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_drawerruntime_restore_defaults() and 0xFFFF) != 20200) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_drawerruntime_set_visibility() and 0xFFFF) != 60575) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_drawerruntime_visibility() and 0xFFFF) != 30603) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_executorprogress_on_progress() and 0xFFFF) != 55886) {
@@ -2421,6 +2610,51 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_qualityruntime_list_quality_rules() and 0xFFFF) != 47800) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_claim_due() and 0xFFFF) != 5599) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_create() and 0xFFFF) != 55699) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_create_from_template() and 0xFFFF) != 29123) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_delete() and 0xFFFF) != 35433) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_due() and 0xFFFF) != 6432) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_finish_run() and 0xFFFF) != 51881) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_get() and 0xFFFF) != 15873) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_history() and 0xFFFF) != 21831) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_list() and 0xFFFF) != 3339) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_recover_interrupted() and 0xFFFF) != 47771) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_run_now() and 0xFFFF) != 14266) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_set_enabled() and 0xFFFF) != 46314) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_stop() and 0xFFFF) != 15133) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_templates() and 0xFFFF) != 36620) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_update() and 0xFFFF) != 12403) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_secretvault_delete() and 0xFFFF) != 49153) {
@@ -2873,7 +3107,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_constructor_tethercore_new() and 0xFFFF) != 22145) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_constructor_artifactruntime_new() and 0xFFFF) != 22077) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_constructor_ciruntime_new() and 0xFFFF) != 40643) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_constructor_drawerruntime_new() and 0xFFFF) != 40770) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_filesruntime_new() and 0xFFFF) != 32736) {
@@ -2895,6 +3135,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_qualityruntime_new() and 0xFFFF) != 27996) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_constructor_scheduleruntime_new() and 0xFFFF) != 43218) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_secretvault_new() and 0xFFFF) != 45283) {
@@ -3354,6 +3597,619 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
     override fun write(value: ByteArray, buf: ByteBuffer) {
         buf.putInt(value.size)
         buf.put(value)
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The artifact library in app-private storage.
+ */
+public interface ArtifactRuntimeInterface {
+    
+    /**
+     * Creates a new artifact from a typed payload.
+     *
+     * # Errors
+     * Returns an error when the kind, title, payload, or storage is invalid.
+     */
+    fun `create`(`kind`: kotlin.String, `title`: kotlin.String, `payloadJson`: kotlin.String, `sourceProjectId`: kotlin.String?, `sourceSessionId`: kotlin.String?): ArtifactView
+    
+    /**
+     * Creates an editable copy of a starter template.
+     *
+     * # Errors
+     * Returns an error when the template ID is unknown or storage cannot write.
+     */
+    fun `createFromTemplate`(`templateId`: kotlin.String): ArtifactView
+    
+    /**
+     * Deletes one artifact after Android confirms the action.
+     *
+     * # Errors
+     * Returns an error when the ID is unknown or storage cannot write.
+     */
+    fun `delete`(`id`: kotlin.String)
+    
+    /**
+     * Makes a separately editable copy.
+     *
+     * # Errors
+     * Returns an error when the source cannot be read or storage cannot write.
+     */
+    fun `duplicate`(`id`: kotlin.String): ArtifactView
+    
+    /**
+     * Evaluates a sheet's bounded formulas and returns a JSON cell grid.
+     *
+     * # Errors
+     * Returns an error for an invalid sheet index or formula.
+     */
+    fun `evaluateSheet`(`id`: kotlin.String, `sheetIndex`: kotlin.UInt): kotlin.String
+    
+    /**
+     * Exports bytes in the requested portable format.
+     *
+     * # Errors
+     * Returns an error when the format is unsupported or the artifact is unavailable.
+     */
+    fun `export`(`id`: kotlin.String, `format`: kotlin.String): kotlin.ByteArray
+    
+    /**
+     * Exports the selected workbook sheet as CSV.
+     *
+     * # Errors
+     * Returns an error for an invalid sheet index or unavailable artifact.
+     */
+    fun `exportCsvSheet`(`id`: kotlin.String, `sheetIndex`: kotlin.UInt): kotlin.ByteArray
+    
+    /**
+     * Filters a data artifact with a bounded read-only query and result count.
+     *
+     * # Errors
+     * Returns an error for an invalid query or an artifact of another kind.
+     */
+    fun `filterData`(`id`: kotlin.String, `query`: kotlin.String, `limit`: kotlin.UInt): kotlin.String
+    
+    /**
+     * Loads one saved artifact.
+     *
+     * # Errors
+     * Returns an error for an invalid ID or unavailable artifact.
+     */
+    fun `get`(`id`: kotlin.String): ArtifactView
+    
+    /**
+     * Lists artifacts, optionally filtered by query and kind.
+     *
+     * # Errors
+     * Returns an error when the kind is unknown or storage cannot read.
+     */
+    fun `list`(`query`: kotlin.String?, `kind`: kotlin.String?): List<ArtifactSummaryView>
+    
+    /**
+     * Saves a revision, preserving the artifact's source links.
+     *
+     * # Errors
+     * Returns an error when the revision is stale or the payload is invalid.
+     */
+    fun `save`(`id`: kotlin.String, `expectedRevision`: kotlin.ULong, `title`: kotlin.String, `payloadJson`: kotlin.String): ArtifactView
+    
+    /**
+     * Returns the ten editable local starter templates.
+     */
+    fun `templates`(): List<ArtifactTemplateView>
+    
+    companion object
+}
+
+/**
+ * The artifact library in app-private storage.
+ */
+open class ArtifactRuntime: Disposable, AutoCloseable, ArtifactRuntimeInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    /**
+     * Opens app-private artifact storage.
+     *
+     * # Errors
+     * Returns an error if the directory or saved library is unavailable.
+     */
+    constructor(`root`: kotlin.String) :
+        this(UniffiWithHandle, 
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_artifactruntime_new(
+    
+        
+        FfiConverterString.lower(`root`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_tether_core_fn_free_artifactruntime(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_tether_core_fn_clone_artifactruntime(handle, status)
+        }
+    }
+
+    
+    /**
+     * Creates a new artifact from a typed payload.
+     *
+     * # Errors
+     * Returns an error when the kind, title, payload, or storage is invalid.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `create`(`kind`: kotlin.String, `title`: kotlin.String, `payloadJson`: kotlin.String, `sourceProjectId`: kotlin.String?, `sourceSessionId`: kotlin.String?): ArtifactView {
+            return FfiConverterTypeArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_create(
+        it,
+        
+        FfiConverterString.lower(`kind`),
+        FfiConverterString.lower(`title`),
+        FfiConverterString.lower(`payloadJson`),
+        FfiConverterOptionalString.lower(`sourceProjectId`),
+        FfiConverterOptionalString.lower(`sourceSessionId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creates an editable copy of a starter template.
+     *
+     * # Errors
+     * Returns an error when the template ID is unknown or storage cannot write.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `createFromTemplate`(`templateId`: kotlin.String): ArtifactView {
+            return FfiConverterTypeArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_create_from_template(
+        it,
+        
+        FfiConverterString.lower(`templateId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Deletes one artifact after Android confirms the action.
+     *
+     * # Errors
+     * Returns an error when the ID is unknown or storage cannot write.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `delete`(`id`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_delete(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Makes a separately editable copy.
+     *
+     * # Errors
+     * Returns an error when the source cannot be read or storage cannot write.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `duplicate`(`id`: kotlin.String): ArtifactView {
+            return FfiConverterTypeArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_duplicate(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Evaluates a sheet's bounded formulas and returns a JSON cell grid.
+     *
+     * # Errors
+     * Returns an error for an invalid sheet index or formula.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `evaluateSheet`(`id`: kotlin.String, `sheetIndex`: kotlin.UInt): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_evaluate_sheet(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterUInt.lower(`sheetIndex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Exports bytes in the requested portable format.
+     *
+     * # Errors
+     * Returns an error when the format is unsupported or the artifact is unavailable.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `export`(`id`: kotlin.String, `format`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_export(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterString.lower(`format`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Exports the selected workbook sheet as CSV.
+     *
+     * # Errors
+     * Returns an error for an invalid sheet index or unavailable artifact.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `exportCsvSheet`(`id`: kotlin.String, `sheetIndex`: kotlin.UInt): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_export_csv_sheet(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterUInt.lower(`sheetIndex`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Filters a data artifact with a bounded read-only query and result count.
+     *
+     * # Errors
+     * Returns an error for an invalid query or an artifact of another kind.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `filterData`(`id`: kotlin.String, `query`: kotlin.String, `limit`: kotlin.UInt): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_filter_data(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterString.lower(`query`),
+        FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Loads one saved artifact.
+     *
+     * # Errors
+     * Returns an error for an invalid ID or unavailable artifact.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `get`(`id`: kotlin.String): ArtifactView {
+            return FfiConverterTypeArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_get(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Lists artifacts, optionally filtered by query and kind.
+     *
+     * # Errors
+     * Returns an error when the kind is unknown or storage cannot read.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `list`(`query`: kotlin.String?, `kind`: kotlin.String?): List<ArtifactSummaryView> {
+            return FfiConverterSequenceTypeArtifactSummaryView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_list(
+        it,
+        
+        FfiConverterOptionalString.lower(`query`),
+        FfiConverterOptionalString.lower(`kind`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Saves a revision, preserving the artifact's source links.
+     *
+     * # Errors
+     * Returns an error when the revision is stale or the payload is invalid.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `save`(`id`: kotlin.String, `expectedRevision`: kotlin.ULong, `title`: kotlin.String, `payloadJson`: kotlin.String): ArtifactView {
+            return FfiConverterTypeArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_save(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterULong.lower(`expectedRevision`),
+        FfiConverterString.lower(`title`),
+        FfiConverterString.lower(`payloadJson`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Returns the ten editable local starter templates.
+     */override fun `templates`(): List<ArtifactTemplateView> {
+            return FfiConverterSequenceTypeArtifactTemplateView.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_templates(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArtifactRuntime: FfiConverter<ArtifactRuntime, Long> {
+    override fun lower(value: ArtifactRuntime): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): ArtifactRuntime {
+        return ArtifactRuntime(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): ArtifactRuntime {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ArtifactRuntime) = 8UL
+
+    override fun write(value: ArtifactRuntime, buf: ByteBuffer) {
+        buf.putLong(lower(value))
     }
 }
 
@@ -4415,6 +5271,352 @@ public object FfiConverterTypeDownloadProgress: FfiConverter<DownloadProgress, L
     override fun allocationSize(value: DownloadProgress) = 8UL
 
     override fun write(value: DownloadProgress, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The shared Rust preference store for Android drawer controls.
+ */
+public interface DrawerRuntimeInterface {
+    
+    /**
+     * Restores every optional item.
+     *
+     * # Errors
+     * Returns an error when storage cannot write.
+     */
+    fun `restoreDefaults`(): DrawerVisibilityView
+    
+    /**
+     * Saves all optional items and returns the resulting state.
+     *
+     * # Errors
+     * Returns an error when storage cannot write.
+     */
+    fun `setVisibility`(`value`: DrawerVisibilityView): DrawerVisibilityView
+    
+    /**
+     * Returns the saved state, with all optional items shown on first use.
+     *
+     * # Errors
+     * Returns an error when storage cannot read.
+     */
+    fun `visibility`(): DrawerVisibilityView
+    
+    companion object
+}
+
+/**
+ * The shared Rust preference store for Android drawer controls.
+ */
+open class DrawerRuntime: Disposable, AutoCloseable, DrawerRuntimeInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    /**
+     * Opens the app database.
+     *
+     * # Errors
+     * Returns an error when storage cannot open.
+     */
+    constructor(`databasePath`: kotlin.String) :
+        this(UniffiWithHandle, 
+    uniffiRustCallWithError(DrawerRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_drawerruntime_new(
+    
+        
+        FfiConverterString.lower(`databasePath`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_tether_core_fn_free_drawerruntime(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_tether_core_fn_clone_drawerruntime(handle, status)
+        }
+    }
+
+    
+    /**
+     * Restores every optional item.
+     *
+     * # Errors
+     * Returns an error when storage cannot write.
+     */
+    @Throws(DrawerRuntimeException::class)override fun `restoreDefaults`(): DrawerVisibilityView {
+            return FfiConverterTypeDrawerVisibilityView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(DrawerRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_drawerruntime_restore_defaults(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Saves all optional items and returns the resulting state.
+     *
+     * # Errors
+     * Returns an error when storage cannot write.
+     */
+    @Throws(DrawerRuntimeException::class)override fun `setVisibility`(`value`: DrawerVisibilityView): DrawerVisibilityView {
+            return FfiConverterTypeDrawerVisibilityView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(DrawerRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_drawerruntime_set_visibility(
+        it,
+        
+        FfiConverterTypeDrawerVisibilityView.lower(`value`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Returns the saved state, with all optional items shown on first use.
+     *
+     * # Errors
+     * Returns an error when storage cannot read.
+     */
+    @Throws(DrawerRuntimeException::class)override fun `visibility`(): DrawerVisibilityView {
+            return FfiConverterTypeDrawerVisibilityView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(DrawerRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_drawerruntime_visibility(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDrawerRuntime: FfiConverter<DrawerRuntime, Long> {
+    override fun lower(value: DrawerRuntime): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): DrawerRuntime {
+        return DrawerRuntime(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): DrawerRuntime {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: DrawerRuntime) = 8UL
+
+    override fun write(value: DrawerRuntime, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -10361,6 +11563,703 @@ public object FfiConverterTypeRunServicePlatform: FfiConverter<RunServicePlatfor
     override fun allocationSize(value: RunServicePlatform) = 8UL
 
     override fun write(value: RunServicePlatform, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * Opens the Rust scheduler in app-private storage.
+ */
+public interface ScheduleRuntimeInterface {
+    
+    /**
+     * Claims a timed occurrence, including missed/overlap policy.
+     *
+     * # Errors
+     * Returns an error when the task is disabled or not due.
+     */
+    fun `claimDue`(`id`: kotlin.String, `nowMs`: kotlin.Long): ScheduleRunView
+    
+    /**
+     * Creates a disabled task draft.
+     *
+     * # Errors
+     * Returns an error when fields are invalid or storage fails.
+     */
+    fun `create`(`draft`: ScheduleDraftView): ScheduleTaskView
+    
+    /**
+     * Creates a disabled copy of a template.
+     *
+     * # Errors
+     * Returns an error when the catalog ID is unknown.
+     */
+    fun `createFromTemplate`(`id`: kotlin.String): ScheduleTaskView
+    
+    /**
+     * Deletes a task and its history.
+     *
+     * # Errors
+     * Returns an error when it is active or unknown.
+     */
+    fun `delete`(`id`: kotlin.String)
+    
+    /**
+     * Returns tasks whose planned time has arrived.
+     *
+     * # Errors
+     * Returns an error when storage cannot read.
+     */
+    fun `due`(`nowMs`: kotlin.Long): List<ScheduleTaskView>
+    
+    /**
+     * Records a pause, completion, stop, block, or failure.
+     *
+     * # Errors
+     * Returns an error when the run is already terminal or unknown.
+     */
+    fun `finishRun`(`runId`: kotlin.String, `status`: kotlin.String, `reason`: kotlin.String?, `sessionId`: kotlin.String?, `nowMs`: kotlin.Long): ScheduleRunView
+    
+    /**
+     * Loads one task.
+     *
+     * # Errors
+     * Returns an error when the ID is unknown.
+     */
+    fun `get`(`id`: kotlin.String): ScheduleTaskView
+    
+    /**
+     * Lists the task's history, newest first.
+     *
+     * # Errors
+     * Returns an error when the task is unknown.
+     */
+    fun `history`(`id`: kotlin.String): List<ScheduleRunView>
+    
+    /**
+     * Lists saved tasks.
+     *
+     * # Errors
+     * Returns an error when storage cannot read.
+     */
+    fun `list`(): List<ScheduleTaskView>
+    
+    /**
+     * Recovers runs interrupted by process death.
+     *
+     * # Errors
+     * Returns an error when storage cannot write.
+     */
+    fun `recoverInterrupted`(`nowMs`: kotlin.Long): kotlin.ULong
+    
+    /**
+     * Starts an owner-requested run, even if future timed runs are disabled.
+     *
+     * # Errors
+     * Returns an error when required fields are missing or another run is active.
+     */
+    fun `runNow`(`id`: kotlin.String, `nowMs`: kotlin.Long): ScheduleRunView
+    
+    /**
+     * Controls future timed runs, leaving an active run separate.
+     *
+     * # Errors
+     * Returns an error when enabling an incomplete task.
+     */
+    fun `setEnabled`(`id`: kotlin.String, `enabled`: kotlin.Boolean, `nowMs`: kotlin.Long): ScheduleTaskView
+    
+    /**
+     * Stops an active run record. Android also interrupts the live runner.
+     *
+     * # Errors
+     * Returns an error when no active run exists.
+     */
+    fun `stop`(`id`: kotlin.String, `nowMs`: kotlin.Long): ScheduleRunView
+    
+    /**
+     * Returns ten local starter templates.
+     */
+    fun `templates`(): List<ScheduleTemplateView>
+    
+    /**
+     * Saves a task definition.
+     *
+     * # Errors
+     * Returns an error when the task is active or fields are invalid.
+     */
+    fun `update`(`id`: kotlin.String, `draft`: ScheduleDraftView, `nowMs`: kotlin.Long): ScheduleTaskView
+    
+    companion object
+}
+
+/**
+ * Opens the Rust scheduler in app-private storage.
+ */
+open class ScheduleRuntime: Disposable, AutoCloseable, ScheduleRuntimeInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    /**
+     * Opens the task store.
+     *
+     * # Errors
+     * Returns an error if the saved store is unavailable.
+     */
+    constructor(`root`: kotlin.String) :
+        this(UniffiWithHandle, 
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_scheduleruntime_new(
+    
+        
+        FfiConverterString.lower(`root`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_tether_core_fn_free_scheduleruntime(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_tether_core_fn_clone_scheduleruntime(handle, status)
+        }
+    }
+
+    
+    /**
+     * Claims a timed occurrence, including missed/overlap policy.
+     *
+     * # Errors
+     * Returns an error when the task is disabled or not due.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `claimDue`(`id`: kotlin.String, `nowMs`: kotlin.Long): ScheduleRunView {
+            return FfiConverterTypeScheduleRunView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_claim_due(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creates a disabled task draft.
+     *
+     * # Errors
+     * Returns an error when fields are invalid or storage fails.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `create`(`draft`: ScheduleDraftView): ScheduleTaskView {
+            return FfiConverterTypeScheduleTaskView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_create(
+        it,
+        
+        FfiConverterTypeScheduleDraftView.lower(`draft`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creates a disabled copy of a template.
+     *
+     * # Errors
+     * Returns an error when the catalog ID is unknown.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `createFromTemplate`(`id`: kotlin.String): ScheduleTaskView {
+            return FfiConverterTypeScheduleTaskView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_create_from_template(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Deletes a task and its history.
+     *
+     * # Errors
+     * Returns an error when it is active or unknown.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `delete`(`id`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_delete(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Returns tasks whose planned time has arrived.
+     *
+     * # Errors
+     * Returns an error when storage cannot read.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `due`(`nowMs`: kotlin.Long): List<ScheduleTaskView> {
+            return FfiConverterSequenceTypeScheduleTaskView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_due(
+        it,
+        
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Records a pause, completion, stop, block, or failure.
+     *
+     * # Errors
+     * Returns an error when the run is already terminal or unknown.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `finishRun`(`runId`: kotlin.String, `status`: kotlin.String, `reason`: kotlin.String?, `sessionId`: kotlin.String?, `nowMs`: kotlin.Long): ScheduleRunView {
+            return FfiConverterTypeScheduleRunView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_finish_run(
+        it,
+        
+        FfiConverterString.lower(`runId`),
+        FfiConverterString.lower(`status`),
+        FfiConverterOptionalString.lower(`reason`),
+        FfiConverterOptionalString.lower(`sessionId`),
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Loads one task.
+     *
+     * # Errors
+     * Returns an error when the ID is unknown.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `get`(`id`: kotlin.String): ScheduleTaskView {
+            return FfiConverterTypeScheduleTaskView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_get(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Lists the task's history, newest first.
+     *
+     * # Errors
+     * Returns an error when the task is unknown.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `history`(`id`: kotlin.String): List<ScheduleRunView> {
+            return FfiConverterSequenceTypeScheduleRunView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_history(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Lists saved tasks.
+     *
+     * # Errors
+     * Returns an error when storage cannot read.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `list`(): List<ScheduleTaskView> {
+            return FfiConverterSequenceTypeScheduleTaskView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_list(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Recovers runs interrupted by process death.
+     *
+     * # Errors
+     * Returns an error when storage cannot write.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `recoverInterrupted`(`nowMs`: kotlin.Long): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_recover_interrupted(
+        it,
+        
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Starts an owner-requested run, even if future timed runs are disabled.
+     *
+     * # Errors
+     * Returns an error when required fields are missing or another run is active.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `runNow`(`id`: kotlin.String, `nowMs`: kotlin.Long): ScheduleRunView {
+            return FfiConverterTypeScheduleRunView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_run_now(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Controls future timed runs, leaving an active run separate.
+     *
+     * # Errors
+     * Returns an error when enabling an incomplete task.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `setEnabled`(`id`: kotlin.String, `enabled`: kotlin.Boolean, `nowMs`: kotlin.Long): ScheduleTaskView {
+            return FfiConverterTypeScheduleTaskView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_set_enabled(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterBoolean.lower(`enabled`),
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Stops an active run record. Android also interrupts the live runner.
+     *
+     * # Errors
+     * Returns an error when no active run exists.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `stop`(`id`: kotlin.String, `nowMs`: kotlin.Long): ScheduleRunView {
+            return FfiConverterTypeScheduleRunView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_stop(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Returns ten local starter templates.
+     */override fun `templates`(): List<ScheduleTemplateView> {
+            return FfiConverterSequenceTypeScheduleTemplateView.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_templates(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Saves a task definition.
+     *
+     * # Errors
+     * Returns an error when the task is active or fields are invalid.
+     */
+    @Throws(ScheduleRuntimeException::class)override fun `update`(`id`: kotlin.String, `draft`: ScheduleDraftView, `nowMs`: kotlin.Long): ScheduleTaskView {
+            return FfiConverterTypeScheduleTaskView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ScheduleRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_scheduleruntime_update(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterTypeScheduleDraftView.lower(`draft`),
+        FfiConverterLong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScheduleRuntime: FfiConverter<ScheduleRuntime, Long> {
+    override fun lower(value: ScheduleRuntime): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): ScheduleRuntime {
+        return ScheduleRuntime(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): ScheduleRuntime {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ScheduleRuntime) = 8UL
+
+    override fun write(value: ScheduleRuntime, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -17742,6 +19641,267 @@ public object FfiConverterTypeArchiveVerifyView: FfiConverterRustBuffer<ArchiveV
 
 
 /**
+ * An artifact in a library list.
+ */
+data class ArtifactSummaryView (
+    /**
+     * Stable ID.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * One of docs, slides, sheets, design, or data.
+     */
+    var `kind`: kotlin.String
+    , 
+    /**
+     * User title.
+     */
+    var `title`: kotlin.String
+    , 
+    /**
+     * Optimistic revision.
+     */
+    var `revision`: kotlin.ULong
+    , 
+    /**
+     * Update time in Unix seconds.
+     */
+    var `updatedAtSeconds`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArtifactSummaryView: FfiConverterRustBuffer<ArtifactSummaryView> {
+    override fun read(buf: ByteBuffer): ArtifactSummaryView {
+        return ArtifactSummaryView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ArtifactSummaryView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterULong.allocationSize(value.`revision`) +
+            FfiConverterULong.allocationSize(value.`updatedAtSeconds`)
+    )
+
+    override fun write(value: ArtifactSummaryView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterULong.write(value.`revision`, buf)
+            FfiConverterULong.write(value.`updatedAtSeconds`, buf)
+    }
+}
+
+
+
+/**
+ * A previewable template that creates an editable local copy.
+ */
+data class ArtifactTemplateView (
+    /**
+     * Stable catalog ID.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * Version of this bundled definition.
+     */
+    var `version`: kotlin.UInt
+    , 
+    /**
+     * Artifact kind.
+     */
+    var `kind`: kotlin.String
+    , 
+    /**
+     * Suggested title.
+     */
+    var `title`: kotlin.String
+    , 
+    /**
+     * Short gallery description.
+     */
+    var `description`: kotlin.String
+    , 
+    /**
+     * Tagged, typed starter payload.
+     */
+    var `payloadJson`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArtifactTemplateView: FfiConverterRustBuffer<ArtifactTemplateView> {
+    override fun read(buf: ByteBuffer): ArtifactTemplateView {
+        return ArtifactTemplateView(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ArtifactTemplateView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterUInt.allocationSize(value.`version`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`description`) +
+            FfiConverterString.allocationSize(value.`payloadJson`)
+    )
+
+    override fun write(value: ArtifactTemplateView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterUInt.write(value.`version`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`description`, buf)
+            FfiConverterString.write(value.`payloadJson`, buf)
+    }
+}
+
+
+
+/**
+ * An artifact with a typed JSON payload at the platform boundary.
+ */
+data class ArtifactView (
+    /**
+     * Stable ID.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * One of docs, slides, sheets, design, or data.
+     */
+    var `kind`: kotlin.String
+    , 
+    /**
+     * User title.
+     */
+    var `title`: kotlin.String
+    , 
+    /**
+     * Optional summary or note.
+     */
+    var `description`: kotlin.String
+    , 
+    /**
+     * Tagged, validated payload JSON.
+     */
+    var `payloadJson`: kotlin.String
+    , 
+    /**
+     * Optimistic revision.
+     */
+    var `revision`: kotlin.ULong
+    , 
+    /**
+     * Creation time in Unix seconds.
+     */
+    var `createdAtSeconds`: kotlin.ULong
+    , 
+    /**
+     * Update time in Unix seconds.
+     */
+    var `updatedAtSeconds`: kotlin.ULong
+    , 
+    /**
+     * Source project, when this came from a project or session.
+     */
+    var `sourceProjectId`: kotlin.String?
+    , 
+    /**
+     * Source session, when this came from a session.
+     */
+    var `sourceSessionId`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArtifactView: FfiConverterRustBuffer<ArtifactView> {
+    override fun read(buf: ByteBuffer): ArtifactView {
+        return ArtifactView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ArtifactView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`description`) +
+            FfiConverterString.allocationSize(value.`payloadJson`) +
+            FfiConverterULong.allocationSize(value.`revision`) +
+            FfiConverterULong.allocationSize(value.`createdAtSeconds`) +
+            FfiConverterULong.allocationSize(value.`updatedAtSeconds`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceProjectId`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceSessionId`)
+    )
+
+    override fun write(value: ArtifactView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`description`, buf)
+            FfiConverterString.write(value.`payloadJson`, buf)
+            FfiConverterULong.write(value.`revision`, buf)
+            FfiConverterULong.write(value.`createdAtSeconds`, buf)
+            FfiConverterULong.write(value.`updatedAtSeconds`, buf)
+            FfiConverterOptionalString.write(value.`sourceProjectId`, buf)
+            FfiConverterOptionalString.write(value.`sourceSessionId`, buf)
+    }
+}
+
+
+
+/**
  * Configured daily and default session budgets.
  */
 data class BudgetView (
@@ -18832,6 +20992,101 @@ public object FfiConverterTypeDirListingView: FfiConverterRustBuffer<DirListingV
     override fun write(value: DirListingView, buf: ByteBuffer) {
             FfiConverterSequenceTypeFileEntryView.write(value.`entries`, buf)
             FfiConverterBoolean.write(value.`truncated`, buf)
+    }
+}
+
+
+
+/**
+ * An optional drawer item can be hidden without removing its route.
+ */
+data class DrawerVisibilityView (
+    /**
+     * Projects.
+     */
+    var `projects`: kotlin.Boolean
+    , 
+    /**
+     * Needs attention.
+     */
+    var `attention`: kotlin.Boolean
+    , 
+    /**
+     * Usage.
+     */
+    var `cost`: kotlin.Boolean
+    , 
+    /**
+     * Runs.
+     */
+    var `runs`: kotlin.Boolean
+    , 
+    /**
+     * Artifacts.
+     */
+    var `artifacts`: kotlin.Boolean
+    , 
+    /**
+     * Scheduled tasks.
+     */
+    var `schedules`: kotlin.Boolean
+    , 
+    /**
+     * Skills shortcut.
+     */
+    var `skills`: kotlin.Boolean
+    , 
+    /**
+     * Session list.
+     */
+    var `sessions`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDrawerVisibilityView: FfiConverterRustBuffer<DrawerVisibilityView> {
+    override fun read(buf: ByteBuffer): DrawerVisibilityView {
+        return DrawerVisibilityView(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DrawerVisibilityView) = (
+            FfiConverterBoolean.allocationSize(value.`projects`) +
+            FfiConverterBoolean.allocationSize(value.`attention`) +
+            FfiConverterBoolean.allocationSize(value.`cost`) +
+            FfiConverterBoolean.allocationSize(value.`runs`) +
+            FfiConverterBoolean.allocationSize(value.`artifacts`) +
+            FfiConverterBoolean.allocationSize(value.`schedules`) +
+            FfiConverterBoolean.allocationSize(value.`skills`) +
+            FfiConverterBoolean.allocationSize(value.`sessions`)
+    )
+
+    override fun write(value: DrawerVisibilityView, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`projects`, buf)
+            FfiConverterBoolean.write(value.`attention`, buf)
+            FfiConverterBoolean.write(value.`cost`, buf)
+            FfiConverterBoolean.write(value.`runs`, buf)
+            FfiConverterBoolean.write(value.`artifacts`, buf)
+            FfiConverterBoolean.write(value.`schedules`, buf)
+            FfiConverterBoolean.write(value.`skills`, buf)
+            FfiConverterBoolean.write(value.`sessions`, buf)
     }
 }
 
@@ -22787,6 +25042,402 @@ public object FfiConverterTypeScanReportView: FfiConverterRustBuffer<ScanReportV
 
 
 /**
+ * Editable task fields at the platform boundary.
+ */
+data class ScheduleDraftView (
+    /**
+     * Catalog ID for an editable template copy.
+     */
+    var `templateId`: kotlin.String?
+    , 
+    /**
+     * Drawer title.
+     */
+    var `title`: kotlin.String
+    , 
+    /**
+     * Prompt sent to the agent.
+     */
+    var `prompt`: kotlin.String
+    , 
+    /**
+     * Source project ID.
+     */
+    var `projectId`: kotlin.String
+    , 
+    /**
+     * Provider enum name.
+     */
+    var `provider`: kotlin.String
+    , 
+    /**
+     * Provider model ID.
+     */
+    var `modelId`: kotlin.String
+    , 
+    /**
+     * Daily or weekly.
+     */
+    var `frequency`: kotlin.String
+    , 
+    /**
+     * Local hour.
+     */
+    var `hour`: kotlin.UByte
+    , 
+    /**
+     * Local minute.
+     */
+    var `minute`: kotlin.UByte
+    , 
+    /**
+     * ISO weekday for weekly recurrence.
+     */
+    var `dayOfWeek`: kotlin.UByte?
+    , 
+    /**
+     * IANA time-zone ID.
+     */
+    var `timeZoneId`: kotlin.String
+    , 
+    /**
+     * Require an active connection.
+     */
+    var `requiresNetwork`: kotlin.Boolean
+    , 
+    /**
+     * Ask, accept_edits, or plan.
+     */
+    var `permissionMode`: kotlin.String
+    , 
+    /**
+     * Per-run spend cap in minor units.
+     */
+    var `maxSpendMinor`: kotlin.ULong?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScheduleDraftView: FfiConverterRustBuffer<ScheduleDraftView> {
+    override fun read(buf: ByteBuffer): ScheduleDraftView {
+        return ScheduleDraftView(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ScheduleDraftView) = (
+            FfiConverterOptionalString.allocationSize(value.`templateId`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`prompt`) +
+            FfiConverterString.allocationSize(value.`projectId`) +
+            FfiConverterString.allocationSize(value.`provider`) +
+            FfiConverterString.allocationSize(value.`modelId`) +
+            FfiConverterString.allocationSize(value.`frequency`) +
+            FfiConverterUByte.allocationSize(value.`hour`) +
+            FfiConverterUByte.allocationSize(value.`minute`) +
+            FfiConverterOptionalUByte.allocationSize(value.`dayOfWeek`) +
+            FfiConverterString.allocationSize(value.`timeZoneId`) +
+            FfiConverterBoolean.allocationSize(value.`requiresNetwork`) +
+            FfiConverterString.allocationSize(value.`permissionMode`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxSpendMinor`)
+    )
+
+    override fun write(value: ScheduleDraftView, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`templateId`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`prompt`, buf)
+            FfiConverterString.write(value.`projectId`, buf)
+            FfiConverterString.write(value.`provider`, buf)
+            FfiConverterString.write(value.`modelId`, buf)
+            FfiConverterString.write(value.`frequency`, buf)
+            FfiConverterUByte.write(value.`hour`, buf)
+            FfiConverterUByte.write(value.`minute`, buf)
+            FfiConverterOptionalUByte.write(value.`dayOfWeek`, buf)
+            FfiConverterString.write(value.`timeZoneId`, buf)
+            FfiConverterBoolean.write(value.`requiresNetwork`, buf)
+            FfiConverterString.write(value.`permissionMode`, buf)
+            FfiConverterOptionalULong.write(value.`maxSpendMinor`, buf)
+    }
+}
+
+
+
+/**
+ * One durable attempt and its session link.
+ */
+data class ScheduleRunView (
+    /**
+     * Stable ID.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * Source task ID.
+     */
+    var `taskId`: kotlin.String
+    , 
+    /**
+     * Status name.
+     */
+    var `status`: kotlin.String
+    , 
+    /**
+     * Planned time in epoch milliseconds.
+     */
+    var `scheduledAtMs`: kotlin.Long
+    , 
+    /**
+     * Actual start time.
+     */
+    var `startedAtMs`: kotlin.Long?
+    , 
+    /**
+     * End time.
+     */
+    var `finishedAtMs`: kotlin.Long?
+    , 
+    /**
+     * Safe explanation.
+     */
+    var `reason`: kotlin.String?
+    , 
+    /**
+     * Related session ID.
+     */
+    var `sessionId`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScheduleRunView: FfiConverterRustBuffer<ScheduleRunView> {
+    override fun read(buf: ByteBuffer): ScheduleRunView {
+        return ScheduleRunView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ScheduleRunView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`taskId`) +
+            FfiConverterString.allocationSize(value.`status`) +
+            FfiConverterLong.allocationSize(value.`scheduledAtMs`) +
+            FfiConverterOptionalLong.allocationSize(value.`startedAtMs`) +
+            FfiConverterOptionalLong.allocationSize(value.`finishedAtMs`) +
+            FfiConverterOptionalString.allocationSize(value.`reason`) +
+            FfiConverterOptionalString.allocationSize(value.`sessionId`)
+    )
+
+    override fun write(value: ScheduleRunView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`taskId`, buf)
+            FfiConverterString.write(value.`status`, buf)
+            FfiConverterLong.write(value.`scheduledAtMs`, buf)
+            FfiConverterOptionalLong.write(value.`startedAtMs`, buf)
+            FfiConverterOptionalLong.write(value.`finishedAtMs`, buf)
+            FfiConverterOptionalString.write(value.`reason`, buf)
+            FfiConverterOptionalString.write(value.`sessionId`, buf)
+    }
+}
+
+
+
+/**
+ * Durable task state.
+ */
+data class ScheduleTaskView (
+    /**
+     * Stable ID.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * Saved definition.
+     */
+    var `draft`: ScheduleDraftView
+    , 
+    /**
+     * Whether future timed runs are enabled.
+     */
+    var `enabled`: kotlin.Boolean
+    , 
+    /**
+     * Next due time in epoch milliseconds.
+     */
+    var `nextRunAtMs`: kotlin.Long?
+    , 
+    /**
+     * Last run start time.
+     */
+    var `lastRunAtMs`: kotlin.Long?
+    , 
+    /**
+     * Last run status.
+     */
+    var `lastStatus`: kotlin.String?
+    , 
+    /**
+     * Active run ID.
+     */
+    var `runningRunId`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScheduleTaskView: FfiConverterRustBuffer<ScheduleTaskView> {
+    override fun read(buf: ByteBuffer): ScheduleTaskView {
+        return ScheduleTaskView(
+            FfiConverterString.read(buf),
+            FfiConverterTypeScheduleDraftView.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ScheduleTaskView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeScheduleDraftView.allocationSize(value.`draft`) +
+            FfiConverterBoolean.allocationSize(value.`enabled`) +
+            FfiConverterOptionalLong.allocationSize(value.`nextRunAtMs`) +
+            FfiConverterOptionalLong.allocationSize(value.`lastRunAtMs`) +
+            FfiConverterOptionalString.allocationSize(value.`lastStatus`) +
+            FfiConverterOptionalString.allocationSize(value.`runningRunId`)
+    )
+
+    override fun write(value: ScheduleTaskView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeScheduleDraftView.write(value.`draft`, buf)
+            FfiConverterBoolean.write(value.`enabled`, buf)
+            FfiConverterOptionalLong.write(value.`nextRunAtMs`, buf)
+            FfiConverterOptionalLong.write(value.`lastRunAtMs`, buf)
+            FfiConverterOptionalString.write(value.`lastStatus`, buf)
+            FfiConverterOptionalString.write(value.`runningRunId`, buf)
+    }
+}
+
+
+
+/**
+ * One starter in the local template gallery.
+ */
+data class ScheduleTemplateView (
+    /**
+     * Stable catalog ID.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * Version of this bundled definition.
+     */
+    var `version`: kotlin.UInt
+    , 
+    /**
+     * Suggested title.
+     */
+    var `title`: kotlin.String
+    , 
+    /**
+     * Gallery description.
+     */
+    var `description`: kotlin.String
+    , 
+    /**
+     * Required project or model capability.
+     */
+    var `requiredCapability`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScheduleTemplateView: FfiConverterRustBuffer<ScheduleTemplateView> {
+    override fun read(buf: ByteBuffer): ScheduleTemplateView {
+        return ScheduleTemplateView(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ScheduleTemplateView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterUInt.allocationSize(value.`version`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`description`) +
+            FfiConverterString.allocationSize(value.`requiredCapability`)
+    )
+
+    override fun write(value: ScheduleTemplateView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterUInt.write(value.`version`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`description`, buf)
+            FfiConverterString.write(value.`requiredCapability`, buf)
+    }
+}
+
+
+
+/**
  * File mentions resolved while preparing one message.
  */
 data class SendOutcomeView (
@@ -24216,6 +26867,122 @@ public object FfiConverterTypeWorkspaceLocationView: FfiConverterRustBuffer<Work
             FfiConverterOptionalString.write(value.`newProjectRoot`, buf)
             FfiConverterString.write(value.`effectiveRoot`, buf)
     }
+}
+
+
+
+
+
+/**
+ * An artifact operation failed.
+ */
+sealed class ArtifactRuntimeException: kotlin.Exception() {
+    
+    /**
+     * Input or export format was invalid.
+     */
+    class Invalid(
+        ) : ArtifactRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * No artifact has the supplied ID.
+     */
+    class NotFound(
+        ) : ArtifactRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * Another edit changed the revision first.
+     */
+    class Conflict(
+        ) : ArtifactRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * App-private storage could not read or write.
+     */
+    class Unavailable(
+        ) : ArtifactRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<ArtifactRuntimeException> {
+        override fun lift(error_buf: RustBuffer.ByValue): ArtifactRuntimeException = FfiConverterTypeArtifactRuntimeError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArtifactRuntimeError : FfiConverterRustBuffer<ArtifactRuntimeException> {
+    override fun read(buf: ByteBuffer): ArtifactRuntimeException {
+        
+
+        return when(buf.getInt()) {
+            1 -> ArtifactRuntimeException.Invalid()
+            2 -> ArtifactRuntimeException.NotFound()
+            3 -> ArtifactRuntimeException.Conflict()
+            4 -> ArtifactRuntimeException.Unavailable()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ArtifactRuntimeException): ULong {
+        return when(value) {
+            is ArtifactRuntimeException.Invalid -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ArtifactRuntimeException.NotFound -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ArtifactRuntimeException.Conflict -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ArtifactRuntimeException.Unavailable -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: ArtifactRuntimeException, buf: ByteBuffer) {
+        when(value) {
+            is ArtifactRuntimeException.Invalid -> {
+                buf.putInt(1)
+                Unit
+            }
+            is ArtifactRuntimeException.NotFound -> {
+                buf.putInt(2)
+                Unit
+            }
+            is ArtifactRuntimeException.Conflict -> {
+                buf.putInt(3)
+                Unit
+            }
+            is ArtifactRuntimeException.Unavailable -> {
+                buf.putInt(4)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
 }
 
 
@@ -25751,6 +28518,68 @@ public object FfiConverterTypeDeleteFilesView: FfiConverterRustBuffer<DeleteFile
 }
 
 
+
+
+
+
+
+/**
+ * Reading or saving drawer preferences failed.
+ */
+sealed class DrawerRuntimeException: kotlin.Exception() {
+    
+    /**
+     * The app database or saved preference is unavailable.
+     */
+    class Unavailable(
+        ) : DrawerRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<DrawerRuntimeException> {
+        override fun lift(error_buf: RustBuffer.ByValue): DrawerRuntimeException = FfiConverterTypeDrawerRuntimeError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDrawerRuntimeError : FfiConverterRustBuffer<DrawerRuntimeException> {
+    override fun read(buf: ByteBuffer): DrawerRuntimeException {
+        
+
+        return when(buf.getInt()) {
+            1 -> DrawerRuntimeException.Unavailable()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: DrawerRuntimeException): ULong {
+        return when(value) {
+            is DrawerRuntimeException.Unavailable -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: DrawerRuntimeException, buf: ByteBuffer) {
+        when(value) {
+            is DrawerRuntimeException.Unavailable -> {
+                buf.putInt(1)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
 
 
 
@@ -28473,6 +31302,158 @@ public object FfiConverterTypeScanVerdictView: FfiConverterRustBuffer<ScanVerdic
 
 
 /**
+ * A task operation failed.
+ */
+sealed class ScheduleRuntimeException: kotlin.Exception() {
+    
+    /**
+     * The task or run ID is unknown.
+     */
+    class NotFound(
+        ) : ScheduleRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The definition or requested transition is invalid.
+     */
+    class Invalid(
+        ) : ScheduleRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * Another run is active.
+     */
+    class AlreadyRunning(
+        ) : ScheduleRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The task is disabled.
+     */
+    class Disabled(
+        ) : ScheduleRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The run already ended.
+     */
+    class RunEnded(
+        ) : ScheduleRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * Private storage is unavailable.
+     */
+    class Unavailable(
+        ) : ScheduleRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<ScheduleRuntimeException> {
+        override fun lift(error_buf: RustBuffer.ByValue): ScheduleRuntimeException = FfiConverterTypeScheduleRuntimeError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScheduleRuntimeError : FfiConverterRustBuffer<ScheduleRuntimeException> {
+    override fun read(buf: ByteBuffer): ScheduleRuntimeException {
+        
+
+        return when(buf.getInt()) {
+            1 -> ScheduleRuntimeException.NotFound()
+            2 -> ScheduleRuntimeException.Invalid()
+            3 -> ScheduleRuntimeException.AlreadyRunning()
+            4 -> ScheduleRuntimeException.Disabled()
+            5 -> ScheduleRuntimeException.RunEnded()
+            6 -> ScheduleRuntimeException.Unavailable()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ScheduleRuntimeException): ULong {
+        return when(value) {
+            is ScheduleRuntimeException.NotFound -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ScheduleRuntimeException.Invalid -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ScheduleRuntimeException.AlreadyRunning -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ScheduleRuntimeException.Disabled -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ScheduleRuntimeException.RunEnded -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ScheduleRuntimeException.Unavailable -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: ScheduleRuntimeException, buf: ByteBuffer) {
+        when(value) {
+            is ScheduleRuntimeException.NotFound -> {
+                buf.putInt(1)
+                Unit
+            }
+            is ScheduleRuntimeException.Invalid -> {
+                buf.putInt(2)
+                Unit
+            }
+            is ScheduleRuntimeException.AlreadyRunning -> {
+                buf.putInt(3)
+                Unit
+            }
+            is ScheduleRuntimeException.Disabled -> {
+                buf.putInt(4)
+                Unit
+            }
+            is ScheduleRuntimeException.RunEnded -> {
+                buf.putInt(5)
+                Unit
+            }
+            is ScheduleRuntimeException.Unavailable -> {
+                buf.putInt(6)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+
+
+/**
  * A secret operation failed.
  */
 sealed class SecretVaultException: kotlin.Exception() {
@@ -31157,6 +34138,62 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeArtifactSummaryView: FfiConverterRustBuffer<List<ArtifactSummaryView>> {
+    override fun read(buf: ByteBuffer): List<ArtifactSummaryView> {
+        val len = buf.getInt()
+        return List<ArtifactSummaryView>(len) {
+            FfiConverterTypeArtifactSummaryView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ArtifactSummaryView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeArtifactSummaryView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ArtifactSummaryView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeArtifactSummaryView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeArtifactTemplateView: FfiConverterRustBuffer<List<ArtifactTemplateView>> {
+    override fun read(buf: ByteBuffer): List<ArtifactTemplateView> {
+        val len = buf.getInt()
+        return List<ArtifactTemplateView>(len) {
+            FfiConverterTypeArtifactTemplateView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ArtifactTemplateView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeArtifactTemplateView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ArtifactTemplateView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeArtifactTemplateView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeCheckpointView: FfiConverterRustBuffer<List<CheckpointView>> {
     override fun read(buf: ByteBuffer): List<CheckpointView> {
         val len = buf.getInt()
@@ -32295,6 +35332,90 @@ public object FfiConverterSequenceTypeScanFindingView: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeScanFindingView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeScheduleRunView: FfiConverterRustBuffer<List<ScheduleRunView>> {
+    override fun read(buf: ByteBuffer): List<ScheduleRunView> {
+        val len = buf.getInt()
+        return List<ScheduleRunView>(len) {
+            FfiConverterTypeScheduleRunView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ScheduleRunView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeScheduleRunView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ScheduleRunView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeScheduleRunView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeScheduleTaskView: FfiConverterRustBuffer<List<ScheduleTaskView>> {
+    override fun read(buf: ByteBuffer): List<ScheduleTaskView> {
+        val len = buf.getInt()
+        return List<ScheduleTaskView>(len) {
+            FfiConverterTypeScheduleTaskView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ScheduleTaskView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeScheduleTaskView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ScheduleTaskView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeScheduleTaskView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeScheduleTemplateView: FfiConverterRustBuffer<List<ScheduleTemplateView>> {
+    override fun read(buf: ByteBuffer): List<ScheduleTemplateView> {
+        val len = buf.getInt()
+        return List<ScheduleTemplateView>(len) {
+            FfiConverterTypeScheduleTemplateView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ScheduleTemplateView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeScheduleTemplateView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ScheduleTemplateView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeScheduleTemplateView.write(it, buf)
         }
     }
 }

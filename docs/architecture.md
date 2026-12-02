@@ -470,6 +470,7 @@ Other workflows: `pr.yml` runs the `issue-link` check on every pull request and 
 
 ## 14. Skills, memory, and the vault
 
+
 Three features that let the agent keep what it learns. They borrow designs from Hermes Agent (MIT) and from the Obsidian vault format, and they stay inside the phone-only rule: all of it is plain files plus SQLite on the device.
 
 ### Skills (F21, `tether-skills`)
@@ -540,3 +541,8 @@ Long-term notes that outgrow two capped files go into a vault: a folder of plain
 
 Not copied from the sources: Honcho-style user modeling, LLM consolidation passes, a skills hub with remote browsing, the Obsidian graph view, Dataview, the Local REST API plugin, and desktop hooks.
 
+## 15. Local artifacts and scheduled tasks
+
+`tether-artifacts` owns typed Docs, Slides, Sheets, Design, and Data payloads, bounded revision snapshots, private storage, validation, versioned templates, formulas, filters, and portable export bytes. `ArtifactRuntime` exposes the contract through UniFFI. The Android library and editors own rendering and file pickers; the Android drawing stack renders image-aware PNG and slide PDF exports from the saved payload. A session reply reaches a review sheet first; creating the linked artifact is a separate, confirmed action.
+
+`tether-schedules` owns task definitions, IANA time-zone recurrence, enabled state, due claims, and persisted run history. `ScheduleRuntime` exposes it through UniFFI. Android schedules alarms, restores them after reboot or time-zone change, starts a foreground session run, and posts the result or approval notice. The task runs on the phone and does not require charging. A disabled task cannot claim a new run; stopping an active run is a separate action. The persisted record distinguishes delayed, missed, blocked, failed, and completed runs.

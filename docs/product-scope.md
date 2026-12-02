@@ -430,7 +430,7 @@ All connectors use one interface in the core (`Connector`) that can provide tool
 |---|---|
 | v1.0 | Everything in section 6, Android, `full` and `play` flavors |
 | v1.1 | Telegram connector; sub-agents for read-only exploration |
-| v1.2 | Discord connector; scheduled tasks (run a prompt on a timer while charging) |
+| v1.2 | Discord connector; on-phone scheduled tasks that can run on battery; editable local Artifacts (Docs, Slides, Sheets, Design, Data) and 10 templates for each area |
 | v1.3 | Google Workspace connector (Drive, Sheets, Docs) |
 | v1.4 | GitLab; tablet two-pane polish |
 | v2.0 | iOS app on the same core: sandbox in interpreter mode, no Linux mode, CI as the heavy executor |

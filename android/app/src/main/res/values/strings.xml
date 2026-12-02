@@ -58,6 +58,8 @@
     <string name="route_diff_title">Diff</string>
     <string name="route_files_title">Files</string>
     <string name="route_runs_title">Runs</string>
+    <string name="route_artifacts_title">Artifacts</string>
+    <string name="route_schedules_title">Scheduled tasks</string>
     <string name="route_linux_title">Linux shell</string>
     <string name="route_settings_title">Settings</string>
     <string name="route_cost_title">Cost</string>
@@ -261,6 +263,13 @@
     <string name="drawer_attention">Needs attention</string>
     <string name="drawer_usage">Usage and cost</string>
     <string name="drawer_runs">Runs</string>
+    <string name="drawer_artifacts">Artifacts</string>
+    <string name="drawer_schedules">Scheduled tasks</string>
+    <string name="drawer_edit">Edit drawer</string>
+    <string name="drawer_edit_description">Choose which items appear in the drawer.</string>
+    <string name="drawer_sessions">Recent sessions</string>
+    <string name="drawer_restore_defaults">Restore defaults</string>
+    <string name="drawer_save_failed">Could not save drawer choices</string>
     <string name="drawer_theme_description">Theme: %1$s. Switch to %2$s.</string>
     <string name="drawer_new_session">New session</string>
     <string name="drawer_settings">Settings</string>

@@ -10,8 +10,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
+import app.tether.artifacts.ArtifactGateway
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.MessageView
+import app.tether.core.generated.RoleView
 import app.tether.messages.AppMessages
 import app.tether.session.agent.rememberAgentLoop
 import app.tether.session.agent.rememberAgentScreen
@@ -31,11 +33,14 @@ fun TranscriptScreen(
     onOpenBudgets: (() -> Unit)? = null,
     emptyState: (@Composable () -> Unit)? = null,
     initialDraft: String? = null,
+    artifactGateway: ArtifactGateway? = null,
+    onOpenArtifact: ((String) -> Unit)? = null,
 ) {
     var snapshot by remember(connection) { mutableStateOf<TranscriptSnapshot?>(null) }
     var failed by remember(connection) { mutableStateOf(false) }
     var turn by remember(connection) { mutableStateOf(TurnState()) }
     var actionsFor by remember(connection) { mutableStateOf<MessageView?>(null) }
+    var proposalFor by remember(connection) { mutableStateOf<MessageView?>(null) }
     val sheetControl = remember(connection) { SessionSheetControl() }
     val scope = rememberCoroutineScope()
     val offline = rememberOffline()
@@ -138,7 +143,7 @@ fun TranscriptScreen(
         onModelClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Model),
         onModeClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Mode),
         onMore = sheetOpener(sheets, sheetControl, SessionSheetKind.Menu),
-        onRetry = if (connection != null && lastUserText(messages) != null) ::retryLast else null,
+        onRetry = retryAction(connection, messages, ::retryLast),
         onOpenProviders = sheets?.openProviders,
         onDismissStopped = { turn = turn.onDismissStopped() },
         onLongPress = { actionsFor = it },
@@ -184,6 +189,18 @@ fun TranscriptScreen(
         message = actionsFor,
         toasts = sheets?.messages,
         onDone = { actionsFor = null },
+        onSaveArtifact =
+            artifactSaveAction(artifactGateway, connection) { chosen ->
+                actionsFor = null
+                proposalFor = chosen
+            },
+    )
+    ArtifactProposalSlot(
+        proposal = proposalFor,
+        gateway = artifactGateway,
+        connection = connection,
+        onDone = { proposalFor = null },
+        onOpenArtifact = onOpenArtifact,
     )
     ChatEditSlot(chat)
     SessionSheetsSlot(
@@ -191,6 +208,43 @@ fun TranscriptScreen(
         sheets = sheets,
         control = sheetControl,
         isRunning = { turn.running },
+    )
+}
+
+/** Retry shows only when a session is open and a user message is there to send again. */
+private fun retryAction(
+    connection: SessionConnection?,
+    messages: List<MessageView>,
+    retry: () -> Unit,
+): (() -> Unit)? = if (connection != null && lastUserText(messages) != null) retry else null
+
+/** Save as artifact is offered only when a session is open and an artifact store exists. */
+private fun artifactSaveAction(
+    artifactGateway: ArtifactGateway?,
+    connection: SessionConnection?,
+    onChosen: (MessageView) -> Unit,
+): ((MessageView) -> Unit)? = if (artifactGateway != null && connection != null) onChosen else null
+
+/** The sheet that proposes an artifact from the chosen message. Hidden while [proposal] is null. */
+@Composable
+private fun ArtifactProposalSlot(
+    proposal: MessageView?,
+    gateway: ArtifactGateway?,
+    connection: SessionConnection?,
+    onDone: () -> Unit,
+    onOpenArtifact: ((String) -> Unit)?,
+) {
+    if (proposal == null || gateway == null || connection == null) return
+    SessionArtifactProposalSheet(
+        gateway = gateway,
+        text = plainText(proposal),
+        sourceProjectId = connection.projectId,
+        sourceSessionId = connection.sessionId,
+        onDismiss = onDone,
+        onSaved = { id ->
+            onDone()
+            onOpenArtifact?.invoke(id)
+        },
     )
 }
 
@@ -205,6 +259,7 @@ private fun MessageSheetSlot(
     message: MessageView?,
     toasts: AppMessages?,
     onDone: () -> Unit,
+    onSaveArtifact: ((MessageView) -> Unit)?,
 ) {
     val copy = rememberCopyMessage(toasts)
     message?.let { chosen ->
@@ -214,6 +269,14 @@ private fun MessageSheetSlot(
                 onDone()
             },
             onDismiss = onDone,
+            onSaveArtifact =
+                if (chosen.role == RoleView.ASSISTANT &&
+                    plainText(chosen).isNotBlank()
+                ) {
+                    onSaveArtifact?.let { save -> { save(chosen) } }
+                } else {
+                    null
+                },
         )
     }
 }

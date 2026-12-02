@@ -2612,49 +2612,49 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_qualityruntime_list_quality_rules() and 0xFFFF) != 47800) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_claim_due() and 0xFFFF) != 5599) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_claim_due() and 0xFFFF) != 46687) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_create() and 0xFFFF) != 55699) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_create() and 0xFFFF) != 11544) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_create_from_template() and 0xFFFF) != 29123) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_create_from_template() and 0xFFFF) != 51972) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_delete() and 0xFFFF) != 35433) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_due() and 0xFFFF) != 6432) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_due() and 0xFFFF) != 31679) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_finish_run() and 0xFFFF) != 51881) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_finish_run() and 0xFFFF) != 17747) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_get() and 0xFFFF) != 15873) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_get() and 0xFFFF) != 35951) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_history() and 0xFFFF) != 21831) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_history() and 0xFFFF) != 12722) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_list() and 0xFFFF) != 3339) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_list() and 0xFFFF) != 8487) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_recover_interrupted() and 0xFFFF) != 47771) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_run_now() and 0xFFFF) != 14266) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_run_now() and 0xFFFF) != 7282) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_set_enabled() and 0xFFFF) != 46314) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_set_enabled() and 0xFFFF) != 32198) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_stop() and 0xFFFF) != 15133) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_stop() and 0xFFFF) != 42615) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_templates() and 0xFFFF) != 36620) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_templates() and 0xFFFF) != 53235) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_update() and 0xFFFF) != 12403) {
+    if ((lib.uniffi_tether_core_checksum_method_scheduleruntime_update() and 0xFFFF) != 59535) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_secretvault_delete() and 0xFFFF) != 49153) {

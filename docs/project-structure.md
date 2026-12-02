@@ -14,6 +14,18 @@ Two views: [Present now](#present-now-p0) shows what exists in the repo today an
 
 ## Present now (P0)
 
+### Artifact and schedule implementation on `feat/artifacts-schedules`
+
+- `core/crates/tether-artifacts/`: typed artifact model, private storage, revisions, templates, formulas, filters, and exports. Modules: `model`, `payload`, `validate`, `store` (the saved `artifacts.json` carries a `schema_version`; a missing one reads as 0 and is upgraded in place, a newer one is refused and left untouched), `export` with `export_{image,pdf,sheet}`, `templates`, `query`, `formula`, and `error`; tests sit in `*_tests.rs`.
+- `core/crates/tether-schedules/`: recurrence, task definitions, run records, and disabled starter templates. `store/runs.rs` holds the run lifecycle (start, claim, finish, stop, recovery).
+- `core/crates/tether-ffi/src/{artifacts,schedules,schedules_views,drawer}.rs`: UniFFI entry points for the two features and drawer preferences; `schedules_views.rs` holds the exported records and their conversions.
+- `core/crates/tether-store/src/drawer_preferences.rs`: persisted optional drawer visibility.
+- `android/app/src/main/kotlin/app/tether/{artifacts,schedules,scheduleplatform,drawer}/`: editors and library, task screens, Android alarm/service bridge, and drawer controls.
+- `android/app/src/main/kotlin/app/tether/nav/{ArtifactRoutes,ScheduleRoutes}.kt`: direct navigation for both areas.
+- `android/app/src/main/kotlin/app/tether/di/{ScheduleWiring,SessionChanges}.kt`: schedule gateway and route wiring moved out of `AppModule`.
+- The large Compose screens are split by section (`ArtifactEditor{Screen,Export}`, `ArtifactLibrary{Screen,Lists,Sheets}`, `Design{Editor,Canvas,Toolbar,Image}`, `Data{Editor,Table,Chart,Import}`, `Sheets{Editor,Grid}`, `ScheduleEditor{Screen,Sections,Sheets}`, `ScheduleLibrary{Screen,Rows}`, `ScheduleRun{Service,Notices,Checks}`), so each file stays under the 400-line limit.
+- `android/app/src/main/res/values/{artifacts,schedules,schedule_platform}.xml`: localized strings for the new flows.
+
 Crates that show only `Cargo.toml` and `src/lib.rs` are empty libraries that hold a doc comment.
 
 ```

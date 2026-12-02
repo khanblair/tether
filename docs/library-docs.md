@@ -38,6 +38,7 @@ AI agents do not add libraries. They propose them in the PR description and stop
 | `jsonschema` | Latest | Validate model-supplied tool arguments | Models send malformed arguments; reject early |
 | `ulid` | 1.x | IDs | Sortable, text-friendly |
 | `thiserror` | 2.x | Error enums | Clear typed errors |
+| `jiff` | 0.2.46 | IANA time-zone recurrence for scheduled tasks | Keeps daily and weekly wall-clock times correct across daylight saving changes; already present transitively in `Cargo.lock` |
 
 ### Storage and files
 
@@ -155,6 +156,7 @@ Icons: Lucide (ISC), converted to Compose `ImageVector`s in `designsystem/Icons.
 | JUnit 4 | Unit and instrumented test runner (Compose testing requires it) |
 | AndroidX Test (`ext:junit`, `runner`) | Instrumented tests; `NativeLibraryTest` runs on a device or emulator |
 | kotlinx-coroutines-test | Test dispatchers |
+| `org.json:json` (test only) | Real JSON parsing in JVM unit tests; the Android stub throws "not mocked". Never in the app, which uses the platform `org.json` |
 | Turbine | Testing `Flow`s |
 | Compose UI Test | UI tests |
 | Robolectric and Roborazzi | Screenshot tests on the JVM |

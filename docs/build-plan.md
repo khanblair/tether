@@ -307,7 +307,24 @@ Goal: v1.0 meets every success criterion and ships.
 | N1-01 | Telegram connector on the `Connector` trait | v1.1 |
 | N1-02 | Sub-agents for read-only exploration | v1.1 |
 | N2-01 | Discord connector | v1.2 |
-| N2-02 | Scheduled tasks while charging | v1.2 |
+| N2-02 | On-phone scheduled tasks, including runs on battery and an enable switch | v1.2 |
+| N2-03 | Artifacts: editable Docs, Slides, Sheets, Design, and Data | v1.2 |
+| N2-04 | Drawer visibility controls for optional destinations and session sections | v1.2 |
 | N3-01 | Google Workspace connector: Drive, Sheets, Docs | v1.3 |
 | N4-01 | GitLab | v1.4 |
 | N5-01 | iOS app (see mobile.md) | v2.0 |
+
+### Artifacts and scheduled tasks implementation
+
+| Issue | Work | Depends on |
+|---|---|---|
+| #231 | Artifact model, private storage, revisions, export, and UniFFI | None |
+| #232 | Android library and create flow | #231 |
+| #233–#237 | Docs, Slides, Sheets, Design, and Data editors with portable exports | #231, #232 |
+| #238 | Ten artifact templates | #233–#237 |
+| #128 | Durable recurrence, on-phone triggers, foreground runs, and recovery | Session actor and permissions |
+| #239 | Scheduled task list, editor, enable switch, and run history | #128 |
+| #240 | Ten disabled schedule templates | #128, #239 |
+| #241 | Drawer visibility controls | #232, #239 |
+
+Scheduled tasks never require charging. A run on battery can be delayed by Android; the actual delay and result are saved in run history.

@@ -198,6 +198,7 @@ Release steps are in development.md section 13. Mobile-specific items:
 
 ## 14. Tasks
 
+
 Mobile-specific tasks from build-plan.md:
 
 | ID | Task |
@@ -246,3 +247,9 @@ Work to do now so iOS is cheap later:
 - Keep platform callbacks (`SecretsPlatform`, `NotifyPlatform`, `NetworkPlatform`) small and free of Android types.
 - Generate tokens for Swift from the same `tokens.json`.
 - Design the turn engine so a paused turn can resume cleanly, since iOS will pause more often.
+
+## 17. Artifacts and scheduled tasks
+
+The Artifacts drawer destination opens a local library for five editable types. Android owns the Compose editors, system file picker, and image-aware PNG and slide PDF rendering; the Rust core owns private storage, revisions, validation, and the other portable exports. A session reply can be saved only after the person reviews its type, title, and content in the proposal sheet.
+
+Scheduled tasks use Android alarms and a foreground service to start the existing session runner while the app UI is closed. A task can run on battery. Reboot and time-zone changes reschedule enabled tasks. Android can delay background alarms, so the run record shows the actual result and delay. Approval requests pause and notify the person; they are never approved automatically. Ten bundled templates create disabled drafts that require project, model, permission, and budget review before enable.

@@ -26,6 +26,17 @@ All components start as **Planned**. Screenshot tests start with the first featu
 
 | Name | Purpose | Props | States | Phase | Status |
 |---|---|---|---|---|---|
+| `ArtifactLibraryScreen` | Search, filter, create, and manage saved artifacts and templates | `gateway`, open/back callbacks | empty, loading, error, list, templates | N2-03 | In progress |
+| `ArtifactEditorScreen` | Hosts the five editors, save status, source links, and export | `gateway`, `artifactId`, navigation | loaded, dirty, conflict, export failure | N2-03 | In progress |
+| `SessionArtifactProposalSheet` | Review a session reply before creating an artifact | reply, source IDs, confirm/dismiss | draft, saving, failure | N2-03 | In progress |
+| `ScheduleLibraryScreen` | Search and filter tasks and templates | `gateway`, navigation | empty, loading, error, list, templates | N2-02 | In progress |
+| `ScheduleEditorScreen` | Edit recurrence, time zone, model, permissions, and budget | task or template, save/back | draft, validation, saving | N2-02 | In progress |
+| `ScheduleDetailScreen` | Enable, run, stop, and inspect history | task ID, actions | disabled, running, blocked, failed, completed | N2-02 | In progress |
+| `DrawerSettingsScreen` | Toggle optional drawer entries and restore defaults | preferences, save/reset | default, customized | N2-04 | In progress |
+
+
+| Name | Purpose | Props | States | Phase | Status |
+|---|---|---|---|---|---|
 | `TetherTheme` | Applies tokens, color scheme, typography. Material dynamic color is off | `mode` (`ThemeMode`: System, Light, Dark) | light, dark, system | P0 | Built |
 | `TetherSurface` | Tonal surface wrapper | `tone` (bg, surface, sunken, raised), `elevation` | each tone × light, dark | P0 | Planned |
 | `TetherText` | Text bound to type tokens | `text`, `style` token, `color` token, `maxLines` | default, truncated | P0 | Planned |
@@ -262,3 +273,5 @@ The full icon list and its meanings are in ui-tokens.md section 13. Icons are ad
 4. Set **Changed** when a merged PR alters a Built component's look; set back to **Built** when goldens are updated.
 5. Deprecated components keep their row until no code uses them, then the row is deleted.
 6. Add a line to the doc changes log in progress-tracker.md.
+
+## Artifacts and scheduled tasks

@@ -30,7 +30,8 @@ Compact (phone portrait), from top to bottom:
 └──────────────────────────────┘
 ```
 
-- The navigation drawer (≡) is the only navigation: Home, Projects, Needs attention, Usage and cost, Runs, then sessions. There is no bottom navigation bar; the composer owns the bottom edge.
+- The navigation drawer (≡) is the only navigation: Home, optional destinations including Artifacts and Scheduled tasks, then sessions. Edit drawer can hide optional entries and the session section. Home, New session, Settings, and Edit drawer stay reachable; hidden destinations still open from direct links. There is no bottom navigation bar; the composer owns the bottom edge.
+
 - Back is an arrow icon (`arrow-left`) whose content description is "Back". Never the word "Back" as a text button.
 - The system action bar is off. Every screen draws its own top bar.
 - Screen padding is `space.4` horizontally. The transcript caps at `layout.transcript-max` wide.
@@ -180,6 +181,12 @@ Compact (phone portrait), from top to bottom:
 ### Cost
 - Summary first in a sentence ("This session: $0.84, 212k tokens"), chart second, data table behind "Show data".
 - The Cost screen counts usage, not only spend. The three totals (today, 7 days, 30 days) show the cost and the tokens in and out. Free models cost $0 but their tokens are counted, so the chart and the by-project and by-model tables show them: each table row reads "cost · tokens in, tokens out". When the range has tokens and no spend, the chart shows tokens by day and a line says that free models cost nothing. "No usage yet." appears only when there are no tokens and no spend.
+
+### Artifacts and scheduled tasks
+
+- The Artifacts library has Yours and Templates views, search, type filters, and create. All five types open an editor; export goes through the system picker. Session output opens a review sheet with type, title, and content before it is saved.
+- Scheduled tasks has Yours and Templates views, task editor, detail, and run history. Show next run and last result separately. Keep the enable switch distinct from Stop for a running task. Templates begin disabled and show missing capabilities before enable.
+- At 200% text scale, list rows, forms, and sheets must scroll without hiding controls. Use generated tokens and resource strings; the canvas also has visible actions for moving and resizing elements.
 
 ## 4. Key element anatomy
 

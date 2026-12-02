@@ -4049,6 +4049,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tether-artifacts"
+version = "0.0.4"
+dependencies = [
+ "blake3",
+ "flate2",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ulid",
+ "zip",
+]
+
+[[package]]
 name = "tether-backup"
 version = "0.0.4"
 dependencies = [
@@ -4129,6 +4143,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tempfile",
+ "tether-artifacts",
  "tether-backup",
  "tether-ci",
  "tether-connectors",
@@ -4139,6 +4154,7 @@ dependencies = [
  "tether-providers",
  "tether-quality",
  "tether-sandbox",
+ "tether-schedules",
  "tether-secrets",
  "tether-skills",
  "tether-store",
@@ -4263,6 +4279,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tether-schedules"
+version = "0.0.4"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ulid",
+]
+
+[[package]]
 name = "tether-secrets"
 version = "0.0.4"
 dependencies = [
@@ -4285,6 +4313,7 @@ version = "0.0.4"
 dependencies = [
  "blake3",
  "rusqlite",
+ "serde",
  "serde_json",
  "tempfile",
  "tether-types",

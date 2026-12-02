@@ -32,6 +32,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.tether.R
+import app.tether.core.generated.DrawerVisibilityView
+import app.tether.design.Clock
+import app.tether.design.Pencil
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.ThemeMode
@@ -65,6 +68,8 @@ private val DESTINATIONS =
         Destination(Route.Attention, R.string.drawer_attention, TetherIcons.Bell),
         Destination(Route.Cost, R.string.drawer_usage, TetherIcons.ChartColumn),
         Destination(Route.Runs, R.string.drawer_runs, TetherIcons.Activity),
+        Destination(Route.Artifacts, R.string.drawer_artifacts, TetherIcons.FileText),
+        Destination(Route.Schedules, R.string.drawer_schedules, TetherIcons.Clock),
     )
 
 /**
@@ -91,6 +96,8 @@ fun HomeDrawer(
     onNewSession: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSkills: () -> Unit,
+    onEditDrawer: () -> Unit,
+    visibility: DrawerVisibilityView,
     now: Long,
     onSearchMessages: ((String) -> Unit)? = null,
 ) {
@@ -117,6 +124,7 @@ fun HomeDrawer(
                 onQueryChange = onQueryChange,
                 currentRoute = currentRoute,
                 attentionCount = attentionCount,
+                visibility = visibility,
                 onDestination = onDestination,
                 onOpenSession = onOpenSession,
                 onRenameSession = onRenameSession,
@@ -128,6 +136,8 @@ fun HomeDrawer(
                 onNewSession = onNewSession,
                 onOpenSettings = onOpenSettings,
                 onOpenSkills = onOpenSkills,
+                onEditDrawer = onEditDrawer,
+                showSkills = visibility.skills,
             )
         }
     }
@@ -184,6 +194,7 @@ private fun DrawerList(
     onQueryChange: (String) -> Unit,
     currentRoute: String?,
     attentionCount: Int,
+    visibility: DrawerVisibilityView,
     onDestination: (Route) -> Unit,
     onOpenSession: (String) -> Unit,
     onRenameSession: (SessionSummary) -> Unit,
@@ -193,55 +204,57 @@ private fun DrawerList(
 ) {
     val groups = remember(sessions, query) { groupSessions(sessions, query) }
     LazyColumn(modifier = modifier.fillMaxWidth()) {
-        destinationItems(currentRoute, attentionCount, onDestination)
-        item {
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = TetherSpace.space2),
-                thickness = TetherBorder.hairline,
-                color = TetherTheme.colors.line,
-            )
-        }
-        item {
-            TetherSearchField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = stringResource(R.string.drawer_search_placeholder),
-                clearLabel = stringResource(R.string.home_search_clear),
-                modifier = Modifier.padding(horizontal = TetherSpace.space4),
-            )
-        }
-        if (onSearchMessages != null && query.isNotBlank()) {
+        destinationItems(currentRoute, attentionCount, visibility, onDestination)
+        if (visibility.sessions) {
             item {
-                ListRow(
-                    title = stringResource(R.string.drawer_search_all, query.trim()),
-                    leading = { DrawerIcon(TetherIcons.Search) },
-                    onClick = { onSearchMessages(query.trim()) },
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = TetherSpace.space2),
+                    thickness = TetherBorder.hairline,
+                    color = TetherTheme.colors.line,
                 )
             }
-        }
-        if (groups.isEmpty() && query.isNotBlank()) {
-            item { NoSessionMatch(query = query) }
-        }
-        groups.forEach { (project, rows) ->
-            item(key = "group-$project") { SectionTitle(text = project) }
-            items(rows, key = { it.id }) { session ->
-                SessionRow(
-                    title = sessionTitleText(session.title),
-                    subtitle = sessionSubtitle(session, now),
-                    state = session.state,
-                    onClick = { onOpenSession(session.id) },
-                    onLongClick = { onRenameSession(session) },
+            item {
+                TetherSearchField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = stringResource(R.string.drawer_search_placeholder),
+                    clearLabel = stringResource(R.string.home_search_clear),
+                    modifier = Modifier.padding(horizontal = TetherSpace.space4),
                 )
             }
-        }
-        if (query.isBlank()) {
-            archivedItems(
-                archived = archived,
-                showArchived = showArchived,
-                now = now,
-                onToggle = onToggleArchived,
-                onUnarchive = onUnarchive,
-            )
+            if (onSearchMessages != null && query.isNotBlank()) {
+                item {
+                    ListRow(
+                        title = stringResource(R.string.drawer_search_all, query.trim()),
+                        leading = { DrawerIcon(TetherIcons.Search) },
+                        onClick = { onSearchMessages(query.trim()) },
+                    )
+                }
+            }
+            if (groups.isEmpty() && query.isNotBlank()) {
+                item { NoSessionMatch(query = query) }
+            }
+            groups.forEach { (project, rows) ->
+                item(key = "group-$project") { SectionTitle(text = project) }
+                items(rows, key = { it.id }) { session ->
+                    SessionRow(
+                        title = sessionTitleText(session.title),
+                        subtitle = sessionSubtitle(session, now),
+                        state = session.state,
+                        onClick = { onOpenSession(session.id) },
+                        onLongClick = { onRenameSession(session) },
+                    )
+                }
+            }
+            if (query.isBlank()) {
+                archivedItems(
+                    archived = archived,
+                    showArchived = showArchived,
+                    now = now,
+                    onToggle = onToggleArchived,
+                    onUnarchive = onUnarchive,
+                )
+            }
         }
     }
 }
@@ -249,9 +262,10 @@ private fun DrawerList(
 private fun LazyListScope.destinationItems(
     currentRoute: String?,
     attentionCount: Int,
+    visibility: DrawerVisibilityView,
     onDestination: (Route) -> Unit,
 ) {
-    items(DESTINATIONS, key = { it.route.path }) { destination ->
+    items(DESTINATIONS.filter { it.visible(visibility) }, key = { it.route.path }) { destination ->
         DrawerItem(
             label = stringResource(destination.label),
             icon = destination.icon,
@@ -261,6 +275,17 @@ private fun LazyListScope.destinationItems(
         )
     }
 }
+
+private fun Destination.visible(visibility: DrawerVisibilityView): Boolean =
+    when (route) {
+        Route.Projects -> visibility.projects
+        Route.Attention -> visibility.attention
+        Route.Cost -> visibility.cost
+        Route.Runs -> visibility.runs
+        Route.Artifacts -> visibility.artifacts
+        Route.Schedules -> visibility.schedules
+        else -> true
+    }
 
 /** The count shown beside Needs attention, when anything needs the user. */
 private fun Destination.badgeFor(attentionCount: Int): String? =
@@ -312,6 +337,8 @@ private fun DrawerFooter(
     onNewSession: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSkills: () -> Unit,
+    onEditDrawer: () -> Unit,
+    showSkills: Boolean,
 ) {
     Column(
         modifier =
@@ -331,7 +358,14 @@ private fun DrawerFooter(
             icon = TetherIcons.Settings,
             onClick = onOpenSettings,
         )
-        DrawerRow(title = R.string.drawer_skills, icon = TetherIcons.Brain, onClick = onOpenSkills)
+        if (showSkills) {
+            DrawerRow(
+                title = R.string.drawer_skills,
+                icon = TetherIcons.Brain,
+                onClick = onOpenSkills,
+            )
+        }
+        DrawerRow(title = R.string.drawer_edit, icon = TetherIcons.Pencil, onClick = onEditDrawer)
     }
 }
 

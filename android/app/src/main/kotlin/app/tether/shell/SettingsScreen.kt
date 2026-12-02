@@ -39,6 +39,7 @@ import app.tether.nav.Route
 import app.tether.nav.SETTINGS_APPEARANCE_ROUTE
 import app.tether.nav.SETTINGS_BUDGETS_ROUTE
 import app.tether.nav.SETTINGS_DATA_ROUTE
+import app.tether.nav.SETTINGS_DRAWER_ROUTE
 import app.tether.nav.SETTINGS_EXECUTORS_ROUTE
 import app.tether.nav.SETTINGS_GITHUB_ROUTE
 import app.tether.nav.SETTINGS_MCP_ROUTE
@@ -137,6 +138,14 @@ fun SettingsScreen(
                     },
                     trailing = { ChevronIcon() },
                     onClick = { onOpen(SETTINGS_APPEARANCE_ROUTE) },
+                )
+            }
+            ListGroup {
+                ListRow(
+                    title = stringResource(R.string.drawer_edit),
+                    subtitle = stringResource(R.string.drawer_edit_description),
+                    trailing = { ChevronIcon() },
+                    onClick = { onOpen(SETTINGS_DRAWER_ROUTE) },
                 )
             }
             ListGroup {

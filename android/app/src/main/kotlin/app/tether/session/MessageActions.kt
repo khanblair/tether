@@ -18,11 +18,12 @@ import app.tether.design.tokens.TetherSpace
 import app.tether.messages.AppMessages
 import kotlinx.coroutines.launch
 
-/** The sheet opened by a long press on a message. Copy is its only action. */
+/** The sheet opened by a long press on a message. */
 @Composable
 fun MessageActionsSheet(
     onCopy: () -> Unit,
     onDismiss: () -> Unit,
+    onSaveArtifact: (() -> Unit)? = null,
 ) {
     TetherSheet(
         title = stringResource(R.string.states_message_sheet_title),
@@ -30,6 +31,12 @@ fun MessageActionsSheet(
     ) {
         ListGroup(modifier = Modifier.padding(horizontal = TetherSpace.space4)) {
             ListRow(title = stringResource(R.string.states_copy), onClick = onCopy)
+            onSaveArtifact?.let { save ->
+                ListRow(
+                    title = stringResource(R.string.artifacts_save_from_session),
+                    onClick = save,
+                )
+            }
         }
     }
 }

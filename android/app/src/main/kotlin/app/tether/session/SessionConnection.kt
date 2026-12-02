@@ -8,6 +8,7 @@ import app.tether.core.generated.SecretVault
 import app.tether.core.generated.SessionRunner
 import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.SessionRuntimeException
+import app.tether.core.generated.SessionStatusView
 import app.tether.session.agent.AgentLoopGateway
 import app.tether.session.agent.CoreAgentLoopGateway
 import app.tether.session.compose.CommandsGateway
@@ -28,6 +29,7 @@ class SessionConnection(
     vault: SecretVault,
     val sessionId: String,
     private val workspacesRoot: String? = null,
+    private val requireWorkspace: Boolean = false,
 ) : AutoCloseable,
     SessionProcessControl {
     private val events = MutableSharedFlow<CoreEventView>(extraBufferCapacity = 64)
@@ -85,6 +87,9 @@ class SessionConnection(
 
     fun transcript(): List<MessageView> = runtime.transcript(sessionId)
 
+    /** Current persisted status after a background send returns. */
+    fun status(): SessionStatusView = runtime.loadSession(sessionId).status
+
     /** Reads the session's background processes without waiting for a running turn. */
     override fun listProcesses(): List<ProcessView> = runner.listProcesses()
 
@@ -132,15 +137,18 @@ class SessionConnection(
      */
     private fun openRunner(): SessionRunner {
         val root = workspacesRoot ?: return runtime.openSession(sessionId)
-        return openWithFallback(
-            workspace = {
-                runtime.openSessionWithWorkspace(sessionId, root).also {
-                    runtime.setInteractiveApprovals(true)
-                }
-            },
-            plain = { runtime.openSession(sessionId) },
-        )
+        val workspace = { openWorkspaceRunner(root) }
+        return if (requireWorkspace) {
+            workspace()
+        } else {
+            openWithFallback(workspace = workspace, plain = { runtime.openSession(sessionId) })
+        }
     }
+
+    private fun openWorkspaceRunner(root: String): SessionRunner =
+        runtime.openSessionWithWorkspace(sessionId, root).also {
+            runtime.setInteractiveApprovals(true)
+        }
 }
 
 /**

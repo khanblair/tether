@@ -23,6 +23,8 @@ extra-languages = ["tether-engine/extra-languages", "tether-quality/extra-langua
 
 [dependencies]
 tether-backup = { path = "../tether-backup" }
+tether-artifacts = { path = "../tether-artifacts" }
+tether-schedules = { path = "../tether-schedules" }
 tether-engine = { path = "../tether-engine", default-features = false }
 tether-memory = { path = "../tether-memory" }
 tether-secrets.workspace = true

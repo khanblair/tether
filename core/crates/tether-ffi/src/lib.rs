@@ -2,12 +2,14 @@
 
 mod approvals;
 mod archive;
+mod artifacts;
 mod callbacks;
 mod ci;
 mod commands;
 mod commands_skills;
 mod config;
 mod context;
+mod drawer;
 mod environment_view;
 mod executors;
 mod files;
@@ -29,6 +31,8 @@ mod provider_settings;
 mod quality;
 mod questions;
 mod resume;
+mod schedules;
+mod schedules_views;
 mod secrets;
 mod session_control;
 mod sessions;
@@ -57,6 +61,9 @@ use std::sync::Arc;
 
 use tether_engine::Core;
 
+pub use artifacts::{
+    ArtifactRuntime, ArtifactRuntimeError, ArtifactSummaryView, ArtifactTemplateView, ArtifactView,
+};
 pub use callbacks::{EventSink, NetworkPlatform, NotifyPlatform, RunServicePlatform};
 pub use ci::{
     CiFailureView, CiLogView, CiRunView, CiRuntime, CiRuntimeError, CiStatusView,
@@ -64,6 +71,7 @@ pub use ci::{
 };
 pub use commands::{CommandResolutionView, CommandRuntimeError, CommandView, SendOutcomeView};
 pub use config::{ConfigIssueView, EffectiveConfigView};
+pub use drawer::{DrawerRuntime, DrawerRuntimeError, DrawerVisibilityView};
 pub use environment_view::{
     EnvironmentIssueKindView, EnvironmentIssueView, EnvironmentReportView, LinuxStateView,
 };
@@ -93,6 +101,10 @@ pub use projects::{ProjectRuntime, ProjectRuntimeError};
 pub use provider_settings::{ProviderSettings, ProviderSettingsError, ProviderStatusView};
 pub use quality::{
     QualityConfigView, QualityRuleView, QualityRuntime, QualityRuntimeError, ThresholdView,
+};
+pub use schedules::{
+    ScheduleDraftView, ScheduleRunView, ScheduleRuntime, ScheduleRuntimeError, ScheduleTaskView,
+    ScheduleTemplateView,
 };
 pub use secrets::{SecretVault, SecretVaultError, SecretsPlatform, SecretsPlatformFailure};
 pub use sessions::{

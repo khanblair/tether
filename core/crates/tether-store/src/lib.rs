@@ -14,6 +14,7 @@ mod context;
 #[cfg(test)]
 mod context_tests;
 mod db;
+mod drawer_preferences;
 mod error;
 mod mcp_servers;
 mod migrations;
@@ -77,6 +78,7 @@ pub use budgets::BudgetSettings;
 pub use checkpoints::{BlobStore, Checkpoint, CheckpointFile, SnapshotInput};
 pub use context::{CompactionRecord, new_compaction_id};
 pub use db::Store;
+pub use drawer_preferences::DrawerVisibility;
 pub use error::StoreError;
 pub use mcp_servers::{McpServerHeaderRecord, McpServerRecord, McpToolSettingRecord};
 pub use models::{CATALOG_TTL_MS, catalog_is_fresh};

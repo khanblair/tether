@@ -1,11 +1,14 @@
 package app.tether.di
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.util.Log
 import app.tether.R
 import app.tether.appearance.AppearanceController
 import app.tether.appearance.PrefsAppearanceStore
+import app.tether.artifacts.ArtifactGateway
+import app.tether.artifacts.CoreArtifactGateway
 import app.tether.core.CoreClient
 import app.tether.core.generated.CiRuntime
 import app.tether.core.generated.ExecutorPathsView
@@ -16,6 +19,7 @@ import app.tether.core.generated.StorageRuntime
 import app.tether.core.generated.Updater
 import app.tether.core.keystoreSecretVault
 import app.tether.design.ThemeMode
+import app.tether.drawer.DrawerPreferences
 import app.tether.files.FilesGateway
 import app.tether.files.createFilesGateway
 import app.tether.files.createPreviewFilesGateway
@@ -47,6 +51,8 @@ import app.tether.readiness.CoreReadinessGateway
 import app.tether.readiness.ReadinessGateway
 import app.tether.runs.CoreRunsGateway
 import app.tether.runs.RunsGateway
+import app.tether.scheduleplatform.CoreScheduleGateway
+import app.tether.scheduleplatform.ScheduleDependencies
 import app.tether.session.CoreSessionGateway
 import app.tether.session.QuietEvents
 import app.tether.session.SessionGateway
@@ -83,10 +89,8 @@ import app.tether.workspace.createWorkspaceCapabilities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 /** Hand-wired dependencies. A DI library arrives only when this grows past a screenful. */
@@ -102,6 +106,26 @@ class AppModule(
             .absolutePath
     val vault = keystoreSecretVault(context.filesDir.resolve("secrets"))
 
+    /** Editable local artifacts and their portable exports. */
+    val artifactGateway: ArtifactGateway by lazy {
+        CoreArtifactGateway(context.filesDir.resolve("artifacts").absolutePath)
+    }
+
+    /** Scheduled definitions, run history, and Android alarm registration. */
+    val scheduleGateway: CoreScheduleGateway by lazy {
+        createScheduleGateway(
+            context,
+            ScheduleDependencies(
+                projects = projectGateway,
+                providers = providerGateway,
+                sessions = sessionSettings,
+                sessionHistory = sessionGateway,
+                github = githubGateway,
+                executors = executorsGateway,
+            ),
+        )
+    }
+
     /** Storage sizes, deletes, retention, and removing Linux mode and packs, through the core. */
     val storageGateway: StorageGateway by lazy {
         CoreStorageGateway(
@@ -112,6 +136,20 @@ class AppModule(
     /** The public client ID of the GitHub OAuth app for the device flow. Blank when not set. */
     private val githubClientId: String = context.getString(R.string.github_oauth_client_id)
     val shareInbox = ShareInbox()
+
+    private val mutablePendingRoute = MutableStateFlow<String?>(null)
+
+    /** A notification's direct link, consumed once after the navigation graph appears. */
+    val pendingRoute: StateFlow<String?> = mutablePendingRoute
+
+    fun acceptNavigationIntent(intent: Intent?) {
+        val route = scheduleRouteFor(intent) ?: return
+        mutablePendingRoute.value = route
+    }
+
+    fun consumePendingRoute() {
+        mutablePendingRoute.value = null
+    }
 
     /** The provider database opens on the first call, which runs off the main thread. */
     val providerGateway: ProviderGateway =
@@ -309,6 +347,13 @@ class AppModule(
     /** Messages for the snackbar host, such as the toast after a test event. */
     val messages = AppMessages()
 
+    /** Saved optional drawer items, shared by the drawer and its settings page. */
+    val drawerPreferences by lazy {
+        DrawerPreferences(databasePath, appScope) {
+            messages.show(context.getString(R.string.drawer_save_failed))
+        }
+    }
+
     private val executorSessionRuntime: Lazy<SessionRuntime> =
         lazy { SessionRuntime(databasePath, vault, QuietEvents) }
 }
@@ -325,26 +370,5 @@ internal fun runQuietly(
         block()
     } catch (failure: Exception) {
         onFailure(failure)
-    }
-}
-
-/**
- * A signal that sessions changed. Lists collect [changes] while they are on screen and read their
- * sessions again. A signal sent while no list is on screen is not kept; those lists read again
- * when they resume.
- */
-class SessionChanges {
-    private val events = MutableSharedFlow<Unit>(extraBufferCapacity = BUFFER)
-
-    /** Fires once for each change. */
-    val changes: SharedFlow<Unit> = events.asSharedFlow()
-
-    /** Announces a change. It is safe to call from any thread. */
-    fun notifySessionsChanged() {
-        events.tryEmit(Unit)
-    }
-
-    private companion object {
-        const val BUFFER = 8
     }
 }

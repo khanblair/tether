@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val module = (application as TetherApp).module
         module.shareInbox.accept(intent)
+        module.acceptNavigationIntent(intent)
         setContent {
             val mode by module.themeMode.collectAsStateWithLifecycle()
             val locked by (application as TetherApp).appLock.locked.collectAsStateWithLifecycle()
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         (application as TetherApp).module.shareInbox.accept(intent)
+        (application as TetherApp).module.acceptNavigationIntent(intent)
     }
 
     /** Keeps system bar icons readable when the in-app theme differs from the system theme. */

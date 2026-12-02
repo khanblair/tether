@@ -22,6 +22,8 @@ enum class Route(
     Diff("diff", R.string.route_diff_title),
     Files("files", R.string.route_files_title),
     Runs("runs", R.string.route_runs_title),
+    Artifacts("artifacts", R.string.route_artifacts_title),
+    Schedules("schedules", R.string.route_schedules_title),
     Linux("linux", R.string.route_linux_title),
     Settings("settings", R.string.route_settings_title),
     Providers("providers", R.string.providers_title),

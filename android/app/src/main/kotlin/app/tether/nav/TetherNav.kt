@@ -17,6 +17,12 @@ internal class TetherNav(
         controller.navigate(path)
     }
 
+    /** Returns from a form and opens its saved detail without leaving the form on Back. */
+    fun openAfterBack(path: String) {
+        controller.popBackStack()
+        controller.navigate(path) { launchSingleTop = true }
+    }
+
     fun back() {
         controller.popBackStack()
     }

@@ -1,0 +1,210 @@
+use std::io::Write;
+
+use zip::{ZipWriter, write::SimpleFileOptions};
+
+use crate::error::ArtifactError;
+use crate::export::xml_escape;
+use crate::model::Artifact;
+use crate::payload::{ArtifactPayload, Sheet};
+
+pub(crate) fn csv(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
+    let rows: Vec<Vec<String>> = match &a.payload {
+        ArtifactPayload::Sheets(_) => return export_csv_sheet(a, 0),
+        ArtifactPayload::Data(p) => {
+            let mut out = vec![p.columns.clone()];
+            out.extend(p.rows.iter().map(|r| {
+                r.iter()
+                    .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned))
+                    .collect()
+            }));
+            out
+        }
+        _ => return Err(ArtifactError::Invalid("CSV requires sheets or data".into())),
+    };
+    Ok(csv_rows(rows))
+}
+
+/// Exports one named workbook sheet as CSV.
+///
+/// # Errors
+/// Returns an error for a non-workbook artifact or missing sheet index.
+pub fn export_csv_sheet(a: &Artifact, sheet_index: usize) -> Result<Vec<u8>, ArtifactError> {
+    let ArtifactPayload::Sheets(workbook) = &a.payload else {
+        return Err(ArtifactError::Invalid(
+            "CSV sheet export requires a workbook".into(),
+        ));
+    };
+    let sheet = workbook
+        .sheets
+        .get(sheet_index)
+        .ok_or_else(|| ArtifactError::Invalid("sheet index is out of range".into()))?;
+    Ok(csv_rows(sheet.rows.clone()))
+}
+
+fn csv_rows(rows: Vec<Vec<String>>) -> Vec<u8> {
+    rows.into_iter()
+        .map(|r| {
+            r.into_iter()
+                .map(|v| format!("\"{}\"", v.replace('"', "\"\"")))
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        .into_bytes()
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "XLSX package parts are assembled together for consistency"
+)]
+#[expect(
+    clippy::format_push_string,
+    reason = "workbook XML is bounded by the artifact payload limit"
+)]
+pub(crate) fn xlsx(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
+    let ArtifactPayload::Sheets(workbook) = &a.payload else {
+        return Err(ArtifactError::Invalid("XLSX requires sheets".into()));
+    };
+    let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    let mut content_types = String::from(
+        "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>",
+    );
+    for index in 1..=workbook.sheets.len() {
+        content_types.push_str(&format!("<Override PartName=\"/xl/worksheets/sheet{index}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"));
+    }
+    content_types.push_str("</Types>");
+    zip_file(&mut zip, options, "[Content_Types].xml", &content_types)?;
+    zip_file(
+        &mut zip,
+        options,
+        "_rels/.rels",
+        "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>",
+    )?;
+    let mut workbook_xml = String::from(
+        "<?xml version=\"1.0\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>",
+    );
+    let mut relationships = String::from(
+        "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
+    );
+    for (index, sheet) in workbook.sheets.iter().enumerate() {
+        let number = index + 1;
+        let name = excel_sheet_name(&sheet.name, number);
+        workbook_xml.push_str(&format!(
+            "<sheet name=\"{}\" sheetId=\"{number}\" r:id=\"rId{number}\"/>",
+            xml_escape(&name)
+        ));
+        relationships.push_str(&format!("<Relationship Id=\"rId{number}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{number}.xml\"/>"));
+        zip_file(
+            &mut zip,
+            options,
+            &format!("xl/worksheets/sheet{number}.xml"),
+            &worksheet_xml(sheet),
+        )?;
+    }
+    workbook_xml.push_str("</sheets></workbook>");
+    relationships.push_str("</Relationships>");
+    zip_file(&mut zip, options, "xl/workbook.xml", &workbook_xml)?;
+    zip_file(
+        &mut zip,
+        options,
+        "xl/_rels/workbook.xml.rels",
+        &relationships,
+    )?;
+    Ok(zip
+        .finish()
+        .map_err(|error| ArtifactError::Invalid(error.to_string()))?
+        .into_inner())
+}
+
+fn zip_file(
+    zip: &mut ZipWriter<std::io::Cursor<Vec<u8>>>,
+    options: SimpleFileOptions,
+    name: &str,
+    content: &str,
+) -> Result<(), ArtifactError> {
+    zip.start_file(name, options)
+        .map_err(|error| ArtifactError::Invalid(error.to_string()))?;
+    zip.write_all(content.as_bytes())?;
+    Ok(())
+}
+
+#[expect(
+    clippy::excessive_nesting,
+    reason = "each worksheet cell is serialized in row order"
+)]
+#[expect(
+    clippy::format_push_string,
+    reason = "worksheet XML is bounded by the artifact payload limit"
+)]
+fn worksheet_xml(sheet: &Sheet) -> String {
+    let mut xml = String::from(
+        "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>",
+    );
+    for (row_index, row) in sheet.rows.iter().enumerate() {
+        let row_number = row_index + 1;
+        xml.push_str(&format!("<row r=\"{row_number}\">"));
+        for (column_index, value) in row.iter().enumerate() {
+            let address = format!("{}{}", excel_column(column_index), row_number);
+            if let Some(formula) = sheet
+                .formulas
+                .iter()
+                .find(|formula| formula.cell.eq_ignore_ascii_case(&address))
+            {
+                xml.push_str(&format!(
+                    "<c r=\"{address}\"><f>{}</f></c>",
+                    xml_escape(formula.expression.trim_start_matches('='))
+                ));
+            } else {
+                let kind = sheet
+                    .cell_formats
+                    .iter()
+                    .find(|format| format.cell.eq_ignore_ascii_case(&address))
+                    .map(|format| format.kind.as_str());
+                match kind {
+                    Some("number") if value.parse::<f64>().is_ok() => xml.push_str(&format!(
+                        "<c r=\"{address}\"><v>{}</v></c>",
+                        xml_escape(value)
+                    )),
+                    Some("boolean") => xml.push_str(&format!(
+                        "<c r=\"{address}\" t=\"b\"><v>{}</v></c>",
+                        u8::from(value.eq_ignore_ascii_case("true"))
+                    )),
+                    _ => xml.push_str(&format!(
+                        "<c r=\"{address}\" t=\"inlineStr\"><is><t>{}</t></is></c>",
+                        xml_escape(value)
+                    )),
+                }
+            }
+        }
+        xml.push_str("</row>");
+    }
+    xml.push_str("</sheetData></worksheet>");
+    xml
+}
+
+fn excel_column(mut index: usize) -> String {
+    let mut name = String::new();
+    loop {
+        name.insert(0, char::from(b'A' + u8::try_from(index % 26).unwrap_or(0)));
+        if index < 26 {
+            break;
+        }
+        index = index / 26 - 1;
+    }
+    name
+}
+
+fn excel_sheet_name(name: &str, number: usize) -> String {
+    let clean: String = name
+        .chars()
+        .filter(|character| !matches!(character, '/' | '\\' | '?' | '*' | '[' | ']' | ':'))
+        .take(31)
+        .collect();
+    if clean.trim().is_empty() {
+        format!("Sheet {number}")
+    } else {
+        clean
+    }
+}

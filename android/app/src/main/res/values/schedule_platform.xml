@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scheduled_channel_name">Scheduled tasks</string>
+    <string name="scheduled_channel_description">Task runs, approvals, and results</string>
+    <string name="scheduled_running_title">Scheduled task running</string>
+    <string name="scheduled_running_body">%1$s is running</string>
+    <string name="scheduled_stop_action">Stop</string>
+    <string name="scheduled_finished_title">Scheduled task finished</string>
+    <string name="scheduled_approval_title">Scheduled task needs approval</string>
+    <string name="scheduled_failed_title">Scheduled task needs attention</string>
+    <string name="scheduled_approval_body">Open the related session to review approval</string>
+</resources>

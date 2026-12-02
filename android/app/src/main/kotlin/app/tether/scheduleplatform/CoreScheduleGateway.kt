@@ -1,0 +1,322 @@
+package app.tether.scheduleplatform
+
+import app.tether.core.generated.ProviderView
+import app.tether.core.generated.ScheduleDraftView
+import app.tether.core.generated.ScheduleRunView
+import app.tether.core.generated.ScheduleRuntime
+import app.tether.core.generated.ScheduleTaskView
+import app.tether.core.generated.SessionStatusView
+import app.tether.schedules.MissingScheduleRequirement
+import app.tether.schedules.ScheduleDraft
+import app.tether.schedules.ScheduleFrequency
+import app.tether.schedules.ScheduleGateway
+import app.tether.schedules.ScheduleModelChoice
+import app.tether.schedules.SchedulePermission
+import app.tether.schedules.ScheduleProjectChoice
+import app.tether.schedules.ScheduleRecurrence
+import app.tether.schedules.ScheduleRequirement
+import app.tether.schedules.ScheduleRun
+import app.tether.schedules.ScheduleRunStatus
+import app.tether.schedules.ScheduleTask
+import app.tether.schedules.ScheduleTemplate
+import app.tether.settings.executors.CiReadiness
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Rust scheduler plus Android alarm registration behind the screen's suspend gateway. */
+class CoreScheduleGateway(
+    private val platform: SchedulePlatform,
+    deps: ScheduleDependencies,
+) : ScheduleGateway {
+    private val projects = deps.projects
+    private val providers = deps.providers
+    private val sessions = deps.sessions
+    private val sessionHistory = deps.sessionHistory
+    private val github = deps.github
+    private val executors = deps.executors
+    internal val runtime by lazy { ScheduleRuntime(platform.root) }
+    private val alarms = platform.alarms
+
+    override suspend fun list(): List<ScheduleTask> =
+        io {
+            reconcileApprovalRuns(runtime.list())
+            runtime.list().map(ScheduleTaskView::toTask)
+        }
+
+    override suspend fun get(id: String): ScheduleTask =
+        io {
+            reconcileApprovalRuns(listOf(runtime.get(id)))
+            runtime.get(id).toTask()
+        }
+
+    override suspend fun create(draft: ScheduleDraft): ScheduleTask =
+        io {
+            runtime.create(draft.toView()).toTask()
+        }
+
+    override suspend fun update(
+        id: String,
+        draft: ScheduleDraft,
+    ): ScheduleTask =
+        io {
+            runtime.update(id, draft.toView(), now()).toTask().also(alarms::update)
+        }
+
+    override suspend fun delete(id: String): Unit =
+        io {
+            runtime.delete(id)
+            alarms.cancel(id)
+        }
+
+    override suspend fun setEnabled(
+        id: String,
+        enabled: Boolean,
+    ): ScheduleTask =
+        io {
+            if (enabled) checkReady(runtime.get(id).toTask())
+            runtime.setEnabled(id, enabled, now()).toTask().also(alarms::update)
+        }
+
+    override suspend fun runNow(id: String): ScheduleRun =
+        io {
+            checkReady(runtime.get(id).toTask())
+            val run = runtime.runNow(id, now()).toRun()
+            if (ScheduleRunService.start(platform.context, id, run.id)) {
+                run
+            } else {
+                runtime
+                    .finishRun(
+                        run.id,
+                        "blocked",
+                        "Android could not start the scheduled run",
+                        null,
+                        now(),
+                    ).toRun()
+            }
+        }
+
+    override suspend fun stop(id: String): Unit =
+        io {
+            runtime.stop(id, now())
+            ScheduleRunService.stop(platform.context, id)
+        }
+
+    override suspend fun history(id: String): List<ScheduleRun> =
+        io {
+            reconcileApprovalRuns(listOf(runtime.get(id)))
+            runtime.history(id).map(ScheduleRunView::toRun)
+        }
+
+    override suspend fun templates(): List<ScheduleTemplate> =
+        io {
+            runtime.templates().map { template ->
+                ScheduleTemplate(
+                    template.id,
+                    template.version.toInt(),
+                    template.title,
+                    template.description,
+                    template.requiredCapability,
+                )
+            }
+        }
+
+    override suspend fun createFromTemplate(templateId: String): ScheduleTask =
+        io {
+            runtime.createFromTemplate(templateId).toTask()
+        }
+
+    override suspend fun projects(): List<ScheduleProjectChoice> =
+        io {
+            projects.list().map { ScheduleProjectChoice(it.id, it.name) }
+        }
+
+    override suspend fun models(): List<ScheduleModelChoice> =
+        io {
+            ProviderView.entries
+                .filter(providers::hasKey)
+                .flatMap { provider ->
+                    sessions
+                        .models(provider)
+                        .filter { it.tools != false }
+                        .map { model ->
+                            ScheduleModelChoice(provider.name, model.id, model.displayName)
+                        }
+                }
+        }
+
+    /** Recovers interrupted runs and registers enabled tasks after process start. */
+    suspend fun restore() =
+        io {
+            runtime.recoverInterrupted(now())
+            reconcileApprovalRuns(runtime.list())
+            alarms.sync(runtime.list().map(ScheduleTaskView::toTask))
+        }
+
+    /** Re-registers enabled tasks when the system clock or time zone changes. */
+    suspend fun rescheduleAll() = io { alarms.sync(runtime.list().map(ScheduleTaskView::toTask)) }
+
+    private fun now(): Long = platform.clock()
+
+    private fun reconcileApprovalRuns(tasks: List<ScheduleTaskView>) {
+        tasks.forEach { task ->
+            val runId = task.runningRunId ?: return@forEach
+            val run = runtime.history(task.id).firstOrNull { it.id == runId } ?: return@forEach
+            if (run.status != "waiting_approval") return@forEach
+            val sessionId = run.sessionId ?: return@forEach
+            val session =
+                runCatching { sessionHistory.listSessions(task.draft.projectId) }
+                    .getOrNull()
+                    ?.firstOrNull { it.id == sessionId } ?: return@forEach
+            val terminal =
+                when (session.status) {
+                    SessionStatusView.IDLE -> "completed"
+                    SessionStatusView.FAILED -> "failed"
+                    SessionStatusView.INTERRUPTED -> "stopped"
+                    else -> null
+                } ?: return@forEach
+            runCatching { runtime.finishRun(runId, terminal, null, sessionId, now()) }
+        }
+    }
+
+    /** Throws the first missing requirement, in the order the editor reports them. */
+    private fun checkReady(task: ScheduleTask) {
+        val missing =
+            projectRequirement(task.draft)
+                ?: providerRequirement(task.draft)
+                ?: capabilityRequirement(task.draft)
+        if (missing != null) throw MissingScheduleRequirement(missing)
+    }
+
+    private fun projectRequirement(draft: ScheduleDraft): ScheduleRequirement? =
+        if (draft.projectId.isBlank() || projects.list().none { it.id == draft.projectId }) {
+            ScheduleRequirement.Project
+        } else {
+            null
+        }
+
+    private fun providerRequirement(draft: ScheduleDraft): ScheduleRequirement? {
+        val provider =
+            ProviderView.entries.firstOrNull { it.name == draft.provider }
+                ?: return ScheduleRequirement.ProviderKey
+        return when {
+            !providers.hasKey(provider) -> ScheduleRequirement.ProviderKey
+            sessions.models(provider).none { it.id == draft.modelId && it.tools != false } ->
+                ScheduleRequirement.Model
+            else -> null
+        }
+    }
+
+    private fun capabilityRequirement(draft: ScheduleDraft): ScheduleRequirement? {
+        val capability = requiredCapability(runtime, draft.templateId)
+        return when {
+            capability.contains("GitHub") &&
+                !runCatching { github.status().signedIn }.getOrDefault(false) ->
+                ScheduleRequirement.GitHub
+            capability.contains("CI") &&
+                runCatching { executors.ciReadiness(draft.projectId) }.getOrNull() !=
+                CiReadiness.Ready ->
+                ScheduleRequirement.Ci
+            else -> null
+        }
+    }
+
+    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+}
+
+/** The capability a template needs, or an empty string when the task has no template. */
+internal fun requiredCapability(
+    runtime: ScheduleRuntime,
+    templateId: String?,
+): String =
+    templateId
+        ?.let { id ->
+            runtime.templates().firstOrNull { it.id == id }?.requiredCapability
+        }.orEmpty()
+
+private fun ScheduleDraft.toView(): ScheduleDraftView =
+    ScheduleDraftView(
+        templateId = templateId,
+        title = title,
+        prompt = prompt,
+        projectId = projectId,
+        provider = provider,
+        modelId = modelId,
+        frequency = recurrence.frequency.name.lowercase(),
+        hour = recurrence.hour.toUByte(),
+        minute = recurrence.minute.toUByte(),
+        dayOfWeek = recurrence.dayOfWeek?.toUByte(),
+        timeZoneId = timeZoneId,
+        requiresNetwork = requiresNetwork,
+        permissionMode = permissionMode.name.lowercase(),
+        maxSpendMinor = maxSpendMinor?.toULong(),
+    )
+
+private fun ScheduleDraftView.toDraft(): ScheduleDraft =
+    ScheduleDraft(
+        templateId = templateId,
+        title = title,
+        prompt = prompt,
+        projectId = projectId,
+        provider = provider,
+        modelId = modelId,
+        recurrence =
+            ScheduleRecurrence(
+                frequency =
+                    if (frequency ==
+                        "weekly"
+                    ) {
+                        ScheduleFrequency.Weekly
+                    } else {
+                        ScheduleFrequency.Daily
+                    },
+                hour = hour.toInt(),
+                minute = minute.toInt(),
+                dayOfWeek = dayOfWeek?.toInt(),
+            ),
+        timeZoneId = timeZoneId,
+        requiresNetwork = requiresNetwork,
+        permissionMode =
+            when (permissionMode) {
+                "plan" -> SchedulePermission.Plan
+                "accept_edits" -> SchedulePermission.AcceptEdits
+                else -> SchedulePermission.Ask
+            },
+        maxSpendMinor = maxSpendMinor?.toLong(),
+    )
+
+private fun ScheduleTaskView.toTask(): ScheduleTask =
+    ScheduleTask(
+        id = id,
+        draft = draft.toDraft(),
+        enabled = enabled,
+        nextRunAtMillis = nextRunAtMs,
+        lastRunAtMillis = lastRunAtMs,
+        lastStatus = lastStatus?.toStatus(),
+        runningRunId = runningRunId,
+    )
+
+private fun ScheduleRunView.toRun(): ScheduleRun =
+    ScheduleRun(
+        id = id,
+        taskId = taskId,
+        status = status.toStatus(),
+        scheduledAtMillis = scheduledAtMs,
+        startedAtMillis = startedAtMs,
+        finishedAtMillis = finishedAtMs,
+        reason = reason,
+        sessionId = sessionId,
+    )
+
+private fun String.toStatus(): ScheduleRunStatus =
+    when (this) {
+        "queued" -> ScheduleRunStatus.Queued
+        "running" -> ScheduleRunStatus.Running
+        "waiting_approval" -> ScheduleRunStatus.WaitingApproval
+        "blocked" -> ScheduleRunStatus.Blocked
+        "delayed" -> ScheduleRunStatus.Delayed
+        "failed" -> ScheduleRunStatus.Failed
+        "completed" -> ScheduleRunStatus.Completed
+        "stopped" -> ScheduleRunStatus.Stopped
+        "missed" -> ScheduleRunStatus.Missed
+        else -> error("Unknown scheduled run status")
+    }

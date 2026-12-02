@@ -21,7 +21,7 @@ data class ChannelSpec(
     val importance: Int,
 )
 
-/** The five channels the notification settings list, in the order they are shown. */
+/** The notification channels the settings list shows, in display order. */
 val TETHER_CHANNELS: List<ChannelSpec> =
     listOf(
         ChannelSpec(
@@ -53,6 +53,12 @@ val TETHER_CHANNELS: List<ChannelSpec> =
             nameRes = R.string.linux_background_channel_name,
             descriptionRes = R.string.linux_background_channel_description,
             importance = NotificationManager.IMPORTANCE_LOW,
+        ),
+        ChannelSpec(
+            id = "scheduled_tasks",
+            nameRes = R.string.scheduled_channel_name,
+            descriptionRes = R.string.scheduled_channel_description,
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
         ),
     )
 

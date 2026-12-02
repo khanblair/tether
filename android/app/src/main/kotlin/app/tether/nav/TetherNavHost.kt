@@ -85,6 +85,13 @@ fun TetherNavHost(module: AppModule) {
     val snackbars = remember { SnackbarHostState() }
     val toasts = remember { SnackbarHostState() }
     val shared by module.shareInbox.pending.collectAsStateWithLifecycle()
+    val pendingRoute by module.pendingRoute.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingRoute) {
+        pendingRoute?.let { path ->
+            nav.open(path)
+            module.consumePendingRoute()
+        }
+    }
     LaunchedEffect(shared?.value) {
         if (shared != null && currentRoute != "share-project") nav.open("share-project")
     }
@@ -132,6 +139,8 @@ fun TetherNavHost(module: AppModule) {
                 previewRoutes(module = module, nav = nav)
                 linuxRoutes(module = module, nav = nav)
                 runsRoutes(module = module, nav = nav)
+                artifactRoutes(module = module, nav = nav)
+                scheduleRoutes(module = module, nav = nav)
                 readinessRoutes(module = module, nav = nav)
                 composable("share-project") {
                     val projects by produceState(emptyList<ProjectSummary>()) {
@@ -238,6 +247,7 @@ private fun DrawerHost(
             }
     }
     val themeMode by module.themeMode.collectAsStateWithLifecycle()
+    val drawerVisibility by module.drawerPreferences.visibility.collectAsStateWithLifecycle()
     val now = remember(drawerState.currentValue) { System.currentTimeMillis() }
     val rename = sessionRenameViewModel(module.sessionGateway)
     val newSession = rememberNewSessionLauncher(module, nav)
@@ -272,6 +282,8 @@ private fun DrawerHost(
         onNewSession = { nav.closeThen { newSession.start() } },
         onOpenSettings = { nav.closeThen { nav.go(Route.Settings) } },
         onOpenSkills = { nav.closeThen { nav.open(SKILLS_MEMORY_ROUTE) } },
+        onEditDrawer = { nav.closeThen { nav.open(SETTINGS_DRAWER_ROUTE) } },
+        visibility = drawerVisibility,
         now = now,
         onSearchMessages = { query -> nav.closeThen { nav.open(searchPath(query)) } },
     )

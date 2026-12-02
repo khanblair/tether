@@ -20,6 +20,7 @@ import app.tether.R
 import app.tether.TetherApp
 import app.tether.appearance.AppearanceScreen
 import app.tether.di.AppModule
+import app.tether.drawer.DrawerSettingsScreen
 import app.tether.settings.DataScreen
 import app.tether.settings.DataViewModel
 import app.tether.settings.ModelDefaultsScreen
@@ -53,6 +54,7 @@ const val SETTINGS_NOTIFICATIONS_ROUTE = "settings/notifications"
 const val SETTINGS_PRIVACY_ROUTE = "settings/privacy"
 const val SETTINGS_DATA_ROUTE = "settings/data"
 const val SETTINGS_APPEARANCE_ROUTE = "settings/appearance"
+const val SETTINGS_DRAWER_ROUTE = "settings/drawer"
 const val SETTINGS_WORKSPACE_ROUTE = "settings/workspace"
 
 /** Skills and memory. Area A3 changes this constant when its screens exist. */
@@ -154,6 +156,9 @@ private fun NavGraphBuilder.systemRoutes(
 ) {
     composable(SETTINGS_APPEARANCE_ROUTE) {
         AppearanceScreen(module = module, onBack = nav::back)
+    }
+    composable(SETTINGS_DRAWER_ROUTE) {
+        DrawerSettingsScreen(module.drawerPreferences, onBack = nav::back)
     }
     workspaceRoutes(module, nav)
     composable(SETTINGS_NOTIFICATIONS_ROUTE) {

@@ -99,6 +99,8 @@ internal fun SessionRoute(
             onOpenBudgets = { nav.open(SETTINGS_BUDGETS_ROUTE) },
             emptyState = loads?.let { found -> { SessionLoadsCard(found) } },
             initialDraft = draft,
+            artifactGateway = module.artifactGateway,
+            onOpenArtifact = { id -> nav.open("artifacts/${android.net.Uri.encode(id)}") },
         )
     }
 }

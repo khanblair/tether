@@ -41,6 +41,7 @@ class TetherApp : Application() {
                 clock = SystemClock::elapsedRealtime,
             )
         createTetherChannels(this)
+        module.launchInBackground { module.scheduleGateway.restore() }
         module.core.start()
         module.launchInBackground {
             runQuietly({

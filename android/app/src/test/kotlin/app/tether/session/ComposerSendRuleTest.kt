@@ -16,8 +16,21 @@ class ComposerSendRuleTest {
     }
 
     @Test
-    fun blankTextOrAStagedImageKeepsSendOff() {
+    fun aStagedImageCanSendWithOrWithoutText() {
         assertFalse(composerCanSend("  ", image = null, sendBlocked = false))
-        assertFalse(composerCanSend("hello", image = "content://img", sendBlocked = false))
+        assertTrue(composerCanSend("hello", image = "content://img", sendBlocked = false))
+        assertTrue(composerCanSend("  ", image = "content://img", sendBlocked = false))
+    }
+
+    @Test
+    fun anUnsupportedModelBlocksAnImageSend() {
+        assertFalse(
+            composerCanSend(
+                input = "hello",
+                hasImages = true,
+                sendBlocked = false,
+                supportsImages = false,
+            ),
+        )
     }
 }

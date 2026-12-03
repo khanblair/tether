@@ -18,7 +18,9 @@ impl RunTools {
         options: LinuxRunOptions,
         context: &RunContext<'_>,
     ) -> Result<RunReport, String> {
-        let mut network = (self.network_allowed)(&context.session_id);
+        let mut network = options
+            .network_override
+            .unwrap_or_else(|| (self.network_allowed)(&context.session_id));
         let runners = self.current_linux_runners().ok_or_else(|| {
             self.hinted(
                 "Linux mode is not set up",
@@ -35,7 +37,9 @@ impl RunTools {
             self.verify_git_baseline(network)?;
             let info = super::git_config::check(&context.workspace, cwd, command)
                 .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
-            network = (self.network_allowed)(&context.session_id);
+            network = options
+                .network_override
+                .unwrap_or_else(|| (self.network_allowed)(&context.session_id));
             require_network_for_login(network)?;
             Some(info.repository)
         } else {
@@ -57,9 +61,7 @@ impl RunTools {
         )
         .await
         .map_err(|error| {
-            let error = redactor
-                .as_ref()
-                .map_or(error.clone(), |redactor| redactor.redact_github(&error));
+            let error = redacted_error(&error, redactor.as_ref());
             self.hinted(error, RunErrorKind::LinuxFailed, network)
         })?;
         Ok(self.finish_linux_output(result, command, options.git_auth, network))
@@ -163,6 +165,11 @@ fn require_network_for_login(network: bool) -> Result<(), String> {
                 .into(),
         )
     }
+}
+
+/// Hides any GitHub token in a run error when a redactor is set.
+fn redacted_error(error: &str, redactor: Option<&Arc<Redactor>>) -> String {
+    redactor.map_or(error.to_owned(), |redactor| redactor.redact_github(error))
 }
 
 fn github_redactor(token: Option<&Secret>) -> Option<Arc<Redactor>> {

@@ -1,16 +1,72 @@
 //! Quality gate execution for one native file-edit batch.
 
+mod commit_gate;
 #[cfg(test)]
 mod tests;
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+use std::sync::mpsc;
+use std::time::Duration;
 
 use tether_quality::{
-    Batch, FileChange, Finding, ProjectManifest, QualityReport, Registry, Severity,
+    Batch, FileChange, Finding, LinterCommand, LinterOutput, LinterRunner, ProjectManifest,
+    QualityReport, Registry, Severity,
 };
 use tether_workspace::PathGuard;
 
+pub use commit_gate::{QualityCommitGate, draft_commit_message};
+
 use crate::config;
+
+/// Runs language linters through a bounded worker.
+pub struct TimedLinterRunner {
+    runner: Arc<dyn LinterRunner>,
+    timeout: Duration,
+}
+
+impl TimedLinterRunner {
+    /// Creates a runner with a wall-clock limit for each command.
+    #[must_use]
+    pub fn new(runner: Arc<dyn LinterRunner>, timeout: Duration) -> Self {
+        Self { runner, timeout }
+    }
+}
+
+impl LinterRunner for TimedLinterRunner {
+    fn run(&self, command: &LinterCommand, working_dir: &Path) -> Result<LinterOutput, String> {
+        let runner = Arc::clone(&self.runner);
+        let command = command.clone();
+        let working_dir = working_dir.to_owned();
+        let (sender, receiver) = mpsc::sync_channel(1);
+        std::thread::spawn(move || {
+            let _send_result = sender.send(runner.run(&command, &working_dir));
+        });
+        receiver
+            .recv_timeout(self.timeout)
+            .map_err(|_| "timed out".to_owned())?
+    }
+}
+
+/// Runs host linter commands when the executor router has selected a host tool.
+#[derive(Debug, Default)]
+pub struct ProcessLinterRunner;
+
+impl LinterRunner for ProcessLinterRunner {
+    fn run(&self, command: &LinterCommand, working_dir: &Path) -> Result<LinterOutput, String> {
+        let output = Command::new(&command.program)
+            .args(&command.args)
+            .current_dir(working_dir)
+            .output()
+            .map_err(|error| error.to_string())?;
+        Ok(LinterOutput {
+            exit_code: output.status.code().unwrap_or(1),
+            stdout: output.stdout,
+            stderr: output.stderr,
+        })
+    }
+}
 
 /// A file's content before the first successful edit in an exchange.
 #[derive(Debug, Clone)]

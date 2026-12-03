@@ -11,9 +11,11 @@ impl RunTools {
         &self,
         command: String,
         cwd: String,
+        network_override: Option<bool>,
         context: &RunContext<'_>,
     ) -> Result<ToolOutput, String> {
-        let network = (self.network_allowed)(&context.session_id);
+        let network =
+            network_override.unwrap_or_else(|| (self.network_allowed)(&context.session_id));
         let manager = self
             .background
             .as_ref()

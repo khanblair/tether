@@ -41,6 +41,34 @@ fn status_reports_expected_entries_in_path_order() {
 }
 
 #[test]
+fn index_blob_reads_staged_content_after_worktree_changes() {
+    let (dir, repo) = init_repo("index-blob");
+    let path = dir.path().join("file.txt");
+    write(&path, b"baseline\n");
+    add_commit(dir.path(), "baseline");
+    write(&path, b"staged\n");
+    repo.stage(&["file.txt"]).expect("stage change");
+    write(&path, b"worktree\n");
+
+    assert_eq!(
+        repo.read_index_blob("file.txt").expect("index blob"),
+        Some(b"staged\n".to_vec())
+    );
+    assert_eq!(
+        repo.read_head_blob("file.txt").expect("head blob"),
+        Some(b"baseline\n".to_vec())
+    );
+
+    fs::remove_file(&path).expect("delete file");
+    repo.stage(&["file.txt"]).expect("stage deletion");
+    assert_eq!(
+        repo.read_index_blob("file.txt")
+            .expect("deleted index path"),
+        None
+    );
+}
+
+#[test]
 fn commit_uses_the_github_identity_name_and_email() {
     let (dir, repo) = init_repo("github-identity");
     write(&dir.path().join("change.txt"), b"change\n");

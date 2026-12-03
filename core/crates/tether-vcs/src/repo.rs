@@ -174,6 +174,7 @@ pub struct Repo {
     root: PathBuf,
 }
 
+mod blobs;
 mod checkout;
 mod diff;
 mod helpers;

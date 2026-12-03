@@ -78,7 +78,7 @@ impl Repo {
         &self.root
     }
 
-    fn git(&self) -> Result<gix::Repository, RepoError> {
+    pub(super) fn git(&self) -> Result<gix::Repository, RepoError> {
         gix::open(&self.root).map_err(|_| RepoError::NotARepo)
     }
 

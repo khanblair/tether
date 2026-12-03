@@ -25,14 +25,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.SessionState
 import app.tether.design.components.StatusMark
-import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherIcon
+import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
@@ -122,8 +121,6 @@ internal fun ToolTitleText(
             text = verb,
             style = MaterialTheme.typography.labelLarge,
             color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         if (subject.isNotBlank()) {
             Spacer(Modifier.width(TetherSpace.space1))
@@ -131,8 +128,6 @@ internal fun ToolTitleText(
                 text = subject,
                 style = TetherTheme.monoLabel,
                 color = colors.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }

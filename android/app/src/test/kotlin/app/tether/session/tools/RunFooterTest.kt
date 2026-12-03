@@ -1,5 +1,7 @@
 package app.tether.session.tools
 
+import app.tether.session.agent.ToolCallUi
+import app.tether.session.agent.ToolStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -23,6 +25,37 @@ class RunFooterTest {
     @Test
     fun live_output_without_a_header_gives_no_footer() {
         assertNull(parseRunFooter("hello\nexit code 2\n"))
+    }
+
+    @Test
+    fun typed_footer_wins_over_text() {
+        val call =
+            ToolCallUi(
+                id = "run-1",
+                tool = "run",
+                target = "task",
+                status = ToolStatus.Succeeded,
+                output = header,
+                outputTruncated = false,
+                exitCode = 7,
+                durationMs = 9L,
+            )
+
+        assertEquals(RunFooter(exitCode = 7, durationMs = 9L), call.runFooter())
+    }
+
+    @Test
+    fun absent_typed_footer_falls_back_to_text() {
+        val call = ToolCallUi("run-1", "run", "task", ToolStatus.Succeeded, header, false)
+
+        assertEquals(RunFooter(exitCode = 2, durationMs = 2004L), call.runFooter())
+    }
+
+    @Test
+    fun absent_typed_footer_and_text_give_no_footer() {
+        val call = ToolCallUi("run-1", "run", "task", ToolStatus.Succeeded, "output", false)
+
+        assertNull(call.runFooter())
     }
 
     @Test

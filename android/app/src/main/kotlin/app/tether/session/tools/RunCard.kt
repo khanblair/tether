@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
@@ -38,6 +37,8 @@ fun RunCard(
     modifier: Modifier = Modifier,
     animateRunning: Boolean = false,
     onRunElsewhere: (String) -> Unit = {},
+    fullOutput: FullOutputState = FullOutputState.Idle,
+    onLoadFullOutput: ((String) -> Unit)? = null,
 ) {
     val target = parseRunTarget(call.target)
     ToolCardSurface(modifier = modifier) {
@@ -48,7 +49,13 @@ fun RunCard(
             onToggle = onToggle,
             animateRunning = animateRunning,
         )
-        RunOutput(call = call, expanded = expanded, onToggle = onToggle)
+        RunOutput(
+            call = call,
+            expanded = expanded,
+            onToggle = onToggle,
+            fullOutput = fullOutput,
+            onLoadFullOutput = onLoadFullOutput,
+        )
         RunFooterLine(call = call)
         if (canRunElsewhere(call.status, target.executor)) {
             TetherTextButton(
@@ -67,9 +74,10 @@ fun RunCard(
 private fun runLines(
     call: ToolCallUi,
     expanded: Boolean,
+    output: String = call.output,
 ): CollapsedOutput {
-    if (call.status != ToolStatus.Running) return collapseOutput(call.output, expanded)
-    val tail = tailLines(call.output, keep = if (expanded) Int.MAX_VALUE else RUN_TAIL_LINES)
+    if (call.status != ToolStatus.Running) return collapseOutput(output, expanded)
+    val tail = tailLines(output, keep = if (expanded) Int.MAX_VALUE else RUN_TAIL_LINES)
     return CollapsedOutput(
         text = tail.lines.joinToString("\n"),
         totalLines = tail.lines.size + tail.hidden,
@@ -99,8 +107,6 @@ private fun RunHeader(
                 text = target.command,
                 style = TetherTheme.monoLabel,
                 color = TetherTheme.colors.text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -119,6 +125,8 @@ private fun RunOutput(
     call: ToolCallUi,
     expanded: Boolean,
     onToggle: () -> Unit,
+    fullOutput: FullOutputState,
+    onLoadFullOutput: ((String) -> Unit)?,
 ) {
     val colors = TetherTheme.colors
     if (call.output.isEmpty()) {
@@ -132,28 +140,32 @@ private fun RunOutput(
         }
         return
     }
-    val shown = runLines(call, expanded)
-    val collapsed = runLines(call, expanded = false)
-    Column(
-        modifier = Modifier.toolBodyPadding(),
-        verticalArrangement = Arrangement.spacedBy(TetherSpace.space1),
-    ) {
-        if (call.outputTruncated) {
-            Text(
-                text = stringResource(R.string.tools_output_truncated),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.text3,
-            )
-        }
-        OutputText(text = shown.text)
-        if (collapsed.hiddenLines > 0) {
-            RunToggle(
-                running = call.status == ToolStatus.Running,
-                expanded = expanded,
-                lineCount = collapsed.totalLines,
-                hidden = collapsed.hiddenLines,
-                onToggle = onToggle,
-            )
+    FullOutputSection(
+        output = call.output,
+        fullOutput = fullOutput,
+        onLoadFullOutput = onLoadFullOutput,
+        modifier = Modifier,
+    ) { displayText ->
+        val shown = runLines(call, expanded, output = displayText)
+        val collapsed = runLines(call, expanded = false, output = displayText)
+        Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space1)) {
+            if (call.outputTruncated) {
+                Text(
+                    text = stringResource(R.string.tools_output_truncated),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.text3,
+                )
+            }
+            OutputText(text = shown.text)
+            if (collapsed.hiddenLines > 0) {
+                RunToggle(
+                    running = call.status == ToolStatus.Running,
+                    expanded = expanded,
+                    lineCount = collapsed.totalLines,
+                    hidden = collapsed.hiddenLines,
+                    onToggle = onToggle,
+                )
+            }
         }
     }
 }
@@ -200,7 +212,7 @@ private fun RunLinesToggle(
 @Composable
 private fun RunFooterLine(call: ToolCallUi) {
     if (call.status == ToolStatus.Running) return
-    val footer = parseRunFooter(call.output) ?: return
+    val footer = call.runFooter() ?: return
     Row(
         modifier = Modifier.toolBodyPadding(),
         verticalAlignment = Alignment.CenterVertically,

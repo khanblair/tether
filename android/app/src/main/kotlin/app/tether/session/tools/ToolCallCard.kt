@@ -2,7 +2,6 @@ package app.tether.session.tools
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,15 +20,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.preview.PreviewButton
+import app.tether.session.agent.CiRunProgressUi
 import app.tether.session.agent.ToolCallUi
+import app.tether.session.cards.CiRunProgressLine
+import app.tether.session.cards.PrCard
+import app.tether.session.cards.parsePrCard
 
 /** The name of the run tool. Its calls use [RunCard] instead of the generic card. */
 internal const val RUN_TOOL = "run"
+internal const val CI_RUN_TOOL = "ci_run"
+private val PR_TOOLS = setOf("pr_create", "pr_status")
 
 /**
  * One tool call as a card: an icon, a title, the status, and an expand control. Expanded, it
@@ -49,8 +53,11 @@ fun ToolCallCard(
     preview: (() -> Unit)? = null,
     fullOutput: FullOutputState = FullOutputState.Idle,
     onLoadFullOutput: ((String) -> Unit)? = null,
+    ciProgress: CiRunProgressUi? = null,
 ) {
-    if (call.tool == RUN_TOOL) {
+    if (call.tool in PR_TOOLS && parsePrCard(call.output) != null) {
+        PrCard(call = call, modifier = modifier)
+    } else if (call.tool == RUN_TOOL) {
         RunCard(
             call = call,
             expanded = expanded,
@@ -58,28 +65,58 @@ fun ToolCallCard(
             modifier = modifier,
             animateRunning = animateRunning,
             onRunElsewhere = onRunElsewhere,
+            fullOutput = fullOutput,
+            onLoadFullOutput = onLoadFullOutput,
         )
     } else {
-        val title = toolTitle(call)
-        ToolCardSurface(modifier = modifier) {
-            ToolHeader(
-                icon = title.kind.icon(),
-                expandable = call.output.isNotEmpty(),
-                expanded = expanded,
-                onToggle = onToggle,
-                trailing = if (preview == null) null else ({ PreviewButton(preview) }),
-            ) {
-                ToolTitleText(title = title)
-                ToolStatusLine(status = call.status, animateRunning = animateRunning)
+        GenericToolCallCard(
+            call = call,
+            expanded = expanded,
+            onToggle = onToggle,
+            modifier = modifier,
+            animateRunning = animateRunning,
+            preview = preview,
+            fullOutput = fullOutput,
+            onLoadFullOutput = onLoadFullOutput,
+            ciProgress = ciProgress,
+        )
+    }
+}
+
+@Composable
+private fun GenericToolCallCard(
+    call: ToolCallUi,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier,
+    animateRunning: Boolean,
+    preview: (() -> Unit)?,
+    fullOutput: FullOutputState,
+    onLoadFullOutput: ((String) -> Unit)?,
+    ciProgress: CiRunProgressUi?,
+) {
+    val title = toolTitle(call)
+    ToolCardSurface(modifier = modifier) {
+        ToolHeader(
+            icon = title.kind.icon(),
+            expandable = call.output.isNotEmpty(),
+            expanded = expanded,
+            onToggle = onToggle,
+            trailing = if (preview == null) null else ({ PreviewButton(preview) }),
+        ) {
+            ToolTitleText(title = title)
+            ToolStatusLine(status = call.status, animateRunning = animateRunning)
+            if (call.tool == CI_RUN_TOOL && ciProgress != null) {
+                CiRunProgressLine(ciProgress)
             }
-            if (expanded && call.output.isNotEmpty()) {
-                ToolOutputBlock(
-                    output = call.output,
-                    truncated = call.outputTruncated,
-                    fullOutput = fullOutput,
-                    onLoadFullOutput = onLoadFullOutput,
-                )
-            }
+        }
+        if (expanded && call.output.isNotEmpty()) {
+            ToolOutputBlock(
+                output = call.output,
+                truncated = call.outputTruncated,
+                fullOutput = fullOutput,
+                onLoadFullOutput = onLoadFullOutput,
+            )
         }
     }
 }
@@ -100,21 +137,16 @@ internal fun ToolOutputBlock(
 ) {
     val colors = TetherTheme.colors
     var showAll by rememberSaveable { mutableStateOf(false) }
-    val loaded = fullOutput as? FullOutputState.Loaded
-    val blobId = elidedBlobId(output)
-    val collapsed = collapseOutput(loaded?.text ?: output, expanded = showAll)
-    Column(modifier = modifier.toolBodyPadding()) {
+    FullOutputSection(
+        output = output,
+        fullOutput = fullOutput,
+        onLoadFullOutput = onLoadFullOutput,
+        modifier = modifier,
+    ) { displayText ->
+        val collapsed = collapseOutput(displayText, expanded = showAll)
         if (truncated) {
             Text(
                 text = stringResource(R.string.tools_output_truncated),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.text3,
-                modifier = Modifier.padding(bottom = TetherSpace.space1),
-            )
-        }
-        if (loaded?.truncated == true) {
-            Text(
-                text = stringResource(R.string.tools_full_output_capped),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.text3,
                 modifier = Modifier.padding(bottom = TetherSpace.space1),
@@ -128,34 +160,6 @@ internal fun ToolOutputBlock(
                 onToggle = { showAll = !showAll },
             )
         }
-        FullOutputActions(
-            blobId = blobId,
-            fullOutput = fullOutput,
-            onLoadFullOutput = onLoadFullOutput,
-        )
-    }
-}
-
-/** The load control for a stored full output, and its failure note. Hidden without a loader. */
-@Composable
-private fun FullOutputActions(
-    blobId: String?,
-    fullOutput: FullOutputState,
-    onLoadFullOutput: ((String) -> Unit)?,
-) {
-    if (blobId == null || onLoadFullOutput == null) return
-    if (fullOutput == FullOutputState.Failed) {
-        Text(
-            text = stringResource(R.string.tools_full_output_failed),
-            style = MaterialTheme.typography.bodySmall,
-            color = TetherTheme.colors.danger,
-        )
-    }
-    if (fullOutput == FullOutputState.Idle || fullOutput == FullOutputState.Failed) {
-        TetherTextButton(
-            label = stringResource(R.string.tools_load_full_output),
-            onClick = { onLoadFullOutput(blobId) },
-        )
     }
 }
 

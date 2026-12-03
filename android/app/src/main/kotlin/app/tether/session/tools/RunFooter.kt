@@ -1,5 +1,7 @@
 package app.tether.session.tools
 
+import app.tether.session.agent.ToolCallUi
+
 /**
  * The exit code and the elapsed time of a finished run. [exitCode] is null when the run timed
  * out or was cut, and [durationMs] is null when the result has no duration.
@@ -8,6 +10,14 @@ data class RunFooter(
     val exitCode: Int?,
     val durationMs: Long?,
 )
+
+/** Chooses typed run metadata when present, then falls back to the saved output header. */
+fun ToolCallUi.runFooter(): RunFooter? =
+    if (exitCode != null || durationMs != null) {
+        RunFooter(exitCode = exitCode, durationMs = durationMs)
+    } else {
+        parseRunFooter(output)
+    }
 
 /** The elapsed time split into whole minutes, whole seconds, and tenths of a second. */
 data class Elapsed(
@@ -46,8 +56,11 @@ fun parseRunFooter(output: String): RunFooter? {
             ?.removePrefix(DURATION_PREFIX)
             ?.removeSuffix(DURATION_SUFFIX)
             ?.toLongOrNull()
-    if (exitCode == null && durationMs == null) return null
-    return RunFooter(exitCode = exitCode, durationMs = durationMs)
+    return if (exitCode == null && durationMs == null) {
+        null
+    } else {
+        RunFooter(exitCode = exitCode, durationMs = durationMs)
+    }
 }
 
 /** Splits [durationMs] into minutes, seconds, and tenths. Tenths are cut, not rounded. */

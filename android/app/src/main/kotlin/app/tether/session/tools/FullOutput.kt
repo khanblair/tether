@@ -19,6 +19,12 @@ private val ELIDED_MARKER =
 /** The blob id of the full output that [output] points to, or null when it holds it all. */
 fun elidedBlobId(output: String): String? = ELIDED_MARKER.find(output)?.groupValues?.get(1)
 
+/** Returns the blob id when the card can offer the full-output loader. */
+internal fun loadableFullOutputBlobId(
+    output: String,
+    onLoadFullOutput: ((String) -> Unit)?,
+): String? = if (onLoadFullOutput == null) null else elidedBlobId(output)
+
 /** The load state of one full output: not asked for, loading, loaded, or failed. */
 sealed interface FullOutputState {
     /** Not asked for yet. */

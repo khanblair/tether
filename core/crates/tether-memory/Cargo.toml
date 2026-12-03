@@ -8,3 +8,7 @@ description = "Memory: capped agent and user notes, session search, Obsidian-com
 
 [lints]
 workspace = true
+
+[dependencies]
+blake3.workspace = true
+tether-store.workspace = true

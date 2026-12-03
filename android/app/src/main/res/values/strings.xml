@@ -36,7 +36,6 @@
     <string name="project_home_sandbox">Sandbox</string>
     <string name="project_home_ci">CI</string>
     <string name="project_home_linux">Linux mode</string>
-    <string name="project_home_no_executor">Not configured</string>
     <string name="project_home_new_session">New session</string>
 
     <!-- Project home sessions and starting a session -->
@@ -48,7 +47,7 @@
     <string name="project_home_test_connection">Test connection</string>
     <string name="project_home_testing">Testing the connection with the provider.</string>
     <string name="project_home_test_failed">The connection test could not run. Try again.</string>
-    <string name="project_home_open_providers">Open Providers</string>
+    <string name="project_home_open_providers">Open providers</string>
     <string name="project_home_start_failed">The session could not be started.</string>
     <string name="project_home_try_again">Try again</string>
     <string name="project_session_failed">Stopped with an error</string>
@@ -67,7 +66,7 @@
     <!-- Shared -->
     <string name="nav_back_label">Back</string>
     <string name="session_unavailable_title">Session</string>
-    <string name="session_unavailable_body">This session is not available. It may have been deleted.</string>
+    <string name="session_unavailable_body">Tether cannot open this session. It may be gone.</string>
     <string name="session_unavailable_reason">Reason: %1$s</string>
     <string name="placeholder_body">This screen arrives in a later phase. See the build plan.</string>
 
@@ -324,7 +323,7 @@
     <string name="updates_problem_checksum">The download did not match the published checksum, so Tether deleted it.</string>
     <string name="updates_problem_too_large">The update file is larger than Tether accepts.</string>
     <string name="updates_problem_storage">Tether could not save the update. Free some space and try again.</string>
-    <string name="updates_problem_install_declined">The install was cancelled.</string>
+    <string name="updates_problem_install_declined">Install cancelled.</string>
     <string name="updates_problem_install_blocked">Android blocked the install. Check that Tether may install apps.</string>
     <string name="updates_problem_install_conflict">Android found a conflict with the installed app.</string>
     <string name="updates_problem_install_incompatible">This update does not work on this device.</string>
@@ -347,7 +346,6 @@
     <string name="status_mode_auto">Auto</string>
     <string name="status_mode_bypass">Bypass</string>
     <string name="status_unknown">Unknown</string>
-    <string name="composer_image_staged">Image selected. Sending images is not available yet.</string>
     <string name="composer_image_remove">Remove image</string>
     <string name="composer_voice_input">Voice input</string>
 </resources>

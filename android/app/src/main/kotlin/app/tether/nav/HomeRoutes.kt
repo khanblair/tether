@@ -1,11 +1,13 @@
 package app.tether.nav
 
 import android.net.Uri
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,6 +46,7 @@ private fun NavGraphBuilder.dashboardRoute(
     attentionItems: List<AttentionItem>,
 ) {
     composable(Route.Home.path) {
+        val context = LocalContext.current
         val dashboard: DashboardViewModel =
             viewModel(
                 factory =
@@ -51,6 +54,7 @@ private fun NavGraphBuilder.dashboardRoute(
                         module.home,
                         module.providerGateway,
                         module.updates.state,
+                        restoreStartReader(context),
                     ),
             )
         val rename = sessionRenameViewModel(module.sessionGateway)
@@ -110,6 +114,7 @@ private fun NavGraphBuilder.projectHomeRoute(
                         module.home.sessions,
                         module.sessionStarter,
                         module.providerGateway,
+                        module.projectGateway,
                     ),
             )
         val state by home.state.collectAsStateWithLifecycle()
@@ -134,17 +139,29 @@ private fun NavGraphBuilder.projectHomeRoute(
             onOpenChanges = { nav.open(gitPath(id)) },
             onOpenFiles = { nav.open(filesPath(id)) },
             onRenameSession = { rename.start(it.id, it.title) },
+            onTrustProjectSkills = home::setProjectSkillsTrusted,
+            onDismissTrustPrompt = home::dismissTrustPrompt,
         )
         SessionRenameHost(rename = rename, onRenamed = home::refresh)
-        val project = state.project
-        if (exporting && project != null) {
-            ExportProjectHost(
-                module = module,
-                projectId = id,
-                projectName = project.name,
-                onDismiss = { exporting = false },
-            )
-        }
+        ProjectHomeExport(module, id, state.project?.name, exporting) { exporting = false }
+    }
+}
+
+@Composable
+private fun ProjectHomeExport(
+    module: AppModule,
+    projectId: String,
+    projectName: String?,
+    exporting: Boolean,
+    onDismiss: () -> Unit,
+) {
+    if (exporting && projectName != null) {
+        ExportProjectHost(
+            module = module,
+            projectId = projectId,
+            projectName = projectName,
+            onDismiss = onDismiss,
+        )
     }
 }
 

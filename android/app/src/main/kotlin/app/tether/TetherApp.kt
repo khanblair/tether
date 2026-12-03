@@ -4,9 +4,12 @@ import android.app.Application
 import android.os.SystemClock
 import android.system.Os
 import android.util.Log
+import app.tether.core.TlsInit
 import app.tether.core.generated.recoverInterruptedSessions
 import app.tether.crash.CrashRecorder
 import app.tether.di.AppModule
+import app.tether.di.LogGateway
+import app.tether.di.createProcessLogGateway
 import app.tether.di.restoreAtStart
 import app.tether.di.runQuietly
 import app.tether.platform.createPlatformNotificationChannels
@@ -23,6 +26,10 @@ class TetherApp : Application() {
     lateinit var module: AppModule
         private set
 
+    /** The process logger, held until the core log guard can be released with the process. */
+    var logging: LogGateway? = null
+        private set
+
     /** The settings screens' data sources, created once for the process. */
     lateinit var settings: SettingsDeps
         private set
@@ -36,11 +43,17 @@ class TetherApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        CrashRecorder.install(this)
         configureTempFolder()
+        module = AppModule(this)
+        TlsInit.init(this) { error ->
+            val name = error?.javaClass?.simpleName ?: "NativeInit"
+            val message = error?.message ?: "returned false"
+            Log.w("Tether", "TLS verifier init failed: $name: $message")
+        }
+        logging = createProcessLogGateway(this, module.vault)
+        CrashRecorder.install(this) { line -> logging?.writeLine(line) }
         restoreAtStart(this, restoreStart)
         recoverInterruptedTurns()
-        module = AppModule(this)
         settings = SettingsDeps(this, module)
         appLock =
             AppLock(
@@ -60,8 +73,10 @@ class TetherApp : Application() {
                 Log.w("Tether", "Linux setup failed: ${it.javaClass.simpleName}")
             }
         }
-        module.updates.restore()
-        module.updates.checkIfDue()
+        if (module.updates.automaticChecksEnabled) {
+            module.updates.restore()
+            module.updates.checkIfDue()
+        }
         module.launchInBackground {
             StorageStartup.run(module.storageGateway, System.currentTimeMillis()) {
                 Log.w("Tether", "Storage cleanup failed: ${it.javaClass.simpleName}")

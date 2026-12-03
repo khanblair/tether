@@ -1,6 +1,6 @@
 # Progress tracker
 
-Last updated: 01 Dec 2026.
+Last updated: 03 Dec 2026.
 
 ## How to update this file
 
@@ -114,10 +114,20 @@ Current phase in full; later phases are tracked here once their phase starts. Ta
 | P1-17 | Voice input | Codex | In progress | #163 | Speech recognizer fills editable draft; device check pending |
 | P1-13 | Composer | Codex | In review | #159 | Stacked on #158; ground-level send and stop code, device checks and model selection remain |
 | P1-12 | Transcript UI | Codex | In review | #158 | CI passed; 500-message frame measurement on the reference device remains unverified |
-| P9-10 | Share sheet intake | Codex | In review | #169 | Text intake and project selection only; session creation and file shares remain |
+| #98 / P9-10 | Share sheet intake starts a session | Codex | In progress | | Text, ordered file and image intake now creates a session and opens its draft; 10 MiB refusal and focused tests added; Gradle checks remain |
+| #89 / P9-01 | Agent foreground service and run notification | Codex | In progress | | Android service, shared run registry, progress updates, stop/open actions, and focused tests are implemented; Gradle and device checks remain |
+| #90 / P9-02 | Approval notifications with actions | Codex | In progress | | Lock-screen Allow, Deny, and Open routing through the live session registry; Gradle and device checks remain |
+| #92 / P9-04 | Network pause and resume with backoff | Codex | In progress | | Validated default-network monitor with one-second settling and core callback wiring; Gradle and airplane-mode checks remain |
+| #97 / P9-09 | OEM battery guidance screens | Codex | In progress | | Settings route, OEM data, safe intent fallback, exemption state, and post-long-run offer are implemented; Gradle and device checks remain |
 | P1-15 | Sessions list, rename, search | Codex | In progress | #161 | Store methods and tests; FFI and UI remain |
 | P1-18 | Log redaction layer and S7 test | Codex | In progress | #164 | Redactor and planted key-shape tests; logger/export wiring remains |
 | P11-01 | SKILL.md parser and validator | Codex | In review | #168 | Scalar frontmatter and name rules; full YAML compatibility remains |
+| P11-05 | Skill install through quarantine and static scan | Codex | In review | | Android preview, SAF ZIP copy, typed errors, approval, and tests are wired; Gradle and device checks remain |
+| P11-06 | Skills list, `/skills`, enable and disable | Codex | In review | | Kotlin gateway, switches, sorting, persistence call, and tests are wired; Gradle and device checks remain |
+| P11-07 | Prune-only skill upkeep | Codex | In review | | Daily app-start runner, persisted notice, and fake-clock tests are wired; Gradle and device checks remain |
+| P6-01 | `tether.yml` workflow proposal | Codex | In review | | CI screen shows the core proposal diff and explicit write path; Gradle and device checks remain |
+| P3-07 | Slash command sheet and built-in commands | Codex | In review | | `/run` and `/compact` effects and command coverage test are wired; Gradle and device checks remain |
+| P2-13 | Project home screen | Codex | In review | | Home reads Git branch/status and effective executor with failure sentinels; Gradle and device checks remain |
 | P11-09 | Frozen memory snapshot | Codex | In review | #171 | Snapshot and prompt block; session actor wiring remains |
 | P11-08 | MEMORY.md and USER.md with caps | Codex | In review | #170 | File store, caps, and pattern checks; engine tool wiring remains |
 | P11-10 | FTS5 session search | Codex | In review | #172 | Schema and store query; tool routing and device timing remain |
@@ -224,6 +234,8 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Who | What happened | Next |
 |---|---|---|---|
+| 2026-12-03 | Codex | K2 Android wiring: `/run` and `/compact`, Git and executor data on project home, skill install preview and approval, skill toggles, daily upkeep, and CI workflow proposal diffs. Focused tests were added; the offline Gradle compile was blocked by the shared Gradle distribution lock, and device checks were not run | Claude reviews the scoped Android changes and runs the Android gates when the Gradle lock is available |
+| 2026-12-03 | Codex | Implemented the K1 Android platform seams: interactive foreground run service and notification, lock-screen approval actions, validated network pause/resume, OEM battery guidance and post-long-run offer, and share intake into a new session with ordered file staging. Added focused unit tests and new platform, battery, and share strings. Gradle could not start because the sandbox could not lock the user Gradle distribution; the repository file-length check also reaches an unrelated oversized Rust file | Claude review, then Gradle and Pixel 9 checks |
 | 2026-12-02 | Claude | Ran full CI on the artifact, schedule, and drawer branch and fixed the findings: split `tether-artifacts` and the schedules store and FFI under the 400-line limit, added the artifact `schema_version` with in-place upgrade and a refusal of newer files, split the large Compose screens and the run service for detekt, fixed Android lint (KTX calls, one plural, unused strings), and added tests for import, proposals, content round trips, both artifact view models, the schedule editor, library, and detail, the drawer preferences, and schedule recovery. Fixed three bugs found on the way: editing a task made from a template cleared its template link, image alt text was lost on load, and a JSON null read as the word "null" from the Android parser | Blair's device checks; follow-ups below |
 | 2026-12-02 | Codex | Closed additional artifact and schedule gaps: full saved slide rendering in the Android PDF export, accurate design shape preview and SVG paths, persistent Data table column/sort settings, formula-aware workbook sorting, bounded artifact snapshots, and durable delay and session-link history for scheduled runs. Approval runs reconcile after app restart. Both ten-item template catalogs have explicit version fields in core, UniFFI, and Android. Focused Rust, FFI, Android workbook, and Kotlin compile checks pass; strict focused clippy passes for artifacts, schedules, and FFI | Pixel 9 editor, export, closed-app, battery, reboot, notification, and accessibility checks; full CI remains deferred |
 | 2026-12-02 | Codex | Implemented artifact and schedule Rust crates, UniFFI bridges, Android screens and on-phone schedule service, drawer preferences, generated bindings, and a session artifact review sheet on one uncommitted branch. Focused Rust tests and Android Kotlin compile pass; clippy reports warnings | Inspect exports and complete the Pixel 9 closed-app, battery, reboot, editor, and accessibility flows |
@@ -350,6 +362,8 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Files | Change | PR |
 |---|---|---|---|
+| 2026-12-03 | `android/app/src/main/kotlin/app/tether/{home,memory,nav,session/compose,settings/executors}/`, new skill/home/command strings, focused Android tests | K2 app wiring for commands, home facts, skill install/toggle/upkeep, and workflow proposal review/write | |
+| 2026-12-03 | `android/app/src/main/kotlin/app/tether/platform/`, `readiness/`, `share/`, `session/{SessionConnection,Composer,TranscriptParts,TranscriptScreen}.kt`, `nav/`, `di/`, `MainActivity.kt`, `TetherApp.kt`, `AndroidManifest.xml`, platform/battery/share strings, focused tests | K1 Android platform callbacks, foreground run and approval notifications, network monitor, OEM battery guidance, share-to-session intake, and tests | |
 | 2026-12-02 | `core/crates/tether-{artifacts,schedules}/`, `core/crates/tether-ffi/src/{artifacts,schedules_views}.rs`, `android/app/src/main/kotlin/app/tether/{artifacts,schedules,scheduleplatform,di,session}/`, `android/app/src/test/kotlin/app/tether/{artifacts,schedules,drawer}/`, `android/gradle/libs.versions.toml` | CI fixes: module splits, `schema_version`, lint and detekt fixes, template link kept on edit, image alt and null parsing, new tests, `org.json` test dependency | #266 |
 | 2026-12-02 | `core/crates/tether-{artifacts,schedules}/`, `android/app/src/main/kotlin/app/tether/artifacts/` | Preserved Data table settings, scheduled delay and session links, and rendered full slide PDFs on Android; uncommitted | #266 |
 | 2026-12-02 | `core/crates/tether-{artifacts,schedules}/`, `core/crates/tether-ffi/src/{artifacts,schedules,drawer}.rs`, `core/crates/tether-store/src/drawer_preferences.rs`, `android/app/src/main/kotlin/app/tether/{artifacts,schedules,scheduleplatform,drawer}/` | Local artifact editing, scheduled runs, and optional drawer entries; uncommitted | #266 |
@@ -458,6 +472,7 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Doc | Change |
 |---|---|---|
+| 2026-12-03 | architecture, ui-registry, progress-tracker | Recorded K2 skill install/upkeep, enabled skill rows, and the CI workflow proposal surface with its verification limits |
 | 2026-12-02 | project-structure, library-docs, progress-tracker | Module splits, artifact `schema_version`, the `org.json` test dependency, and the review-state task rows | #266 |
 | 2026-12-02 | build-plan, product-scope, architecture, mobile, ui-rules, ui-registry, project-structure, library-docs, progress-tracker | Added artifact and schedule implementation map, removed the charging requirement, documented Android image-aware exports and bounded snapshots, and recorded the one-branch work and remaining device checks |
 | 2026-12-01 | progress-tracker | Recorded P12 storage L2 implementation, verification, and remaining Kotlin and binding work |

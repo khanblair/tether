@@ -195,12 +195,13 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `RunConsole` | Full-screen run output | `run`, `onKill`, `onRunElsewhere` | running, finished, killed | P5 | Planned |
 | `ExecutorBadge` | Sandbox, Linux, or CI label | `executor` | sandbox, linux, ci | P5 | Built |
 | `RuntimePackRow` | Sandbox runtime pack with install state | `pack`, `source`, `onInstall`, `onCancel` | not installed, downloading, ready, failed | P5 | Built |
-| `CiRunsList` | Recent CI runs | `runs`, `onOpen` | loading, list, empty | P6 | Built |
+| `CiRunsList` | Recent CI runs, or a reviewed `tether.yml` proposal with an explicit Add to project action | `runs`, `onOpen`, `proposal`, `onAdd` | loading, list, empty, workflow proposal | P6 | Built |
 | `RunsScreen` | Project run history across sandbox, Linux mode, and CI | `viewModel`, `projectName`, `onBack`, `onOpenProjectPicker`, `onOpenLocal`, `onOpenCi`, `onRestart` | loading, no project, empty, failed, local and CI rows | P6 | In progress |
 | `RunsRunRow` | One local or CI run with status, command or workflow, metadata, session name, executor badge, and a Stop (running) or Restart (not running) icon on local rows | `row`, `onOpenLocal`, `onOpenCi`, `onStop`, `onRestart` | succeeded, failed, timed out, cancelled, running with Stop, stopped with Restart, CI | P6 | In progress |
 | `VaultSyncScreen` | Vault export, import, and folder sync: three sections with a result line each | `viewModel`, `onBack`, `onPickExport`, `onPickImport`, `onPickFolder` | idle, working, done, failed, folder chosen | P11 | Built |
 | `AgentChangesSwitches` | The three Agent changes switches on the Skills and memory hub | `viewModel` | loading, off, on, failed and reverted | P11 | Built |
 | `SampleSkillsScreen` | The sample skills gallery: one row per bundled skill with Install, Installing, or Installed, and a Sources and licenses row | `viewModel`, `onBack` | loading, list, installing, installed, failed, licenses open | P11 | Built |
+| `SkillsScreen` | Searchable skills list with enabled switches and an Add skill quarantine preview sheet | `viewModel`, `installViewModel`, `onOpen`, `onBack` | loading, list, disabled and dimmed, install loading, scan findings, blocked, approved, failed | P11 | Built |
 | `RunsFilterChips` | Executor filter row for All, Sandbox, Linux mode, and CI | `selected`, `onSelect` | each selected, horizontal overflow | P6 | In progress |
 | `ReadinessScreen` | Live agent capabilities and missing setup for one project | `viewModel`, `projectName`, `onBack`, `onOpenProjectPicker`, `canFix`, `onFix` | loading skeletons, no project, failed with Try again, ready, issues, project picker, pull to refresh | C15 | In progress |
 | `ReadinessIssueRow` | One readiness problem with its fix text and an optional setup action | `issue`, `fixable`, `onFix` | fixable, no route, light, dark, 200% font | C15 | In progress |

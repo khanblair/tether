@@ -38,6 +38,11 @@ sealed interface CiRunsContent {
     /** The project has no runs yet. */
     data object Empty : CiRunsContent
 
+    /** A generated workflow is ready for review before writing. */
+    data class Proposal(
+        val proposal: WorkflowProposal,
+    ) : CiRunsContent
+
     /** The most recent runs, newest first, as the core sent them. */
     data class Runs(
         val rows: List<CiRunRow>,
@@ -97,9 +102,33 @@ class CiRunsViewModel(
                 return CiRunsContent.Failed(error.toExecutorsFailure())
             }
         return if (readiness != CiReadiness.Ready) {
-            CiRunsContent.NotReady(readiness)
+            val proposal =
+                if (readiness == CiReadiness.WorkflowMissing) {
+                    call { gateway.workflowProposal(project) }.getOrNull()
+                } else {
+                    null
+                }
+            proposal?.let { CiRunsContent.Proposal(it) } ?: CiRunsContent.NotReady(readiness)
         } else {
             runsContent(call { gateway.ciRuns(project, CI_RUN_LIMIT) })
+        }
+    }
+
+    /** Writes only the proposal currently shown, then reloads the screen. */
+    fun addWorkflow() {
+        val project = projectId ?: return
+        val proposal = (state.value.content as? CiRunsContent.Proposal)?.proposal ?: return
+        viewModelScope.launch {
+            call { gateway.addWorkflow(project, proposal) }
+                .onSuccess { mutableState.update { it.copy(content = CiRunsContent.Loading) } }
+                .onFailure { error ->
+                    mutableState.update {
+                        it.copy(content = CiRunsContent.Failed(error.toExecutorsFailure()))
+                    }
+                }
+            if (state.value.content == CiRunsContent.Loading) {
+                mutableState.update { it.copy(content = loadContent(project)) }
+            }
         }
     }
 

@@ -2,9 +2,11 @@ package app.tether.settings.executors
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -14,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +26,9 @@ import app.tether.design.components.ListGroup
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
+import app.tether.git.DiffView
+import app.tether.git.UnifiedDiffParser
+import app.tether.git.flattenDiff
 import app.tether.shell.BackButton
 
 /**
@@ -55,6 +61,12 @@ fun CiRunsScreen(
                 CiRunsContent.Loading -> CiRunsList(runs = null, onOpen = onOpenUrl)
                 is CiRunsContent.Runs -> CiRunsList(runs = content.rows, onOpen = onOpenUrl)
                 CiRunsContent.Empty -> CiRunsList(runs = emptyList(), onOpen = onOpenUrl)
+                is CiRunsContent.Proposal ->
+                    WorkflowProposalContent(
+                        proposal = content.proposal,
+                        onAdd = viewModel::addWorkflow,
+                        onCancel = viewModel::refresh,
+                    )
                 else -> ScrollableMessage(content = content, onRetry = viewModel::refresh)
             }
         }
@@ -103,5 +115,57 @@ private fun messageText(content: CiRunsContent): String =
         CiRunsContent.NoProject -> stringResource(R.string.executors_runs_no_project)
         is CiRunsContent.NotReady -> content.readiness.text()
         is CiRunsContent.Failed -> content.failure.text()
-        CiRunsContent.Loading, CiRunsContent.Empty, is CiRunsContent.Runs -> ""
+        CiRunsContent.Loading,
+        CiRunsContent.Empty,
+        is CiRunsContent.Runs,
+        is CiRunsContent.Proposal,
+        -> ""
     }
+
+@Composable
+private fun WorkflowProposalContent(
+    proposal: WorkflowProposal,
+    onAdd: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val rows =
+        remember(proposal.diff) {
+            flattenDiff(UnifiedDiffParser.parse(proposal.diff))
+        }
+    val listState = rememberLazyListState()
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(TetherSpace.space4),
+            verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
+        ) {
+            Text(
+                stringResource(R.string.executors_workflow_proposal_title),
+                color = TetherTheme.colors.text,
+            )
+            Text(proposal.path, color = TetherTheme.colors.text2)
+            Text(
+                stringResource(R.string.executors_workflow_proposal_body),
+                color = TetherTheme.colors.text2,
+            )
+            Row(
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TetherTextButton(
+                    label = stringResource(R.string.executors_workflow_cancel),
+                    onClick = onCancel,
+                )
+                TetherTextButton(
+                    label = stringResource(R.string.executors_workflow_add),
+                    onClick = onAdd,
+                )
+            }
+        }
+        DiffView(
+            rows = rows,
+            wrap = false,
+            listState = listState,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}

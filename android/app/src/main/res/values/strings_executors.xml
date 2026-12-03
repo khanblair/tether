@@ -72,6 +72,10 @@
     <string name="executors_runs_title">CI runs</string>
     <string name="executors_runs_empty">No CI runs for this project yet.</string>
     <string name="executors_runs_no_project">Open a project to see its CI runs.</string>
+    <string name="executors_workflow_proposal_title">Set up CI</string>
+    <string name="executors_workflow_proposal_body">Review this file before adding it to the project.</string>
+    <string name="executors_workflow_cancel">Cancel</string>
+    <string name="executors_workflow_add">Add to project</string>
     <plurals name="executors_runs_count">
         <item quantity="one">Last %1$d run</item>
         <item quantity="other">Last %1$d runs</item>

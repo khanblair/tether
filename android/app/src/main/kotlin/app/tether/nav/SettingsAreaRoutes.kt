@@ -21,6 +21,9 @@ import app.tether.TetherApp
 import app.tether.appearance.AppearanceScreen
 import app.tether.di.AppModule
 import app.tether.drawer.DrawerSettingsScreen
+import app.tether.readiness.AndroidBatteryStateSource
+import app.tether.readiness.BatteryGuidanceScreen
+import app.tether.readiness.BatteryGuidanceViewModel
 import app.tether.settings.DataScreen
 import app.tether.settings.DataViewModel
 import app.tether.settings.ModelDefaultsScreen
@@ -37,6 +40,8 @@ import app.tether.settings.SettingsDeps
 import app.tether.shell.PlaceholderScreen
 import app.tether.storage.reset.ResetViewModel
 import app.tether.storage.reset.appDataResetFor
+import app.tether.storage.resources.ResourceUsageCard
+import app.tether.storage.resources.ResourceUsageViewModel
 import app.tether.workspace.WorkspaceScreen
 import app.tether.workspace.WorkspaceViewModel
 import app.tether.workspace.suggestedWorkspacePath
@@ -56,6 +61,7 @@ const val SETTINGS_DATA_ROUTE = "settings/data"
 const val SETTINGS_APPEARANCE_ROUTE = "settings/appearance"
 const val SETTINGS_DRAWER_ROUTE = "settings/drawer"
 const val SETTINGS_WORKSPACE_ROUTE = "settings/workspace"
+const val SETTINGS_BATTERY_ROUTE = "settings/battery"
 
 /** Skills and memory. Area A3 changes this constant when its screens exist. */
 const val SKILLS_MEMORY_ROUTE = "settings/skills-memory"
@@ -154,13 +160,58 @@ private fun NavGraphBuilder.systemRoutes(
     module: AppModule,
     nav: TetherNav,
 ) {
+    appearanceAndBatteryRoutes(module, nav)
+    drawerAndWorkspaceRoutes(module, nav)
+    notificationAndPrivacyRoutes(nav)
+    dataRoutes(module, nav)
+    storageProjectsRoutes(module, nav)
+    storageRetentionRoutes(module, nav)
+    storageMachineRoutes(module, nav)
+    storageBackupRoutes(module, nav)
+}
+
+/** The appearance and battery guidance screens. */
+private fun NavGraphBuilder.appearanceAndBatteryRoutes(
+    module: AppModule,
+    nav: TetherNav,
+) {
     composable(SETTINGS_APPEARANCE_ROUTE) {
         AppearanceScreen(module = module, onBack = nav::back)
     }
+    composable(SETTINGS_BATTERY_ROUTE) {
+        val context = LocalContext.current
+        BatteryGuidanceScreen(
+            viewModel =
+                viewModel(
+                    factory =
+                        viewModelFactory {
+                            initializer {
+                                BatteryGuidanceViewModel(
+                                    manufacturer = android.os.Build.MANUFACTURER,
+                                    brand = android.os.Build.BRAND,
+                                    source = AndroidBatteryStateSource(context),
+                                )
+                            }
+                        },
+                ),
+            onBack = nav::back,
+        )
+    }
+}
+
+/** The drawer and workspace screens. */
+private fun NavGraphBuilder.drawerAndWorkspaceRoutes(
+    module: AppModule,
+    nav: TetherNav,
+) {
     composable(SETTINGS_DRAWER_ROUTE) {
         DrawerSettingsScreen(module.drawerPreferences, onBack = nav::back)
     }
     workspaceRoutes(module, nav)
+}
+
+/** The notification and privacy screens. */
+private fun NavGraphBuilder.notificationAndPrivacyRoutes(nav: TetherNav) {
     composable(SETTINGS_NOTIFICATIONS_ROUTE) {
         val deps = settingsDepsOf(LocalContext.current)
         val context = LocalContext.current
@@ -198,10 +249,6 @@ private fun NavGraphBuilder.systemRoutes(
             },
         )
     }
-    dataRoutes(module, nav)
-    storageProjectsRoutes(module, nav)
-    storageRetentionRoutes(module, nav)
-    storageMachineRoutes(module, nav)
 }
 
 /** The workspace location screen. */
@@ -254,6 +301,8 @@ private fun NavGraphBuilder.dataRoutes(
                     },
             )
         val resetState by resetViewModel.state.collectAsStateWithLifecycle()
+        val resourceViewModel: ResourceUsageViewModel =
+            viewModel(factory = resourceUsageFactory(appContext))
         DataScreen(
             viewModel =
                 viewModel(
@@ -281,6 +330,8 @@ private fun NavGraphBuilder.dataRoutes(
             onOpenUpdates = { nav.go(Route.About) },
             resetState = resetState,
             onReset = resetViewModel::confirm,
+            onOpenBackup = { nav.open(SETTINGS_BACKUP_ROUTE) },
+            resourceCard = { ResourceUsageCard(resourceViewModel) },
         )
     }
 }

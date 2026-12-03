@@ -83,6 +83,41 @@ class CiRunsViewModelTest {
     }
 
     @Test
+    fun a_missing_workflow_shows_the_proposal_and_approval_writes_exact_content() {
+        val proposal = WorkflowProposal(".github/workflows/tether.yml", "name: Tether\n", "", true)
+        val gateway =
+            FakeExecutorsGateway(readiness = CiReadiness.WorkflowMissing, proposal = proposal)
+        val vm = viewModel(gateway)
+
+        assertEquals(CiRunsContent.Proposal(proposal), vm.state.value.content)
+        vm.addWorkflow()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("tether" to proposal), gateway.workflowWrites)
+    }
+
+    @Test
+    fun an_existing_workflow_hides_the_setup_entry() {
+        val gateway = FakeExecutorsGateway(readiness = CiReadiness.Ready, proposal = null)
+
+        assertEquals(CiRunsContent.Empty, viewModel(gateway).state.value.content)
+        assertTrue("workflowProposal" !in gateway.calls)
+    }
+
+    @Test
+    fun cancelling_a_proposal_does_not_write() {
+        val proposal = WorkflowProposal(".github/workflows/tether.yml", "content", "", true)
+        val gateway =
+            FakeExecutorsGateway(readiness = CiReadiness.WorkflowMissing, proposal = proposal)
+        val vm = viewModel(gateway)
+
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(gateway.workflowWrites.isEmpty())
+    }
+
+    @Test
     fun a_sign_in_missing_from_the_run_list_is_a_reason_not_a_failure() {
         val gateway = FakeExecutorsGateway(runsFailure = ExecutorsFailure.NotSignedIn)
 

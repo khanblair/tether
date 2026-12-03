@@ -123,7 +123,7 @@ impl ReqwestWebBackend {
             .timeout(Duration::from_secs(30))
             .redirect(Policy::none())
             .dns_resolver(Arc::new(PublicResolver))
-            .https_only(false)
+            .https_only(true)
             .build()
             .map_err(|_| FetchError::Backend("could not create the web client".to_owned()))?;
         Ok(Self { client })

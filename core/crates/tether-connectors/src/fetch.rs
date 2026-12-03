@@ -192,10 +192,12 @@ fn redirect_target(
 }
 
 fn validate_url(url: &reqwest::Url) -> Result<(), FetchError> {
-    if !matches!(url.scheme(), "http" | "https")
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
+    if url.scheme() == "http" {
+        return Err(FetchError::InvalidUrl {
+            message: "use https".to_owned(),
+        });
+    }
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
         return Err(FetchError::InvalidUrl {
             message: "URL".to_owned(),
         });
@@ -213,7 +215,9 @@ fn validate_url(url: &reqwest::Url) -> Result<(), FetchError> {
     url.port_or_known_default().ok_or(FetchError::InvalidUrl {
         message: "port".to_owned(),
     })?;
-    if let Ok(address) = host.parse::<IpAddr>()
+    // IPv6 literals keep their brackets in `host_str`, so strip them before parsing.
+    let bare_host = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(address) = bare_host.parse::<IpAddr>()
         && !is_public_ip(address)
     {
         return Err(FetchError::InvalidUrl {

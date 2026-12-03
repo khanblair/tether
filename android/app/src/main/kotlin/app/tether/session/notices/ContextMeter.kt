@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,20 +28,21 @@ import app.tether.design.tokens.TetherSpace
  */
 @Composable
 fun ContextMeter(
-    percent: Int,
+    percent: Int?,
+    contextTokens: Long,
     modifier: Modifier = Modifier,
     onOpenBreakdown: (() -> Unit)? = null,
     inDanger: Boolean = false,
 ) {
-    val band = contextBand(percent)
-    val tone = if (inDanger) TetherTheme.colors.danger else bandColor(band)
-    val text =
-        if (band == ContextBand.Danger) {
-            stringResource(R.string.notices_context_danger_label, percent)
+    val band = percent?.let(::contextBand)
+    val tone =
+        if (inDanger) {
+            TetherTheme.colors.danger
         } else {
-            stringResource(R.string.notices_context_label, percent)
+            if (band == null) TetherTheme.colors.text3 else bandColor(band)
         }
-    val description = stringResource(R.string.notices_context_description, percent)
+    val text = contextText(percent, contextTokens, band)
+    val description = contextDescription(percent, contextTokens)
     val tap =
         if (onOpenBreakdown == null) {
             Modifier
@@ -65,6 +67,36 @@ fun ContextMeter(
         )
     }
 }
+
+@Composable
+private fun contextText(
+    percent: Int?,
+    contextTokens: Long,
+    band: ContextBand?,
+): String =
+    when {
+        percent == null ->
+            pluralStringResource(
+                R.plurals.composer_context_tokens,
+                contextTokens.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                contextTokens,
+            )
+        band == ContextBand.Danger ->
+            stringResource(R.string.notices_context_danger_label, percent)
+        else -> stringResource(R.string.notices_context_label, percent)
+    }
+
+@Composable
+private fun contextDescription(
+    percent: Int?,
+    contextTokens: Long,
+): String =
+    percent?.let { stringResource(R.string.notices_context_description, it) }
+        ?: pluralStringResource(
+            R.plurals.composer_context_tokens,
+            contextTokens.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+            contextTokens,
+        )
 
 /** The text color for a context band. Warning and danger text stays readable on the surface. */
 @Composable

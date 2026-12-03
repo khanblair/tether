@@ -68,13 +68,10 @@ fun ApprovalBar(
     onAlwaysAllow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val kind =
-        remember(approval.tool, approval.target) { approvalKind(approval.tool, approval.target) }
+    val kind = remember(approval.toolCallId, approval.kind) { approval.presentationKind() }
     val canAlways =
-        remember(approval.tool, approval.target) {
-            alwaysAllowRule(approval.tool, approval.target) !=
-                null
-        }
+        kind == ApprovalKind.NetworkAccess ||
+            alwaysAllowRule(approval.tool, approval.target) != null
     val focus = remember { FocusRequester() }
     LaunchedEffect(approval.toolCallId) { focus.requestFocus() }
     val shape = RoundedCornerShape(TetherRadius.md)
@@ -120,13 +117,21 @@ fun ApprovalBar(
             }
             if (failure != null) {
                 InlineBanner(
-                    text = stringResource(failure.messageRes()),
+                    text =
+                        stringResource(
+                            if (kind == ApprovalKind.NetworkAccess) {
+                                R.string.approval_network_failure
+                            } else {
+                                failure.messageRes()
+                            },
+                        ),
                     tone = BannerTone.Danger,
                     modifier = Modifier.padding(top = TetherSpace.space2),
                 )
             }
             BarActions(
                 canAlways = canAlways,
+                networkAccess = kind == ApprovalKind.NetworkAccess,
                 busy = busy,
                 onDeny = onDeny,
                 onAlwaysAllow = onAlwaysAllow,
@@ -219,6 +224,7 @@ private fun TargetRow(
 @Composable
 private fun BarActions(
     canAlways: Boolean,
+    networkAccess: Boolean,
     busy: Boolean,
     onDeny: () -> Unit,
     onAlwaysAllow: () -> Unit,
@@ -236,15 +242,29 @@ private fun BarActions(
         )
         if (canAlways) {
             TetherTextButton(
-                label = stringResource(R.string.approval_always),
+                label =
+                    stringResource(
+                        if (networkAccess) {
+                            R.string.approval_network_allow_project
+                        } else {
+                            R.string.approval_always
+                        },
+                    ),
                 onClick = onAlwaysAllow,
-                icon = TetherIcons.ChevronDown,
+                icon = if (networkAccess) null else TetherIcons.ChevronDown,
                 enabled = !busy,
             )
         }
         Spacer(Modifier.weight(1f))
         PrimaryButton(
-            label = stringResource(R.string.approval_allow),
+            label =
+                stringResource(
+                    if (networkAccess) {
+                        R.string.approval_network_allow_once
+                    } else {
+                        R.string.approval_allow
+                    },
+                ),
             onClick = onAllow,
             enabled = !busy,
             loading = busy,

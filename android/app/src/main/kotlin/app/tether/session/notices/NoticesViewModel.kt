@@ -21,6 +21,9 @@ enum class NoticeAction {
     /** Lets the session go on past a budget stop. */
     Continue,
 
+    /** Stops a turn paused before a request. */
+    Stop,
+
     /** Resumes the interrupted turn. */
     Resume,
 
@@ -37,6 +40,7 @@ data class NoticesState(
     val warnings: List<AgentBanner.BudgetWarning> = emptyList(),
     val reached: List<AgentBanner.BudgetReached> = emptyList(),
     val networkPaused: Boolean = false,
+    val priceUnknown: Boolean = false,
     val interruption: InterruptionUi? = null,
     val running: NoticeAction? = null,
     val failed: NoticeAction? = null,
@@ -55,6 +59,8 @@ class NoticesViewModel(
     private val onBudgetContinued: () -> Unit,
     private val onInterruptionHandled: () -> Unit,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val onBudgetStopped: () -> Unit = {},
+    private val stopTurn: () -> Unit = {},
 ) : ViewModel() {
     private val own = MutableStateFlow(NoticesState())
 
@@ -65,6 +71,7 @@ class NoticesViewModel(
                 warnings = list.filterIsInstance<AgentBanner.BudgetWarning>(),
                 reached = list.filterIsInstance<AgentBanner.BudgetReached>(),
                 networkPaused = AgentBanner.NetworkPaused in list,
+                priceUnknown = AgentBanner.BudgetPriceUnknown in list,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, NoticesState())
 
@@ -79,6 +86,15 @@ class NoticesViewModel(
             val done = call(NoticeAction.Continue) { gateway.continuePastBudget(sessionId) }
             if (done) onBudgetContinued()
         }
+    }
+
+    /** Stops the paused turn without making a provider request. */
+    fun onStop() {
+        if (own.value.running != null) return
+        own.update { it.copy(running = NoticeAction.Stop, failed = null) }
+        stopTurn()
+        own.update { it.copy(running = null) }
+        onBudgetStopped()
     }
 
     /** The user chose to resume the interrupted turn. */

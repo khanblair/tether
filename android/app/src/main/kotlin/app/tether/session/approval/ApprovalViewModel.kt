@@ -106,6 +106,13 @@ class ApprovalViewModel(
         resolve(toolCallId) { gateway.approve(sessionId, toolCallId, always = false) }
     }
 
+    /** Allows a first-use network request and saves the choice for this project. */
+    fun allowForProject(toolCallId: String) {
+        val approval = find(toolCallId) ?: return
+        if (approval.presentationKind() != ApprovalKind.NetworkAccess) return
+        resolve(toolCallId) { gateway.approve(sessionId, toolCallId, always = true) }
+    }
+
     /**
      * Allows the call [toolCallId] and every future call that matches its rule. Nothing happens
      * when the call gets no rule.

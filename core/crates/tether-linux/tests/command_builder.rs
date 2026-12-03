@@ -199,6 +199,42 @@ fn shell_environment_uses_color_terminal() {
 }
 
 #[test]
+fn stdio_command_runs_the_guest_argv_through_proot() {
+    let folder = tempdir().unwrap();
+    let workspace = folder.path().join("workspace");
+    fs::create_dir(&workspace).unwrap();
+    let linux = folder.path().join("linux");
+    let config = fixtures::config(
+        &linux,
+        Some(workspace.clone()),
+        fixtures::fake_proot(folder.path(), &workspace),
+    );
+
+    let command = config
+        .stdio_command(
+            "node",
+            &["server.js".into(), "a value".into()],
+            &[("TOKEN".into(), "secret".into())],
+            "/workspace",
+        )
+        .unwrap();
+
+    let args = command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(args.last().map(String::as_str), Some("a value"));
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["-w".to_owned(), "/workspace".to_owned()])
+    );
+    assert_eq!(
+        environment(&command).get("TOKEN"),
+        Some(&"secret".to_owned())
+    );
+}
+
+#[test]
 fn command_builder_rejects_each_unsafe_host_path() {
     let folder = tempdir().unwrap();
     let workspace = folder.path().join("workspace");

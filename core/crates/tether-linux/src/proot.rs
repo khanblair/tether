@@ -66,6 +66,32 @@ pub struct ProotConfig {
 }
 
 impl ProotConfig {
+    /// Builds the PRoot command used by a non-interactive stdio server.
+    ///
+    /// # Errors
+    /// Rejects the same host paths, guest working directory, and environment names as a normal
+    /// Linux command.
+    pub fn stdio_command(
+        &self,
+        command: &str,
+        args: &[String],
+        env: &[(String, String)],
+        cwd: &str,
+    ) -> Result<Command, LinuxError> {
+        let mut guest_argv = Vec::with_capacity(args.len() + 1);
+        guest_argv.push(command.to_owned());
+        guest_argv.extend(args.iter().cloned());
+        self.command_with_options(
+            &guest_argv,
+            env,
+            cwd,
+            CommandOptions {
+                kind: SessionKind::Command,
+                environment: GuestEnvironment::Default,
+            },
+        )
+    }
+
     /// Builds the exact host command and scrubbed environment for one guest run.
     ///
     /// # Errors

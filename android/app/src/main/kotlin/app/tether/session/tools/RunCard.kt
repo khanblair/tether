@@ -16,15 +16,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
+import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.agent.ToolCallUi
 import app.tether.session.agent.ToolStatus
 
 /**
  * A `run` call: the command in the mono style, the executor badge, and the status. While it
- * runs or has output, the last [RUN_TAIL_LINES] lines show; "Show all" opens every line. A failed
- * or timed-out sandbox run offers "Run elsewhere" through [onRunElsewhere], with the call id.
+ * runs, the last [RUN_TAIL_LINES] lines show; once it has finished, the output collapses after
+ * [OUTPUT_COLLAPSE_LINES] lines. A finished run also shows its exit code and elapsed time. A
+ * failed or timed-out sandbox run offers "Run elsewhere" through [onRunElsewhere], with the
+ * call id.
  */
 @Composable
 fun RunCard(
@@ -45,6 +49,7 @@ fun RunCard(
             animateRunning = animateRunning,
         )
         RunOutput(call = call, expanded = expanded, onToggle = onToggle)
+        RunFooterLine(call = call)
         if (canRunElsewhere(call.status, target.executor)) {
             TetherTextButton(
                 label = stringResource(R.string.tools_run_elsewhere),
@@ -53,6 +58,23 @@ fun RunCard(
             )
         }
     }
+}
+
+/**
+ * The lines a run card shows. While the run is going this is the live tail; once it has finished
+ * it is the output collapsed to [OUTPUT_COLLAPSE_LINES] lines, or all of it when [expanded].
+ */
+private fun runLines(
+    call: ToolCallUi,
+    expanded: Boolean,
+): CollapsedOutput {
+    if (call.status != ToolStatus.Running) return collapseOutput(call.output, expanded)
+    val tail = tailLines(call.output, keep = if (expanded) Int.MAX_VALUE else RUN_TAIL_LINES)
+    return CollapsedOutput(
+        text = tail.lines.joinToString("\n"),
+        totalLines = tail.lines.size + tail.hidden,
+        hiddenLines = tail.hidden,
+    )
 }
 
 /** The command, with its executor badge and status. Tapping it expands or collapses the output. */
@@ -66,7 +88,7 @@ private fun RunHeader(
 ) {
     ToolHeader(
         icon = TetherIcons.Terminal,
-        expandable = tailLines(call.output).hidden > 0,
+        expandable = runLines(call, expanded = false).hiddenLines > 0,
         expanded = expanded,
         onToggle = onToggle,
     ) {
@@ -91,7 +113,7 @@ private fun RunHeader(
     }
 }
 
-/** The live output: the tail while collapsed, every line while expanded. */
+/** The output: the live tail while the run goes, or the collapsed output once it has finished. */
 @Composable
 private fun RunOutput(
     call: ToolCallUi,
@@ -110,8 +132,8 @@ private fun RunOutput(
         }
         return
     }
-    val tail = tailLines(call.output)
-    val shown = if (expanded) tailLines(call.output, keep = Int.MAX_VALUE) else tail
+    val shown = runLines(call, expanded)
+    val collapsed = runLines(call, expanded = false)
     Column(
         modifier = Modifier.toolBodyPadding(),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space1),
@@ -123,10 +145,32 @@ private fun RunOutput(
                 color = colors.text3,
             )
         }
-        OutputText(text = shown.lines.joinToString("\n"))
-        if (tail.hidden > 0) {
-            RunLinesToggle(expanded = expanded, hidden = tail.hidden, onToggle = onToggle)
+        OutputText(text = shown.text)
+        if (collapsed.hiddenLines > 0) {
+            RunToggle(
+                running = call.status == ToolStatus.Running,
+                expanded = expanded,
+                lineCount = collapsed.totalLines,
+                hidden = collapsed.hiddenLines,
+                onToggle = onToggle,
+            )
         }
+    }
+}
+
+/** The control under the output: the tail toggle while running, the collapse toggle after. */
+@Composable
+private fun RunToggle(
+    running: Boolean,
+    expanded: Boolean,
+    lineCount: Int,
+    hidden: Int,
+    onToggle: () -> Unit,
+) {
+    if (running) {
+        RunLinesToggle(expanded = expanded, hidden = hidden, onToggle = onToggle)
+    } else {
+        OutputCollapseToggle(lineCount = lineCount, expanded = expanded, onToggle = onToggle)
     }
 }
 
@@ -150,4 +194,62 @@ private fun RunLinesToggle(
             TetherTextButton(label = stringResource(R.string.tools_show_all), onClick = onToggle)
         }
     }
+}
+
+/** The exit code and elapsed time of a finished run. Nothing shows while it runs. */
+@Composable
+private fun RunFooterLine(call: ToolCallUi) {
+    if (call.status == ToolStatus.Running) return
+    val footer = parseRunFooter(call.output) ?: return
+    Row(
+        modifier = Modifier.toolBodyPadding(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        footer.exitCode?.let { code -> ExitCodeLabel(code = code) }
+        if (footer.exitCode != null && footer.durationMs != null) {
+            Spacer(Modifier.width(TetherSpace.space2))
+        }
+        footer.durationMs?.let { durationMs -> ElapsedLabel(durationMs = durationMs) }
+    }
+}
+
+/** The exit code. A non-zero code has an icon and the error tone, so color is not the only sign. */
+@Composable
+private fun ExitCodeLabel(code: Int) {
+    val colors = TetherTheme.colors
+    val failed = code != 0
+    val tint = if (failed) colors.danger else colors.text2
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (failed) {
+            TetherIcon(
+                icon = TetherIcons.CircleX,
+                contentDescription = null,
+                tint = tint,
+                size = TetherSize.iconS,
+            )
+            Spacer(Modifier.width(TetherSpace.space1))
+        }
+        Text(
+            text = stringResource(R.string.tools_run_exit_code, code),
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+        )
+    }
+}
+
+/** The elapsed time: "1.2 s" under a minute, "2 min 4 s" from a minute on. */
+@Composable
+private fun ElapsedLabel(durationMs: Long) {
+    val elapsed = elapsedOf(durationMs)
+    val text =
+        if (elapsed.minutes == 0L) {
+            stringResource(R.string.tools_run_elapsed_seconds, elapsed.seconds, elapsed.tenths)
+        } else {
+            stringResource(R.string.tools_run_elapsed_minutes, elapsed.minutes, elapsed.seconds)
+        }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = TetherTheme.colors.text3,
+    )
 }

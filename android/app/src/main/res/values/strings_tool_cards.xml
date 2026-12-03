@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tool output collapse, full output, and run footer. -->
+    <plurals name="tools_show_all_lines">
+        <item quantity="one">Show all %d line</item>
+        <item quantity="other">Show all %d lines</item>
+    </plurals>
+    <string name="tools_load_full_output">Load full output</string>
+    <string name="tools_full_output_capped">Showing the first 4 MiB</string>
+    <string name="tools_full_output_failed">Could not load the full output. Try again.</string>
+    <string name="tools_run_exit_code">Exit code %1$d</string>
+    <string name="tools_run_elapsed_seconds">%1$d.%2$d s</string>
+    <string name="tools_run_elapsed_minutes">%1$d min %2$d s</string>
+
+    <!-- Per-hunk Keep and Undo in the diff view. -->
+    <string name="git_hunk_keep">Keep</string>
+    <string name="git_hunk_undo">Undo</string>
+    <string name="git_hunk_reviewed">Reviewed</string>
+    <string name="git_hunk_undone">Hunk undone</string>
+    <string name="git_hunk_changed">The file changed since this diff. Reload and try again.</string>
+
+    <!-- Syntax colors in the file viewer. -->
+    <string name="files_syntax_off_large">Syntax colors are off for large files</string>
+</resources>

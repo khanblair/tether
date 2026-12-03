@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -30,6 +31,7 @@ import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.SessionState
 import app.tether.design.components.StatusMark
+import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
@@ -198,6 +200,25 @@ internal fun ToolHeader(
             )
         }
     }
+}
+
+/**
+ * "Show all N lines" while the output is collapsed, or "Show less" while it is expanded.
+ * [lineCount] is the number of lines in the whole output.
+ */
+@Composable
+internal fun OutputCollapseToggle(
+    lineCount: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val label =
+        if (expanded) {
+            stringResource(R.string.tools_show_less)
+        } else {
+            pluralStringResource(R.plurals.tools_show_all_lines, lineCount, lineCount)
+        }
+    TetherTextButton(label = label, onClick = onToggle)
 }
 
 /** The pieces of a body line: the inset that all card bodies share. */

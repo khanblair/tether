@@ -13,10 +13,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
@@ -28,8 +33,10 @@ internal const val RUN_TOOL = "run"
 
 /**
  * One tool call as a card: an icon, a title, the status, and an expand control. Expanded, it
- * shows the output in the mono style, selectable and copyable, and scrolls inside the card. A
- * `run` call uses [RunCard]. [expanded] and [onToggle] are hoisted to the caller.
+ * shows the output in the mono style, selectable and copyable. Long output shows its first
+ * [OUTPUT_COLLAPSE_LINES] lines until "Show all" is tapped. A `run` call uses [RunCard].
+ * [expanded] and [onToggle] are hoisted to the caller. [onLoadFullOutput] is set when the caller
+ * can read offloaded output; [fullOutput] is the load state of the blob the output points to.
  */
 @Composable
 fun ToolCallCard(
@@ -40,6 +47,8 @@ fun ToolCallCard(
     animateRunning: Boolean = false,
     onRunElsewhere: (String) -> Unit = {},
     preview: (() -> Unit)? = null,
+    fullOutput: FullOutputState = FullOutputState.Idle,
+    onLoadFullOutput: ((String) -> Unit)? = null,
 ) {
     if (call.tool == RUN_TOOL) {
         RunCard(
@@ -64,7 +73,12 @@ fun ToolCallCard(
                 ToolStatusLine(status = call.status, animateRunning = animateRunning)
             }
             if (expanded && call.output.isNotEmpty()) {
-                ToolOutputBlock(output = call.output, truncated = call.outputTruncated)
+                ToolOutputBlock(
+                    output = call.output,
+                    truncated = call.outputTruncated,
+                    fullOutput = fullOutput,
+                    onLoadFullOutput = onLoadFullOutput,
+                )
             }
         }
     }
@@ -72,15 +86,23 @@ fun ToolCallCard(
 
 /**
  * The output of a call: a note when the start was cut, then the text in a box that scrolls past
- * [TetherSize.notesMax]. The text can be selected and copied.
+ * [TetherSize.notesMax]. Output longer than [OUTPUT_COLLAPSE_LINES] collapses. When the output
+ * points to a stored full output, a "Load full output" button reads it through [onLoadFullOutput]
+ * and [fullOutput] replaces the text once it has loaded.
  */
 @Composable
 internal fun ToolOutputBlock(
     output: String,
     truncated: Boolean,
+    fullOutput: FullOutputState,
+    onLoadFullOutput: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = TetherTheme.colors
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val loaded = fullOutput as? FullOutputState.Loaded
+    val blobId = elidedBlobId(output)
+    val collapsed = collapseOutput(loaded?.text ?: output, expanded = showAll)
     Column(modifier = modifier.toolBodyPadding()) {
         if (truncated) {
             Text(
@@ -90,7 +112,50 @@ internal fun ToolOutputBlock(
                 modifier = Modifier.padding(bottom = TetherSpace.space1),
             )
         }
-        OutputText(text = output)
+        if (loaded?.truncated == true) {
+            Text(
+                text = stringResource(R.string.tools_full_output_capped),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.text3,
+                modifier = Modifier.padding(bottom = TetherSpace.space1),
+            )
+        }
+        OutputText(text = collapsed.text)
+        if (collapsed.totalLines > OUTPUT_COLLAPSE_LINES) {
+            OutputCollapseToggle(
+                lineCount = collapsed.totalLines,
+                expanded = showAll,
+                onToggle = { showAll = !showAll },
+            )
+        }
+        FullOutputActions(
+            blobId = blobId,
+            fullOutput = fullOutput,
+            onLoadFullOutput = onLoadFullOutput,
+        )
+    }
+}
+
+/** The load control for a stored full output, and its failure note. Hidden without a loader. */
+@Composable
+private fun FullOutputActions(
+    blobId: String?,
+    fullOutput: FullOutputState,
+    onLoadFullOutput: ((String) -> Unit)?,
+) {
+    if (blobId == null || onLoadFullOutput == null) return
+    if (fullOutput == FullOutputState.Failed) {
+        Text(
+            text = stringResource(R.string.tools_full_output_failed),
+            style = MaterialTheme.typography.bodySmall,
+            color = TetherTheme.colors.danger,
+        )
+    }
+    if (fullOutput == FullOutputState.Idle || fullOutput == FullOutputState.Failed) {
+        TetherTextButton(
+            label = stringResource(R.string.tools_load_full_output),
+            onClick = { onLoadFullOutput(blobId) },
+        )
     }
 }
 

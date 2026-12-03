@@ -42,7 +42,22 @@ pub struct JobProgress {
     pub current_step: Option<String>,
 }
 
-/// One polling progress event.
+/// One polling progress event for a workflow run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PollProgress {
+    /// Numeric GitHub run id.
+    pub run_id: u64,
+    /// GitHub run status.
+    pub status: String,
+    /// GitHub run conclusion.
+    pub conclusion: Option<String>,
+    /// Time spent polling this run.
+    pub elapsed: Duration,
+    /// Number of status polls completed.
+    pub attempt: u32,
+}
+
+/// One polling progress event with job details.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CiProgress {
     /// State after reading the run.
@@ -116,14 +131,16 @@ pub async fn poll_run<F>(
     mut on_progress: F,
 ) -> Result<CiOutcome, CiError>
 where
-    F: FnMut(CiProgress),
+    F: FnMut(PollProgress),
 {
     let started = Instant::now();
     let mut current = run;
+    let mut attempt = 0;
     let mut last_state = None;
     let mut delay = Duration::from_secs(10);
     loop {
         if cancel.is_cancelled() {
+            on_progress(progress_event(&current, started, attempt));
             drop(client.cancel_run(current.id).await);
             return Ok(CiOutcome {
                 state: CiRunState::Cancelled,
@@ -140,16 +157,14 @@ where
             });
         }
         current = client.get_run(current.id).await?;
+        attempt = attempt.saturating_add(1);
         let state = state_from_run(&current.status, current.conclusion.as_deref());
         let jobs = client.run_jobs(current.id).await?;
         let progress = jobs.iter().map(JobProgress::from).collect::<Vec<_>>();
+        on_progress(progress_event(&current, started, attempt));
         if last_state != Some(state) {
-            on_progress(CiProgress {
-                state,
-                jobs: progress.clone(),
-            });
-            last_state = Some(state);
             delay = Duration::from_secs(10);
+            last_state = Some(state);
         }
         if is_terminal(state) {
             return Ok(CiOutcome {
@@ -160,6 +175,16 @@ where
         }
         sleeper.sleep(delay).await;
         delay = next_delay(delay);
+    }
+}
+
+fn progress_event(run: &RunRef, started: Instant, attempt: u32) -> PollProgress {
+    PollProgress {
+        run_id: run.id,
+        status: run.status.clone(),
+        conclusion: run.conclusion.clone(),
+        elapsed: started.elapsed(),
+        attempt,
     }
 }
 

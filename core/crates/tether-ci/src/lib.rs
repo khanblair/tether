@@ -10,7 +10,8 @@ pub use client::{
 };
 pub use logs::{CiFailure, TrimmedLog, parse_failures, trim_log};
 pub use poll::{
-    CiOutcome, CiProgress, CiRunState, JobProgress, PollConfig, Sleeper, poll_run, state_from_run,
+    CiOutcome, CiProgress, CiRunState, JobProgress, PollConfig, PollProgress, Sleeper, poll_run,
+    state_from_run,
 };
 pub use workflow::{
     WorkflowProposal, detect_setup, propose_workflow, workflow_is_current, workflow_template,

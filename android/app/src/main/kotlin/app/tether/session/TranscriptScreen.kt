@@ -22,6 +22,7 @@ import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TextButtonTone
 import app.tether.messages.AppMessages
 import app.tether.readiness.BatteryGuidanceOfferStore
+import app.tether.review.ReviewGateway
 import app.tether.session.agent.rememberAgentLoop
 import app.tether.session.agent.rememberAgentScreen
 import app.tether.session.compose.CommandScreen
@@ -44,6 +45,8 @@ fun TranscriptScreen(
     initialImage: String? = null,
     artifactGateway: ArtifactGateway? = null,
     onOpenArtifact: ((String) -> Unit)? = null,
+    reviewGateway: ReviewGateway? = null,
+    onOpenFinding: ((String, Int) -> Unit)? = null,
 ) {
     var snapshot by remember(connection) { mutableStateOf<TranscriptSnapshot?>(null) }
     var failed by remember(connection) { mutableStateOf(false) }
@@ -194,9 +197,20 @@ fun TranscriptScreen(
                         sendBlocked = agentUi?.approvalsWaiting == true,
                         files = sheets?.files,
                         messages = sheets?.messages,
-                        commands = sheets?.let { commandHooksOf(it, sheetControl) },
+                        commands =
+                            sheets?.let {
+                                commandHooksOf(
+                                    it,
+                                    sheetControl,
+                                    review = reviewGateway,
+                                    reviewStarted = { turn = turn.onSendStarted() },
+                                    reviewFinished = { turn = turn.copy(running = false) },
+                                )
+                            },
                         mode = composerMode(snapshot),
                         supportsImages = snapshot?.supportsImages == true,
+                        webSearchSupported = snapshot?.details?.webSearchSupported == true,
+                        webSearch = snapshot?.details?.webSearch == true,
                         onOpenMode = sheetOpener(sheets, sheetControl, SessionSheetKind.Mode),
                         onOpenModel = sheetOpener(sheets, sheetControl, SessionSheetKind.Model),
                         initialDraft = initialDraft,
@@ -204,6 +218,7 @@ fun TranscriptScreen(
                     )
                 }
             },
+        onOpenFinding = onOpenFinding,
     )
     MessageSheetSlot(
         message = actionsFor,

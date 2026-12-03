@@ -13,11 +13,12 @@ data class SessionStatus(
     val tokensOut: Long,
     val costMicros: Long,
     val contextWindow: Long?,
+    val contextTokens: Long = tokensIn,
 ) {
     val contextPercent: Int?
         get() =
             contextWindow?.takeIf { it > 0 }?.let { window ->
-                ((tokensIn * PERCENT) / window).coerceIn(0, PERCENT).toInt()
+                ((contextTokens * PERCENT) / window).coerceIn(0, PERCENT).toInt()
             }
 
     fun costText(): String = String.format(Locale.US, "%.2f", costMicros / MICROS_PER_DOLLAR)
@@ -32,7 +33,6 @@ data class SessionStatus(
 internal fun statusFrom(
     details: SessionDetails,
     usage: SessionUsage,
-    contextWindow: Long?,
 ): SessionStatus =
     SessionStatus(
         modelId = details.modelId,
@@ -40,7 +40,8 @@ internal fun statusFrom(
         tokensIn = usage.tokensIn,
         tokensOut = usage.tokensOut,
         costMicros = usage.costMicros,
-        contextWindow = contextWindow,
+        contextWindow = usage.contextWindow.takeIf { it > 0L },
+        contextTokens = usage.contextTokens,
     )
 
 /** The mode name the status line reads: `accept_edits`, `ask`, `bypass`, and so on. */

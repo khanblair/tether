@@ -64,7 +64,7 @@ fun StatusLine(
 ) {
     val bypass = status?.mode == BYPASS_MODE
     val percent = status?.contextPercent
-    val parts = statusLineParts(bypass, hasContext = percent != null, hasCost = usage != null)
+    val parts = statusLineParts(bypass, hasContext = status != null, hasCost = usage != null)
     val fill = if (bypass) TetherTheme.colors.dangerSoft else Color.Transparent
     Row(
         modifier =
@@ -102,7 +102,13 @@ fun StatusLine(
                         bypass,
                     )
                 StatusPart.Context ->
-                    percent?.let { ContextMeter(percent = it, inDanger = bypass) }
+                    status?.let {
+                        ContextMeter(
+                            percent = percent,
+                            contextTokens = it.contextTokens,
+                            inDanger = bypass,
+                        )
+                    }
                 StatusPart.Cost ->
                     usage?.let {
                         CostMeter(

@@ -2,6 +2,7 @@ package app.tether.session
 
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.EventSink
+import app.tether.core.generated.ImageInput
 import app.tether.core.generated.MessageView
 import app.tether.core.generated.ProcessView
 import app.tether.core.generated.SecretVault
@@ -110,6 +111,15 @@ class SessionConnection(
         AgentSessionRegistry.markRunning(sessionId)
         val outcome = runner.sendMessageWithOutcome(text)
         return outcome.skippedPaths.zip(outcome.skippedReasons, ::SkippedMention)
+    }
+
+    /** Sends text and image inputs as one turn. The caller reads images off the main thread. */
+    fun send(
+        text: String,
+        images: List<ImageInput>,
+    ) {
+        AgentSessionRegistry.markRunning(sessionId)
+        runner.sendMessageWithImages(text, images)
     }
 
     /** Hides earlier messages from future context. The transcript keeps them. */

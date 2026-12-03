@@ -20,8 +20,13 @@ class StatusFromCoreTest {
         val status =
             statusFrom(
                 details(SessionMode.AUTO),
-                SessionUsage(tokensIn = 1_200, tokensOut = 300, costMicros = 45_000),
-                contextWindow = 200_000,
+                SessionUsage(
+                    tokensIn = 1_200,
+                    tokensOut = 300,
+                    costMicros = 45_000,
+                    contextTokens = 2_000,
+                    contextWindow = 200_000,
+                ),
             )
 
         assertEquals("claude-sonnet-5-5", status.modelId)
@@ -30,15 +35,20 @@ class StatusFromCoreTest {
         assertEquals(300L, status.tokensOut)
         assertEquals(45_000L, status.costMicros)
         assertEquals(200_000L, status.contextWindow)
+        assertEquals(2_000L, status.contextTokens)
     }
 
     @Test
     fun an_unknown_context_window_stays_unknown() {
         val status =
-            statusFrom(details(SessionMode.ASK), SessionUsage(0, 0, 0), contextWindow = null)
+            statusFrom(
+                details(SessionMode.ASK),
+                SessionUsage(0, 0, 0, contextTokens = 700, contextWindow = 0),
+            )
 
         assertEquals(null, status.contextWindow)
         assertEquals(null, status.contextPercent)
+        assertEquals(700L, status.contextTokens)
     }
 
     @Test

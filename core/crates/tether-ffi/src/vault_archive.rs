@@ -216,6 +216,7 @@ fn write_import(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), VaultRu
                 | tether_memory::vault::VaultError::UnsafeContent => VaultRuntimeError::InvalidNote,
                 tether_memory::vault::VaultError::InvalidPath => VaultRuntimeError::InvalidPath,
                 tether_memory::vault::VaultError::Io(_)
+                | tether_memory::vault::VaultError::Index(_)
                 | tether_memory::vault::VaultError::MissingNote => VaultRuntimeError::Unavailable,
             })?;
         return Ok(());

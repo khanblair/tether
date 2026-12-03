@@ -373,7 +373,7 @@ impl From<NoteLinks> for VaultLinksView {
 
 fn map_error(error: &VaultError) -> VaultRuntimeError {
     match error {
-        VaultError::Io(_) => VaultRuntimeError::Unavailable,
+        VaultError::Io(_) | VaultError::Index(_) => VaultRuntimeError::Unavailable,
         VaultError::InvalidNote { .. } => VaultRuntimeError::InvalidNote,
         VaultError::AppendOnly => VaultRuntimeError::AppendOnly,
         VaultError::UnsafeContent => VaultRuntimeError::UnsafeContent,

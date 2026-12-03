@@ -1,16 +1,29 @@
+#![expect(
+    clippy::excessive_nesting,
+    reason = "scripted tool responses keep provider and approval order visible"
+)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use serde_json::json;
+use tether_providers::{
+    BoxFuture, ChatProvider, ChatRequest, ProviderError, StopReason, StreamEvent,
+};
 use tether_skills::{DiscoverInput, SkillsCatalog};
 use tether_store::Store;
-use tether_types::{SessionId, ToolCallId};
+use tether_types::{ModelRef, PermissionMode, Provider, SessionId, ToolCallId};
 use tether_workspace::PathGuard;
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::super::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler};
 use super::KnowledgeTools;
+use crate::{ToolLoop, ToolLoopContext};
 
 fn live_source(
     database: &Path,
@@ -95,6 +108,122 @@ async fn execute(
         .map(|output| output.text)
 }
 
+pub(super) struct DeniedSkillProvider(pub(super) AtomicUsize);
+
+impl ChatProvider for DeniedSkillProvider {
+    fn stream_chat<'a>(
+        &'a self,
+        _request: &'a ChatRequest,
+        events: mpsc::Sender<StreamEvent>,
+        _cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        Box::pin(async move {
+            if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+                let id = ToolCallId::new("skill-call");
+                events
+                    .send(StreamEvent::ToolCallStarted {
+                        id: id.clone(),
+                        name: "skill_manage".into(),
+                    })
+                    .await
+                    .unwrap();
+                events
+                    .send(StreamEvent::ToolCallArgsDelta {
+                        id: id.clone(),
+                        json_fragment: r#"{"action":"create","name":"denied","content":"---\nname: denied\ndescription: denied\n---\nbody"}"#.into(),
+                    })
+                    .await
+                    .unwrap();
+                events
+                    .send(StreamEvent::ToolCallFinished { id })
+                    .await
+                    .unwrap();
+                events
+                    .send(StreamEvent::Finished {
+                        stop_reason: StopReason::ToolUse,
+                    })
+                    .await
+                    .unwrap();
+            } else {
+                events
+                    .send(StreamEvent::TextDelta {
+                        text: "done".into(),
+                    })
+                    .await
+                    .unwrap();
+                events
+                    .send(StreamEvent::Finished {
+                        stop_reason: StopReason::EndTurn,
+                    })
+                    .await
+                    .unwrap();
+            }
+            Ok(())
+        })
+    }
+}
+
+#[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the test covers provider denial, staging cleanup, and a byte snapshot"
+)]
+async fn denying_skill_manage_leaves_the_skills_directory_byte_identical() {
+    let (directory, tools, guard) = handler_fixture(None, None);
+    let database = directory.path().join("tether.db");
+    let mut store = Store::open(&database).unwrap();
+    let project = store.create_project("Project", 1).unwrap();
+    let session = store
+        .create_session(
+            &project.id,
+            &ModelRef {
+                provider: Provider::Anthropic,
+                model_id: "test-model".into(),
+            },
+            PermissionMode::Ask,
+            1,
+        )
+        .unwrap();
+    let before = fs::read_dir(directory.path().join("skills"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect::<Vec<_>>();
+    let blobs = tether_store::BlobStore::open(directory.path().join("blobs")).unwrap();
+    let loop_runner = ToolLoop::with_handlers(guard.clone(), vec![Arc::new(tools)]).unwrap();
+    let deny = |_: &str, _: &str| false;
+    let mode = || PermissionMode::Ask;
+    let mut context = ToolLoopContext {
+        session_id: &session.id,
+        store: &mut store,
+        blobs: &blobs,
+        cancel: CancellationToken::new(),
+        approver: &deny,
+        mode: &mode,
+        sink: None,
+    };
+    loop_runner
+        .run(
+            Arc::new(DeniedSkillProvider(AtomicUsize::new(0))),
+            ChatRequest {
+                model_id: "test-model".into(),
+                system: String::new(),
+                messages: Vec::new(),
+                tools: Vec::new(),
+                max_output_tokens: 100,
+                reasoning: None,
+            },
+            &mut context,
+        )
+        .await
+        .unwrap();
+    let after = fs::read_dir(directory.path().join("skills"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect::<Vec<_>>();
+    assert_eq!(before, after);
+    assert!(!directory.path().join("skills/denied").exists());
+}
+
 #[tokio::test]
 async fn a_skill_added_after_construction_is_viewable_and_listed() {
     let (directory, tools, guard) = handler_fixture(None, None);
@@ -140,6 +269,26 @@ async fn a_created_skill_is_viewable_in_the_same_session() {
         .unwrap();
     assert_eq!(execute(&tools, view, &guard).await.unwrap(), "Created body");
     assert!(directory.path().join("skills/created/SKILL.md").is_file());
+}
+
+#[tokio::test]
+async fn a_large_skill_body_returns_an_advisory_after_writing() {
+    let (directory, tools, guard) = handler_fixture(None, None);
+    let content = format!(
+        "---\nname: large\ndescription: Large skill\n---\n{}",
+        "body\n".repeat(5_000)
+    );
+    let create = tools
+        .prepare(
+            "skill_manage",
+            &json!({"action":"create","name":"large","content":content}).to_string(),
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    let result = execute(&tools, create, &guard).await.unwrap();
+    assert!(result.contains("skill create completed: large"));
+    assert!(result.contains("advisory"));
+    assert!(directory.path().join("skills/large/SKILL.md").is_file());
 }
 
 #[tokio::test]

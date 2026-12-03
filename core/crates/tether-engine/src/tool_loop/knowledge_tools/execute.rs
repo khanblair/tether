@@ -14,6 +14,8 @@ use super::support::{
 };
 use super::{KnowledgeTools, MEMORY, SESSION_SEARCH, SKILL_MANAGE, SKILL_VIEW, SKILLS_LIST};
 
+const SKILL_BODY_ADVISORY_CHARS: usize = 24_000;
+
 impl KnowledgeTools {
     pub(super) fn execute_call(
         &self,
@@ -83,7 +85,7 @@ impl KnowledgeTools {
             Self::patch_skill_file(&self.user_dir, &target, name, file, &call.payload)?;
         }
         Ok(ToolOutput {
-            text: format!("skill {action} completed: {name}"),
+            text: skill_result(action, name, &call.payload),
         })
     }
 
@@ -256,4 +258,21 @@ impl KnowledgeTools {
             .map(start, depth, budget)
             .map_err(|error| vault_error(&error))
     }
+}
+
+fn skill_result(action: &str, name: &str, payload: &Value) -> String {
+    let base = format!("skill {action} completed: {name}");
+    let Some(content) = payload
+        .get("content")
+        .or_else(|| payload.get("new"))
+        .and_then(Value::as_str)
+    else {
+        return base;
+    };
+    if content.chars().count() <= SKILL_BODY_ADVISORY_CHARS {
+        return base;
+    }
+    format!(
+        "{base}\nadvisory: skill body is over {SKILL_BODY_ADVISORY_CHARS} characters; keep it focused and move details to reference files"
+    )
 }

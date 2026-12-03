@@ -144,7 +144,7 @@ impl KnowledgeTools {
         let effect = if self.setting("skill_write_approval")? {
             Effect::Edit
         } else {
-            Effect::Internal
+            Effect::StateWrite
         };
         let lines = if action == "create" {
             count_lines(string(value, "content")?)
@@ -186,7 +186,7 @@ impl KnowledgeTools {
         let effect = if self.setting("memory_write_approval")? {
             Effect::Edit
         } else {
-            Effect::Internal
+            Effect::StateWrite
         };
         Ok((
             format!("memory: {}", support::cut_chars(preview, 60)),
@@ -223,7 +223,7 @@ impl KnowledgeTools {
         } else if self.setting("vault_write_approval")? {
             Effect::Edit
         } else {
-            Effect::Internal
+            Effect::StateWrite
         };
         Ok((path.into(), effect))
     }
@@ -286,6 +286,8 @@ fn skill_specs() -> Vec<ToolSpec> {
     ]
 }
 
+#[cfg(test)]
+mod plan_tests;
 #[cfg(test)]
 mod spec_tests;
 

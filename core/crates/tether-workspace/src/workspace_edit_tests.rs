@@ -20,10 +20,7 @@ fn fixture(text: &str) -> TempDir {
     let dir = std::env::temp_dir().join(format!(
         "tether-workspace-edit-{}-{}",
         std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
+        ulid::Ulid::new()
     ));
     fs::create_dir(&dir).unwrap();
     fs::write(dir.join("file.txt"), text).unwrap();
@@ -103,6 +100,37 @@ fn new_file_hunk_deletes_only_an_exact_file() {
         lines: vec![HunkLine::Added("created".into())],
     };
     let outcome = revert_hunk(dir.path(), "file.txt", &target).unwrap();
+    assert!(outcome.deleted);
+    assert!(!dir.path().join("file.txt").exists());
+}
+
+#[test]
+fn new_file_hunk_preserves_later_edits() {
+    let dir = fixture("created\n");
+    let target = hunk(1, &[], &["created"]);
+    fs::write(dir.path().join("file.txt"), "created\nlater edit\n").unwrap();
+    assert!(matches!(
+        revert_hunk(dir.path(), "file.txt", &target),
+        Err(RevertError::HunkDoesNotMatch)
+    ));
+    assert_eq!(
+        fs::read(dir.path().join("file.txt")).unwrap(),
+        b"created\nlater edit\n"
+    );
+}
+
+#[test]
+fn empty_new_file_hunk_deletes_empty_file() {
+    let dir = fixture("");
+    let outcome = revert_hunk(dir.path(), "file.txt", &hunk(1, &[], &[])).unwrap();
+    assert!(outcome.deleted);
+    assert!(!dir.path().join("file.txt").exists());
+}
+
+#[test]
+fn new_file_hunk_without_trailing_newline_deletes_unchanged_file() {
+    let dir = fixture("created");
+    let outcome = revert_hunk(dir.path(), "file.txt", &hunk(1, &[], &["created"])).unwrap();
     assert!(outcome.deleted);
     assert!(!dir.path().join("file.txt").exists());
 }

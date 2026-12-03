@@ -85,7 +85,7 @@ pub fn revert_hunk(
     let current = split_lines(&text, trailing_newline);
 
     if hunk.old_len == 0 && is_new_file_hunk(hunk, &before, &after) {
-        if encode_lines(&current, crlf, trailing_newline) != bytes {
+        if current != after {
             return Err(RevertError::HunkDoesNotMatch);
         }
         fs::remove_file(&target)?;
@@ -141,6 +141,9 @@ fn is_new_file_hunk(hunk: &Hunk, before: &[String], after: &[String]) -> bool {
 }
 
 fn split_lines(text: &str, trailing_newline: bool) -> Vec<String> {
+    if text.is_empty() {
+        return Vec::new();
+    }
     let mut lines = text
         .split('\n')
         .map(|line| line.strip_suffix('\r').unwrap_or(line).to_owned())

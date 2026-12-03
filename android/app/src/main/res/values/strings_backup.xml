@@ -4,7 +4,7 @@
     <string name="backup_title">Backup and restore</string>
     <string name="backup_entry_title">Backup and restore</string>
     <string name="backup_create_title">Create a backup</string>
-    <string name="backup_create_explain">A backup is one file with your projects, chat history, and memory. Backups never hold keys. Keys stay on this phone.</string>
+    <string name="backup_create_explain">A backup is one file with your projects, chat history, and memory. It never holds keys, which stay on this phone.</string>
     <string name="backup_include_history">Include chat history</string>
     <string name="backup_projects_title">Projects</string>
     <string name="backup_projects_all">All projects</string>
@@ -14,13 +14,19 @@
     <string name="backup_passphrase_switch">Protect with a passphrase</string>
     <string name="backup_passphrase_field">Passphrase</string>
     <string name="backup_passphrase_confirm_field">Confirm passphrase</string>
-    <string name="backup_passphrase_warning">If you forget it, the backup cannot be opened.</string>
+    <string name="backup_passphrase_warning">You cannot open the backup without its passphrase.</string>
     <string name="backup_block_nothing_selected">Choose at least one project.</string>
-    <string name="backup_block_too_short">Use at least %1$d characters.</string>
+    <plurals name="backup_block_too_short">
+        <item quantity="one">Use at least %1$d character.</item>
+        <item quantity="other">Use at least %1$d characters.</item>
+    </plurals>
     <string name="backup_block_mismatch">The passphrases do not match.</string>
     <string name="backup_create_button">Create backup</string>
     <string name="backup_creating">Creating the backup. Keep Tether open.</string>
-    <string name="backup_created">Backup saved: %1$s in %2$d projects and %3$d chats.</string>
+    <plurals name="backup_created">
+        <item quantity="one">Backup saved: %1$s in %2$d project and %3$d chats.</item>
+        <item quantity="other">Backup saved: %1$s in %2$d projects and %3$d chats.</item>
+    </plurals>
     <string name="backup_dismiss">Done</string>
 
     <string name="backup_restore_title">Restore a backup</string>
@@ -31,14 +37,17 @@
     <string name="backup_passphrase_submit">Check passphrase</string>
     <string name="backup_preview_created">Made on %1$s</string>
     <string name="backup_preview_app">Made by Tether %1$s</string>
-    <string name="backup_preview_contents">%1$d chats and %2$d messages</string>
+    <plurals name="backup_preview_contents">
+        <item quantity="one">%1$d chat and %2$d messages</item>
+        <item quantity="other">%1$d chats and %2$d messages</item>
+    </plurals>
     <string name="backup_preview_projects">Projects in this backup</string>
     <string name="backup_missing_keys">These keys are not in the backup. You will add them again: %1$s</string>
     <string name="backup_restore_warning">Restoring replaces the current data and applies the next time the app starts.</string>
     <string name="backup_restore_button">Restore</string>
     <string name="backup_restore_word">RESTORE</string>
     <string name="backup_restore_sheet_title">Restore this backup?</string>
-    <string name="backup_restore_sheet_body">Your current data will be replaced when Tether starts again.</string>
+    <string name="backup_restore_sheet_body">Tether replaces your current data when it starts again.</string>
     <string name="backup_staged">Restart Tether to finish the restore.</string>
     <string name="backup_cancel_restore">Cancel restore</string>
     <string name="backup_try_again">Try again</string>
@@ -50,7 +59,7 @@
     <string name="backup_error_wrong_passphrase">That passphrase did not work. Try again.</string>
     <string name="backup_error_passphrase_required">This backup needs its passphrase.</string>
     <string name="backup_error_corrupt">This backup is damaged. Nothing changed.</string>
-    <string name="backup_error_unsupported">This backup was made by a newer version of Tether.</string>
+    <string name="backup_error_unsupported">Update Tether to open this backup.</string>
     <string name="backup_error_busy">A restore is already waiting. Restart Tether or cancel it first.</string>
     <string name="backup_error_no_pending">No restore is waiting.</string>
     <string name="backup_error_io">Tether could not read or write the file. Check the free space and try again.</string>

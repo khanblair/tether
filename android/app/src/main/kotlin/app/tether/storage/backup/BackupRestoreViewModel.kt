@@ -62,7 +62,11 @@ data class BackupRestoreUiState(
 
 /** The project ids in the checked backup, or none before a backup is checked. */
 internal fun previewIds(step: RestoreStep): List<String> =
-    (step as? RestoreStep.Preview)?.preview?.projects?.map { it.projectId }.orEmpty()
+    (step as? RestoreStep.Preview)
+        ?.preview
+        ?.projects
+        ?.map { it.projectId }
+        .orEmpty()
 
 /**
  * Restores a backup in steps: copy the picked file to the cache, check it, ask for a passphrase

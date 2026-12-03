@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
@@ -151,8 +152,9 @@ private fun PreviewStep(
     )
     Text(
         text =
-            stringResource(
-                R.string.backup_preview_contents,
+            pluralStringResource(
+                R.plurals.backup_preview_contents,
+                preview.sessionCount.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
                 preview.sessionCount,
                 preview.messageCount,
             ),

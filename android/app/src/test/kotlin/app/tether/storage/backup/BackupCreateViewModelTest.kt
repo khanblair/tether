@@ -71,7 +71,10 @@ class BackupCreateViewModelTest {
             advanceUntilIdle()
             vm.onPicked(save)
             advanceUntilIdle()
-            val cached = files.copiedOut.single().first.path
+            val cached =
+                files.copiedOut
+                    .single()
+                    .first.path
             assertTrue(cached in files.deleted)
         }
 

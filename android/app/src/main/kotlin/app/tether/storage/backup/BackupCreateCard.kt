@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
@@ -169,7 +171,11 @@ private fun blockText(block: CreateBlock?): String? =
         null -> null
         CreateBlock.NothingSelected -> stringResource(R.string.backup_block_nothing_selected)
         CreateBlock.PassphraseTooShort ->
-            stringResource(R.string.backup_block_too_short, MIN_PASSPHRASE_LENGTH)
+            pluralStringResource(
+                R.plurals.backup_block_too_short,
+                MIN_PASSPHRASE_LENGTH,
+                MIN_PASSPHRASE_LENGTH,
+            )
         CreateBlock.PassphraseMismatch -> stringResource(R.string.backup_block_mismatch)
     }
 
@@ -191,8 +197,9 @@ private fun CreateStatus(
             val summary = step.summary
             Text(
                 text =
-                    stringResource(
-                        R.string.backup_created,
+                    pluralStringResource(
+                        R.plurals.backup_created,
+                        summary.projectCount.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
                         byteLabel(summary.bytes),
                         summary.projectCount,
                         summary.messageCount,

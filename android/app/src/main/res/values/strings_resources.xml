@@ -12,7 +12,7 @@
     <string name="resource_refresh">Refresh</string>
     <string name="resource_missing">-</string>
     <string name="resource_partial">Some folder sizes are partial. The check ran out of time.</string>
-    <string name="resource_read_failed">The resource use could not be read. Try Refresh.</string>
+    <string name="resource_read_failed">Tether could not read resource use. Try Refresh.</string>
     <string name="resource_size_bytes">%1$s B</string>
     <string name="resource_size_kilobytes">%1$s KB</string>
     <string name="resource_size_megabytes">%1$s MB</string>

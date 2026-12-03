@@ -61,6 +61,30 @@ fn lifecycle_and_status_events_convert() {
 }
 
 #[test]
+fn review_ready_and_notice_events_convert() {
+    assert_eq!(
+        CoreEventView::from(CoreEvent::ReviewReady {
+            session_id: sid(),
+            message_id: MessageId::new("m1"),
+        }),
+        CoreEventView::ReviewReady {
+            session_id: "s1".into(),
+            message_id: "m1".into(),
+        }
+    );
+    assert_eq!(
+        CoreEventView::from(CoreEvent::Notice {
+            session_id: sid(),
+            message: "unsupported".into(),
+        }),
+        CoreEventView::Notice {
+            session_id: "s1".into(),
+            message: "unsupported".into(),
+        }
+    );
+}
+
+#[test]
 fn usage_event_converts_its_totals() {
     let pairs = [(
         CoreEvent::UsageUpdated {
@@ -136,12 +160,14 @@ fn tool_request_events_convert() {
             CoreEvent::ApprovalRequired {
                 session_id: sid(),
                 tool_call_id: cid(),
+                kind: tether_types::ApprovalKind::Tool,
                 tool: "edit_file".into(),
                 target: "src/a.rs".into(),
             },
             CoreEventView::ApprovalRequired {
                 session_id: "s1".into(),
                 tool_call_id: "c1".into(),
+                kind: super::ApprovalKindView::Tool,
                 tool: "edit_file".into(),
                 target: "src/a.rs".into(),
             },

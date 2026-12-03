@@ -289,6 +289,9 @@ fn event_session(event: &CoreEvent) -> String {
         | CoreEvent::SessionRewound { session_id }
         | CoreEvent::TextDelta { session_id, .. }
         | CoreEvent::ThinkingDelta { session_id, .. }
+        | CoreEvent::ReviewReady { session_id, .. }
+        | CoreEvent::Notice { session_id, .. }
+        | CoreEvent::Citations { session_id, .. }
         | CoreEvent::ToolProposed { session_id, .. }
         | CoreEvent::ApprovalRequired { session_id, .. }
         | CoreEvent::ToolStarted { session_id, .. }
@@ -305,13 +308,15 @@ fn event_session(event: &CoreEvent) -> String {
         | CoreEvent::NetworkResumed { session_id }
         | CoreEvent::BudgetWarning { session_id, .. }
         | CoreEvent::BudgetReached { session_id, .. }
+        | CoreEvent::BudgetPriceUnknown { session_id }
         | CoreEvent::ContextCompacted { session_id, .. }
         | CoreEvent::QualityReport { session_id, .. }
         | CoreEvent::ProcessChanged { session_id, .. }
         | CoreEvent::PreviewRequested { session_id, .. } => session_id.to_string(),
-        CoreEvent::Ready { .. } | CoreEvent::Test { .. } | CoreEvent::ProviderStatus { .. } => {
-            String::new()
-        }
+        CoreEvent::Ready { .. }
+        | CoreEvent::Test { .. }
+        | CoreEvent::ProviderStatus { .. }
+        | CoreEvent::CiRunProgress { .. } => String::new(),
     }
 }
 

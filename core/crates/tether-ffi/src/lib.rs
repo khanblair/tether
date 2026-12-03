@@ -3,6 +3,8 @@
 mod approvals;
 mod archive;
 mod artifacts;
+mod attachments;
+mod backup;
 mod callbacks;
 mod ci;
 mod commands;
@@ -19,8 +21,11 @@ mod git_support;
 mod git_types;
 mod github;
 mod github_token_info;
+mod highlight;
 mod knowledge;
+mod logging;
 mod mcp;
+mod mcp_stdio;
 mod mcp_types;
 mod memory;
 mod network;
@@ -30,7 +35,9 @@ mod projects;
 mod provider_settings;
 mod quality;
 mod questions;
+mod resources;
 mod resume;
+mod review;
 mod schedules;
 mod schedules_views;
 mod secrets;
@@ -56,6 +63,7 @@ mod vault_manifest;
 mod vault_sync;
 mod vault_views;
 mod views;
+mod workspace_edit;
 
 use std::sync::Arc;
 
@@ -64,20 +72,24 @@ use tether_engine::Core;
 pub use artifacts::{
     ArtifactRuntime, ArtifactRuntimeError, ArtifactSummaryView, ArtifactTemplateView, ArtifactView,
 };
+pub use backup::{
+    BackupOptionsView, BackupPreviewView, BackupProjectView, BackupRuntime, BackupRuntimeError,
+    BackupSummaryView, RestoreOutcomeView, RestorePlanView, apply_pending_restore,
+};
 pub use callbacks::{EventSink, NetworkPlatform, NotifyPlatform, RunServicePlatform};
 pub use ci::{
     CiFailureView, CiLogView, CiRunView, CiRuntime, CiRuntimeError, CiStatusView,
     WorkflowProposalView,
 };
 pub use commands::{CommandResolutionView, CommandRuntimeError, CommandView, SendOutcomeView};
-pub use config::{ConfigIssueView, EffectiveConfigView};
+pub use config::{ConfigIssueView, EffectiveConfigView, ProjectSkillTrustView};
 pub use drawer::{DrawerRuntime, DrawerRuntimeError, DrawerVisibilityView};
 pub use environment_view::{
     EnvironmentIssueKindView, EnvironmentIssueView, EnvironmentReportView, LinuxStateView,
 };
 pub use executors::{
     ExecutorAvailabilityView, ExecutorPathsView, ExecutorProgress, ExecutorRuntimeError,
-    RuntimePackView,
+    ProjectNetworkStateView, RuntimePackView,
 };
 pub use files::{
     DirListingView, FileEntryView, FilePreviewView, FileTextHitView, FilesRuntime,
@@ -92,15 +104,24 @@ pub use git_types::{
 pub use github::{
     DeviceGrantView, GithubRepoView, GithubStatusView, GithubTokenKindView, SignInStateView,
 };
+pub use highlight::{HighlightKindView, HighlightLineView, HighlightSpanView, highlight_text};
+pub use logging::{LogGuard, LoggingError, init_logging};
 pub use mcp::McpRuntime;
-pub use mcp_types::{McpHeaderInput, McpRuntimeError, McpServerView, McpToolView};
+pub use mcp_types::{
+    McpEnvEntryInput, McpHeaderInput, McpRuntimeError, McpServerView, McpTestView, McpToolView,
+};
 pub use memory::{
     MemoryActionView, MemoryResultView, MemoryRuntime, MemoryRuntimeError, MemoryTargetView,
 };
 pub use projects::{ProjectRuntime, ProjectRuntimeError};
 pub use provider_settings::{ProviderSettings, ProviderSettingsError, ProviderStatusView};
 pub use quality::{
-    QualityConfigView, QualityRuleView, QualityRuntime, QualityRuntimeError, ThresholdView,
+    CommitMessageFindingView, QualityConfigView, QualityRuleView, QualityRuntime,
+    QualityRuntimeError, ThresholdView,
+};
+pub use resources::{ResourceUsageView, app_resource_usage};
+pub use review::{
+    ReviewFindingView, ReviewModelView, ReviewRuntime, ReviewRuntimeError, ReviewView,
 };
 pub use schedules::{
     ScheduleDraftView, ScheduleRunView, ScheduleRuntime, ScheduleRuntimeError, ScheduleTaskView,
@@ -108,13 +129,14 @@ pub use schedules::{
 };
 pub use secrets::{SecretVault, SecretVaultError, SecretsPlatform, SecretsPlatformFailure};
 pub use sessions::{
-    SessionRunner, SessionRuntime, SessionRuntimeError, recover_interrupted_sessions,
+    ImageInput, SessionRunner, SessionRuntime, SessionRuntimeError, recover_interrupted_sessions,
 };
 pub use shell::{LinuxShellSession, LinuxShellSink};
 pub use skills::{SkillDetailView, SkillView, SkillsRuntime, SkillsRuntimeError};
 pub use skills_install::{
     InstalledSkillView, QuarantineFileView, QuarantineView, ScanFindingView, ScanReportView,
-    ScanSeverityView, ScanVerdictView, SkillScopeView, SkillStateView, UpkeepActionView,
+    ScanSeverityView, ScanVerdictView, SkillScopeView, SkillStateView, SkillUpkeepView,
+    UpkeepActionView,
 };
 pub use skills_samples::SampleSkillView;
 pub use storage::{StorageError, StorageRuntime};
@@ -135,17 +157,19 @@ pub use vault::{
 pub use vault_views::{VaultInvalidNoteView, VaultLintView, VaultUnresolvedLinkView};
 pub use views::run::{RunHistoryView, RunOutcomeView};
 pub use views::{
-    BudgetScopeView, BudgetView, CheckpointView, CompactionView, ConnectionStatusView,
-    ContextBreakdownView, ContextSectionView, CoreErrorView, CoreEventView, DayUsageView,
-    ErrorKindView, ExecutorView, InterruptionView, MessagePartView, MessageView, ModelRefView,
-    ModelUsageView, ModelView, NewSessionPreviewView, PendingApprovalView, PendingQuestionView,
-    PermissionModeView, PermissionRuleView, PlanView, PreviewTargetView, ProcessStatusView,
-    ProcessView, ProjectUsageView, ProjectView, PromptSectionView, ProviderView, QualityCountsView,
-    QualityFindingRecordView, QuestionAnswerView, QuestionOptionView, QuestionView,
-    ReasoningEffortView, RewindScopeView, RoleView, SessionRecordView, SessionStatusView,
-    SessionUsageView, SupportView, TodoItemView, TodoStatusView, ToolCallStatusView,
-    TranscriptHitView, UsageSnapshotView, UsageSummaryView, UsageTotalsView, WorkspaceLocationView,
+    ApprovalKindView, BudgetScopeView, BudgetView, CheckpointView, CitationView, CompactionView,
+    ConnectionStatusView, ContextBreakdownView, ContextSectionView, CoreErrorView, CoreEventView,
+    DayUsageView, ErrorKindView, ExecutorView, InterruptionView, MessagePartView, MessageView,
+    ModelRefView, ModelUsageView, ModelView, NewSessionPreviewView, PendingApprovalView,
+    PendingQuestionView, PermissionModeView, PermissionRuleView, PlanView, PreviewTargetView,
+    ProcessStatusView, ProcessView, ProjectUsageView, ProjectView, PromptSectionView, ProviderView,
+    QualityCountsView, QualityFindingRecordView, QuestionAnswerView, QuestionOptionView,
+    QuestionView, ReasoningEffortView, RewindScopeView, RoleView, SessionRecordView,
+    SessionStatusView, SessionUsageView, SupportView, TodoItemView, TodoStatusView,
+    ToolCallStatusView, ToolResultFullView, TranscriptHitView, UsageSnapshotView, UsageSummaryView,
+    UsageTotalsView, WorkspaceLocationView,
 };
+pub use workspace_edit::{FileTextRangeView, HunkInput, HunkLineInput, WorkspaceEditRuntimeError};
 
 uniffi::setup_scaffolding!();
 

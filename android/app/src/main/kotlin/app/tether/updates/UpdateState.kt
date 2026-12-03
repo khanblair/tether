@@ -67,6 +67,8 @@ data class ReleaseSummary(
 data class UpdatesUiState(
     val currentVersion: String,
     val installsInApp: Boolean,
+    val showUpdateBanner: Boolean = true,
+    val playStoreUpdates: Boolean = false,
     val phase: UpdatePhase = UpdatePhase.Idle,
     val release: ReleaseSummary? = null,
     val knownNewerVersion: String? = null,
@@ -79,11 +81,19 @@ data class UpdatesUiState(
 ) {
     /** True when a newer version is known, even before its notes are loaded. */
     val updateAvailable: Boolean
-        get() = !developmentBuild && (release != null || knownNewerVersion != null)
+        get() =
+            showUpdateBanner &&
+                !developmentBuild &&
+                (release != null || knownNewerVersion != null)
 
     /** The newer version to name in a banner, or null. */
     val newerVersion: String?
-        get() = if (developmentBuild) null else release?.version ?: knownNewerVersion
+        get() =
+            if (developmentBuild || !showUpdateBanner) {
+                null
+            } else {
+                release?.version ?: knownNewerVersion
+            }
 
     /** Download progress from 0 to 100, or null while the size is not known. */
     val percent: Int?

@@ -22,6 +22,7 @@ class FakeUpdateGateway : UpdateGateway {
     var checkResult: UpdateCheckView = UpdateCheckView.UpToDate("0.0.2", "0.0.2")
     var downloadPath = "/files/tether-full-v0.0.3.apk"
     var failNext: Exception? = null
+    var failIfCalled: Boolean = false
     var failCancel: Exception? = null
     var progressSteps: List<Pair<ULong, ULong>> = emptyList()
     val calls: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
@@ -30,6 +31,7 @@ class FakeUpdateGateway : UpdateGateway {
     var onCancel: (() -> Unit)? = null
 
     private fun record(call: String) {
+        if (failIfCalled) throw AssertionError("update gateway called: $call")
         calls += call
         failNext?.let {
             failNext = null

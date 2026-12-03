@@ -7,6 +7,7 @@ import app.tether.updates.CoreUpdateGateway
 import app.tether.updates.PrefsUpdateStore
 import app.tether.updates.UpdatesController
 import app.tether.updates.createUpdateInstaller
+import app.tether.updates.createUpdatePolicy
 import app.tether.updates.isDebuggableBuild
 import kotlinx.coroutines.CoroutineScope
 
@@ -28,6 +29,7 @@ internal fun createUpdatesController(
                 },
             ),
         installer = createUpdateInstaller(context),
+        policy = createUpdatePolicy(),
         store = PrefsUpdateStore(context),
         currentVersion =
             context.packageManager

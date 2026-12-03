@@ -1,7 +1,6 @@
 package app.tether.updates
 
 import app.tether.core.generated.DownloadProgress
-import app.tether.core.generated.ReleaseView
 import app.tether.core.generated.UpdateCheckView
 import app.tether.core.generated.UpdaterException
 import kotlinx.coroutines.CancellationException
@@ -32,9 +31,13 @@ class UpdatesController(
     private val clock: () -> Long = System::currentTimeMillis,
     private val fileExists: (String) -> Boolean = { File(it).isFile },
     isDebuggable: Boolean = false,
+    private val policy: UpdatePolicy = FullUpdatePolicy,
 ) {
-    /** False in a debuggable build: nothing checks, restores, or offers an update. */
-    private val enabled = updatesEnabled(isDebuggable)
+    /** False when the build or its flavor policy blocks update checks. */
+    private val enabled = policy.manualChecks && updatesEnabled(isDebuggable)
+
+    /** True when the app should restore and run a check from its process start. */
+    val automaticChecksEnabled: Boolean = policy.automaticChecks && enabled
 
     /** True while a check runs, so a background check and a manual one never overlap. */
     private val checkLock = Any()
@@ -53,7 +56,9 @@ class UpdatesController(
             UpdatesUiState(
                 currentVersion = currentVersion,
                 installsInApp = installer.installsInApp,
-                developmentBuild = !enabled,
+                showUpdateBanner = policy.showUpdateBanner,
+                playStoreUpdates = policy.playStoreUpdates,
+                developmentBuild = isDebuggable && !policy.playStoreUpdates,
             ),
         )
 
@@ -81,7 +86,7 @@ class UpdatesController(
 
     /** Checks in the background when the last check is over 12 hours old. Failures stay silent. */
     fun checkIfDue() {
-        if (!enabled) return
+        if (!automaticChecksEnabled) return
         scope.launch {
             val last = withContext(io) { store.lastCheckMs() }
             val due = last == null || clock() - last >= CHECK_INTERVAL_MS
@@ -367,32 +372,3 @@ class UpdatesController(
         val INSTALLABLE = setOf(UpdatePhase.Ready, UpdatePhase.NeedsPermission, UpdatePhase.Failed)
     }
 }
-
-private fun summaryOf(view: ReleaseView) =
-    ReleaseSummary(
-        version = view.version,
-        notes = view.notes,
-        publishedAt = view.publishedAt,
-        apkSizeBytes = view.apkSizeBytes.toLong(),
-    )
-
-internal fun problemFor(failure: Throwable): UpdateProblem =
-    when (failure) {
-        is UpdaterException.Network -> UpdateProblem.Network
-        is UpdaterException.Unavailable -> UpdateProblem.NothingPublished
-        is UpdaterException.Checksum -> UpdateProblem.ChecksumMismatch
-        is UpdaterException.TooLarge -> UpdateProblem.TooLarge
-        is UpdaterException.Storage -> UpdateProblem.Storage
-        else -> UpdateProblem.BadResponse
-    }
-
-internal fun problemFor(failure: InstallFailure): UpdateProblem =
-    when (failure) {
-        InstallFailure.Cancelled -> UpdateProblem.InstallDeclined
-        InstallFailure.Blocked -> UpdateProblem.InstallBlocked
-        InstallFailure.Conflict -> UpdateProblem.InstallConflict
-        InstallFailure.Incompatible -> UpdateProblem.InstallIncompatible
-        InstallFailure.Invalid -> UpdateProblem.InstallInvalid
-        InstallFailure.Storage -> UpdateProblem.InstallStorage
-        InstallFailure.Other -> UpdateProblem.InstallFailed
-    }

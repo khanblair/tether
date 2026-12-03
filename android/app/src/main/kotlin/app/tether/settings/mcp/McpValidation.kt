@@ -12,6 +12,15 @@ const val MCP_HEADER_VALUE_MAX_BYTES = 4096
 /** Most headers one server can carry. */
 const val MCP_MAX_HEADERS = 8
 
+/** Most environment variables one server can carry. */
+const val MCP_MAX_ENVIRONMENT_ENTRIES = 8
+
+/** Largest total stdio argument list, in UTF-8 bytes. */
+const val MCP_ARGUMENTS_MAX_BYTES = 64 * 1024
+
+/** Largest stdio environment value, in UTF-8 bytes. */
+const val MCP_ENVIRONMENT_VALUE_MAX_BYTES = 4 * 1024
+
 /** Longest tool description shown, in characters, counting the ellipsis. */
 const val MCP_DESCRIPTION_MAX = 300
 
@@ -20,6 +29,7 @@ private const val ELLIPSIS = "…"
 
 private val NAME_RULE = Regex("[a-z0-9][a-z0-9-]{0,${MCP_NAME_MAX - 1}}")
 private val HEADER_NAME_RULE = Regex("[A-Za-z0-9-]{1,$MCP_HEADER_NAME_MAX}")
+private val ENVIRONMENT_NAME_RULE = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
 /**
  * True when [name] fits the core's rule: a lowercase letter or digit first, then lowercase letters,
@@ -38,6 +48,29 @@ fun isValidHeaderValue(value: String): Boolean =
     value.isNotBlank() &&
         value.none { it.isISOControl() } &&
         value.toByteArray(Charsets.UTF_8).size <= MCP_HEADER_VALUE_MAX_BYTES
+
+/** True when a stdio command is non-empty and contains no NUL byte. */
+fun isValidStdioCommand(command: String): Boolean = command.isNotEmpty() && '\u0000' !in command
+
+/** True when the total argument bytes are within the core's bound. */
+fun isValidStdioArguments(arguments: String): Boolean =
+    stdioArguments(arguments).sumOf { it.toByteArray(Charsets.UTF_8).size } <=
+        MCP_ARGUMENTS_MAX_BYTES
+
+/** Splits the form's one-argument-per-line text into core arguments. */
+fun stdioArguments(arguments: String): List<String> =
+    arguments
+        .lineSequence()
+        .map { it.removeSuffix("\r") }
+        .filter(String::isNotEmpty)
+        .toList()
+
+/** True when a stdio environment name follows the shell variable rule. */
+fun isValidEnvironmentName(name: String): Boolean = ENVIRONMENT_NAME_RULE.matches(name)
+
+/** True when a stdio environment value fits the core's size bound. */
+fun isValidEnvironmentValue(value: String): Boolean =
+    value.toByteArray(Charsets.UTF_8).size <= MCP_ENVIRONMENT_VALUE_MAX_BYTES
 
 /**
  * True when [url] starts with https://, has a host, and carries no user name or password. Only

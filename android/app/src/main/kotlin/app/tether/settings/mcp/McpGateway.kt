@@ -1,5 +1,6 @@
 package app.tether.settings.mcp
 
+import app.tether.core.generated.McpEnvEntryInput
 import app.tether.core.generated.McpHeaderInput
 import app.tether.core.generated.McpRuntime
 import app.tether.core.generated.McpRuntimeException
@@ -17,6 +18,14 @@ interface McpGateway {
         name: String,
         url: String,
         headers: List<McpHeader>,
+    ): String
+
+    /** Saves a stdio server and its secret environment values, returning its id. */
+    fun addStdio(
+        name: String,
+        command: String,
+        args: List<String>,
+        environment: List<McpEnvironmentEntry>,
     ): String
 
     /** Removes a server, its tools, and its saved headers. */
@@ -37,10 +46,16 @@ interface McpGateway {
     )
 
     /** Reads the server's tool list again and caches it. */
-    fun refreshTools(id: String)
+    fun refreshTools(
+        id: String,
+        confirmedCommand: String,
+    )
 
     /** Connects to the server and returns how many tools it advertises. */
-    fun test(id: String): Int
+    fun test(
+        id: String,
+        confirmedCommand: String,
+    ): Int
 }
 
 /**
@@ -68,6 +83,21 @@ class CoreMcpGateway(
             )
         }
 
+    override fun addStdio(
+        name: String,
+        command: String,
+        args: List<String>,
+        environment: List<McpEnvironmentEntry>,
+    ): String =
+        guard {
+            core.addStdioMcpServer(
+                name,
+                command,
+                args,
+                environment.map { McpEnvEntryInput(it.name, it.value) },
+            )
+        }
+
     override fun remove(id: String) = guard { core.removeMcpServer(id) }
 
     override fun setEnabled(
@@ -82,19 +112,26 @@ class CoreMcpGateway(
         approval: McpApproval,
     ) = guard { core.setMcpTool(serverId, tool, enabled, approval.wire) }
 
-    override fun refreshTools(id: String) = guard { core.refreshMcpTools(id) }
+    override fun refreshTools(
+        id: String,
+        confirmedCommand: String,
+    ) = guard { core.refreshMcpTools(id, confirmedCommand) }
 
-    override fun test(id: String): Int = guard { core.testMcpServer(id).toInt() }
+    override fun test(
+        id: String,
+        confirmedCommand: String,
+    ): Int = guard { core.testMcpServer(id, confirmedCommand).toInt() }
 
     /**
-     * Runs one core call. The core error is replaced on purpose: its text can carry a header value
-     * or a reason, so only its [McpProblem] is kept.
+     * Runs one core call. The core error is kept as a cause, while the user-facing problem uses a
+     * fixed message that cannot repeat a header value.
      */
-    @Suppress("SwallowedException")
     private inline fun <T> guard(block: () -> T): T =
         try {
             block()
+        } catch (failure: McpRuntimeException.ConfirmationRequired) {
+            throw McpConfirmationRequired(failure.command, failure)
         } catch (failure: McpRuntimeException) {
-            throw McpFailure(failure.problem())
+            throw McpFailure(failure.problem(), failure)
         }
 }

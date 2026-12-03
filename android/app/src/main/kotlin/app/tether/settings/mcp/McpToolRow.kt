@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
@@ -36,7 +35,7 @@ import app.tether.design.tokens.TetherSpace
 
 /**
  * One tool: its name, its description as plain text, the enable switch, and the approval choice.
- * [description] is the server's text, so it is shown as is and cut to [MCP_DESCRIPTION_MAX].
+ * [description] is the server's text, normalized by [plainDescription] before it is shown.
  */
 @Composable
 fun McpToolRow(
@@ -66,8 +65,6 @@ fun McpToolRow(
                     text = toolDescriptionText(tool.description),
                     style = MaterialTheme.typography.bodySmall,
                     color = TetherTheme.colors.text2,
-                    maxLines = DESCRIPTION_LINES,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Switch(
@@ -155,5 +152,3 @@ private fun toolDescriptionText(description: String): String =
     } else {
         plainDescription(description)
     }
-
-private const val DESCRIPTION_LINES = 4

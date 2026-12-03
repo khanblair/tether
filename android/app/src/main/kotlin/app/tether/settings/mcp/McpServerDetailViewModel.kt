@@ -27,6 +27,9 @@ data class McpServerDetailUiState(
     val problem: McpProblem? = null,
     val confirmingRemove: Boolean = false,
     val removed: Boolean = false,
+    val confirmationCommand: String? = null,
+    val confirmationRefresh: Boolean = false,
+    val testResult: McpTestResult? = null,
 )
 
 /**
@@ -71,8 +74,59 @@ class McpServerDetailViewModel(
     }
 
     /** Reads the server's tools again from the server. */
-    fun refreshTools() {
-        runChange { gateway.refreshTools(serverId) }
+    fun refreshTools(confirmedCommand: String = "") {
+        runChange(isRefresh = true) { gateway.refreshTools(serverId, confirmedCommand) }
+    }
+
+    /** Tests this server and records how many tools it advertises. */
+    fun test(confirmedCommand: String = "") {
+        if (mutableState.value.busy) return
+        mutableState.update {
+            it.copy(
+                busy = true,
+                problem = null,
+                confirmationCommand = null,
+                confirmationRefresh = false,
+            )
+        }
+        viewModelScope.launch {
+            callCore(io) { gateway.test(serverId, confirmedCommand) }
+                .onSuccess { count ->
+                    mutableState.update {
+                        it.copy(
+                            busy = false,
+                            testResult = McpTestResult.Connected(count),
+                        )
+                    }
+                }.onFailure { failure ->
+                    if (failure is McpConfirmationRequired) {
+                        mutableState.update {
+                            it.copy(busy = false, confirmationCommand = failure.command)
+                        }
+                    } else {
+                        mutableState.update {
+                            it.copy(busy = false, testResult = McpTestResult.Failed)
+                        }
+                    }
+                }
+        }
+    }
+
+    /** Runs the pending stdio operation with the exact command the core returned. */
+    fun confirmCommand() {
+        val command = state.value.confirmationCommand ?: return
+        if (state.value.confirmationRefresh) {
+            refreshTools(command)
+        } else {
+            test(command)
+        }
+    }
+
+    /** Dismisses the stdio command confirmation without running the process. */
+    fun cancelCommand() {
+        mutableState.update {
+            it.copy(confirmationCommand = null, confirmationRefresh = false)
+        }
     }
 
     /** The user asked to remove the server. The confirmation sheet opens. */
@@ -88,7 +142,14 @@ class McpServerDetailViewModel(
     /** The user confirmed. The server is removed, and [McpServerDetailUiState.removed] is set. */
     fun confirmRemove() {
         if (mutableState.value.busy) return
-        mutableState.update { it.copy(busy = true, problem = null) }
+        mutableState.update {
+            it.copy(
+                busy = true,
+                problem = null,
+                confirmationCommand = null,
+                confirmationRefresh = false,
+            )
+        }
         viewModelScope.launch {
             callCore(io) { gateway.remove(serverId) }
                 .onSuccess {
@@ -118,13 +179,33 @@ class McpServerDetailViewModel(
                 name
         }
 
-    private fun runChange(block: () -> Unit) {
+    private fun runChange(
+        isRefresh: Boolean = false,
+        block: () -> Unit,
+    ) {
         if (mutableState.value.busy) return
-        mutableState.update { it.copy(busy = true, problem = null) }
+        mutableState.update {
+            it.copy(
+                busy = true,
+                problem = null,
+                confirmationCommand = null,
+                confirmationRefresh = false,
+            )
+        }
         viewModelScope.launch {
             callCore(io, block)
                 .onFailure { failure ->
-                    mutableState.update { it.copy(problem = failure.mcpProblem()) }
+                    if (failure is McpConfirmationRequired) {
+                        mutableState.update {
+                            it.copy(
+                                busy = false,
+                                confirmationCommand = failure.command,
+                                confirmationRefresh = isRefresh,
+                            )
+                        }
+                    } else {
+                        mutableState.update { it.copy(problem = failure.mcpProblem()) }
+                    }
                 }
             loadServer()
             mutableState.update { it.copy(busy = false) }

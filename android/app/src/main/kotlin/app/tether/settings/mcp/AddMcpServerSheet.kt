@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +98,7 @@ internal fun AddMcpServerForm(
             text = stringResource(R.string.mcp_add_headers_title),
             style = MaterialTheme.typography.labelLarge,
             color = TetherTheme.colors.text,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             text = stringResource(R.string.mcp_add_headers_rule),

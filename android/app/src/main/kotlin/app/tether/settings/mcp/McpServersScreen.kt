@@ -30,6 +30,7 @@ fun McpServersScreen(
     onBack: () -> Unit,
     onOpenServer: (String) -> Unit,
     onAddServer: () -> Unit,
+    onAddStdioServer: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     McpServersContent(
@@ -37,8 +38,11 @@ fun McpServersScreen(
         onBack = onBack,
         onOpenServer = onOpenServer,
         onAddServer = onAddServer,
+        onAddStdioServer = onAddStdioServer,
         onToggle = viewModel::setEnabled,
         onTest = viewModel::test,
+        onConfirmTest = viewModel::confirmTest,
+        onCancelTest = viewModel::cancelTest,
         onRetry = viewModel::reload,
         onDismissProblem = viewModel::dismissProblem,
     )
@@ -51,8 +55,11 @@ internal fun McpServersContent(
     onBack: () -> Unit,
     onOpenServer: (String) -> Unit,
     onAddServer: () -> Unit,
+    onAddStdioServer: () -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onTest: (String) -> Unit,
+    onConfirmTest: () -> Unit,
+    onCancelTest: () -> Unit,
     onRetry: () -> Unit,
     onDismissProblem: () -> Unit,
 ) {
@@ -73,9 +80,24 @@ internal fun McpServersContent(
         when {
             state.loading -> Unit
             state.loadFailed -> LoadFailed(onRetry)
-            state.servers.isEmpty() -> EmptyList(onAddServer)
-            else -> ServerList(state, onOpenServer, onToggle, onTest, onAddServer)
+            state.servers.isEmpty() -> EmptyList(onAddServer, onAddStdioServer)
+            else ->
+                ServerList(
+                    state,
+                    onOpenServer,
+                    onToggle,
+                    onTest,
+                    onAddServer,
+                    onAddStdioServer,
+                )
         }
+    }
+    state.confirmationCommand?.let { command ->
+        McpCommandConfirmationDialog(
+            command = command,
+            onConfirm = onConfirmTest,
+            onCancel = onCancelTest,
+        )
     }
 }
 
@@ -87,6 +109,7 @@ private fun ServerList(
     onToggle: (String, Boolean) -> Unit,
     onTest: (String) -> Unit,
     onAddServer: () -> Unit,
+    onAddStdioServer: () -> Unit,
 ) {
     ListGroup {
         state.servers.forEachIndexed { index, server ->
@@ -112,11 +135,20 @@ private fun ServerList(
         icon = TetherIcons.Plus,
         modifier = Modifier.fillMaxWidth(),
     )
+    TetherTextButton(
+        label = stringResource(R.string.mcp_add_stdio_server),
+        onClick = onAddStdioServer,
+        icon = TetherIcons.Terminal,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** The empty state: one sentence and the one action that fills it. */
 @Composable
-private fun EmptyList(onAddServer: () -> Unit) {
+private fun EmptyList(
+    onAddServer: () -> Unit,
+    onAddStdioServer: () -> Unit,
+) {
     Text(
         text = stringResource(R.string.mcp_empty_body),
         style = MaterialTheme.typography.bodyMedium,
@@ -125,6 +157,12 @@ private fun EmptyList(onAddServer: () -> Unit) {
     PrimaryButton(
         label = stringResource(R.string.mcp_add_server),
         onClick = onAddServer,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    TetherTextButton(
+        label = stringResource(R.string.mcp_add_stdio_server),
+        onClick = onAddStdioServer,
+        icon = TetherIcons.Terminal,
         modifier = Modifier.fillMaxWidth(),
     )
 }

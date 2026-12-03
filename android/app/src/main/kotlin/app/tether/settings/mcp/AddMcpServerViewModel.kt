@@ -135,7 +135,7 @@ class AddMcpServerViewModel(
             it.copy(adding = false, addedId = id, headers = emptyList(), testing = true)
         }
         val result =
-            callCore(io) { gateway.test(id) }
+            callCore(io) { gateway.test(id, "") }
                 .fold(
                     onSuccess = { McpTestResult.Connected(it) },
                     onFailure = { McpTestResult.Failed },

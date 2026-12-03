@@ -38,6 +38,15 @@ pub enum BudgetScope {
     Day,
 }
 
+/// The approval surface that is waiting for the user's decision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApprovalKind {
+    /// Approval for the tool's normal effect.
+    Tool,
+    /// First-use network access for a project.
+    NetworkAccess,
+}
+
 /// The severity of one quality finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QualitySeverity {
@@ -149,6 +158,42 @@ pub enum CoreEvent {
         /// The new text.
         text: String,
     },
+    /// A completed second-model review was saved in the transcript.
+    ReviewReady {
+        /// The session containing the review.
+        session_id: SessionId,
+        /// The saved review message.
+        message_id: MessageId,
+    },
+    /// A session-level notice for the platform UI.
+    Notice {
+        /// The session that needs the notice.
+        session_id: SessionId,
+        /// Safe text for the platform UI.
+        message: String,
+    },
+    /// Sources returned by provider-native web search.
+    Citations {
+        /// The session the sources belong to.
+        session_id: SessionId,
+        /// The assistant message that contains the sources.
+        message_id: MessageId,
+        /// Sources in provider order.
+        citations: Vec<crate::Citation>,
+    },
+    /// A remote CI run changed state while it was being polled.
+    CiRunProgress {
+        /// Numeric provider run id.
+        run_id: u64,
+        /// Provider status, such as queued or in progress.
+        status: String,
+        /// Provider conclusion when one exists.
+        conclusion: Option<String>,
+        /// Elapsed polling time in milliseconds.
+        elapsed_ms: u64,
+        /// Number of polls completed.
+        attempt: u32,
+    },
     /// The model proposed a tool call.
     ToolProposed {
         /// The session that owns the call.
@@ -166,6 +211,8 @@ pub enum CoreEvent {
         session_id: SessionId,
         /// The call that needs approval.
         tool_call_id: ToolCallId,
+        /// The approval surface shown by the app.
+        kind: ApprovalKind,
         /// Tool name.
         tool: String,
         /// The exact command, path, or URL the tool will touch.
@@ -291,6 +338,11 @@ pub enum CoreEvent {
         spent_micros: u64,
         /// Configured limit in USD micros.
         limit_micros: u64,
+    },
+    /// A money budget is set but the model has no known price, so the turn is paused.
+    BudgetPriceUnknown {
+        /// The session that was paused before its request.
+        session_id: SessionId,
     },
     /// A context range was replaced by a saved summary.
     ContextCompacted {

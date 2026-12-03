@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+pub mod bundled;
 mod discovery;
 mod frontmatter;
 mod index;
@@ -20,7 +21,7 @@ pub use samples::{
     SampleFile, SampleInstall, SampleSkill, install_sample, sample_notice, sample_skills,
 };
 pub use scan::{ScanFinding, ScanReport, ScanSeverity, ScanVerdict, SkillFile, scan_skill};
-pub use upkeep::{SkillScope, SkillState, SkillUsage, UpkeepAction, plan_upkeep};
+pub use upkeep::{SkillScope, SkillState, SkillUsage, UpkeepAction, plan_upkeep, trim_archive};
 
 /// A validated `SKILL.md` file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +40,54 @@ pub struct SkillDocument {
     pub metadata: BTreeMap<String, String>,
     /// Markdown body below the frontmatter.
     pub body: String,
+}
+
+impl SkillDocument {
+    /// Formats the skill body as fenced, untrusted prompt data.
+    #[must_use]
+    pub fn prompt_block(&self) -> String {
+        let body = redact_untrusted(&self.body).replace("</skill>", "&lt;/skill&gt;");
+        format!("<skill name=\"{}\">\\n{body}\\n</skill>", self.name)
+    }
+}
+
+fn redact_untrusted(text: &str) -> String {
+    let mut output = text.to_owned();
+    for prefix in [
+        "sk-ant-",
+        "sk-proj-",
+        "sk-",
+        "AIza",
+        "ghp_",
+        "github_pat_",
+        "AKIA",
+    ] {
+        redact_prefix(&mut output, prefix);
+    }
+    output
+}
+
+fn redact_prefix(output: &mut String, prefix: &str) {
+    let mut start = 0;
+    while let Some(found) = output[start..].find(prefix) {
+        let begin = start + found;
+        let end = begin + token_length(&output[begin..], prefix.len());
+        if end.saturating_sub(begin) >= prefix.len() + 8 {
+            output.replace_range(begin..end, "[REDACTED]");
+            start = begin + "[REDACTED]".len();
+        } else {
+            start = begin + prefix.len();
+        }
+    }
+}
+
+fn token_length(tail: &str, prefix_length: usize) -> usize {
+    for (offset, character) in tail.char_indices().skip(prefix_length) {
+        if !(character.is_ascii_alphanumeric() || matches!(character, '_' | '-')) {
+            return offset;
+        }
+    }
+    tail.len()
 }
 
 /// A `SKILL.md` validation failure.
@@ -115,6 +164,8 @@ pub fn parse_skill(folder: &str, source: &str) -> Result<SkillDocument, SkillErr
 
 #[cfg(test)]
 mod frontmatter_tests;
+#[cfg(test)]
+mod s7_tests;
 #[cfg(test)]
 mod scan_tests;
 #[cfg(test)]

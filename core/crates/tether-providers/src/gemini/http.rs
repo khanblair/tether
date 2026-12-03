@@ -9,13 +9,20 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::GeminiConfig;
-use super::request::build_body;
+use super::request::build_body_with;
 use super::stream::StreamState;
 use super::wire::ErrorBody;
 use crate::transport::{Call, ErrorStyle, run, secret_header};
-use crate::{ChatRequest, ProviderError, StreamEvent};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, StreamEvent};
 
 pub(super) struct GeminiErrors;
+
+pub(super) struct StreamInput<'a> {
+    pub(super) request: &'a ChatRequest,
+    pub(super) options: &'a ChatRequestOptions,
+    pub(super) events: mpsc::Sender<StreamEvent>,
+    pub(super) cancel: CancellationToken,
+}
 
 static STREAM_PREFIX_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -81,13 +88,37 @@ pub(super) async fn stream_chat(
     events: mpsc::Sender<StreamEvent>,
     cancel: CancellationToken,
 ) -> Result<(), ProviderError> {
-    let body = build_body(request)?;
+    let options = ChatRequestOptions::default();
+    stream_chat_with_options(
+        client,
+        config,
+        StreamInput {
+            request,
+            options: &options,
+            events,
+            cancel,
+        },
+    )
+    .await
+}
+
+pub(super) async fn stream_chat_with_options(
+    client: &Client,
+    config: &GeminiConfig,
+    input: StreamInput<'_>,
+) -> Result<(), ProviderError> {
+    let body = build_body_with(
+        input.request,
+        input.options,
+        super::supports_native_web_search(&input.request.model_id),
+    )?;
     let mut headers = HeaderMap::new();
     headers.insert("x-goog-api-key", secret_header(&config.api_key)?);
-    let model = request
+    let model = input
+        .request
         .model_id
         .strip_prefix("models/")
-        .unwrap_or(&request.model_id);
+        .unwrap_or(&input.request.model_id);
     if !is_plain_model_name(model) {
         return Err(ProviderError::InvalidRequest {
             message: "the model id has characters that a Gemini model name cannot have".to_owned(),
@@ -103,5 +134,11 @@ pub(super) async fn stream_chat(
         body: &body,
         errors: &GeminiErrors,
     };
-    run(call, StreamState::new(stream_prefix()), events, cancel).await
+    run(
+        call,
+        StreamState::new(stream_prefix()),
+        input.events,
+        input.cancel,
+    )
+    .await
 }

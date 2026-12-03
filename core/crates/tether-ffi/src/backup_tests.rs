@@ -1,8 +1,10 @@
 use std::fs::{self, File};
 
 use rusqlite::Connection;
+use tether_backup::create::{self, BackupInput, NoProgress, ProjectInput};
 use tether_store::{Store, project_dir};
 use tether_types::{ModelRef, PermissionMode, Provider};
+use tether_workspace::archive::{CreateOptions, create_zip};
 use zip::ZipArchive;
 
 use super::{
@@ -52,6 +54,50 @@ fn options(project_ids: Option<Vec<String>>) -> BackupOptionsView {
         include_history: true,
         passphrase: None,
     }
+}
+
+fn backup_with_project_path(source: &Fixture, path: &str, backup: &std::path::Path) {
+    let project = Store::open(&source.database)
+        .expect("database")
+        .list_projects()
+        .expect("projects")
+        .remove(0);
+    let work = source.root.path().join("crafted-work");
+    fs::create_dir(&work).expect("work directory");
+    let snapshot = work.join("tether.db");
+    super::snapshot_database(&source.database, &snapshot).expect("snapshot");
+    let database = Connection::open(&snapshot).expect("snapshot database");
+    database
+        .pragma_update(None, "ignore_check_constraints", true)
+        .expect("allow crafted path");
+    database
+        .execute("UPDATE projects SET path = ?1", [path])
+        .expect("project path");
+    let zip = work.join("project.zip");
+    create_zip(
+        project_dir(&source.data.join("workspaces"), &project),
+        &zip,
+        &CreateOptions::default(),
+        &|| false,
+    )
+    .expect("project archive");
+    let input = BackupInput {
+        app_version: "test".into(),
+        schema_version: Store::open_in_memory()
+            .expect("memory database")
+            .schema_version()
+            .expect("schema version"),
+        created_at_ms: 1,
+        database_snapshot: snapshot,
+        folders: Vec::new(),
+        projects: vec![ProjectInput {
+            id: project.id.to_string(),
+            name: project.name,
+            zip,
+        }],
+        blobs: Vec::new(),
+    };
+    create::create(&input, &work, backup, None, &NoProgress).expect("crafted backup");
 }
 
 fn assert_restored_history(data: &std::path::Path, database: &std::path::Path) {
@@ -120,6 +166,91 @@ fn backup_create_inspect_and_selected_restore_round_trip_history() {
     let outcome = apply_pending_restore(clean_data.to_string_lossy().into_owned()).expect("apply");
     assert!(outcome.applied);
     assert_restored_history(&clean_data, &clean_database);
+}
+
+#[test]
+fn unsafe_database_project_paths_fail_restore_without_escaping_staging() {
+    for path_kind in ["absolute", "parent", "nested parent", "empty"] {
+        let source = fixture();
+        let clean = tempfile::tempdir().expect("clean directory");
+        let clean_data = clean.path().join("files");
+        let clean_database = clean.path().join("databases/tether.db");
+        Store::open(&clean_database).expect("clean database");
+        let absolute = clean.path().join("escaped-absolute");
+        let path = match path_kind {
+            "absolute" => absolute.to_str().expect("absolute path"),
+            "parent" => "../x",
+            "nested parent" => "a/../../x",
+            _ => "",
+        };
+        let outside = if path_kind == "absolute" {
+            absolute.clone()
+        } else {
+            clean_data.join("x")
+        };
+        let backup = source.root.path().join("crafted.tetherbackup");
+        backup_with_project_path(&source, path, &backup);
+        let runtime = BackupRuntime::new(
+            clean_data.to_str().expect("data path"),
+            clean_database.to_str().expect("database path"),
+        )
+        .expect("runtime");
+        assert!(
+            matches!(
+                runtime.stage_restore(backup.to_string_lossy().into_owned(), None, None),
+                Err(BackupRuntimeError::Corrupt)
+            ),
+            "path {path:?} must be rejected"
+        );
+        assert!(!outside.exists(), "path {path:?} escaped staging");
+        assert!(!clean_data.join("restore-staging").exists());
+    }
+}
+
+#[test]
+fn second_restore_rotates_recovery_copy_and_pending_stage_stays_busy() {
+    let source = fixture();
+    let backup = source.root.path().join("backup.tetherbackup");
+    let source_runtime = BackupRuntime::new(
+        source.data.to_str().expect("data path"),
+        source.database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+    source_runtime
+        .create_backup(backup.to_string_lossy().into_owned(), options(None))
+        .expect("backup");
+    let clean = tempfile::tempdir().expect("clean directory");
+    let clean_data = clean.path().join("files");
+    let clean_database = clean.path().join("databases/tether.db");
+    Store::open(&clean_database).expect("clean database");
+    let runtime = BackupRuntime::new(
+        clean_data.to_str().expect("data path"),
+        clean_database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+    runtime
+        .stage_restore(backup.to_string_lossy().into_owned(), None, None)
+        .expect("first stage");
+    apply_pending_restore(clean_data.to_string_lossy().into_owned()).expect("first apply");
+    fs::write(
+        clean_data.join("memory/before-second.md"),
+        b"second recovery",
+    )
+    .expect("live memory");
+    runtime
+        .stage_restore(backup.to_string_lossy().into_owned(), None, None)
+        .expect("second stage");
+    assert!(matches!(
+        runtime.stage_restore(backup.to_string_lossy().into_owned(), None, None),
+        Err(BackupRuntimeError::Busy)
+    ));
+    assert!(clean_data.join("restore-previous").exists());
+    apply_pending_restore(clean_data.to_string_lossy().into_owned()).expect("second apply");
+    assert_eq!(
+        fs::read(clean_data.join("restore-previous/memory/before-second.md"))
+            .expect("new recovery copy"),
+        b"second recovery"
+    );
 }
 
 #[test]

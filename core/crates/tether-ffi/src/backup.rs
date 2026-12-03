@@ -165,7 +165,7 @@ impl BackupRuntime {
         let path = checked_path(&path)?;
         validate_selection(selection.as_deref())?;
         let staging = self.data_root.join(STAGING_NAME);
-        if staging.exists() || self.data_root.join(PREVIOUS_NAME).exists() {
+        if staging.exists() {
             return Err(BackupRuntimeError::Busy);
         }
         let work = self.new_work_dir("stage")?;
@@ -239,10 +239,13 @@ pub fn apply_pending_restore(data_root: String) -> Result<RestoreOutcomeView, Ba
     }
     let marker = read_marker(&marker_path)?;
     let previous = root.join(PREVIOUS_NAME);
+    let recovered = marker.state == RestoreState::Applying;
+    if !recovered && previous.exists() {
+        remove_tree_checked(&previous)?;
+    }
     if !previous.exists() {
         fs::create_dir(&previous).map_err(|error| map_io(&error))?;
     }
-    let recovered = marker.state == RestoreState::Applying;
     let mut marker = marker;
     marker.state = RestoreState::Applying;
     write_marker(&marker_path, &marker)?;

@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use rusqlite::{Connection, params_from_iter};
 use tether_store::{Store, project_dir};
@@ -279,7 +279,7 @@ pub(super) fn extract_projects(
             continue;
         }
         let archive = staging.join("projects").join(format!("{id}.zip"));
-        let destination = staging.join("workspaces").join(path);
+        let destination = project_destination(staging, &path)?;
         fs::create_dir_all(&destination).map_err(|error| map_io(&error))?;
         extract_zip(
             &archive,
@@ -291,6 +291,25 @@ pub(super) fn extract_projects(
         .map_err(|_| BackupRuntimeError::Corrupt)?;
     }
     Ok(())
+}
+
+fn project_destination(staging: &Path, relative: &str) -> Result<PathBuf, BackupRuntimeError> {
+    let path = Path::new(relative);
+    let valid_segments = relative
+        .split('/')
+        .all(|segment| !segment.is_empty() && segment != "." && segment != "..");
+    let invalid_byte = relative
+        .bytes()
+        .any(|byte| matches!(byte, b'\\' | b'\0' | b':'));
+    if !valid_segments
+        || invalid_byte
+        || !path
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)))
+    {
+        return Err(BackupRuntimeError::Corrupt);
+    }
+    Ok(staging.join("workspaces").join(path))
 }
 
 pub(crate) fn ensure_supported_schema(found: u32) -> Result<(), BackupRuntimeError> {

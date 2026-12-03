@@ -24,7 +24,9 @@ internal fun createScheduleGateway(
 internal fun scheduleRouteFor(intent: Intent?): String? {
     val sessionId = intent?.getStringExtra("schedule_session_id")
     val taskId = intent?.getStringExtra("schedule_task_id")
+    val agentSessionId = intent?.getStringExtra("agent_session_id")
     return when {
+        agentSessionId != null -> "session/${Uri.encode(agentSessionId)}"
         sessionId != null -> "session/${Uri.encode(sessionId)}"
         taskId != null -> "schedules/${Uri.encode(taskId)}"
         else -> null

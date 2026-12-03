@@ -37,6 +37,7 @@ import app.tether.di.AppModule
 import app.tether.nav.AGENT_READINESS_ROUTE
 import app.tether.nav.Route
 import app.tether.nav.SETTINGS_APPEARANCE_ROUTE
+import app.tether.nav.SETTINGS_BATTERY_ROUTE
 import app.tether.nav.SETTINGS_BUDGETS_ROUTE
 import app.tether.nav.SETTINGS_DATA_ROUTE
 import app.tether.nav.SETTINGS_DRAWER_ROUTE
@@ -243,6 +244,12 @@ private fun MainGroups(
             subtitle = stringResource(R.string.settings_area_list_executors_body),
             trailing = { ChevronIcon() },
             onClick = { onOpen(SETTINGS_EXECUTORS_ROUTE) },
+        )
+        ListRow(
+            title = stringResource(R.string.settings_area_list_battery),
+            subtitle = stringResource(R.string.settings_area_list_battery_body),
+            trailing = { ChevronIcon() },
+            onClick = { onOpen(SETTINGS_BATTERY_ROUTE) },
         )
         ListRow(
             title = stringResource(R.string.settings_area_list_readiness),

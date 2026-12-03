@@ -34,6 +34,7 @@ internal fun SessionRoute(
     nav: TetherNav,
     sessionId: String?,
     draft: String? = null,
+    image: String? = null,
 ) {
     val onBack: () -> Unit = nav::back
     val scope = rememberCoroutineScope()
@@ -97,8 +98,10 @@ internal fun SessionRoute(
                     openInlinePreview = nav.previewInline(module.inlinePreviews),
                 ),
             onOpenBudgets = { nav.open(SETTINGS_BUDGETS_ROUTE) },
+            onOpenBattery = { nav.open(SETTINGS_BATTERY_ROUTE) },
             emptyState = loads?.let { found -> { SessionLoadsCard(found) } },
             initialDraft = draft,
+            initialImage = image,
             artifactGateway = module.artifactGateway,
             onOpenArtifact = { id -> nav.open("artifacts/${android.net.Uri.encode(id)}") },
         )
@@ -122,6 +125,7 @@ private suspend fun openSession(
                     module.vault,
                     sessionId,
                     workspacesRoot = module.workspacesRoot,
+                    platform = module.platform,
                 ),
             )
         } catch (error: CancellationException) {

@@ -7,10 +7,13 @@ import android.util.Log
 import app.tether.core.generated.recoverInterruptedSessions
 import app.tether.crash.CrashRecorder
 import app.tether.di.AppModule
+import app.tether.di.restoreAtStart
 import app.tether.di.runQuietly
+import app.tether.platform.createPlatformNotificationChannels
 import app.tether.settings.AppLock
 import app.tether.settings.SettingsDeps
 import app.tether.settings.createTetherChannels
+import app.tether.storage.backup.RestoreStartHolder
 import app.tether.storage.projects.StorageStartup
 
 private const val TEMP_FOLDER_VARIABLE = "TMPDIR"
@@ -28,10 +31,14 @@ class TetherApp : Application() {
     lateinit var appLock: AppLock
         private set
 
+    /** The outcome of a restore applied at start. Home reads it once for its banner. */
+    val restoreStart = RestoreStartHolder()
+
     override fun onCreate() {
         super.onCreate()
         CrashRecorder.install(this)
         configureTempFolder()
+        restoreAtStart(this, restoreStart)
         recoverInterruptedTurns()
         module = AppModule(this)
         settings = SettingsDeps(this, module)
@@ -41,6 +48,8 @@ class TetherApp : Application() {
                 clock = SystemClock::elapsedRealtime,
             )
         createTetherChannels(this)
+        createPlatformNotificationChannels(this)
+        module.platform.start()
         module.launchInBackground { module.scheduleGateway.restore() }
         module.core.start()
         module.launchInBackground {

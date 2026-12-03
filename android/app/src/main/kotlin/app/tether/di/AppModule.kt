@@ -2,7 +2,6 @@ package app.tether.di
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import app.tether.R
 import app.tether.appearance.AppearanceController
@@ -16,7 +15,6 @@ import app.tether.core.generated.ProjectRuntime
 import app.tether.core.generated.ProviderSettings
 import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.StorageRuntime
-import app.tether.core.generated.Updater
 import app.tether.core.keystoreSecretVault
 import app.tether.design.ThemeMode
 import app.tether.drawer.DrawerPreferences
@@ -25,6 +23,7 @@ import app.tether.files.createFilesGateway
 import app.tether.files.createPreviewFilesGateway
 import app.tether.git.GitGateway
 import app.tether.git.createGitGateway
+import app.tether.home.CoreProjectExecutorSource
 import app.tether.home.CoreProjectGateway
 import app.tether.home.HomeSources
 import app.tether.home.ProjectGateway
@@ -38,9 +37,13 @@ import app.tether.linux.createLinuxServiceController
 import app.tether.linux.createLinuxSetup
 import app.tether.linux.linuxBackgroundStore
 import app.tether.memory.MemoryAreaGateways
+import app.tether.memory.PrefsSkillUpkeepNoticeStore
+import app.tether.memory.SkillUpkeepNoticeStore
+import app.tether.memory.SkillUpkeepRunner
 import app.tether.memory.createMemoryAreaGateways
 import app.tether.memory.migrateLegacyVault
 import app.tether.messages.AppMessages
+import app.tether.platform.TetherPlatform
 import app.tether.preview.InlinePreviews
 import app.tether.preview.PreviewFilesGateway
 import app.tether.projectarchive.ProjectArchiveGateway
@@ -68,20 +71,19 @@ import app.tether.settings.budgets.createBudgetsGateway
 import app.tether.settings.createProjectDefaultsGateway
 import app.tether.settings.executors.CoreExecutorsGateway
 import app.tether.settings.executors.ExecutorsGateway
+import app.tether.settings.executors.WorkspaceWorkflowWriter
 import app.tether.settings.github.GithubGateway
 import app.tether.settings.github.createGithubGateway
 import app.tether.settings.mcp.McpGateway
 import app.tether.settings.mcp.createMcpGateway
+import app.tether.share.CoreShareFileStore
 import app.tether.share.ShareInbox
+import app.tether.share.ShareIntake
 import app.tether.storage.CoreStorageGateway
 import app.tether.storage.StorageGateway
 import app.tether.theme.PrefsThemeStore
 import app.tether.theme.ThemeController
-import app.tether.updates.CoreUpdateGateway
-import app.tether.updates.PrefsUpdateStore
 import app.tether.updates.UpdatesController
-import app.tether.updates.createUpdateInstaller
-import app.tether.updates.isDebuggableBuild
 import app.tether.workspace.CoreWorkspaceGateway
 import app.tether.workspace.WorkspaceCapabilities
 import app.tether.workspace.WorkspaceGateway
@@ -97,6 +99,7 @@ import kotlinx.coroutines.launch
 class AppModule(
     context: Context,
 ) {
+    val platform = TetherPlatform(context)
     val core: CoreClient = CoreClient()
     val databasePath: String = context.getDatabasePath("tether.db").absolutePath
     val workspacesRoot: String =
@@ -136,7 +139,9 @@ class AppModule(
     /** The public client ID of the GitHub OAuth app for the device flow. Blank when not set. */
     private val githubClientId: String = context.getString(R.string.github_oauth_client_id)
     val shareInbox = ShareInbox()
-
+    val shareIntake: ShareIntake by lazy {
+        ShareIntake(sessionStarter::start, CoreShareFileStore(databasePath, workspacesRoot))
+    }
     private val mutablePendingRoute = MutableStateFlow<String?>(null)
 
     /** A notification's direct link, consumed once after the navigation graph appears. */
@@ -210,6 +215,10 @@ class AppModule(
                 lazy { executorSessionRuntime.value },
             )
         }
+    private val skillUpkeepStore: SkillUpkeepNoticeStore =
+        PrefsSkillUpkeepNoticeStore(
+            context.getSharedPreferences("tether_skill_upkeep", Context.MODE_PRIVATE),
+        )
 
     /** GitHub sign-in, the Git identity, and cloning. The runtime opens on the first call. */
     val githubGateway: GithubGateway by lazy {
@@ -221,6 +230,11 @@ class AppModule(
         CoreExecutorsGateway(
             sessionRuntime = executorSessionRuntime,
             ciRuntime = lazy { CiRuntime(databasePath, workspacesRoot, vault) },
+            workflowWriter =
+                WorkspaceWorkflowWriter(
+                    lazy { ProjectRuntime(databasePath, workspacesRoot) },
+                    workspacesRoot,
+                ),
         )
     }
 
@@ -279,6 +293,14 @@ class AppModule(
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val skillUpkeepRunner: SkillUpkeepRunner by lazy {
+        SkillUpkeepRunner(memoryArea.skills, skillUpkeepStore)
+    }
+
+    init {
+        launchInBackground { skillUpkeepRunner.runIfDue() }
+    }
+
     /** Announces that sessions were archived, restored, or deleted. The lists read again. */
     val sessionChanges: SessionChanges = SessionChanges()
 
@@ -301,35 +323,17 @@ class AppModule(
     }
 
     /** The data behind the home screens: projects and sessions. Debug and release builds differ. */
-    val home: HomeSources = createHomeSources(projectGateway, sessionGateway)
-
-    /** The update flow, shared by the Needs attention list and the About screen. */
-    val updates: UpdatesController by lazy {
-        UpdatesController(
-            gateway =
-                CoreUpdateGateway(
-                    lazy {
-                        // The release has an arm64 APK and a universal one, and the updater picks
-                        // by the device's ABIs, so an x86_64 device is not offered an arm64 file.
-                        Updater.withAbis(
-                            context.cacheDir.resolve("updates").absolutePath,
-                            Build.SUPPORTED_ABIS.toList(),
-                        )
-                    },
-                ),
-            installer = createUpdateInstaller(context),
-            store = PrefsUpdateStore(context),
-            currentVersion =
-                context.packageManager
-                    .getPackageInfo(
-                        context.packageName,
-                        0,
-                    ).versionName
-                    .orEmpty(),
-            scope = appScope,
-            isDebuggable = isDebuggableBuild(context),
+    val home: HomeSources =
+        createHomeSources(
+            projects = projectGateway,
+            sessions = sessionGateway,
+            git = gitGateway,
+            executors =
+                CoreProjectExecutorSource(lazy { ProjectRuntime(databasePath, workspacesRoot) }),
         )
-    }
+
+    /** The update flow shared by the Needs attention list and About screen. */
+    val updates: UpdatesController by lazy { createUpdatesController(context, appScope) }
 
     /** The theme choice. It is saved in preferences and applies at once. */
     val theme = ThemeController(PrefsThemeStore(context))

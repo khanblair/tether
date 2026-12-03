@@ -101,6 +101,7 @@ internal fun ComposerControls(
     onOpenMode: (() -> Unit)? = null,
     onOpenModel: (() -> Unit)? = null,
     initialDraft: String? = null,
+    initialImage: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val skippedText = stringResource(R.string.compose_skipped_files)
@@ -125,6 +126,7 @@ internal fun ComposerControls(
         sendBlocked = sendBlocked,
         assist = assist,
         initialDraft = initialDraft,
+        initialImage = initialImage,
     )
 }
 

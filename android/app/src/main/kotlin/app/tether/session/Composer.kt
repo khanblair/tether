@@ -65,13 +65,14 @@ fun Composer(
     sendBlocked: Boolean = false,
     assist: ComposeAssistDeps? = null,
     initialDraft: String? = null,
+    initialImage: String? = null,
 ) {
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val draft = initialDraft.orEmpty()
         mutableStateOf(TextFieldValue(draft, TextRange(draft.length)))
     }
     val input = field.text
-    var image by rememberSaveable { mutableStateOf<String?>(null) }
+    var image by rememberSaveable { mutableStateOf(initialImage) }
     var stagedCamera by rememberSaveable { mutableStateOf<String?>(null) }
     var cameraUnavailable by rememberSaveable { mutableStateOf(false) }
     var plusOpen by rememberSaveable { mutableStateOf(false) }

@@ -3,11 +3,14 @@
 use std::sync::Arc;
 
 use tether_engine::{McpApproval, McpManager, McpServerDefinition, McpToolSetting};
+use tether_linux::NetworkPolicy;
+use tether_mcp::{Secret, StdioServerConfig};
 use tether_secrets::SecretRef;
 use tether_store::{McpServerRecord, Store};
 
 use super::{map_store_error, parse_approval, status_text};
 use crate::SecretVault;
+use crate::mcp_stdio::ProotStdioLauncher;
 use crate::mcp_types::{McpRuntimeError, McpServerView, McpToolView};
 
 pub(crate) fn manager_from_store(
@@ -23,42 +26,51 @@ pub(crate) fn manager_from_store(
     Ok(McpManager::new(definitions))
 }
 
+pub(crate) fn manager_from_store_for_workspace(
+    store: &Store,
+    vault: &SecretVault,
+    files_root: &std::path::Path,
+    workspace: &std::path::Path,
+    network: NetworkPolicy,
+) -> Result<Arc<McpManager>, McpRuntimeError> {
+    let definitions = store
+        .list_mcp_servers()
+        .map_err(map_store_error)?
+        .into_iter()
+        .map(|server| definition_from_store(store, vault, &server))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(McpManager::with_stdio_launcher(
+        definitions,
+        default_http_factory(),
+        Arc::new(ProotStdioLauncher::new(files_root, workspace, network)),
+        Some(workspace.to_owned()),
+    ))
+}
+
 pub(super) fn definition_from_store(
     store: &Store,
     vault: &SecretVault,
     server: &McpServerRecord,
 ) -> Result<McpServerDefinition, McpRuntimeError> {
-    let headers = store
-        .mcp_server_headers(&server.id)
-        .map_err(map_store_error)?
-        .into_iter()
-        .filter_map(|header| {
-            let reference = SecretRef::new(&header.secret_ref).ok()?;
-            vault
-                .store
-                .get(&reference)
-                .ok()
-                .flatten()
-                .map(|secret| (header.header_name, secret))
-        })
-        .collect();
-    let settings = store
-        .mcp_tool_settings(&server.id)
-        .map_err(map_store_error)?
-        .into_iter()
-        .filter_map(|setting| {
-            Some(McpToolSetting {
-                tool_name: setting.tool_name,
-                enabled: setting.enabled,
-                approval: parse_approval(&setting.approval).ok()?,
-            })
-        })
-        .collect();
+    let headers = load_secret_headers(store, vault, &server.id)?;
+    let env = load_secret_env(store, vault, &server.id)?;
+    let settings = load_tool_settings(store, &server.id)?;
     Ok(McpServerDefinition {
         id: server.id.clone(),
         name: server.name.clone(),
         url: server.url.clone(),
         enabled: server.enabled,
+        stdio: if server.transport == "stdio" {
+            Some(StdioServerConfig {
+                name: server.name.clone(),
+                command: server.command.clone().unwrap_or_default(),
+                args: parse_args(server.args_json.as_deref()),
+                env,
+                cwd: Some("/workspace".into()),
+            })
+        } else {
+            None
+        },
         headers,
         tool_settings: settings,
     })
@@ -72,24 +84,20 @@ pub(super) fn server_view(
     let headers = store
         .mcp_server_headers(&server.id)
         .map_err(map_store_error)?;
-    let tools = manager
-        .cached_server_tools()
+    let env_names: Vec<String> = store
+        .mcp_server_env(&server.id)
+        .map_err(map_store_error)?
         .into_iter()
-        .filter(|(snapshot, _)| snapshot.id == server.id)
-        .map(|(snapshot, tool)| McpToolView {
-            name: tool.name.clone(),
-            description: tool.description.unwrap_or_default(),
-            enabled: snapshot.tool_enabled(&tool.name),
-            approval: match snapshot.tool_approval(&tool.name) {
-                McpApproval::Ask => "ask".to_owned(),
-                McpApproval::Auto => "auto".to_owned(),
-            },
-        })
+        .map(|entry| entry.env_name)
         .collect();
+    let display_command = display_command(&server, &env_names);
+    let tools = server_tools(manager, &server.id);
     Ok(McpServerView {
         id: server.id.clone(),
         name: server.name,
         url: server.url,
+        transport: server.transport,
+        display_command,
         enabled: server.enabled,
         status: manager
             .status(&server.id)
@@ -99,6 +107,141 @@ pub(super) fn server_view(
             .into_iter()
             .map(|header| header.header_name)
             .collect(),
+        env_names,
         tools,
+    })
+}
+
+fn load_secret_headers(
+    store: &Store,
+    vault: &SecretVault,
+    server_id: &str,
+) -> Result<Vec<(String, Secret)>, McpRuntimeError> {
+    Ok(store
+        .mcp_server_headers(server_id)
+        .map_err(map_store_error)?
+        .into_iter()
+        .filter_map(|header| secret_entry(vault, header.header_name, &header.secret_ref))
+        .collect())
+}
+
+fn load_secret_env(
+    store: &Store,
+    vault: &SecretVault,
+    server_id: &str,
+) -> Result<Vec<(String, Secret)>, McpRuntimeError> {
+    Ok(store
+        .mcp_server_env(server_id)
+        .map_err(map_store_error)?
+        .into_iter()
+        .filter_map(|entry| secret_entry(vault, entry.env_name, &entry.secret_ref))
+        .collect())
+}
+
+fn secret_entry(vault: &SecretVault, name: String, reference: &str) -> Option<(String, Secret)> {
+    let reference = SecretRef::new(reference).ok()?;
+    vault
+        .store
+        .get(&reference)
+        .ok()
+        .flatten()
+        .map(|secret| (name, secret))
+}
+
+fn load_tool_settings(
+    store: &Store,
+    server_id: &str,
+) -> Result<Vec<McpToolSetting>, McpRuntimeError> {
+    Ok(store
+        .mcp_tool_settings(server_id)
+        .map_err(map_store_error)?
+        .into_iter()
+        .filter_map(|setting| {
+            Some(McpToolSetting {
+                tool_name: setting.tool_name,
+                enabled: setting.enabled,
+                approval: parse_approval(&setting.approval).ok()?,
+            })
+        })
+        .collect())
+}
+
+/// Checks that a server exists and that a stdio server's command was confirmed.
+///
+/// Runs before any test or refresh, so an unconfirmed stdio command never spawns.
+///
+/// # Errors
+/// Returns `NotFound`, `ConfirmationRequired` with the current command, or a storage error.
+pub(super) fn confirm_stdio_command(
+    store: &Store,
+    id: &str,
+    confirmed: &str,
+) -> Result<(), McpRuntimeError> {
+    let server = store
+        .load_mcp_server(id)
+        .map_err(map_store_error)?
+        .ok_or(McpRuntimeError::NotFound)?;
+    if server.transport != "stdio" {
+        return Ok(());
+    }
+    let env_names = store
+        .mcp_server_env(id)
+        .map_err(map_store_error)?
+        .into_iter()
+        .map(|entry| entry.env_name)
+        .collect::<Vec<_>>();
+    let command = display_command(&server, &env_names).unwrap_or_default();
+    if confirmed == command {
+        Ok(())
+    } else {
+        Err(McpRuntimeError::ConfirmationRequired { command })
+    }
+}
+
+/// Returns the masked stdio command shown to the user, or `None` for HTTP servers.
+pub(super) fn display_command(server: &McpServerRecord, env_names: &[String]) -> Option<String> {
+    (server.transport == "stdio").then(|| {
+        StdioServerConfig {
+            name: server.name.clone(),
+            command: server.command.clone().unwrap_or_default(),
+            args: parse_args(server.args_json.as_deref()),
+            env: env_names
+                .iter()
+                .map(|name| (name.clone(), Secret::from_text("")))
+                .collect(),
+            cwd: Some("/workspace".into()),
+        }
+        .display_command()
+    })
+}
+
+fn parse_args(args_json: Option<&str>) -> Vec<String> {
+    args_json
+        .and_then(|json| serde_json::from_str(json).ok())
+        .unwrap_or_default()
+}
+
+fn server_tools(manager: &McpManager, server_id: &str) -> Vec<McpToolView> {
+    manager
+        .cached_server_tools()
+        .into_iter()
+        .filter(|(snapshot, _)| snapshot.id == server_id)
+        .map(|(snapshot, tool)| McpToolView {
+            name: tool.name.clone(),
+            description: tool.description.unwrap_or_default(),
+            enabled: snapshot.tool_enabled(&tool.name),
+            approval: match snapshot.tool_approval(&tool.name) {
+                McpApproval::Ask => "ask".to_owned(),
+                McpApproval::Auto => "auto".to_owned(),
+            },
+        })
+        .collect()
+}
+
+pub(crate) fn default_http_factory() -> tether_engine::McpTransportFactory {
+    Arc::new(|config| {
+        tether_mcp::ReqwestMcpTransport::new(&config.name)
+            .map(|transport| Arc::new(transport) as Arc<dyn tether_mcp::McpTransport>)
+            .map_err(|error| error.to_string())
     })
 }

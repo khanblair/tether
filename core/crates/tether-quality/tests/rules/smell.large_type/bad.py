@@ -1,0 +1,14 @@
+class LargeType:
+    field_one: int
+    field_two: int
+    field_three: int
+    field_four: int
+    field_five: int
+    field_six: int
+    field_seven: int
+    field_eight: int
+    field_nine: int
+    field_ten: int
+    field_eleven: int
+    field_twelve: int
+    field_thirteen: int

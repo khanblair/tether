@@ -118,7 +118,8 @@ impl SessionActor {
                 .context_messages(&id)
                 .map_err(super::store_error)?;
         }
-        let request_messages = Self::prepare_messages(&messages);
+        let options = self.request_options(&messages)?;
+        let request_messages = Self::prepare_messages(&messages, options.supports_images);
         let request = ChatRequest {
             model_id: self.session.model_id.clone(),
             system: prompt.text,
@@ -127,7 +128,6 @@ impl SessionActor {
             max_output_tokens: super::MAX_OUTPUT_TOKENS,
             reasoning: self.reasoning_for_request(),
         };
-        let options = self.request_options(&request.messages)?;
         let provider = (self.provider_for_turn)()?;
         let cancel = CancellationToken::new();
         if let Ok(mut active) = self.active.lock() {

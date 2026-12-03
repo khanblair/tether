@@ -30,6 +30,9 @@ impl SessionActor {
                 ),
             ..ChatRequestOptions::default()
         };
+        if options.supports_images == Support::No {
+            return Ok(options);
+        }
         let mut kept = 0usize;
         for message in messages.iter().rev() {
             for part in message.parts.iter().rev() {
@@ -58,6 +61,7 @@ impl SessionActor {
 
     pub(super) fn prepare_messages(
         messages: &[tether_types::Message],
+        image_support: Support,
     ) -> Vec<tether_types::Message> {
         let mut kept = 0usize;
         let mut prepared = messages.to_vec();
@@ -66,7 +70,11 @@ impl SessionActor {
                 if !matches!(part, MessagePart::ImageRef { .. }) {
                     continue;
                 }
-                if kept < 3 {
+                if image_support == Support::No {
+                    *part = MessagePart::Text {
+                        text: "[image omitted: this model cannot read images]".into(),
+                    };
+                } else if kept < 3 {
                     kept += 1;
                 } else {
                     *part = MessagePart::Text {
@@ -104,6 +112,10 @@ impl SessionActor {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "turn_attachments_tests.rs"]
+mod turn_attachments_tests;
 
 fn attachment_extension(media_type: &str) -> Option<&'static str> {
     match media_type {

@@ -1,16 +1,16 @@
 //! Session and transcript writes. A turn's text is committed before its event is emitted.
 
-use rusqlite::{OptionalExtension, TransactionBehavior, params};
+use rusqlite::{OptionalExtension, params};
 use tether_types::{
-    Message, MessageId, MessagePart, ModelRef, PermissionMode, ProjectId, Provider,
-    ReasoningEffort, Role, SessionId, SessionStatus, UsageSnapshot,
+    ModelRef, PermissionMode, ProjectId, Provider, ReasoningEffort, SessionId, SessionStatus,
+    UsageSnapshot,
 };
 use ulid::Ulid;
 
 pub(crate) use crate::session_rows::parse_enum;
-use crate::session_rows::{insert_message, insert_part};
-use crate::session_title::one_line_title;
 use crate::{Store, StoreError};
+
+mod transcript;
 
 /// The saved settings and current status of one session.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +35,8 @@ pub struct SessionRecord {
     pub updated_at: i64,
     /// Saved reasoning effort. `None` means the model default.
     pub reasoning_effort: Option<ReasoningEffort>,
+    /// Whether provider-native web search is enabled for this session.
+    pub web_search: bool,
 }
 
 impl Store {
@@ -84,186 +86,8 @@ impl Store {
             created_at: now_ms,
             updated_at: now_ms,
             reasoning_effort: None,
+            web_search: true,
         })
-    }
-
-    /// Loads transcript messages and their parts in sequence order.
-    ///
-    /// # Errors
-    /// Returns an error when a saved row or part is invalid.
-    pub fn messages(&self, id: &SessionId) -> Result<Vec<Message>, StoreError> {
-        let mut statement = self.conn.prepare(
-            "SELECT id, role, seq, created_at, rewound FROM messages WHERE session_id = ?1 ORDER BY seq",
-        )?;
-        let rows = statement.query_map([id.as_str()], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, i64>(3)?,
-                row.get::<_, bool>(4)?,
-            ))
-        })?;
-        let mut messages = Vec::new();
-        for row in rows {
-            let (message_id, role, seq, created_at_ms, rewound) = row?;
-            let message_id = MessageId::new(message_id);
-            messages.push(Message {
-                id: message_id.clone(),
-                session_id: id.clone(),
-                role: parse_enum("role", role)?,
-                seq: u32::try_from(seq).map_err(|_| StoreError::SessionCounterOverflow)?,
-                created_at_ms,
-                rewound,
-                parts: self.message_parts(&message_id)?,
-            });
-        }
-        Ok(messages)
-    }
-
-    fn message_parts(&self, id: &MessageId) -> Result<Vec<MessagePart>, StoreError> {
-        let mut statement = self
-            .conn
-            .prepare("SELECT body_json FROM message_parts WHERE message_id = ?1 ORDER BY seq")?;
-        let rows = statement.query_map([id.as_str()], |row| row.get::<_, String>(0))?;
-        rows.map(|row| serde_json::from_str(&row?).map_err(StoreError::MessagePartJson))
-            .collect()
-    }
-
-    /// Saves the user text and enters Requesting in one transaction.
-    ///
-    /// # Errors
-    /// Returns an error when the session is absent or SQLite fails.
-    pub fn begin_turn(
-        &mut self,
-        id: &SessionId,
-        text: &str,
-        now_ms: i64,
-    ) -> Result<MessageId, StoreError> {
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let message_id = insert_message(&tx, id, Role::User, now_ms)?;
-        insert_part(
-            &tx,
-            &message_id,
-            0,
-            &MessagePart::Text {
-                text: text.to_owned(),
-            },
-        )?;
-        let title = one_line_title(text);
-        let changed = tx.execute(
-            "UPDATE sessions SET title = CASE WHEN title = '' THEN ?2 ELSE title END, status = 'requesting', updated_at = ?3 WHERE id = ?1",
-            params![id.as_str(), title, now_ms],
-        )?;
-        if changed == 0 {
-            return Err(StoreError::MissingSessionRow);
-        }
-        tx.commit()?;
-        Ok(message_id)
-    }
-
-    /// Starts an assistant message when the first output arrives.
-    ///
-    /// # Errors
-    /// Returns an error when the session is absent or SQLite fails.
-    pub fn create_assistant_message(
-        &mut self,
-        id: &SessionId,
-        now_ms: i64,
-    ) -> Result<MessageId, StoreError> {
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let message_id = insert_message(&tx, id, Role::Assistant, now_ms)?;
-        tx.commit()?;
-        Ok(message_id)
-    }
-
-    /// Appends one complete assistant or tool message and its parts atomically.
-    ///
-    /// # Errors
-    /// Returns an error when SQLite fails, a part cannot be encoded, or the sequence overflows.
-    pub fn append_message(
-        &mut self,
-        session_id: &SessionId,
-        role: Role,
-        parts: &[MessagePart],
-        now_ms: i64,
-    ) -> Result<Message, StoreError> {
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let id = insert_message(&tx, session_id, role, now_ms)?;
-        let seq: i64 = tx.query_row(
-            "SELECT seq FROM messages WHERE id = ?1",
-            [id.as_str()],
-            |row| row.get(0),
-        )?;
-        for (position, part) in parts.iter().enumerate() {
-            let position =
-                i64::try_from(position).map_err(|_| StoreError::SessionCounterOverflow)?;
-            insert_part(&tx, &id, position, part)?;
-        }
-        let seq = u32::try_from(seq).map_err(|_| StoreError::SessionCounterOverflow)?;
-        tx.commit()?;
-        Ok(Message {
-            id,
-            session_id: session_id.clone(),
-            role,
-            seq,
-            created_at_ms: now_ms,
-            rewound: false,
-            parts: parts.to_vec(),
-        })
-    }
-
-    /// Replaces the in-progress text and thinking parts atomically.
-    ///
-    /// # Errors
-    /// Returns an error when SQLite or JSON encoding fails.
-    pub fn save_assistant_parts(
-        &mut self,
-        id: &MessageId,
-        text: &str,
-        thinking: &str,
-    ) -> Result<(), StoreError> {
-        let mut parts = Vec::new();
-        if !thinking.is_empty() {
-            parts.push(MessagePart::Thinking {
-                text: thinking.to_owned(),
-            });
-        }
-        if !text.is_empty() {
-            parts.push(MessagePart::Text {
-                text: text.to_owned(),
-            });
-        }
-        self.replace_message_parts(id, &parts)
-    }
-
-    /// Replaces the parts of one saved message in a transaction.
-    ///
-    /// # Errors
-    /// Returns an error when SQLite or JSON encoding fails.
-    pub fn replace_message_parts(
-        &mut self,
-        id: &MessageId,
-        parts: &[MessagePart],
-    ) -> Result<(), StoreError> {
-        let tx = self.conn.transaction()?;
-        tx.execute(
-            "DELETE FROM message_parts WHERE message_id = ?1",
-            [id.as_str()],
-        )?;
-        for (position, part) in parts.iter().enumerate() {
-            let position =
-                i64::try_from(position).map_err(|_| StoreError::SessionCounterOverflow)?;
-            insert_part(&tx, id, position, part)?;
-        }
-        tx.commit()?;
-        Ok(())
     }
 
     /// Saves a session state.

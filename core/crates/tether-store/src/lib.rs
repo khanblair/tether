@@ -71,6 +71,7 @@ mod todos_tests;
 mod usage;
 #[cfg(test)]
 mod usage_tests;
+pub mod vault_index;
 
 pub use approvals::ApprovalRecord;
 pub use blob_prune::PruneReport;
@@ -80,7 +81,9 @@ pub use context::{CompactionRecord, new_compaction_id};
 pub use db::Store;
 pub use drawer_preferences::DrawerVisibility;
 pub use error::StoreError;
-pub use mcp_servers::{McpServerHeaderRecord, McpServerRecord, McpToolSettingRecord};
+pub use mcp_servers::{
+    McpServerEnvRecord, McpServerHeaderRecord, McpServerRecord, McpToolSettingRecord,
+};
 pub use models::{CATALOG_TTL_MS, catalog_is_fresh};
 pub use project_delete::ProjectStorage;
 pub use project_metadata::{GitIdentity, ProjectRemote};

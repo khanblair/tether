@@ -16,6 +16,7 @@ type SessionRow = (
     i64,
     i64,
     Option<String>,
+    bool,
 );
 
 impl Store {
@@ -98,11 +99,15 @@ impl Store {
     ///
     /// # Errors
     /// Returns an error when SQLite fails or saved enum text is invalid.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "session row decoding stays beside its query"
+    )]
     pub fn load_session(&self, id: &SessionId) -> Result<Option<SessionRecord>, StoreError> {
         let row: Option<SessionRow> = self.conn
             .query_row(
                 "SELECT project_id, title, provider, model_id, mode, status, created_at, updated_at, \
-                 reasoning_effort FROM sessions WHERE id = ?1",
+                reasoning_effort, web_search FROM sessions WHERE id = ?1",
                 [id.as_str()],
                 |row| {
                     Ok((
@@ -115,6 +120,7 @@ impl Store {
                         row.get(6)?,
                         row.get(7)?,
                         row.get(8)?,
+                        row.get(9)?,
                     ))
                 },
             )
@@ -129,6 +135,7 @@ impl Store {
             created_at,
             updated_at,
             reasoning_effort,
+            web_search,
         )) = row
         else {
             return Ok(None);
@@ -147,6 +154,24 @@ impl Store {
             created_at,
             updated_at,
             reasoning_effort,
+            web_search,
         }))
+    }
+
+    /// Changes the saved native web search setting after the active turn ends.
+    ///
+    /// # Errors
+    /// Returns an error for a missing or busy session, or SQLite failure.
+    pub fn set_session_web_search(
+        &self,
+        id: &SessionId,
+        enabled: bool,
+        now_ms: i64,
+    ) -> Result<(), StoreError> {
+        let changed = self.conn.execute(
+            "UPDATE sessions SET web_search = ?2, updated_at = MAX(updated_at + 1, ?3) WHERE id = ?1 AND status NOT IN ('requesting', 'streaming', 'checking_tool', 'running_tool', 'awaiting_approval')",
+            params![id.as_str(), i64::from(enabled), now_ms],
+        )?;
+        self.check_settings_update(id, changed)
     }
 }

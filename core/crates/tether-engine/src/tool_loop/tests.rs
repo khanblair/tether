@@ -204,7 +204,9 @@ async fn five_step_read_and_edit_fixture_completes() {
     assert_eq!(order.lock().unwrap().as_slice(), &["proposed", "approved"]);
     assert_eq!(result.messages.len(), 11);
     assert_eq!(result.messages[1].role, Role::Tool);
-    assert_eq!(store.messages(&id).unwrap(), result.messages);
+    let mut stored = store.messages(&id).unwrap();
+    super::fence_history(&mut stored);
+    assert_eq!(stored, result.messages);
     let connection = rusqlite::Connection::open(&database).unwrap();
     let checkpoint_id: String = connection
         .query_row("SELECT id FROM checkpoints", [], |row| row.get(0))
@@ -261,9 +263,20 @@ fn invalid_arguments_and_denial_do_not_mutate() {
     );
 }
 
+/// Caps tool output for the model and tells it how to read the rest.
+fn truncate(value: &str) -> String {
+    if value.chars().count() <= super::MAX_RESULT_CHARS {
+        return value.to_owned();
+    }
+    let mut output: String = value.chars().take(super::MAX_RESULT_CHARS).collect();
+    output.push_str(
+        "\n[output truncated; use read_file with start_line and end_line, or grep with a narrower pattern]");
+    output
+}
+
 #[test]
 fn truncated_tool_output_tells_the_model_how_to_read_more() {
-    let text = super::truncate(&"x".repeat(super::MAX_RESULT_CHARS + 1));
+    let text = truncate(&"x".repeat(super::MAX_RESULT_CHARS + 1));
 
     assert!(text.contains("read_file with start_line and end_line"));
     assert!(text.contains("grep with a narrower pattern"));

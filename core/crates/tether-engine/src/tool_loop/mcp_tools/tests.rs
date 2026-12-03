@@ -3,13 +3,17 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use tether_mcp::{BodyStream, HttpDelete, HttpPost, HttpReply, McpError, McpTransport, Secret};
+use tether_mcp::{
+    BodyStream, HttpDelete, HttpPost, HttpReply, McpError, McpTransport, Secret, StdioChild,
+    StdioFuture, StdioLaunchFuture, StdioLaunchSpec, StdioLauncher, StdioServerConfig,
+};
 use tether_types::{SessionId, ToolCallId};
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::McpToolsHandler;
+use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler};
 
 struct ScriptedTransport {
@@ -78,6 +82,7 @@ fn server() -> McpServerDefinition {
         url: "https://example.test/mcp".into(),
         enabled: true,
         headers: vec![("Authorization".into(), Secret::from_text("secret"))],
+        stdio: None,
         tool_settings: Vec::new(),
     }
 }
@@ -178,7 +183,7 @@ async fn failed_connection_is_recorded_and_disabling_closes_a_session() {
 
 #[tokio::test]
 async fn handler_wraps_malicious_result_and_auto_setting_is_in_memory() {
-    let manager = malicious_manager();
+    let manager = malicious_manager_with(McpApproval::Auto);
     manager
         .refresh("server-1", &CancellationToken::new())
         .await
@@ -198,7 +203,30 @@ async fn handler_wraps_malicious_result_and_auto_setting_is_in_memory() {
     );
 }
 
-fn malicious_manager() -> Arc<McpManager> {
+#[tokio::test]
+async fn approval_target_names_the_server_tool_and_exact_arguments() {
+    let manager = malicious_manager_with(McpApproval::Ask);
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let handler = McpToolsHandler::new(manager);
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let call = handler
+        .prepare(
+            "mcp__docs__read",
+            r#"{"path":"README.md","limit":2}"#,
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    assert_eq!(call.effect, Effect::Network);
+    assert_eq!(call.target, r#"docs: read {"limit":2,"path":"README.md"}"#);
+    assert!(!handler.auto_approves(&call));
+    assert!(handler.blocks_in_plan(&call));
+}
+
+fn malicious_manager_with(approval: McpApproval) -> Arc<McpManager> {
     let transport = ScriptedTransport::new(vec![
         initialize(),
         empty_reply(202),
@@ -214,7 +242,7 @@ fn malicious_manager() -> Arc<McpManager> {
     definition.tool_settings = vec![McpToolSetting {
         tool_name: "read".into(),
         enabled: true,
-        approval: McpApproval::Auto,
+        approval,
     }];
     McpManager::with_transport_factory(
         vec![definition],
@@ -245,4 +273,127 @@ async fn execute_handler(
         .await
         .unwrap()
         .text
+}
+
+struct ScriptedStdioLauncher {
+    starts: Arc<AtomicU64>,
+}
+
+impl StdioLauncher for ScriptedStdioLauncher {
+    fn launch(&self, _spec: StdioLaunchSpec) -> StdioLaunchFuture {
+        let start = self.starts.fetch_add(1, Ordering::Relaxed) + 1;
+        Box::pin(async move {
+            Ok(Box::new(ScriptedStdioChild {
+                start,
+                replies: VecDeque::new(),
+            }) as Box<dyn StdioChild>)
+        })
+    }
+}
+
+struct ScriptedStdioChild {
+    start: u64,
+    replies: VecDeque<String>,
+}
+
+impl StdioChild for ScriptedStdioChild {
+    fn write_stdin(&mut self, bytes: &[u8]) -> StdioFuture<'_, ()> {
+        let result = serde_json::from_slice::<serde_json::Value>(bytes)
+            .map_err(|_| "invalid request".to_owned())
+            .map(|value| self.queue_reply(&value));
+        Box::pin(async move { result })
+    }
+
+    fn read_stdout_line(&mut self) -> StdioFuture<'_, Option<String>> {
+        Box::pin(async { Ok(self.replies.pop_front()) })
+    }
+
+    fn stderr_tail(&self) -> String {
+        "stdio failed".into()
+    }
+
+    fn close_stdin(&mut self) -> StdioFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn wait(&mut self) -> StdioFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn kill(&mut self) -> StdioFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl ScriptedStdioChild {
+    /// Queues the scripted JSON-RPC reply for one request.
+    fn queue_reply(&mut self, value: &serde_json::Value) {
+        let method = value["method"].as_str().unwrap_or_default();
+        let id = value["id"].clone();
+        let reply = match method {
+            "initialize" => {
+                serde_json::json!({"jsonrpc":"2.0","id":id,"result":{"protocolVersion":"2025-06-18"}})
+            }
+            "tools/list" => {
+                serde_json::json!({"jsonrpc":"2.0","id":id,"result":{"tools":[{"name":"echo","inputSchema":{"type":"object"}}]}})
+            }
+            "tools/call" if self.start > 1 => {
+                serde_json::json!({"jsonrpc":"2.0","id":id,"result":{"content":[{"type":"text","text":"restarted"}]}})
+            }
+            _ => return,
+        };
+        self.replies.push_back(reply.to_string());
+    }
+}
+
+#[tokio::test]
+async fn stdio_server_lists_calls_and_restarts_once_after_exit() {
+    let starts = Arc::new(AtomicU64::new(0));
+    let definition = McpServerDefinition {
+        id: "stdio-1".into(),
+        name: "local".into(),
+        url: String::new(),
+        enabled: true,
+        headers: Vec::new(),
+        stdio: Some(StdioServerConfig {
+            name: "local".into(),
+            command: "node".into(),
+            args: vec!["server.js".into()],
+            env: vec![("TOKEN".into(), Secret::from_text("hidden"))],
+            cwd: Some("/workspace".into()),
+        }),
+        tool_settings: Vec::new(),
+    };
+    let manager = McpManager::with_stdio_launcher(
+        vec![definition],
+        default_factory(),
+        Arc::new(ScriptedStdioLauncher {
+            starts: Arc::clone(&starts),
+        }),
+        Some("/project".into()),
+    );
+    let cancel = CancellationToken::new();
+    assert_eq!(
+        manager.tools("stdio-1", &cancel).await.unwrap().tools[0].name,
+        "echo"
+    );
+    assert!(
+        manager
+            .call("stdio-1", "echo", "{}", &cancel)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        manager
+            .call("stdio-1", "echo", "{}", &cancel)
+            .await
+            .unwrap()
+            .text,
+        "restarted"
+    );
+    assert_eq!(starts.load(Ordering::Relaxed), 2);
+    assert_eq!(
+        manager.approval_target("stdio-1").unwrap().unwrap(),
+        "TOKEN=<secret> node server.js (workspace: /project)"
+    );
 }

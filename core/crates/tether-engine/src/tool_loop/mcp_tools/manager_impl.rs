@@ -1,11 +1,11 @@
 //! MCP manager operations.
 use super::{
-    CALL_TIMEOUT, CONNECT_TIMEOUT, McpApproval, McpManager, McpServerDefinition, McpServerSnapshot,
-    McpServerStatus, McpTool, McpToolSetting, McpTransportFactory, ServerState, cache_is_fresh,
-    close_session, default_factory, now_ms, server_config, snapshot,
+    CALL_TIMEOUT, McpApproval, McpManager, McpServerDefinition, McpServerSnapshot, McpServerStatus,
+    McpTool, McpTransportFactory, ServerState, cache_is_fresh, close_session, default_factory,
+    default_stdio_launcher, now_ms, snapshot,
 };
 use std::sync::{Arc, RwLock};
-use tether_mcp::{McpSession, McpToolList, McpToolResult};
+use tether_mcp::{McpToolList, McpToolResult, StdioLauncher};
 use tokio_util::sync::CancellationToken;
 #[expect(
     clippy::excessive_nesting,
@@ -34,6 +34,27 @@ impl McpManager {
         factory: McpTransportFactory,
         clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     ) -> Arc<Self> {
+        Self::with_components(servers, factory, clock, default_stdio_launcher(), None)
+    }
+
+    /// Creates a manager with a custom stdio launcher and project workspace.
+    #[must_use]
+    pub fn with_stdio_launcher(
+        servers: Vec<McpServerDefinition>,
+        factory: McpTransportFactory,
+        launcher: Arc<dyn StdioLauncher>,
+        workspace: Option<std::path::PathBuf>,
+    ) -> Arc<Self> {
+        Self::with_components(servers, factory, Arc::new(now_ms), launcher, workspace)
+    }
+
+    fn with_components(
+        servers: Vec<McpServerDefinition>,
+        factory: McpTransportFactory,
+        clock: Arc<dyn Fn() -> u64 + Send + Sync>,
+        stdio_launcher: Arc<dyn StdioLauncher>,
+        workspace: Option<std::path::PathBuf>,
+    ) -> Arc<Self> {
         let states = servers
             .into_iter()
             .map(|definition| {
@@ -51,6 +72,7 @@ impl McpManager {
                         session: None,
                         tools: Vec::new(),
                         cached_at: None,
+                        stdio_failures: 0,
                     })),
                 )
             })
@@ -59,6 +81,8 @@ impl McpManager {
             servers: RwLock::new(states),
             factory,
             clock,
+            stdio_launcher,
+            workspace,
         })
     }
 
@@ -140,6 +164,40 @@ impl McpManager {
             .map_err(|_| "MCP server is busy".to_owned())
     }
 
+    /// Returns the exact safe command shown before a stdio server starts.
+    ///
+    /// # Errors
+    /// Returns an error when the server id is unknown or busy.
+    pub fn approval_target(&self, id: &str) -> Result<Option<String>, String> {
+        let slot = self.slot(id)?;
+        let state = slot
+            .try_lock()
+            .map_err(|_| "MCP server is busy".to_owned())?;
+        let Some(config) = state.definition.stdio.as_ref() else {
+            return Ok(None);
+        };
+        let workspace = self.workspace.as_deref().map_or_else(
+            || "/workspace".to_owned(),
+            |path| path.display().to_string(),
+        );
+        Ok(Some(format!(
+            "{} (workspace: {workspace})",
+            config.display_command()
+        )))
+    }
+
+    /// Returns whether a server starts a local process.
+    ///
+    /// # Errors
+    /// Returns an error when the server id is unknown or busy.
+    pub fn is_stdio(&self, id: &str) -> Result<bool, String> {
+        let slot = self.slot(id)?;
+        let state = slot
+            .try_lock()
+            .map_err(|_| "MCP server is busy".to_owned())?;
+        Ok(state.definition.stdio.is_some())
+    }
+
     /// Refreshes a server's tools, connecting it lazily when needed.
     ///
     /// # Errors
@@ -152,6 +210,21 @@ impl McpManager {
         let slot = self.slot(id)?;
         let mut state = slot.lock().await;
         self.refresh_locked(&mut state, cancel).await
+    }
+
+    /// Connects, lists tools, and closes one server session.
+    ///
+    /// # Errors
+    /// Returns the same connection or MCP protocol errors as [`Self::refresh`].
+    pub async fn test(&self, id: &str, cancel: &CancellationToken) -> Result<McpToolList, String> {
+        let slot = self.slot(id)?;
+        let mut state = slot.lock().await;
+        let listing = self.refresh_locked(&mut state, cancel).await;
+        let close = close_session(&mut state).await;
+        match (listing, close) {
+            (Ok(listing), Ok(())) => Ok(listing),
+            (Err(error), _) | (Ok(_), Err(error)) => Err(error),
+        }
     }
 
     /// Returns cached tools or refreshes an expired list.
@@ -183,7 +256,10 @@ impl McpManager {
     ) -> Result<McpToolResult, String> {
         let slot = self.slot(id)?;
         let mut state = slot.lock().await;
-        let listed = if cache_is_fresh(state.cached_at, (self.clock)()) {
+        if state.definition.stdio.is_some() && state.stdio_failures >= 2 {
+            return Err("MCP stdio server failed twice; check its command and stderr".to_owned());
+        }
+        let listed = if state.session.is_some() && cache_is_fresh(state.cached_at, (self.clock)()) {
             state.tools.clone()
         } else {
             self.refresh_locked(&mut state, cancel).await?.tools
@@ -194,205 +270,24 @@ impl McpManager {
                 return Err(format!("MCP tool no longer exists: {tool_name}"));
             }
         }
-        let session = state.session.as_mut().ok_or("MCP session is unavailable")?;
-        session.set_timeout(CALL_TIMEOUT);
-        session
-            .call_tool(tool_name, args_json, cancel)
-            .await
-            .map_err(|error| error.to_string())
-    }
-
-    /// Enables or disables a server and closes a session when disabling it.
-    ///
-    /// # Errors
-    /// Returns an error when the server id is unknown or closing fails.
-    pub async fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), String> {
-        let slot = self.slot(id)?;
-        let mut state = slot.lock().await;
-        state.definition.enabled = enabled;
-        if !enabled {
-            close_session(&mut state).await?;
-            state.status = McpServerStatus::Disabled;
-            state.tools.clear();
-            state.cached_at = None;
-            return Ok(());
-        }
-        state.status = McpServerStatus::NotTried;
-        state.cached_at = None;
-        Ok(())
-    }
-
-    /// Replaces one server definition and closes any old session.
-    ///
-    /// # Errors
-    /// Returns an error when the manager or an old session cannot be updated.
-    pub async fn upsert(&self, definition: McpServerDefinition) -> Result<(), String> {
-        let id = definition.id.clone();
-        let slot = {
-            let mut servers = self
-                .servers
-                .write()
-                .map_err(|_| "MCP manager is unavailable")?;
-            if let Some(slot) = servers.get(&id) {
-                slot.clone()
-            } else {
-                let status = if definition.enabled {
-                    McpServerStatus::NotTried
-                } else {
-                    McpServerStatus::Disabled
-                };
-                let slot = Arc::new(tokio::sync::Mutex::new(ServerState {
-                    status,
-                    definition,
-                    session: None,
-                    tools: Vec::new(),
-                    cached_at: None,
-                }));
-                servers.insert(id, slot.clone());
-                return Ok(());
-            }
-        };
-        let mut state = slot.lock().await;
-        close_session(&mut state).await?;
-        state.definition = definition;
-        state.status = if state.definition.enabled {
-            McpServerStatus::NotTried
-        } else {
-            McpServerStatus::Disabled
-        };
-        state.tools.clear();
-        state.cached_at = None;
-        Ok(())
-    }
-
-    /// Saves one per-tool setting in the in-memory definition.
-    ///
-    /// # Errors
-    /// Returns an error when the server id is unknown or the manager is busy.
-    pub async fn set_tool_setting(&self, id: &str, setting: McpToolSetting) -> Result<(), String> {
-        let slot = self.slot(id)?;
-        let mut state = slot.lock().await;
-        if let Some(existing) = state
-            .definition
-            .tool_settings
-            .iter_mut()
-            .find(|existing| existing.tool_name == setting.tool_name)
-        {
-            *existing = setting;
-        } else {
-            state.definition.tool_settings.push(setting);
-        }
-        Ok(())
-    }
-
-    /// Closes and removes a server.
-    ///
-    /// # Errors
-    /// Returns an error when the server id is unknown or closing fails.
-    pub async fn remove(&self, id: &str) -> Result<(), String> {
-        let slot = self
-            .servers
-            .write()
-            .map_err(|_| "MCP manager is unavailable")?
-            .remove(id)
-            .ok_or("MCP server not found")?;
-        let mut state = slot.lock().await;
-        close_session(&mut state).await
-    }
-
-    /// Closes every active server session.
-    ///
-    /// # Errors
-    /// Returns the first close failure, if any.
-    pub async fn shutdown(&self) -> Result<(), String> {
-        let slots: Vec<_> = self
-            .servers
-            .read()
-            .map_err(|_| "MCP manager is unavailable")?
-            .values()
-            .cloned()
-            .collect();
-        for slot in slots {
-            let mut state = slot.lock().await;
-            close_session(&mut state).await?;
-        }
-        Ok(())
-    }
-
-    fn slot(&self, id: &str) -> Result<Arc<tokio::sync::Mutex<ServerState>>, String> {
-        self.servers
-            .read()
-            .map_err(|_| "MCP manager is unavailable")?
-            .get(id)
-            .cloned()
-            .ok_or_else(|| "MCP server not found".to_owned())
-    }
-
-    async fn refresh_locked(
-        &self,
-        state: &mut ServerState,
-        cancel: &CancellationToken,
-    ) -> Result<McpToolList, String> {
-        state.cached_at = None;
-        let tools = self.ensure_session_and_tools(state, cancel).await?;
-        let listing = McpToolList {
-            tools,
-            warnings: Vec::new(),
-        };
-        state.cached_at = Some((self.clock)());
-        Ok(listing)
-    }
-
-    async fn ensure_session_and_tools(
-        &self,
-        state: &mut ServerState,
-        cancel: &CancellationToken,
-    ) -> Result<Vec<McpTool>, String> {
-        if !state.definition.enabled {
-            return Err("MCP server is disabled".to_owned());
-        }
-        if state.session.is_none() {
-            let config = server_config(&state.definition);
-            let transport = match (self.factory)(&config) {
-                Ok(transport) => transport,
-                Err(error) => {
-                    state.status = McpServerStatus::Failed(error.clone());
-                    return Err(error);
-                }
-            };
-            let connected = tokio::time::timeout(
-                CONNECT_TIMEOUT,
-                McpSession::connect(config, transport, cancel.clone()),
-            )
-            .await
-            .map_or_else(
-                |_| Err("MCP server connection timed out".to_owned()),
-                |result| result.map_err(|error| error.to_string()),
-            );
-            let mut session = match connected {
-                Ok(session) => session,
-                Err(error) => {
-                    state.status = McpServerStatus::Failed(error.clone());
-                    return Err(error);
-                }
-            };
+        let result = {
+            let session = state.session.as_mut().ok_or("MCP session is unavailable")?;
             session.set_timeout(CALL_TIMEOUT);
-            state.session = Some(session);
-            state.status = McpServerStatus::Connected;
-        }
-        if state.cached_at.is_some() && !state.tools.is_empty() {
-            return Ok(state.tools.clone());
-        }
-        let session = state.session.as_mut().ok_or("MCP session is unavailable")?;
-        match session.list_tools(cancel).await {
-            Ok(listing) => {
-                state.tools.clone_from(&listing.tools);
-                Ok(listing.tools)
+            session
+                .call_tool(tool_name, args_json, cancel)
+                .await
+                .map_err(|error| error.to_string())
+        };
+        match result {
+            Ok(result) => {
+                state.stdio_failures = 0;
+                Ok(result)
             }
             Err(error) => {
-                let text = error.to_string();
-                state.status = McpServerStatus::Failed(text.clone());
-                Err(text)
+                drop(close_session(&mut state).await);
+                state.cached_at = None;
+                state.status = McpServerStatus::Failed(error.clone());
+                Err(Self::stdio_failure(&mut state, error))
             }
         }
     }

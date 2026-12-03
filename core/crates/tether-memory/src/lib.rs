@@ -8,6 +8,7 @@ pub mod vault;
 pub use files::{MemoryAction, MemoryError, MemoryResult, MemoryStore, MemoryTarget};
 pub use safety::unsafe_reason;
 pub use snapshot::FrozenMemorySnapshot;
+pub use vault::VaultIndexStore;
 
 /// A name part that no other call in this process returns twice: the process id, the clock, and a
 /// counter. The counter matters because two threads can read the same clock tick.

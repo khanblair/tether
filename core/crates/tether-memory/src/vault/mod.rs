@@ -7,8 +7,14 @@ use std::path::{Path, PathBuf};
 
 mod catalog;
 mod index;
+mod index_ops;
+mod index_store;
+mod link;
+mod prompt;
 pub mod sync;
 mod tools;
+pub use index_store::VaultIndexStore;
+pub use link::VaultLinkKind;
 pub use tools::{NoteLinks, VaultStore};
 
 pub(super) const MAX_NOTE_BYTES: usize = 128 * 1024;
@@ -36,6 +42,7 @@ pub struct VaultNote {
     /// Original Markdown source.
     pub source: String,
 }
+
 /// A wikilink in one note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaultLink {
@@ -51,6 +58,10 @@ pub struct VaultLink {
     pub resolved: bool,
     /// Relative path of the target note, when resolved.
     pub resolved_path: Option<String>,
+    /// Whether this is a wikilink or an embed.
+    pub kind: VaultLinkKind,
+    /// One-based source line.
+    pub line: u32,
 }
 /// A note that could not be included in the rebuilt index.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,6 +117,8 @@ pub enum VaultError {
     InvalidPath,
     /// A note would exceed the file size cap.
     OverCap,
+    /// The derived index backend failed.
+    Index(String),
     /// The existing log file can only be changed with append.
     AppendOnly,
     /// The note contains prompt injection, credentials, or invisible characters.
@@ -299,7 +312,14 @@ fn list(value: Option<String>) -> Vec<String> {
 fn parse_links(source_path: &str, source: &str) -> Vec<VaultLink> {
     let mut links = Vec::new();
     let mut rest = source;
+    let mut offset = 0;
     while let Some(start) = rest.find("[[") {
+        let absolute_start = offset + start;
+        let kind = if start > 0 && rest.as_bytes()[start - 1] == b'!' {
+            VaultLinkKind::Embed
+        } else {
+            VaultLinkKind::Wikilink
+        };
         rest = &rest[start + 2..];
         let Some(end) = rest.find("]]") else {
             break;
@@ -323,8 +343,12 @@ fn parse_links(source_path: &str, source: &str) -> Vec<VaultLink> {
                 alias,
                 resolved: false,
                 resolved_path: None,
+                kind,
+                line: u32::try_from(source[..absolute_start].matches('\n').count() + 1)
+                    .unwrap_or(u32::MAX),
             });
         }
+        offset = absolute_start + 2 + end + 2;
         rest = &rest[end + 2..];
     }
     links

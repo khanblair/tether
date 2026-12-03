@@ -21,7 +21,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.core.generated.PermissionModeView
 import app.tether.design.TetherIcons
@@ -91,8 +92,6 @@ internal fun PlanSections(
                         text = truncateMiddle(path, PATH_MAX_CHARS),
                         style = TetherTheme.mono,
                         color = colors.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -163,7 +162,7 @@ private fun PlanSectionBlock(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.text,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             Text(text = count, style = MaterialTheme.typography.bodySmall, color = colors.text3)
             Spacer(Modifier.width(TetherSpace.space2))

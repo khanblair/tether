@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.core.generated.PermissionModeView
 import app.tether.design.TetherIcons
@@ -113,7 +115,7 @@ private fun PlanHeader() {
             text = stringResource(R.string.cards_plan_title),
             style = MaterialTheme.typography.titleSmall,
             color = TetherTheme.colors.text,
-            modifier = Modifier.padding(start = TetherSpace.space2),
+            modifier = Modifier.padding(start = TetherSpace.space2).semantics { heading() },
         )
     }
 }
@@ -174,7 +176,6 @@ private fun PlanEditor(
             label = { Text(text = stringResource(R.string.cards_plan_edit_label)) },
             textStyle = MaterialTheme.typography.bodyLarge,
             minLines = 4,
-            maxLines = 12,
             shape = RoundedCornerShape(TetherRadius.sm),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {

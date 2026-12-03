@@ -185,7 +185,7 @@ class CardsViewModel(
         ui.update { it.copy(busy = true, failure = null, failedOn = null) }
         viewModelScope.launch {
             try {
-                withContext(io) { gateway.runPlan(sessionId, mode) }
+                withContext(io) { gateway.approvePlan(sessionId, mode) }
             } catch (error: AgentLoopException) {
                 failWith(error.reason, CardKind.Plan)
                 return@launch

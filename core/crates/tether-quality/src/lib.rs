@@ -19,6 +19,7 @@
 
 mod highlight;
 mod language;
+mod linters;
 mod manifest;
 mod model;
 mod prose;
@@ -31,6 +32,10 @@ mod thresholds;
 pub use highlight::{HighlightClass, HighlightSpan, highlight};
 pub use language::{
     Language, LanguageProfile, ParsedFile, QualityError, language_profile, parse, ts_language,
+};
+pub use linters::{
+    LinterCommand, LinterOutput, LinterReport, LinterRunner, LinterSpec, LinterSuite, LinterTool,
+    MAX_LINTER_OUTPUT_BYTES,
 };
 pub use manifest::manifest_from_files;
 pub use model::{

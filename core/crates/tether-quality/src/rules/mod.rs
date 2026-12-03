@@ -11,6 +11,9 @@ pub(crate) use smell::smell_rules;
 pub(crate) use tests_rules::test_rules;
 
 pub(crate) fn is_known_rule_id(id: &str) -> bool {
+    if id.starts_with("lint.") {
+        return true;
+    }
     [
         "smell.function_length",
         "smell.nesting_depth",

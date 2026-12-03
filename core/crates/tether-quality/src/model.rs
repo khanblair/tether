@@ -95,10 +95,20 @@ pub trait Rule: Send + Sync {
     fn check(&self, ctx: &RuleContext<'_>) -> Vec<Finding>;
 }
 
-/// Finds one-based new-text line ranges that were inserted or modified.
+/// Finds one-based changed line ranges.
+///
+/// For a deleted file, the ranges refer to the old text so file-level rules
+/// can still attach a finding to the deleted change.
 #[must_use]
 pub fn changed_lines(old: Option<&str>, new: Option<&str>) -> Vec<RangeInclusive<u32>> {
-    let Some(new) = new else { return Vec::new() };
+    let Some(new) = new else {
+        let Some(old) = old else { return Vec::new() };
+        let line_count = old.lines().count() as u32;
+        return (line_count > 0)
+            .then_some(1..=line_count)
+            .into_iter()
+            .collect();
+    };
     let old = old.unwrap_or_default();
     let old_lines: Vec<_> = old.lines().collect();
     let new_lines: Vec<_> = new.lines().collect();
@@ -110,11 +120,14 @@ pub fn changed_lines(old: Option<&str>, new: Option<&str>) -> Vec<RangeInclusive
         let count = 1_u32;
         match change.tag() {
             ChangeTag::Equal => {
-                push_range(
-                    &mut changed,
-                    pending_start.take(),
-                    new_line.saturating_sub(1),
-                );
+                if let Some(start) = pending_start.take() {
+                    let end = new_line.saturating_sub(1);
+                    if end >= start {
+                        push_range(&mut changed, Some(start), end);
+                    } else {
+                        push_range(&mut changed, Some(new_line.max(1)), new_line.max(1));
+                    }
+                }
                 new_line = new_line.saturating_add(count);
             }
             ChangeTag::Insert => {
@@ -126,7 +139,14 @@ pub fn changed_lines(old: Option<&str>, new: Option<&str>) -> Vec<RangeInclusive
             }
         }
     }
-    push_range(&mut changed, pending_start, new_line.saturating_sub(1));
+    if let Some(start) = pending_start {
+        let end = new_line.saturating_sub(1);
+        if end >= start {
+            push_range(&mut changed, Some(start), end);
+        } else {
+            push_range(&mut changed, Some(end.max(1)), end.max(1));
+        }
+    }
     merge_ranges(changed)
 }
 

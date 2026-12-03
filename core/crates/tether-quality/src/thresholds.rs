@@ -21,6 +21,8 @@ pub struct ConfigIssue {
 /// Configurable thresholds and rule settings.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Thresholds {
+    /// Whether the quality gate is active.
+    pub enabled: bool,
     /// Maximum function lines.
     pub function_lines: u32,
     /// Maximum Kotlin composable lines.
@@ -50,6 +52,7 @@ pub struct Thresholds {
 impl Default for Thresholds {
     fn default() -> Self {
         Self {
+            enabled: true,
             function_lines: 50,
             kotlin_composable_lines: 80,
             nesting: 3,
@@ -74,7 +77,11 @@ impl Thresholds {
         let mut issues = Vec::new();
         for (key, value) in table {
             match key.as_str() {
+                "enabled" => set_enabled(&mut result.enabled, key, value, &mut issues),
                 "function_lines" => set_limit(&mut result.function_lines, key, value, &mut issues),
+                "kotlin_composable_lines" => {
+                    set_limit(&mut result.kotlin_composable_lines, key, value, &mut issues);
+                }
                 "nesting" => set_limit(&mut result.nesting, key, value, &mut issues),
                 "parameters" => set_limit(&mut result.parameters, key, value, &mut issues),
                 "file_lines" => set_limit(&mut result.file_lines, key, value, &mut issues),
@@ -83,6 +90,12 @@ impl Thresholds {
                 }
                 "duplicate_lines" => {
                     set_limit(&mut result.duplicate_lines, key, value, &mut issues);
+                }
+                "struct_fields" => {
+                    set_limit(&mut result.struct_fields, key, value, &mut issues);
+                }
+                "struct_functions" => {
+                    set_limit(&mut result.struct_functions, key, value, &mut issues);
                 }
                 "max_findings" => {
                     set_max_findings(&mut result.max_findings, key, value, &mut issues);
@@ -116,6 +129,13 @@ impl Thresholds {
             }
         }
         Self::from_table(&merged)
+    }
+}
+
+fn set_enabled(target: &mut bool, key: &str, value: &Value, issues: &mut Vec<ConfigIssue>) {
+    match value.as_bool() {
+        Some(value) => *target = value,
+        None => issues.push(issue(key, "must be a boolean")),
     }
 }
 
@@ -173,26 +193,48 @@ fn parse_severity(
         return;
     };
     for (rule_id, value) in values {
-        if !rules::is_known_rule_id(rule_id) {
-            issues.push(issue(&format!("severity.{rule_id}"), "unknown rule id"));
-            continue;
-        }
-        let Some(name) = value.as_str() else {
-            issues.push(issue(
-                &format!("severity.{rule_id}"),
-                "must be info, warn, or block",
-            ));
-            continue;
-        };
-        let Some(severity) = parse_severity_name(name) else {
-            issues.push(issue(
-                &format!("severity.{rule_id}"),
-                "must be info, warn, or block",
-            ));
-            continue;
-        };
-        target.insert(rule_id.clone(), severity);
+        parse_severity_entry(
+            target,
+            &format!("severity.{rule_id}"),
+            rule_id,
+            value,
+            issues,
+        );
     }
+}
+
+fn parse_severity_entry(
+    target: &mut BTreeMap<String, Severity>,
+    issue_key: &str,
+    rule_id: &str,
+    value: &Value,
+    issues: &mut Vec<ConfigIssue>,
+) {
+    if let Some(values) = value.as_table() {
+        for (nested_id, nested_value) in values {
+            parse_severity_entry(
+                target,
+                &format!("{issue_key}.{nested_id}"),
+                &format!("{rule_id}.{nested_id}"),
+                nested_value,
+                issues,
+            );
+        }
+        return;
+    }
+    if !rules::is_known_rule_id(rule_id) {
+        issues.push(issue(issue_key, "unknown rule id"));
+        return;
+    }
+    let Some(name) = value.as_str() else {
+        issues.push(issue(issue_key, "must be info, warn, or block"));
+        return;
+    };
+    let Some(severity) = parse_severity_name(name) else {
+        issues.push(issue(issue_key, "must be info, warn, or block"));
+        return;
+    };
+    target.insert(rule_id.to_owned(), severity);
 }
 
 fn parse_severity_name(name: &str) -> Option<Severity> {

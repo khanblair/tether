@@ -114,6 +114,39 @@ impl SecretStore {
         }
     }
 
+    /// Reads every currently stored secret for redaction and export safety.
+    ///
+    /// # Errors
+    /// Returns an error when the directory cannot be read or a stored value cannot be unwrapped.
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "each stored file is independently validated"
+    )]
+    pub fn all(&self) -> Result<Vec<(SecretRef, Secret)>, SecretsError> {
+        let entries = match fs::read_dir(&self.dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(source) => return Err(io_error("read", source)),
+        };
+        let mut secrets = Vec::new();
+        for entry in entries {
+            let path = entry.map_err(|source| io_error("read", source))?.path();
+            if path.extension().and_then(|value| value.to_str()) != Some("bin") {
+                continue;
+            }
+            let Some(stem) = path.file_stem().and_then(|value| value.to_str()) else {
+                continue;
+            };
+            let Ok(reference) = SecretRef::new(stem) else {
+                continue;
+            };
+            if let Some(secret) = self.get(&reference)? {
+                secrets.push((reference, secret));
+            }
+        }
+        Ok(secrets)
+    }
+
     fn path(&self, reference: &SecretRef) -> PathBuf {
         self.dir.join(format!("{}.bin", reference.as_str()))
     }

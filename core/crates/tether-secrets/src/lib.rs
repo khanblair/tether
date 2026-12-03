@@ -13,12 +13,14 @@ mod store;
 
 pub use error::SecretsError;
 pub use platform::{PlatformError, SecretsPlatform};
-pub use redaction::{Redactor, StreamingRedactor};
+pub use redaction::{RedactingWriter, Redactor, StreamingRedactor, redact_text_for_export};
 pub use reference::SecretRef;
 pub use secret::Secret;
 pub use store::SecretStore;
 
 #[cfg(test)]
 mod redaction_tests;
+#[cfg(test)]
+mod s7_tests;
 #[cfg(test)]
 mod store_tests;

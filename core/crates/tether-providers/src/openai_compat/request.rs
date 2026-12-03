@@ -3,11 +3,21 @@
 use serde_json::{Map, Value, json};
 
 use super::messages::to_messages;
-use crate::{ChatRequest, ProviderError, ReasoningEffort, ToolSpec};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, ReasoningEffort, ToolSpec};
 
+#[cfg(test)]
 pub(super) fn build_body(
     request: &ChatRequest,
     dialect: super::Dialect,
+) -> Result<Value, ProviderError> {
+    build_body_with(request, dialect, &ChatRequestOptions::default(), false)
+}
+
+pub(super) fn build_body_with(
+    request: &ChatRequest,
+    dialect: super::Dialect,
+    options: &ChatRequestOptions,
+    supports_native_web_search: bool,
 ) -> Result<Value, ProviderError> {
     let mut body = Map::new();
     body.insert("model".to_owned(), json!(request.model_id));
@@ -16,10 +26,17 @@ pub(super) fn build_body(
     body.insert("max_tokens".to_owned(), json!(request.max_output_tokens));
     body.insert(
         "messages".to_owned(),
-        Value::Array(to_messages(request, dialect)?),
+        Value::Array(to_messages(request, dialect, options)?),
     );
-    if !request.tools.is_empty() {
-        body.insert("tools".to_owned(), tools_json(&request.tools)?);
+    let tools = tools_json(
+        &request.tools,
+        dialect,
+        options,
+        supports_native_web_search,
+        &request.model_id,
+    )?;
+    if tools.as_array().is_some_and(|tools| !tools.is_empty()) {
+        body.insert("tools".to_owned(), tools);
     }
     if let Some(effort) = request.reasoning {
         match dialect {
@@ -48,12 +65,43 @@ fn effort_name(effort: ReasoningEffort) -> &'static str {
     }
 }
 
-fn tools_json(tools: &[ToolSpec]) -> Result<Value, ProviderError> {
+fn tools_json(
+    tools: &[ToolSpec],
+    dialect: super::Dialect,
+    options: &ChatRequestOptions,
+    supports_native_web_search: bool,
+    model: &str,
+) -> Result<Value, ProviderError> {
     tools
         .iter()
         .map(tool_json)
         .collect::<Result<Vec<_>, _>>()
-        .map(Value::Array)
+        .and_then(|mut tools| {
+            if let Some(search) =
+                web_search_tool(dialect, options, supports_native_web_search, model)?
+            {
+                tools.push(search);
+            }
+            Ok(Value::Array(tools))
+        })
+}
+
+fn web_search_tool(
+    dialect: super::Dialect,
+    options: &ChatRequestOptions,
+    supported: bool,
+    model: &str,
+) -> Result<Option<Value>, ProviderError> {
+    if !options.native_web_search {
+        return Ok(None);
+    }
+    if dialect != super::Dialect::OpenRouter || !supported {
+        return Err(ProviderError::NotSupported {
+            model: model.to_owned(),
+            feature: "native web search".to_owned(),
+        });
+    }
+    Ok(Some(json!({"type": "openrouter:web_search"})))
 }
 
 fn tool_json(tool: &ToolSpec) -> Result<Value, ProviderError> {

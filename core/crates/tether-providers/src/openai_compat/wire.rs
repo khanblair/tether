@@ -28,6 +28,14 @@ pub(super) struct Choice {
     pub(super) delta: Delta,
     #[serde(default)]
     pub(super) finish_reason: Option<String>,
+    #[serde(default)]
+    pub(super) message: Option<Message>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct Message {
+    #[serde(default, deserialize_with = "nullable")]
+    pub(super) annotations: Vec<UrlCitation>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -41,6 +49,8 @@ pub(super) struct Delta {
     #[serde(default)]
     pub(super) reasoning: Option<String>,
     #[serde(default, deserialize_with = "nullable")]
+    pub(super) annotations: Vec<UrlCitation>,
+    #[serde(default, deserialize_with = "nullable")]
     pub(super) tool_calls: Vec<ToolCallDelta>,
 }
 
@@ -50,8 +60,38 @@ pub(super) struct ToolCallDelta {
     pub(super) index: u64,
     #[serde(default)]
     pub(super) id: Option<String>,
+    #[serde(rename = "type")]
+    pub(super) kind: Option<String>,
     #[serde(default, deserialize_with = "nullable")]
     pub(super) function: FunctionDelta,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct UrlCitation {
+    pub(super) url: Option<String>,
+    pub(super) title: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct UrlCitationFields {
+    url: Option<String>,
+    title: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for UrlCitation {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        let citation = value.get("url_citation").unwrap_or(&value);
+        let fields: UrlCitationFields =
+            serde_json::from_value(citation.clone()).map_err(serde::de::Error::custom)?;
+        Ok(Self {
+            url: fields.url,
+            title: fields.title,
+        })
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]

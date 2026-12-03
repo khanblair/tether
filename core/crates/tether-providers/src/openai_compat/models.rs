@@ -276,4 +276,8 @@ impl crate::ModelCatalog for super::OpenAiCompatProvider {
     ) -> BoxFuture<'_, Result<Vec<ModelInfo>, ProviderError>> {
         Box::pin(list(&self.client, &self.config, cancel))
     }
+
+    fn supports_native_web_search(&self, model: &str) -> bool {
+        <Self as crate::ProviderClient>::supports_native_web_search(self, model)
+    }
 }

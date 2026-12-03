@@ -9,7 +9,7 @@ use tether_types::ToolCallId;
 use super::wire::{Chunk, ErrorCode, WireError};
 use crate::sse::SseEvent;
 use crate::transport::StreamMapper;
-use crate::{ProviderError, ResponseUsage, StopReason, StreamEvent};
+use crate::{Citation, ProviderError, ResponseUsage, StopReason, StreamEvent};
 
 static RESPONSE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -89,6 +89,10 @@ impl StreamMapper for StreamState {
 impl StreamState {
     fn choice_events(&mut self, choice: super::wire::Choice) -> Vec<StreamEvent> {
         let mut events = Vec::new();
+        if let Some(message) = choice.message {
+            events.extend(citation_events(message.annotations));
+        }
+        events.extend(citation_events(choice.delta.annotations.clone()));
         events.extend(text_event(choice.delta.content));
         events.extend(text_event(choice.delta.refusal));
         events.extend(thinking_event(
@@ -105,6 +109,9 @@ impl StreamState {
     }
 
     fn tool_call(&mut self, delta: super::wire::ToolCallDelta) -> Vec<StreamEvent> {
+        if delta.kind.as_deref() != Some("function") && delta.kind.is_some() {
+            return Vec::new();
+        }
         let index = delta.index;
         let mut events = Vec::new();
         if !self.calls.contains_key(&index) {
@@ -149,6 +156,22 @@ impl StreamState {
         });
         events
     }
+}
+
+fn citation_events(annotations: Vec<super::wire::UrlCitation>) -> Vec<StreamEvent> {
+    let urls = annotations
+        .into_iter()
+        .filter_map(|annotation| {
+            Some(Citation {
+                title: annotation.title?,
+                url: annotation.url?,
+            })
+        })
+        .collect::<Vec<_>>();
+    (!urls.is_empty())
+        .then_some(StreamEvent::Citations { urls })
+        .into_iter()
+        .collect()
 }
 
 fn response_prefix() -> String {

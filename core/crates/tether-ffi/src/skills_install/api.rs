@@ -4,13 +4,14 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tether_skills::plan_upkeep;
+use tether_skills::{plan_upkeep, trim_archive};
+use tether_store::Store;
 
 use super::download::{GithubDownloader, SkillDownloader};
 use super::github_url::parse_github_url;
 use super::scope::valid_name;
 use super::views::{
-    InstalledSkillView, QuarantineView, ScanVerdictView, SkillScopeView, UpkeepActionView,
+    InstalledSkillView, QuarantineView, ScanVerdictView, SkillScopeView, SkillUpkeepView,
 };
 use crate::skills::{SkillsRuntime, SkillsRuntimeError};
 
@@ -41,6 +42,9 @@ impl SkillsRuntime {
         let path = PathBuf::from(&zip_path);
         if fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
             return Err(SkillsRuntimeError::InvalidPath);
+        }
+        if fs::metadata(&path).is_ok_and(|metadata| metadata.len() > super::BODY_CAP as u64) {
+            return Err(SkillsRuntimeError::TooLarge);
         }
         let bytes = fs::read(path).map_err(|_| SkillsRuntimeError::Download)?;
         if bytes.len() > super::BODY_CAP {
@@ -95,20 +99,79 @@ impl SkillsRuntime {
         fs::remove_dir_all(path).map_err(|_| SkillsRuntimeError::Unavailable)
     }
 
+    /// Cancels one preview and removes every quarantined byte.
+    ///
+    /// # Errors
+    /// Returns an invalid id or storage error.
+    pub fn cancel_skill_install(&self, id: String) -> Result<(), SkillsRuntimeError> {
+        self.discard_quarantine(id)
+    }
+
     /// Runs file-backed stale and archive transitions for user skills.
     ///
     /// # Errors
     /// Returns a storage error when a state transition cannot be applied.
-    pub fn run_skill_upkeep(
-        &self,
-        now_ms: i64,
-    ) -> Result<Vec<UpkeepActionView>, SkillsRuntimeError> {
+    pub fn run_skill_upkeep(&self, now_ms: i64) -> Result<SkillUpkeepView, SkillsRuntimeError> {
         self.expire_quarantine(now_ms)?;
         let usages = self.usages()?;
-        plan_upkeep(&usages, now_ms)
+        let actions = plan_upkeep(&usages, now_ms)
             .into_iter()
             .map(|action| self.apply_action(action))
-            .collect()
+            .collect::<Result<Vec<_>, _>>()?;
+        let archived_count = actions
+            .iter()
+            .filter(|action| matches!(action.to, super::views::SkillStateView::Archived))
+            .count();
+        let max_age_days = self
+            .database_path
+            .as_deref()
+            .map(Store::open)
+            .transpose()
+            .map_err(|_| SkillsRuntimeError::Unavailable)?
+            .map(|store| store.skills_archive_max_age_days())
+            .transpose()
+            .map_err(|_| SkillsRuntimeError::Unavailable)?
+            .unwrap_or(90);
+        let removed_count = trim_archive(&self.root, max_age_days, now_ms)
+            .map_err(|_| SkillsRuntimeError::Unavailable)?;
+        Ok(SkillUpkeepView {
+            actions,
+            archived_count: u32::try_from(archived_count).unwrap_or(u32::MAX),
+            archive_path: self.root.join(".archive").display().to_string(),
+            removed_count: u32::try_from(removed_count).unwrap_or(u32::MAX),
+        })
+    }
+
+    /// Reads the age limit for archived skills. Zero keeps archives forever.
+    ///
+    /// # Errors
+    /// Returns an unavailable error when this runtime has no database.
+    pub fn skill_archive_max_age_days(&self) -> Result<u32, SkillsRuntimeError> {
+        self.database_path
+            .as_deref()
+            .ok_or(SkillsRuntimeError::Unavailable)
+            .and_then(|path| {
+                Store::open(path)
+                    .map_err(|_| SkillsRuntimeError::Unavailable)?
+                    .skills_archive_max_age_days()
+                    .map_err(|_| SkillsRuntimeError::Unavailable)
+            })
+    }
+
+    /// Saves the age limit for archived skills. Zero keeps archives forever.
+    ///
+    /// # Errors
+    /// Returns an unavailable error when this runtime has no database.
+    pub fn set_skill_archive_max_age_days(&self, days: u32) -> Result<(), SkillsRuntimeError> {
+        self.database_path
+            .as_deref()
+            .ok_or(SkillsRuntimeError::Unavailable)
+            .and_then(|path| {
+                Store::open(path)
+                    .map_err(|_| SkillsRuntimeError::Unavailable)?
+                    .set_skills_archive_max_age_days(days)
+                    .map_err(|_| SkillsRuntimeError::Unavailable)
+            })
     }
 
     /// Restores an archived user skill.

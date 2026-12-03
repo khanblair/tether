@@ -34,6 +34,9 @@ impl SkillsRuntime {
         let bytes = std::thread::spawn(move || downloader.download(&url))
             .join()
             .map_err(|_| SkillsRuntimeError::Download)??;
+        if bytes.len() > super::BODY_CAP {
+            return Err(SkillsRuntimeError::TooLarge);
+        }
         self.preview_bytes(&bytes, label)
     }
 

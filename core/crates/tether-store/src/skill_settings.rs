@@ -8,6 +8,7 @@ use crate::{Store, StoreError};
 const SKILL_WRITE_APPROVAL: &str = "skill_write_approval";
 const MEMORY_WRITE_APPROVAL: &str = "memory_write_approval";
 const VAULT_WRITE_APPROVAL: &str = "vault_write_approval";
+const SKILLS_ARCHIVE_MAX_AGE_DAYS: &str = "skills_archive_max_age_days";
 
 /// One staged skill change shown before an approved write.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +30,39 @@ pub struct SkillChange {
 }
 
 impl Store {
+    /// Returns the maximum age of archived skills, defaulting to 90 days.
+    ///
+    /// Zero keeps archived skills forever.
+    ///
+    /// # Errors
+    /// Returns InvalidSetting for malformed values.
+    pub fn skills_archive_max_age_days(&self) -> Result<u32, StoreError> {
+        let value = self
+            .conn
+            .query_row(
+                "SELECT value FROM skill_settings WHERE key = ?1",
+                [SKILLS_ARCHIVE_MAX_AGE_DAYS],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?;
+        value.map_or(Ok(90), |value| {
+            value.parse().map_err(|_| StoreError::InvalidSetting)
+        })
+    }
+
+    /// Saves the maximum age of archived skills.
+    ///
+    /// # Errors
+    /// Returns InvalidSetting when the value cannot be represented.
+    pub fn set_skills_archive_max_age_days(&self, days: u32) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT INTO skill_settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![SKILLS_ARCHIVE_MAX_AGE_DAYS, days.to_string()],
+        )?;
+        Ok(())
+    }
+
     /// Returns whether skill writes require approval. The default is enabled.
     ///
     /// # Errors

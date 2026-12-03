@@ -64,6 +64,21 @@ impl Store {
         u64::try_from(changed).map_err(|_| StoreError::SessionCounterOverflow)
     }
 
+    /// Removes references to old offloaded tool results while keeping their previews.
+    ///
+    /// # Errors
+    /// Returns an error when SQLite cannot update message parts.
+    pub fn prune_tool_result_refs_older_than(&mut self, cutoff_ms: i64) -> Result<u64, StoreError> {
+        let changed = self.conn.execute(
+            "UPDATE message_parts SET body_json = json_set(body_json, '$.result_ref', NULL)
+             WHERE kind = 'tool_result'
+               AND json_extract(body_json, '$.result_ref') IS NOT NULL
+               AND message_id IN (SELECT id FROM messages WHERE created_at < ?1)",
+            [cutoff_ms],
+        )?;
+        u64::try_from(changed).map_err(|_| StoreError::SessionCounterOverflow)
+    }
+
     /// Deletes old sessions except those in an active turn or approval.
     ///
     /// # Errors

@@ -7,10 +7,21 @@ fn project_network_defaults_off_and_can_be_changed() {
     let mut store = Store::open_in_memory().unwrap();
     let project = store.create_project("demo", 1).unwrap();
 
+    assert_eq!(store.project_network_state(&project.id).unwrap(), None);
     assert!(!store.project_network(&project.id).unwrap());
 
     store.set_project_network(&project.id, true, 2).unwrap();
+    assert_eq!(
+        store.project_network_state(&project.id).unwrap(),
+        Some(true)
+    );
     assert!(store.project_network(&project.id).unwrap());
+
+    store.set_project_network(&project.id, false, 3).unwrap();
+    assert_eq!(
+        store.project_network_state(&project.id).unwrap(),
+        Some(false)
+    );
 }
 
 #[test]

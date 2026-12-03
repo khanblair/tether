@@ -5,22 +5,33 @@ use tether_types::ProjectId;
 use crate::{Store, StoreError};
 
 impl Store {
-    /// Reads the project network setting. New projects default to off.
+    /// Reads the project network setting. `None` means the user has not chosen.
     ///
     /// # Errors
     /// Returns an error when the project is missing or the database cannot be read.
-    pub fn project_network(&self, project_id: &ProjectId) -> Result<bool, StoreError> {
+    pub fn project_network_state(
+        &self,
+        project_id: &ProjectId,
+    ) -> Result<Option<bool>, StoreError> {
         self.conn
             .query_row(
-                "SELECT COALESCE((SELECT allowed FROM project_network WHERE project_id = p.id), 0) FROM projects p WHERE p.id = ?1",
+                "SELECT (SELECT allowed FROM project_network WHERE project_id = p.id) FROM projects p WHERE p.id = ?1",
                 [project_id.as_str()],
-                |row| row.get::<_, i64>(0),
+                |row| row.get::<_, Option<i64>>(0),
             )
-            .map(|allowed| allowed != 0)
+            .map(|allowed| allowed.map(|value| value != 0))
             .map_err(|error| match error {
                 rusqlite::Error::QueryReturnedNoRows => StoreError::MissingProject,
                 error => StoreError::Sqlite(error),
             })
+    }
+
+    /// Reads whether a project has network access, treating an unset choice as off.
+    ///
+    /// # Errors
+    /// Returns an error when the project is missing or the database cannot be read.
+    pub fn project_network(&self, project_id: &ProjectId) -> Result<bool, StoreError> {
+        Ok(self.project_network_state(project_id)?.unwrap_or(false))
     }
 
     /// Saves the project network setting.

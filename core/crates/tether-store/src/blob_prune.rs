@@ -63,7 +63,11 @@ impl Store {
     pub fn referenced_blob_hashes(&self) -> Result<HashSet<String>, StoreError> {
         let mut statement = self.conn.prepare(
             "SELECT blob_hash FROM checkpoint_files
-             WHERE pruned = 0 AND blob_hash IS NOT NULL",
+             WHERE pruned = 0 AND blob_hash IS NOT NULL
+             UNION
+             SELECT json_extract(body_json, '$.result_ref')
+             FROM message_parts
+             WHERE kind = 'tool_result' AND json_extract(body_json, '$.result_ref') IS NOT NULL",
         )?;
         let hashes = statement
             .query_map([], |row| row.get::<_, String>(0))?

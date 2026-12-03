@@ -7,11 +7,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.tether.core.generated.CoreEventView
+import app.tether.core.generated.MessageView
 import app.tether.session.SessionConnection
 import app.tether.session.approval.ApprovalViewModel
 import app.tether.session.cards.CardsSource
 import app.tether.session.cards.CardsViewModel
 import app.tether.session.notices.NoticesViewModel
+import app.tether.session.tools.FullOutputViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,7 @@ class AgentLoop(
     private val sessionId: String,
     private val gateway: AgentLoopGateway,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val stopTurn: () -> Unit = {},
 ) {
     private val own = MutableStateFlow(AgentLoopState())
     private val approvalSlot = MutableStateFlow<List<ApprovalUi>>(emptyList())
@@ -41,6 +44,17 @@ class AgentLoop(
 
     /** The whole agent-loop state: calls, approvals, question, checklist, plan, and more. */
     val state: StateFlow<AgentLoopState> = own.asStateFlow()
+
+    /** Loads offloaded tool output for cards in this session. */
+    val fullOutput: FullOutputViewModel =
+        keep(
+            "full-output",
+            FullOutputViewModel(
+                sessionId = sessionId,
+                gateway = AgentLoopFullOutputGateway(gateway),
+                io = io,
+            ),
+        )
 
     /** Allows or denies the approvals of this session. */
     val approvals: ApprovalViewModel =
@@ -83,7 +97,9 @@ class AgentLoop(
                 gateway = gateway,
                 banners = bannerSlot,
                 onBudgetContinued = { update { it.onBudgetContinued() } },
+                onBudgetStopped = { update { it.onBudgetContinued() } },
                 onInterruptionHandled = {},
+                stopTurn = stopTurn,
                 io = io,
             ),
         )
@@ -105,6 +121,11 @@ class AgentLoop(
     fun onPlanSent() {
         cards.stopEditing()
         update { it.onPlanHandled() }
+    }
+
+    /** Adds result references found when the transcript reloads. */
+    fun onTranscript(messages: List<MessageView>) {
+        update { it.onTranscript(messages) }
     }
 
     /**
@@ -185,7 +206,9 @@ class AgentLoop(
 fun rememberAgentLoop(connection: SessionConnection?): AgentLoop? {
     val loop =
         remember(connection) {
-            connection?.let { AgentLoop(sessionId = it.sessionId, gateway = it.agent) }
+            connection?.let {
+                AgentLoop(sessionId = it.sessionId, gateway = it.agent, stopTurn = it::stop)
+            }
         }
     DisposableEffect(loop) {
         onDispose { loop?.close() }

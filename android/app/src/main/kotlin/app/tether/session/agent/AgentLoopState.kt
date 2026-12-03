@@ -1,6 +1,8 @@
 package app.tether.session.agent
 
 import app.tether.core.generated.CoreEventView
+import app.tether.core.generated.MessagePartView
+import app.tether.core.generated.MessageView
 
 /** Output kept per tool call, in characters. Older text is cut from the front. */
 internal const val MAX_OUTPUT_CHARS = 20_000
@@ -22,6 +24,7 @@ data class AgentLoopState(
     val quality: List<QualityUi> = emptyList(),
     val banners: List<AgentBanner> = emptyList(),
     val usage: UsageUi? = null,
+    val ciProgress: CiRunProgressUi? = null,
 ) {
     /**
      * Applies one core event and returns the new state. Events this state does not track return
@@ -37,6 +40,7 @@ data class AgentLoopState(
             -> onToolEvent(event)
             is CoreEventView.BudgetWarning,
             is CoreEventView.BudgetReached,
+            is CoreEventView.BudgetPriceUnknown,
             is CoreEventView.NetworkPaused,
             is CoreEventView.NetworkResumed,
             is CoreEventView.ContextCompacted,
@@ -49,6 +53,8 @@ data class AgentLoopState(
             is CoreEventView.QuestionAsked -> copy(question = event.toQuestionUi())
             is CoreEventView.PlanReady -> copy(plan = event.plan.toPlanUi(event.toolCallId))
             is CoreEventView.UsageUpdated -> copy(usage = event.usage.toUsageUi())
+            is CoreEventView.CiRunProgress -> copy(ciProgress = event.toCiRunProgressUi())
+            is CoreEventView.ReviewReady -> this
             is CoreEventView.QualityReport -> addQuality(event.toQualityUi())
             else -> this
         }
@@ -61,16 +67,25 @@ data class AgentLoopState(
                 setCallStatus(event.toolCallId, ToolStatus.Running)
                     .withoutApproval(event.toolCallId)
             is CoreEventView.ToolOutput -> appendOutput(event.toolCallId, event.chunk)
-            is CoreEventView.ToolFinished ->
-                setCallStatus(event.toolCallId, event.status.toToolStatus())
-                    .withoutApproval(event.toolCallId)
+            is CoreEventView.ToolFinished -> finishCall(event)
             else -> this
         }
+
+    private fun finishCall(event: CoreEventView.ToolFinished): AgentLoopState =
+        setCallStatus(event.toolCallId, event.status.toToolStatus())
+            .setCallFooter(event.toolCallId, event.exitCode, event.durationMs?.toLongClamped())
+            .withoutApproval(event.toolCallId)
 
     private fun onNoticeEvent(event: CoreEventView): AgentLoopState =
         when (event) {
             is CoreEventView.BudgetWarning -> onBudgetWarning(event)
             is CoreEventView.BudgetReached -> onBudgetReached(event)
+            is CoreEventView.BudgetPriceUnknown ->
+                copy(
+                    banners =
+                        banners.filterNot { it is AgentBanner.BudgetPriceUnknown } +
+                            AgentBanner.BudgetPriceUnknown,
+                )
             is CoreEventView.NetworkPaused -> addNetworkPause()
             is CoreEventView.NetworkResumed ->
                 copy(banners = banners.filterNot { it == AgentBanner.NetworkPaused })
@@ -89,6 +104,7 @@ data class AgentLoopState(
             question = null,
             quality = emptyList(),
             banners = banners.filterIsInstance<AgentBanner.Compacted>(),
+            ciProgress = null,
         )
 
     /** Removes the approval of [toolCallId] after the user answered it. */
@@ -100,9 +116,33 @@ data class AgentLoopState(
     /** Clears the plan after the user ran it or dismissed it. */
     fun onPlanHandled(): AgentLoopState = copy(plan = null)
 
+    /** Adds stored tool-result references to live calls after the transcript reloads. */
+    fun onTranscript(messages: List<MessageView>): AgentLoopState {
+        val resultRefs =
+            messages
+                .asSequence()
+                .flatMap { it.parts.asSequence() }
+                .filterIsInstance<MessagePartView.ToolResult>()
+                .mapNotNull { result -> result.resultRef?.let { result.toolCallId to it } }
+                .toMap()
+        return copy(
+            calls =
+                calls.map { call ->
+                    resultRefs[call.id]?.let { resultRef ->
+                        call.copy(resultRef = resultRef)
+                    } ?: call
+                },
+        )
+    }
+
     /** Removes the budget stop after the user chose to continue past it. */
     fun onBudgetContinued(): AgentLoopState =
-        copy(banners = banners.filterNot { it is AgentBanner.BudgetReached })
+        copy(
+            banners =
+                banners.filterNot {
+                    it is AgentBanner.BudgetReached || it is AgentBanner.BudgetPriceUnknown
+                },
+        )
 
     /**
      * Returns the state after an app restart. The approvals, question, checklist, and plan come
@@ -166,16 +206,16 @@ data class AgentLoopState(
             if (approvals.any { it.toolCallId == event.toolCallId }) {
                 approvals
             } else {
-                approvals + ApprovalUi(event.toolCallId, event.tool, event.target)
+                approvals +
+                    ApprovalUi(
+                        event.toolCallId,
+                        event.tool,
+                        event.target,
+                        event.kind.toApprovalKind(event.tool, event.target),
+                    )
             }
         return copy(calls = newCalls, approvals = newApprovals)
     }
-
-    private fun setCallStatus(
-        toolCallId: String,
-        status: ToolStatus,
-    ): AgentLoopState =
-        copy(calls = calls.map { if (it.id == toolCallId) it.copy(status = status) else it })
 
     private fun withoutApproval(toolCallId: String): AgentLoopState =
         copy(approvals = approvals.filterNot { it.toolCallId == toolCallId })

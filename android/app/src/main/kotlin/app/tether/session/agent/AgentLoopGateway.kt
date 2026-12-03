@@ -3,6 +3,7 @@ package app.tether.session.agent
 import app.tether.core.generated.PermissionModeView
 import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.SessionRuntimeException
+import app.tether.session.FullToolOutput
 
 /** The step the core says an interrupted turn stopped at, and when it stopped. */
 data class InterruptionUi(
@@ -76,8 +77,8 @@ interface AgentLoopGateway {
     /** The plan waiting for [sessionId], or null when none waits. */
     fun pendingPlan(sessionId: String): PlanUi?
 
-    /** Runs the pending plan in [workingMode]. The core refuses Plan and Bypass. */
-    fun runPlan(
+    /** Approves the pending plan in [workingMode]. The core refuses Plan and Bypass. */
+    fun approvePlan(
         sessionId: String,
         workingMode: PermissionModeView,
     )
@@ -99,6 +100,12 @@ interface AgentLoopGateway {
 
     /** Turns off Bypass for the open session [sessionId]. */
     fun disableBypass(sessionId: String)
+
+    /** Reads the full stored output for [blobId] in [sessionId]. */
+    fun toolResultFull(
+        sessionId: String,
+        blobId: String,
+    ): FullToolOutput
 }
 
 /**
@@ -155,10 +162,10 @@ class CoreAgentLoopGateway(
     override fun pendingPlan(sessionId: String): PlanUi? =
         agentCall { runtime.value.pendingPlan(sessionId)?.toPlanUi(toolCallId = null) }
 
-    override fun runPlan(
+    override fun approvePlan(
         sessionId: String,
         workingMode: PermissionModeView,
-    ) = agentCall { runtime.value.runPlan(sessionId, workingMode) }
+    ) = agentCall { runtime.value.approvePlan(sessionId, workingMode) }
 
     override fun continuePastBudget(sessionId: String) =
         agentCall { runtime.value.continuePastBudget(sessionId) }
@@ -176,6 +183,16 @@ class CoreAgentLoopGateway(
 
     override fun disableBypass(sessionId: String) =
         agentCall { runtime.value.disableBypass(sessionId) }
+
+    override fun toolResultFull(
+        sessionId: String,
+        blobId: String,
+    ): FullToolOutput =
+        agentCall {
+            runtime.value.toolResultFull(sessionId, blobId).let { output ->
+                FullToolOutput(text = output.text, truncated = output.truncated)
+            }
+        }
 }
 
 /** Runs one core call and turns its error into an [AgentLoopException]. */
@@ -200,5 +217,10 @@ private fun SessionRuntimeException.agentFailure(): AgentLoopFailure =
         is SessionRuntimeException.BypassNeedsConfirmation,
         is SessionRuntimeException.InstructionsTooLong,
         is SessionRuntimeException.InvalidWorkingMode,
+        is SessionRuntimeException.TooManyImages,
+        is SessionRuntimeException.ImagesNotSupported,
+        is SessionRuntimeException.UnsupportedImageType,
+        is SessionRuntimeException.ImageTooLarge,
+        is SessionRuntimeException.AttachmentUnavailable,
         -> AgentLoopFailure.Other
     }

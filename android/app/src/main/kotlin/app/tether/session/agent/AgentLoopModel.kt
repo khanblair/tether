@@ -1,5 +1,7 @@
 package app.tether.session.agent
 
+import app.tether.session.approval.ApprovalKind
+
 /** Where a tool call stands, as the tool cards and the approval bar show it. */
 enum class ToolStatus {
     /** The model asked for the call. Nothing has run yet. */
@@ -45,6 +47,9 @@ data class ToolCallUi(
     val status: ToolStatus,
     val output: String,
     val outputTruncated: Boolean,
+    val resultRef: String? = null,
+    val exitCode: Int? = null,
+    val durationMs: Long? = null,
 )
 
 /** A tool call that waits for the user's approval. */
@@ -52,6 +57,7 @@ data class ApprovalUi(
     val toolCallId: String,
     val tool: String,
     val target: String,
+    val kind: ApprovalKind = ApprovalKind.Other,
 )
 
 /** One answer option in a question form. */
@@ -156,6 +162,23 @@ data class UsageUi(
     val costMicros: Long,
 )
 
+/** One job reported while a CI run is being polled. */
+data class CiJobUi(
+    val name: String,
+    val status: String,
+    val conclusion: String?,
+)
+
+/** Live state reported while a CI run is being polled. */
+data class CiRunProgressUi(
+    val runId: ULong,
+    val status: String,
+    val conclusion: String?,
+    val elapsedMs: ULong,
+    val attempt: UInt,
+    val jobs: List<CiJobUi> = emptyList(),
+)
+
 /** The budget a warning or a stop applies to. */
 enum class BudgetScope {
     /** The budget of this session. */
@@ -181,6 +204,9 @@ sealed interface AgentBanner {
         val spentMicros: Long,
         val limitMicros: Long,
     ) : AgentBanner
+
+    /** The provider price is unknown, so the configured spending limit cannot be enforced. */
+    data object BudgetPriceUnknown : AgentBanner
 
     /** The network is down, and the turn waits for it. */
     data object NetworkPaused : AgentBanner

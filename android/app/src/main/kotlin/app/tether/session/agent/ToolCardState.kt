@@ -1,5 +1,7 @@
 package app.tether.session.agent
 
+import app.tether.session.tools.FullOutputState
+
 /**
  * What the tool cards need: the saved calls of the transcript, the ids of the cards that are
  * expanded, and the toggle for one id. A group uses the id "group:" plus the id of its first call.
@@ -12,6 +14,12 @@ data class ToolCardState(
     val onPreview: ((String) -> Unit)? = null,
     /** The previewable page of each saved edit call, by call id. */
     val previewPaths: Map<String, String> = emptyMap(),
+    /** The latest CI progress event for the current turn. */
+    val ciProgress: CiRunProgressUi? = null,
+    /** The full-output load state, keyed by blob id. */
+    val fullOutputStates: Map<String, FullOutputState> = emptyMap(),
+    /** Loads one offloaded output by blob id. */
+    val onLoadFullOutput: ((String) -> Unit)? = null,
 ) {
     companion object {
         /** No saved calls and nothing expanded. */

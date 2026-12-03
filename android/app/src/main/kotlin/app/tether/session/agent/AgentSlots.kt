@@ -11,16 +11,19 @@ import androidx.compose.ui.Modifier
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.approval.AlwaysAllowMenu
 import app.tether.session.approval.ApprovalBar
+import app.tether.session.approval.ApprovalKind
 import app.tether.session.approval.ApprovalScreenState
 import app.tether.session.approval.ApprovalSheet
 import app.tether.session.approval.ApprovalViewModel
 import app.tether.session.approval.DenyReasonSheet
 import app.tether.session.approval.alwaysAllowRule
+import app.tether.session.approval.presentationKind
 import app.tether.session.cards.AskUserCard
 import app.tether.session.cards.ChecklistPin
 import app.tether.session.cards.PlanCard
 import app.tether.session.cards.checklistShown
 import app.tether.session.cards.currentChecklistItem
+import app.tether.session.notices.BudgetPriceUnknownBanner
 import app.tether.session.notices.BudgetReachedBanner
 import app.tether.session.notices.BudgetWarningBanner
 import app.tether.session.notices.InterruptedBlock
@@ -45,6 +48,15 @@ internal fun AgentTopBlock(
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
     ) {
         if (notices.networkPaused) NetworkBanner()
+        if (notices.priceUnknown) {
+            BudgetPriceUnknownBanner(
+                busy =
+                    notices.running == NoticeAction.Continue ||
+                        notices.running == NoticeAction.Stop,
+                onContinue = { vm.onContinue() },
+                onStop = { vm.onStop() },
+            )
+        }
         notices.warnings.forEach { BudgetWarningBanner(warning = it) }
         notices.reached.forEach { reached ->
             BudgetReachedBanner(
@@ -199,7 +211,13 @@ internal fun AgentApprovalSlot(
         onToggleExpanded = { vm.toggleExpanded(id) },
         onAllow = { vm.allow(id) },
         onDeny = { vm.openDeny(id) },
-        onAlwaysAllow = { vm.openAlwaysAllow(id) },
+        onAlwaysAllow = {
+            if (approval.presentationKind() == ApprovalKind.NetworkAccess) {
+                vm.allowForProject(id)
+            } else {
+                vm.openAlwaysAllow(id)
+            }
+        },
         modifier = modifier.padding(horizontal = TetherSpace.space4),
     )
     ApprovalSheetSlot(state, vm)

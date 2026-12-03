@@ -3,6 +3,7 @@ package app.tether.session.agent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.tether.session.tools.CallRow
+import app.tether.session.tools.FullOutputState
 import app.tether.session.tools.RUN_TOOL
 import app.tether.session.tools.RunCard
 import app.tether.session.tools.ToolCallCard
@@ -30,17 +31,29 @@ internal fun ToolRow(
 ) {
     when (row) {
         is CallRow.Single -> ToolCardFor(row.call, tools, modifier)
-        is CallRow.Group ->
-            ToolGroupCard(
-                calls = row.calls,
-                groupId = groupCardId(row),
-                expanded = groupCardId(row) in tools.expanded,
-                onToggleGroup = tools.onToggle,
-                isCallExpanded = { it in tools.expanded },
-                onToggleCall = tools.onToggle,
-                modifier = modifier,
-            )
+        is CallRow.Group -> ToolGroupOrCards(row, tools, modifier)
     }
+}
+
+@Composable
+private fun ToolGroupOrCards(
+    row: CallRow.Group,
+    tools: ToolCardState,
+    modifier: Modifier,
+) {
+    if (row.calls.any { it.resultRef != null }) {
+        row.calls.forEach { call -> ToolCardFor(call, tools, modifier) }
+        return
+    }
+    ToolGroupCard(
+        calls = row.calls,
+        groupId = groupCardId(row),
+        expanded = groupCardId(row) in tools.expanded,
+        onToggleGroup = tools.onToggle,
+        isCallExpanded = { it in tools.expanded },
+        onToggleCall = tools.onToggle,
+        modifier = modifier,
+    )
 }
 
 /** The card of one call: a run card for `run`, and a tool call card for the rest. */
@@ -54,6 +67,9 @@ private fun ToolCardFor(
     val onToggle: () -> Unit = { tools.onToggle(call.id) }
     val running = call.status == ToolStatus.Running
     val preview = previewAction(tools.previewPaths[call.id], tools.onPreview)
+    val blobId = call.resultRef
+    val fullOutput = blobId?.let { tools.fullOutputStates[it] } ?: FullOutputState.Idle
+    val loadFullOutput = if (blobId != null) tools.onLoadFullOutput else null
     if (call.tool == RUN_TOOL) {
         RunCard(
             call = call,
@@ -61,6 +77,8 @@ private fun ToolCardFor(
             onToggle = onToggle,
             modifier = modifier,
             animateRunning = running,
+            fullOutput = fullOutput,
+            onLoadFullOutput = loadFullOutput,
         )
     } else {
         ToolCallCard(
@@ -70,6 +88,9 @@ private fun ToolCardFor(
             modifier = modifier,
             animateRunning = running,
             preview = preview,
+            fullOutput = fullOutput,
+            onLoadFullOutput = loadFullOutput,
+            ciProgress = tools.ciProgress,
         )
     }
 }

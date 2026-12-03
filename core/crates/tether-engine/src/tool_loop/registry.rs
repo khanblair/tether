@@ -41,6 +41,9 @@ impl PreparedCall {
     /// `[linux] ls -la`. Never use it for permission rules.
     #[must_use]
     pub fn display_target(&self) -> String {
+        if self.effect == Effect::ProtectedEdit {
+            return format!("{}\nThis changes how the agent behaves.", self.target);
+        }
         let background = self
             .payload
             .get("_background")
@@ -218,7 +221,14 @@ impl ToolRegistry {
                 payload: Value::Null,
             });
         };
-        self.handlers[*index].prepare(name, args_json, context)
+        let mut call = self.handlers[*index].prepare(name, args_json, context)?;
+        if call.effect == Effect::Edit
+            && is_file_edit_tool(name)
+            && is_protected_target(&call.target)
+        {
+            call.effect = Effect::ProtectedEdit;
+        }
+        Ok(call)
     }
 
     /// Executes a prepared call through its owning handler.
@@ -247,6 +257,25 @@ impl ToolRegistry {
             .get(&call.tool)
             .is_some_and(|index| self.handlers[*index].auto_approves(call))
     }
+}
+
+fn is_file_edit_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "write_file" | "edit_file" | "multi_edit" | "delete_file" | "move_file"
+    )
+}
+
+/// Project files that change how the agent behaves or which gates run. The match ignores
+/// case, because a shared folder can sit on a case-insensitive file system.
+fn is_protected_target(target: &str) -> bool {
+    target.split(" -> ").any(|path| {
+        let path = path.to_ascii_lowercase();
+        matches!(
+            path.as_str(),
+            ".tether/config.toml" | "tether.md" | "agents.md" | "claude.md"
+        ) || path.starts_with(".tether/skills/")
+    })
 }
 
 fn insert_specs(
@@ -282,5 +311,10 @@ pub(crate) fn registry_with(
     ToolRegistry::new(handlers)
 }
 
+pub(crate) mod fence;
+#[cfg(test)]
+mod fence_tests;
+#[cfg(test)]
+mod permission_surface_tests;
 #[cfg(test)]
 mod tests;

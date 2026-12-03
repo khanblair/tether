@@ -23,6 +23,10 @@ pub enum Effect {
     Login,
     /// Changes only state inside the current session.
     Internal,
+    /// Writes memory, vault, or skill state that persists after the session.
+    StateWrite,
+    /// Changes a protected project file that alters how the agent behaves or which gates run.
+    ProtectedEdit,
     /// Is not owned by a registered handler.
     Unknown,
 }
@@ -146,6 +150,29 @@ fn table_decision(mode: PermissionMode, effect: Effect) -> Decision {
             PermissionMode::Plan => block(mode, "logins"),
             _ => Decision::Ask,
         },
+        Effect::StateWrite | Effect::ProtectedEdit => persistence_decision(mode, effect),
+    }
+}
+
+/// Decides the calls that persist state or change agent behavior: `StateWrite` and
+/// `ProtectedEdit`.
+fn persistence_decision(mode: PermissionMode, effect: Effect) -> Decision {
+    match effect {
+        Effect::StateWrite => match mode {
+            PermissionMode::Plan => block(
+                mode,
+                "memory, vault, and skill writes because they persist after the session",
+            ),
+            _ => Decision::Allow,
+        },
+        _ => match mode {
+            PermissionMode::Plan => block(
+                mode,
+                "changes to protected project files because they change how the agent behaves",
+            ),
+            PermissionMode::Bypass => Decision::Allow,
+            _ => Decision::Ask,
+        },
     }
 }
 
@@ -212,5 +239,7 @@ fn has_shell_character(command: &str) -> bool {
     })
 }
 
+#[cfg(test)]
+mod effect_tests;
 #[cfg(test)]
 mod tests;

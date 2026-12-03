@@ -5,7 +5,9 @@ use std::pin::Pin;
 use std::process::Command;
 use std::sync::{Arc, Mutex, Weak};
 
-use tether_engine::{ExecuteContext, PrepareContext, ToolHandler};
+use tether_engine::{
+    CommitGate, CommitInput, ExecuteContext, GateSeverity, PrepareContext, ToolHandler,
+};
 use tether_store::Store;
 use tether_types::{ProjectId, SessionId, ToolCallId};
 use tether_vcs::{HttpClient, HttpClientError, HttpRequest, HttpResponse};
@@ -49,6 +51,21 @@ struct Progress {
     phases: Mutex<Vec<String>>,
     runtime: Mutex<Option<Weak<GitRuntime>>>,
     cancel: bool,
+}
+
+#[test]
+fn commit_message_prose_is_a_blocking_gate_finding() {
+    let findings = super::CommitProseGate.check(&CommitInput {
+        message: "Utilize this change".into(),
+        staged_diff: String::new(),
+        changed_paths: Vec::new(),
+    });
+    assert_ne!(findings, [] as [tether_engine::GateFinding; 0]);
+    assert!(
+        findings
+            .iter()
+            .all(|finding| finding.severity == GateSeverity::Block)
+    );
 }
 
 impl CloneProgressView for Progress {

@@ -1,0 +1,1 @@
+{"id":"t04-fibonacci","fixture":"fixtures/t04-fibonacci","instruction":"Fix fibonacci so zero and one have their usual values.","verification":"python3 -m unittest -q"}

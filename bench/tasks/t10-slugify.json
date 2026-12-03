@@ -1,0 +1,1 @@
+{"id":"t10-slugify","fixture":"fixtures/t10-slugify","instruction":"Create a lowercase hyphenated slug without punctuation.","verification":"python3 -m unittest -q"}

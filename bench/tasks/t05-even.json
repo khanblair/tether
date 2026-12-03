@@ -1,0 +1,1 @@
+{"id":"t05-even","fixture":"fixtures/t05-even","instruction":"Return true only for even integers.","verification":"python3 -m unittest -q"}

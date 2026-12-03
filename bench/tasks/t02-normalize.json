@@ -1,0 +1,1 @@
+{"id":"t02-normalize","fixture":"fixtures/t02-normalize","instruction":"Trim a string and convert it to uppercase.","verification":"python3 -m unittest -q"}

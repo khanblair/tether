@@ -1,0 +1,1 @@
+{"id":"t11-port","fixture":"fixtures/t11-port","instruction":"Read a configured port and default to 8080.","verification":"python3 -m unittest -q"}

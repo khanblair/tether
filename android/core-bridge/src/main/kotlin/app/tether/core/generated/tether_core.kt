@@ -1215,6 +1215,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_secretsplatform_unwrap(
     ): Int
+    external fun uniffi_tether_core_checksum_method_sessionrunner_list_processes(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionrunner_stop_process(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionrunner_rewind_to_message(
+    ): Int
     external fun uniffi_tether_core_checksum_method_sessionrunner_clear_context(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionrunner_interrupt(
@@ -1226,12 +1232,6 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_sessionrunner_send_message_with_images(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionrunner_send_message_with_outcome(
-    ): Int
-    external fun uniffi_tether_core_checksum_method_sessionrunner_list_processes(
-    ): Int
-    external fun uniffi_tether_core_checksum_method_sessionrunner_stop_process(
-    ): Int
-    external fun uniffi_tether_core_checksum_method_sessionrunner_rewind_to_message(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_approve(
     ): Int
@@ -1993,6 +1993,12 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_tether_core_fn_free_sessionrunner(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_tether_core_fn_method_sessionrunner_list_processes(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionrunner_stop_process(`ptr`: Long,`processId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_sessionrunner_rewind_to_message(`ptr`: Long,`messageId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_method_sessionrunner_clear_context(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionrunner_interrupt(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -2005,12 +2011,6 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionrunner_send_message_with_outcome(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    external fun uniffi_tether_core_fn_method_sessionrunner_list_processes(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_tether_core_fn_method_sessionrunner_stop_process(`ptr`: Long,`processId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    external fun uniffi_tether_core_fn_method_sessionrunner_rewind_to_message(`ptr`: Long,`messageId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
     external fun uniffi_tether_core_fn_clone_sessionruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_free_sessionruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -2493,7 +2493,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_func_version() and 0xFFFF) != 3831) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_func_apply_pending_restore() and 0xFFFF) != 53612) {
+    if ((lib.uniffi_tether_core_checksum_func_apply_pending_restore() and 0xFFFF) != 8646) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_func_highlight_text() and 0xFFFF) != 11520) {
@@ -2505,7 +2505,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_func_app_resource_usage() and 0xFFFF) != 53625) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_func_recover_interrupted_sessions() and 0xFFFF) != 20822) {
+    if ((lib.uniffi_tether_core_checksum_func_recover_interrupted_sessions() and 0xFFFF) != 59038) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_tethercore_emit_test_event() and 0xFFFF) != 57350) {
@@ -2550,13 +2550,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_backupruntime_cancel_staged_restore() and 0xFFFF) != 34704) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_backupruntime_create_backup() and 0xFFFF) != 64351) {
+    if ((lib.uniffi_tether_core_checksum_method_backupruntime_create_backup() and 0xFFFF) != 22268) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_backupruntime_inspect_backup() and 0xFFFF) != 44985) {
+    if ((lib.uniffi_tether_core_checksum_method_backupruntime_inspect_backup() and 0xFFFF) != 64764) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_backupruntime_stage_restore() and 0xFFFF) != 15224) {
+    if ((lib.uniffi_tether_core_checksum_method_backupruntime_stage_restore() and 0xFFFF) != 49097) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_eventsink_on_event() and 0xFFFF) != 54286) {
@@ -2889,61 +2889,61 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_secretsplatform_unwrap() and 0xFFFF) != 62493) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_clear_context() and 0xFFFF) != 3556) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_interrupt() and 0xFFFF) != 55447) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_rewind() and 0xFFFF) != 26945) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_send_message() and 0xFFFF) != 11183) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_send_message_with_images() and 0xFFFF) != 61558) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_send_message_with_outcome() and 0xFFFF) != 36200) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if ((lib.uniffi_tether_core_checksum_method_sessionrunner_list_processes() and 0xFFFF) != 52150) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_stop_process() and 0xFFFF) != 51306) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_stop_process() and 0xFFFF) != 34835) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_rewind_to_message() and 0xFFFF) != 11699) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_rewind_to_message() and 0xFFFF) != 59587) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_approve() and 0xFFFF) != 12228) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_clear_context() and 0xFFFF) != 36644) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_approve_from_notification() and 0xFFFF) != 59005) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_interrupt() and 0xFFFF) != 20467) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_bypass_active() and 0xFFFF) != 35075) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_rewind() and 0xFFFF) != 31259) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_delete_permission_rule() and 0xFFFF) != 37104) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_send_message() and 0xFFFF) != 39734) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_deny() and 0xFFFF) != 2816) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_send_message_with_images() and 0xFFFF) != 30654) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_deny_from_notification() and 0xFFFF) != 12783) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionrunner_send_message_with_outcome() and 0xFFFF) != 8910) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_disable_bypass() and 0xFFFF) != 50176) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_approve() and 0xFFFF) != 35856) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_enable_bypass() and 0xFFFF) != 54512) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_approve_from_notification() and 0xFFFF) != 37862) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pending_approvals() and 0xFFFF) != 14478) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_bypass_active() and 0xFFFF) != 57755) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_permission_rules() and 0xFFFF) != 60472) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_delete_permission_rule() and 0xFFFF) != 36017) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_deny() and 0xFFFF) != 57390) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_deny_from_notification() and 0xFFFF) != 5194) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_disable_bypass() and 0xFFFF) != 40400) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_enable_bypass() and 0xFFFF) != 22186) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pending_approvals() and 0xFFFF) != 11213) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_permission_rules() and 0xFFFF) != 26013) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_interactive_approvals() and 0xFFFF) != 55680) {
@@ -2952,25 +2952,25 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_command_sheet() and 0xFFFF) != 10341) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_export_session() and 0xFFFF) != 59569) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_export_session() and 0xFFFF) != 11135) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_resolve_command() and 0xFFFF) != 52926) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_compact() and 0xFFFF) != 25145) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_compact() and 0xFFFF) != 18323) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_compaction_threshold() and 0xFFFF) != 11905) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_compaction_threshold() and 0xFFFF) != 32125) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_compactions() and 0xFFFF) != 36289) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_compactions() and 0xFFFF) != 51302) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_context_breakdown() and 0xFFFF) != 16919) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_context_breakdown() and 0xFFFF) != 9889) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_compaction_threshold() and 0xFFFF) != 61011) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_compaction_threshold() and 0xFFFF) != 51692) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_configure_executors() and 0xFFFF) != 9404) {
@@ -3000,166 +3000,166 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_setup_linux_mode() and 0xFFFF) != 376) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_memory_write_approval() and 0xFFFF) != 56796) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_memory_write_approval() and 0xFFFF) != 13957) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_memory_write_approval() and 0xFFFF) != 16357) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_memory_write_approval() and 0xFFFF) != 34955) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_skill_enabled() and 0xFFFF) != 44728) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_skill_enabled() and 0xFFFF) != 5492) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_skill_write_approval() and 0xFFFF) != 47958) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_skill_write_approval() and 0xFFFF) != 51099) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_vault_write_approval() and 0xFFFF) != 53623) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_vault_write_approval() and 0xFFFF) != 42609) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_skill_change_diff() and 0xFFFF) != 22621) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_skill_change_diff() and 0xFFFF) != 43230) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_skill_write_approval() and 0xFFFF) != 2669) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_skill_write_approval() and 0xFFFF) != 8400) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_vault_write_approval() and 0xFFFF) != 62716) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_vault_write_approval() and 0xFFFF) != 10102) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_network_changed() and 0xFFFF) != 43344) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_network_platform() and 0xFFFF) != 976) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_network_platform() and 0xFFFF) != 1868) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_app_foreground() and 0xFFFF) != 55179) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_notify_platform() and 0xFFFF) != 25362) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_notify_platform() and 0xFFFF) != 975) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_run_service_platform() and 0xFFFF) != 40896) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_run_service_platform() and 0xFFFF) != 9025) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_answer_question() and 0xFFFF) != 34253) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_answer_question() and 0xFFFF) != 3446) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_answer_questions() and 0xFFFF) != 59800) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_answer_questions() and 0xFFFF) != 35154) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pending_questions() and 0xFFFF) != 24499) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pending_questions() and 0xFFFF) != 10333) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_discard_interrupted() and 0xFFFF) != 382) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_discard_interrupted() and 0xFFFF) != 40573) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_interruption() and 0xFFFF) != 26152) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_interruption() and 0xFFFF) != 53532) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_resume_session() and 0xFFFF) != 5256) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_resume_session() and 0xFFFF) != 41707) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_approve_plan() and 0xFFFF) != 23573) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_approve_plan() and 0xFFFF) != 51299) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pending_plan() and 0xFFFF) != 19753) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pending_plan() and 0xFFFF) != 26687) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_run_plan() and 0xFFFF) != 39531) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_run_plan() and 0xFFFF) != 19231) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_todos() and 0xFFFF) != 34523) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_todos() and 0xFFFF) != 19174) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_create_session() and 0xFFFF) != 42180) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_create_session() and 0xFFFF) != 56151) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_default_model() and 0xFFFF) != 36145) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_default_model() and 0xFFFF) != 63442) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_checkpoints() and 0xFFFF) != 36722) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_checkpoints() and 0xFFFF) != 38836) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_sessions() and 0xFFFF) != 5111) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_sessions() and 0xFFFF) != 15489) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_load_session() and 0xFFFF) != 12177) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_load_session() and 0xFFFF) != 25655) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_model_supports_images() and 0xFFFF) != 63479) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_model_supports_images() and 0xFFFF) != 63136) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_open_session() and 0xFFFF) != 64633) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_open_session() and 0xFFFF) != 45736) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_open_session_with_workspace() and 0xFFFF) != 33299) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_open_session_with_workspace() and 0xFFFF) != 13233) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_transcript() and 0xFFFF) != 42069) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_transcript() and 0xFFFF) != 57097) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_environment_report() and 0xFFFF) != 50492) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_environment_report() and 0xFFFF) != 58743) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_new_session_preview() and 0xFFFF) != 56785) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_new_session_preview() and 0xFFFF) != 6350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_global_instructions() and 0xFFFF) != 9278) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_global_instructions() and 0xFFFF) != 3456) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_session_prompt_sections() and 0xFFFF) != 11579) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_session_prompt_sections() and 0xFFFF) != 16377) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_global_instructions() and 0xFFFF) != 40901) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_global_instructions() and 0xFFFF) != 56670) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_runs() and 0xFFFF) != 53043) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_runs() and 0xFFFF) != 1860) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_tool_result_full() and 0xFFFF) != 21161) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_tool_result_full() and 0xFFFF) != 3507) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_rerun_elsewhere() and 0xFFFF) != 7126) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_rerun_elsewhere() and 0xFFFF) != 39170) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_run_user_command() and 0xFFFF) != 2563) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_run_user_command() and 0xFFFF) != 40697) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_archive_session() and 0xFFFF) != 59538) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_archive_session() and 0xFFFF) != 21838) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_delete_session() and 0xFFFF) != 37167) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_delete_session() and 0xFFFF) != 48286) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_archived_sessions() and 0xFFFF) != 33876) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_archived_sessions() and 0xFFFF) != 16272) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_models() and 0xFFFF) != 49847) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_models() and 0xFFFF) != 10661) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_rename_session() and 0xFFFF) != 2906) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_rename_session() and 0xFFFF) != 36028) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_search_sessions() and 0xFFFF) != 27257) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_search_sessions() and 0xFFFF) != 63826) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_search_transcripts() and 0xFFFF) != 47988) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_search_transcripts() and 0xFFFF) != 30790) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_session_usage() and 0xFFFF) != 27658) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_session_usage() and 0xFFFF) != 24758) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_mode() and 0xFFFF) != 64407) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_mode() and 0xFFFF) != 8965) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_model() and 0xFFFF) != 41118) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_model() and 0xFFFF) != 62627) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_reasoning() and 0xFFFF) != 39830) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_reasoning() and 0xFFFF) != 50872) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_web_search() and 0xFFFF) != 41022) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_set_session_web_search() and 0xFFFF) != 8312) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_continue_past_budget() and 0xFFFF) != 60744) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_continue_past_budget() and 0xFFFF) != 55167) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_linuxshellsession_resize() and 0xFFFF) != 28840) {
@@ -3393,7 +3393,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_constructor_secretvault_new() and 0xFFFF) != 45283) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_constructor_sessionruntime_new() and 0xFFFF) != 23552) {
+    if ((lib.uniffi_tether_core_checksum_constructor_sessionruntime_new() and 0xFFFF) != 17225) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_skillsruntime_new() and 0xFFFF) != 52726) {
@@ -14716,6 +14716,36 @@ public object FfiConverterTypeSecretsPlatform: FfiConverter<SecretsPlatform, Lon
 public interface SessionRunnerInterface {
     
     /**
+     * Reads the session's background process table without waiting for a turn.
+     *
+     * A plain chat session has no process manager and returns an empty list.
+
+     */
+    fun `listProcesses`(): List<ProcessView>
+    
+    /**
+     * Stops one session-owned background process without waiting for a turn.
+     *
+     * Stopping a process that has already stopped is successful. Plain chat
+     * sessions and sessions without Linux tools report `NotFound`.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown process or a session without a process
+     * manager, and `Unavailable` when the process table cannot be read.
+     */
+    fun `stopProcess`(`processId`: kotlin.String)
+    
+    /**
+     * Stops a running turn and hides the given message and every later one.
+     * Files are not restored. Call from a background thread.
+     *
+     * # Errors
+     * Returns an error when the runner is stale, the message is not in this session,
+     * or the store cannot be updated.
+     */
+    fun `rewindToMessage`(`messageId`: kotlin.String)
+    
+    /**
      * Clears future model context while preserving the transcript.
      *
      * # Errors
@@ -14761,36 +14791,6 @@ public interface SessionRunnerInterface {
      * Returns an error for empty input, a stopped actor, or unavailable storage.
      */
     fun `sendMessageWithOutcome`(`text`: kotlin.String): SendOutcomeView
-    
-    /**
-     * Reads the session's background process table without waiting for a turn.
-     *
-     * A plain chat session has no process manager and returns an empty list.
-
-     */
-    fun `listProcesses`(): List<ProcessView>
-    
-    /**
-     * Stops one session-owned background process without waiting for a turn.
-     *
-     * Stopping a process that has already stopped is successful. Plain chat
-     * sessions and sessions without Linux tools report `NotFound`.
-     *
-     * # Errors
-     * Returns `NotFound` for an unknown process or a session without a process
-     * manager, and `Unavailable` when the process table cannot be read.
-     */
-    fun `stopProcess`(`processId`: kotlin.String)
-    
-    /**
-     * Stops a running turn and hides the given message and every later one.
-     * Files are not restored. Call from a background thread.
-     *
-     * # Errors
-     * Returns an error when the runner is stale, the message is not in this session,
-     * or the store cannot be updated.
-     */
-    fun `rewindToMessage`(`messageId`: kotlin.String)
     
     companion object
 }
@@ -14898,6 +14898,71 @@ open class SessionRunner: Disposable, AutoCloseable, SessionRunnerInterface
             UniffiLib.uniffi_tether_core_fn_clone_sessionrunner(handle, status)
         }
     }
+
+    
+    /**
+     * Reads the session's background process table without waiting for a turn.
+     *
+     * A plain chat session has no process manager and returns an empty list.
+
+     */override fun `listProcesses`(): List<ProcessView> {
+            return FfiConverterSequenceTypeProcessView.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionrunner_list_processes(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Stops one session-owned background process without waiting for a turn.
+     *
+     * Stopping a process that has already stopped is successful. Plain chat
+     * sessions and sessions without Linux tools report `NotFound`.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown process or a session without a process
+     * manager, and `Unavailable` when the process table cannot be read.
+     */
+    @Throws(SessionRuntimeException::class)override fun `stopProcess`(`processId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionrunner_stop_process(
+        it,
+        
+        FfiConverterString.lower(`processId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Stops a running turn and hides the given message and every later one.
+     * Files are not restored. Call from a background thread.
+     *
+     * # Errors
+     * Returns an error when the runner is stale, the message is not in this session,
+     * or the store cannot be updated.
+     */
+    @Throws(SessionRuntimeException::class)override fun `rewindToMessage`(`messageId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionrunner_rewind_to_message(
+        it,
+        
+        FfiConverterString.lower(`messageId`),_status)
+}
+    }
+    
+    
 
     
     /**
@@ -15016,71 +15081,6 @@ open class SessionRunner: Disposable, AutoCloseable, SessionRunnerInterface
     }
     )
     }
-    
-
-    
-    /**
-     * Reads the session's background process table without waiting for a turn.
-     *
-     * A plain chat session has no process manager and returns an empty list.
-
-     */override fun `listProcesses`(): List<ProcessView> {
-            return FfiConverterSequenceTypeProcessView.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_tether_core_fn_method_sessionrunner_list_processes(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * Stops one session-owned background process without waiting for a turn.
-     *
-     * Stopping a process that has already stopped is successful. Plain chat
-     * sessions and sessions without Linux tools report `NotFound`.
-     *
-     * # Errors
-     * Returns `NotFound` for an unknown process or a session without a process
-     * manager, and `Unavailable` when the process table cannot be read.
-     */
-    @Throws(SessionRuntimeException::class)override fun `stopProcess`(`processId`: kotlin.String)
-        = 
-    callWithHandle {
-    uniffiRustCallWithError(SessionRuntimeException) { _status ->
-    UniffiLib.uniffi_tether_core_fn_method_sessionrunner_stop_process(
-        it,
-        
-        FfiConverterString.lower(`processId`),_status)
-}
-    }
-    
-    
-
-    
-    /**
-     * Stops a running turn and hides the given message and every later one.
-     * Files are not restored. Call from a background thread.
-     *
-     * # Errors
-     * Returns an error when the runner is stale, the message is not in this session,
-     * or the store cannot be updated.
-     */
-    @Throws(SessionRuntimeException::class)override fun `rewindToMessage`(`messageId`: kotlin.String)
-        = 
-    callWithHandle {
-    uniffiRustCallWithError(SessionRuntimeException) { _status ->
-    UniffiLib.uniffi_tether_core_fn_method_sessionrunner_rewind_to_message(
-        it,
-        
-        FfiConverterString.lower(`messageId`),_status)
-}
-    }
-    
     
 
     
@@ -22155,6 +22155,61 @@ public object FfiConverterTypeCiFailureView: FfiConverterRustBuffer<CiFailureVie
             FfiConverterOptionalUInt.write(value.`column`, buf)
             FfiConverterString.write(value.`message`, buf)
             FfiConverterString.write(value.`excerpt`, buf)
+    }
+}
+
+
+
+/**
+ * FFI view of one CI job in a progress event.
+ */
+data class CiJobView (
+    /**
+     * Job name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * Job status.
+     */
+    var `status`: kotlin.String
+    , 
+    /**
+     * Job conclusion when one exists.
+     */
+    var `conclusion`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCiJobView: FfiConverterRustBuffer<CiJobView> {
+    override fun read(buf: ByteBuffer): CiJobView {
+        return CiJobView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CiJobView) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`status`) +
+            FfiConverterOptionalString.allocationSize(value.`conclusion`)
+    )
+
+    override fun write(value: CiJobView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`status`, buf)
+            FfiConverterOptionalString.write(value.`conclusion`, buf)
     }
 }
 
@@ -30924,7 +30979,11 @@ sealed class CoreEventView {
         /**
          * Number of polls completed.
          */
-        val `attempt`: kotlin.UInt) : CoreEventView()
+        val `attempt`: kotlin.UInt, 
+        /**
+         * Jobs from the latest poll.
+         */
+        val `jobs`: List<app.tether.core.generated.CiJobView>) : CoreEventView()
         
     {
         
@@ -31047,7 +31106,15 @@ sealed class CoreEventView {
         /**
          * How it ended.
          */
-        val `status`: app.tether.core.generated.ToolCallStatusView) : CoreEventView()
+        val `status`: app.tether.core.generated.ToolCallStatusView, 
+        /**
+         * Process exit code for the `run` tool, when one exists.
+         */
+        val `exitCode`: kotlin.Int?, 
+        /**
+         * Monotonic duration in milliseconds.
+         */
+        val `durationMs`: kotlin.ULong?) : CoreEventView()
         
     {
         
@@ -31484,6 +31551,7 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 FfiConverterOptionalString.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterUInt.read(buf),
+                FfiConverterSequenceTypeCiJobView.read(buf),
                 )
             11 -> CoreEventView.ToolProposed(
                 FfiConverterString.read(buf),
@@ -31511,6 +31579,8 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterTypeToolCallStatusView.read(buf),
+                FfiConverterOptionalInt.read(buf),
+                FfiConverterOptionalULong.read(buf),
                 )
             16 -> CoreEventView.TodoUpdated(
                 FfiConverterString.read(buf),
@@ -31678,6 +31748,7 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 + FfiConverterOptionalString.allocationSize(value.`conclusion`)
                 + FfiConverterULong.allocationSize(value.`elapsedMs`)
                 + FfiConverterUInt.allocationSize(value.`attempt`)
+                + FfiConverterSequenceTypeCiJobView.allocationSize(value.`jobs`)
             )
         }
         is CoreEventView.ToolProposed -> {
@@ -31725,6 +31796,8 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 + FfiConverterString.allocationSize(value.`sessionId`)
                 + FfiConverterString.allocationSize(value.`toolCallId`)
                 + FfiConverterTypeToolCallStatusView.allocationSize(value.`status`)
+                + FfiConverterOptionalInt.allocationSize(value.`exitCode`)
+                + FfiConverterOptionalULong.allocationSize(value.`durationMs`)
             )
         }
         is CoreEventView.TodoUpdated -> {
@@ -31940,6 +32013,7 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 FfiConverterOptionalString.write(value.`conclusion`, buf)
                 FfiConverterULong.write(value.`elapsedMs`, buf)
                 FfiConverterUInt.write(value.`attempt`, buf)
+                FfiConverterSequenceTypeCiJobView.write(value.`jobs`, buf)
                 Unit
             }
             is CoreEventView.ToolProposed -> {
@@ -31977,6 +32051,8 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 FfiConverterString.write(value.`sessionId`, buf)
                 FfiConverterString.write(value.`toolCallId`, buf)
                 FfiConverterTypeToolCallStatusView.write(value.`status`, buf)
+                FfiConverterOptionalInt.write(value.`exitCode`, buf)
+                FfiConverterOptionalULong.write(value.`durationMs`, buf)
                 Unit
             }
             is CoreEventView.TodoUpdated -> {
@@ -35185,10 +35261,14 @@ sealed class ReviewRuntimeException: kotlin.Exception() {
      */
     class Failed(
         
-        val `message`: kotlin.String
+        /**
+         * Plain explanation. Not named `message`: a UniFFI error field of that name clashes
+         * with the Kotlin exception's own `message`.
+         */
+        val `reason`: kotlin.String
         ) : ReviewRuntimeException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "reason=${ `reason` }"
     }
     
     /**
@@ -35247,7 +35327,7 @@ public object FfiConverterTypeReviewRuntimeError : FfiConverterRustBuffer<Review
             is ReviewRuntimeException.Failed -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`reason`)
             )
             is ReviewRuntimeException.Unavailable -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -35272,7 +35352,7 @@ public object FfiConverterTypeReviewRuntimeError : FfiConverterRustBuffer<Review
             }
             is ReviewRuntimeException.Failed -> {
                 buf.putInt(4)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
             is ReviewRuntimeException.Unavailable -> {
@@ -38814,6 +38894,34 @@ public object FfiConverterSequenceTypeCiFailureView: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeCiFailureView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeCiJobView: FfiConverterRustBuffer<List<CiJobView>> {
+    override fun read(buf: ByteBuffer): List<CiJobView> {
+        val len = buf.getInt()
+        return List<CiJobView>(len) {
+            FfiConverterTypeCiJobView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CiJobView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCiJobView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CiJobView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCiJobView.write(it, buf)
         }
     }
 }

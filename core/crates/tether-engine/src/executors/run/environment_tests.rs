@@ -1,13 +1,21 @@
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use super::super::{BackgroundProcesses, LinuxRunnerLike};
 use super::RunTools;
-use super::environment::extra_env;
-use super::run_tests::{CaptureEnvironmentRunner, assert_git_environment, run_tools_with_runner};
+use super::environment::{AuthScratch, extra_env};
+use super::run_tests::{
+    CaptureEnvironmentRunner, assert_git_environment, git_auth_tools, run_tools_with_runner,
+};
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolOutput};
+use tether_linux::{LinuxError, LinuxRunReport, OutputSink, RunOutcome, RunRequest};
+use tether_secrets::Secret;
 use tether_types::{SessionId, ToolCallId};
 use tether_vcs::Identity;
 use tether_workspace::PathGuard;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 fn env_value<'a>(environment: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -20,8 +28,10 @@ fn env_value<'a>(environment: &'a [(String, String)], name: &str) -> Option<&'a 
 #[test]
 fn git_auth_environment_pins_transport_and_config_sources() {
     let provider: super::environment::GitIdentityProvider = Arc::new(|| None);
-    let token = tether_secrets::Secret::from_text("ghp_test_token_value");
-    let environment = extra_env(&provider, Some(&token));
+    let environment = extra_env(
+        &provider,
+        Some(std::path::Path::new("/private/run-scratch/auth-a/token")),
+    );
 
     assert_eq!(env_value(&environment, "GIT_ALLOW_PROTOCOL"), Some("https"));
     assert_eq!(env_value(&environment, "GIT_CONFIG_NOSYSTEM"), Some("1"));
@@ -29,6 +39,87 @@ fn git_auth_environment_pins_transport_and_config_sources() {
         env_value(&environment, "GIT_CONFIG_GLOBAL"),
         Some("/dev/null")
     );
+    assert_eq!(
+        env_value(&environment, "TETHER_GIT_TOKEN_FILE"),
+        Some("/private/run-scratch/auth-a/token")
+    );
+    assert!(
+        environment
+            .iter()
+            .all(|(_, value)| value != "ghp_test_token_value")
+    );
+}
+
+#[test]
+fn second_run_tools_keeps_live_auth_scratch() {
+    let root = tempfile::tempdir().unwrap();
+    let packs = root.path().join("packs");
+    let first = RunTools::new(packs.clone()).unwrap();
+    let scratch = AuthScratch::create(&packs, &Secret::from_text("test-token")).unwrap();
+    let token_path = scratch.token_path().to_path_buf();
+    let directory = token_path.parent().unwrap().to_path_buf();
+
+    let second = RunTools::new(packs).unwrap();
+
+    assert!(directory.is_dir());
+    assert!(token_path.is_file());
+    drop((first, second));
+    scratch.cleanup();
+}
+
+#[test]
+fn first_run_tools_removes_stale_auth_scratch() {
+    let root = tempfile::tempdir().unwrap();
+    let packs = root.path().join("packs");
+    let scratch_root = root.path().join("run-scratch");
+    let stale = scratch_root.join("auth-stale");
+    std::fs::create_dir_all(&stale).unwrap();
+    std::fs::write(stale.join("token"), "stale").unwrap();
+    std::fs::write(scratch_root.join("keep.txt"), "keep").unwrap();
+
+    let _tools = RunTools::new(packs).unwrap();
+
+    assert!(!stale.exists());
+    assert!(scratch_root.join("keep.txt").is_file());
+}
+
+#[test]
+fn auth_scratch_cleanup_removes_token_and_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch =
+        AuthScratch::create(&root.path().join("packs"), &Secret::from_text("test-token")).unwrap();
+    let token_path = scratch.token_path().to_path_buf();
+    let directory = token_path.parent().unwrap().to_path_buf();
+
+    scratch.cleanup();
+
+    assert!(!token_path.exists());
+    assert!(!directory.exists());
+}
+
+#[test]
+fn unreadable_stale_directory_does_not_stop_sweep() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch_root = root.path().join("run-scratch");
+    let blocked = scratch_root.join("auth-blocked");
+    let stale = scratch_root.join("auth-stale");
+    std::fs::create_dir_all(&blocked).unwrap();
+    std::fs::create_dir(&stale).unwrap();
+    std::fs::write(blocked.join("token"), "blocked").unwrap();
+    std::fs::write(blocked.join("probe"), "probe").unwrap();
+    std::fs::write(stale.join("token"), "stale").unwrap();
+    std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o500)).unwrap();
+    if std::fs::remove_file(blocked.join("probe")).is_ok() {
+        std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o700)).unwrap();
+        return;
+    }
+
+    let result = RunTools::new(root.path().join("packs"));
+    std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    assert!(result.is_ok());
+    assert!(blocked.join("token").is_file());
+    assert!(!stale.exists());
 }
 
 async fn execute_call(
@@ -37,6 +128,18 @@ async fn execute_call(
     guard: &PathGuard,
     call_id: &str,
 ) -> ToolOutput {
+    execute_result(tools, call, guard, call_id, CancellationToken::new())
+        .await
+        .unwrap()
+}
+
+async fn execute_result(
+    tools: &mut RunTools,
+    call: PreparedCall,
+    guard: &PathGuard,
+    call_id: &str,
+    cancel: CancellationToken,
+) -> Result<ToolOutput, String> {
     let mut before_edit = |_paths: &[std::path::PathBuf]| Ok(());
     tools
         .execute(
@@ -44,14 +147,155 @@ async fn execute_call(
             ExecuteContext {
                 session_id: &SessionId::new("session"),
                 tool_call_id: &ToolCallId::new(call_id),
-                cancel: CancellationToken::new(),
+                cancel,
                 sink: None,
                 guard,
                 before_edit: &mut before_edit,
             },
         )
         .await
+}
+
+#[derive(Clone, Copy)]
+enum AuthRunOutcome {
+    Success,
+    Failure,
+    Cancel,
+}
+
+type ObservedAuth = Arc<Mutex<Option<(PathBuf, u32, u32)>>>;
+
+struct AuthLifecycleRunner {
+    observed: ObservedAuth,
+    started: Arc<Notify>,
+    outcome: AuthRunOutcome,
+}
+
+impl LinuxRunnerLike for AuthLifecycleRunner {
+    fn run(
+        &self,
+        request: &RunRequest,
+        _sink: &mut dyn OutputSink,
+        cancel: &CancellationToken,
+    ) -> Result<LinuxRunReport, LinuxError> {
+        let token_file = PathBuf::from(
+            env_value(&request.extra_env, "TETHER_GIT_TOKEN_FILE")
+                .expect("Git auth supplies a token file"),
+        );
+        let file_mode = std::fs::metadata(&token_file)
+            .expect("token file exists during the run")
+            .permissions()
+            .mode();
+        let dir = token_file.parent().expect("token file has a directory");
+        let dir_mode = std::fs::metadata(dir)
+            .expect("token directory exists during the run")
+            .permissions()
+            .mode();
+        *self.observed.lock().unwrap() = Some((token_file, file_mode, dir_mode));
+        self.started.notify_one();
+        if matches!(self.outcome, AuthRunOutcome::Cancel) {
+            wait_for_cancel(cancel);
+            return Ok(LinuxRunReport {
+                outcome: RunOutcome::Cancelled,
+                elapsed: Duration::from_millis(1),
+                output_bytes: 0,
+                output_truncated: false,
+            });
+        }
+        if matches!(self.outcome, AuthRunOutcome::Failure) {
+            return Err(LinuxError::Process("runner failed".into()));
+        }
+        Ok(LinuxRunReport {
+            outcome: RunOutcome::Exited(0),
+            elapsed: Duration::from_millis(1),
+            output_bytes: 0,
+            output_truncated: false,
+        })
+    }
+}
+
+#[tokio::test]
+async fn git_auth_scratch_has_private_modes_and_is_removed_for_every_outcome() {
+    for outcome in [AuthRunOutcome::Success, AuthRunOutcome::Failure] {
+        run_auth_outcome(outcome).await;
+    }
+    run_auth_cancel().await;
+}
+
+fn wait_for_cancel(cancel: &CancellationToken) {
+    while !cancel.is_cancelled() {
+        std::thread::park_timeout(Duration::from_millis(1));
+    }
+}
+
+async fn run_auth_outcome(outcome: AuthRunOutcome) {
+    let root = tempfile::tempdir().unwrap();
+    let observed = Arc::new(Mutex::new(None));
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(AuthLifecycleRunner {
+        observed: Arc::clone(&observed),
+        started: Arc::new(Notify::new()),
+        outcome,
+    });
+    let (mut tools, guard) = git_auth_tools(root.path(), runner, true);
+    tools = tools.with_git_baseline(Arc::new(|| Ok(())));
+    let call = auth_call(&tools, &guard);
+    let result = execute_result(
+        &mut tools,
+        call,
+        &guard,
+        "auth-lifecycle",
+        CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(result.is_err(), matches!(outcome, AuthRunOutcome::Failure));
+    assert_auth_file_was_private_and_removed(&observed);
+}
+
+async fn run_auth_cancel() {
+    let root = tempfile::tempdir().unwrap();
+    let observed = Arc::new(Mutex::new(None));
+    let started = Arc::new(Notify::new());
+    let runner: Arc<dyn LinuxRunnerLike> = Arc::new(AuthLifecycleRunner {
+        observed: Arc::clone(&observed),
+        started: Arc::clone(&started),
+        outcome: AuthRunOutcome::Cancel,
+    });
+    let (mut tools, guard) = git_auth_tools(root.path(), runner, true);
+    tools = tools.with_git_baseline(Arc::new(|| Ok(())));
+    let call = auth_call(&tools, &guard);
+    let cancel = CancellationToken::new();
+    let mut execution = Box::pin(execute_result(
+        &mut tools,
+        call,
+        &guard,
+        "auth-cancel",
+        cancel.clone(),
+    ));
+    tokio::select! {
+        result = &mut execution => panic!("run ended before cancellation: {result:?}"),
+        () = started.notified() => {
+            cancel.cancel();
+            assert!(execution.await.is_ok());
+        }
+    }
+    assert_auth_file_was_private_and_removed(&observed);
+}
+
+fn auth_call(tools: &RunTools, guard: &PathGuard) -> PreparedCall {
+    tools
+        .prepare(
+            "run",
+            r#"{"command":"git push origin main","git_auth":true}"#,
+            &PrepareContext { guard },
+        )
         .unwrap()
+}
+
+fn assert_auth_file_was_private_and_removed(observed: &ObservedAuth) {
+    let (token_file, file_mode, dir_mode) = observed.lock().unwrap().take().unwrap();
+    assert_eq!(file_mode & 0o777, 0o600);
+    assert_eq!(dir_mode & 0o777, 0o700);
+    assert!(!token_file.exists());
 }
 
 #[tokio::test]

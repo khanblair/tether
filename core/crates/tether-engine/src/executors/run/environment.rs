@@ -1,4 +1,8 @@
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use tether_secrets::Secret;
 use tether_vcs::Identity;
@@ -18,10 +22,113 @@ impl super::RunTools {
 }
 
 const MAX_IDENTITY_CHARS: usize = 200;
+pub(super) const TOKEN_FILE_ENV: &str = "TETHER_GIT_TOKEN_FILE";
+const AUTH_SCRATCH_DIR: &str = "run-scratch";
+const AUTH_SCRATCH_PREFIX: &str = "auth-";
+static SWEPT_SCRATCH_ROOTS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+
+/// Owns one temporary GitHub token file and removes it when the run ends.
+pub(super) struct AuthScratch {
+    directory: tempfile::TempDir,
+    token_path: PathBuf,
+}
+
+impl AuthScratch {
+    pub(super) fn create(packs_root: &Path, token: &Secret) -> Result<Self, String> {
+        let scratch_root = scratch_root(packs_root);
+        fs::create_dir_all(&scratch_root).map_err(|_| "auth scratch is unavailable".to_owned())?;
+        set_mode(&scratch_root, 0o700)?;
+        let directory = tempfile::Builder::new()
+            .prefix(AUTH_SCRATCH_PREFIX)
+            .tempdir_in(&scratch_root)
+            .map_err(|_| "auth scratch is unavailable".to_owned())?;
+        set_mode(directory.path(), 0o700)?;
+        let token_path = directory.path().join("token");
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options
+            .open(&token_path)
+            .map_err(|_| "auth scratch is unavailable".to_owned())?;
+        set_mode(&token_path, 0o600)?;
+        let text = token
+            .expose_text()
+            .map_err(|_| "GitHub login is unavailable".to_owned())?;
+        file.write_all(text.as_bytes())
+            .and_then(|()| file.sync_all())
+            .map_err(|_| "auth scratch is unavailable".to_owned())?;
+        Ok(Self {
+            directory,
+            token_path,
+        })
+    }
+
+    pub(super) fn token_path(&self) -> &Path {
+        &self.token_path
+    }
+
+    pub(super) fn cleanup(self) {
+        drop(fs::remove_file(&self.token_path));
+        drop(self.directory.close());
+    }
+}
+
+/// Sweeps stale auth folders only on the first use of each scratch root.
+pub(super) fn sweep_auth_scratch_once(packs_root: &Path) -> Result<(), String> {
+    let roots = SWEPT_SCRATCH_ROOTS.get_or_init(|| Mutex::new(HashSet::new()));
+    let mut swept = roots
+        .lock()
+        .map_err(|_| "auth scratch is unavailable".to_owned())?;
+    let root = scratch_root(packs_root);
+    if swept.contains(&root) {
+        return Ok(());
+    }
+    sweep_auth_scratch(packs_root)?;
+    swept.insert(root);
+    Ok(())
+}
+
+pub(super) fn sweep_auth_scratch(packs_root: &Path) -> Result<(), String> {
+    let root = scratch_root(packs_root);
+    fs::create_dir_all(&root).map_err(|_| "auth scratch is unavailable".to_owned())?;
+    set_mode(&root, 0o700)?;
+    let entries = fs::read_dir(&root).map_err(|_| "auth scratch is unavailable".to_owned())?;
+    for entry in entries {
+        let Ok(entry) = entry else { continue };
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(AUTH_SCRATCH_PREFIX)
+            && entry.file_type().is_ok_and(|kind| kind.is_dir())
+        {
+            drop(fs::remove_file(entry.path().join("token")));
+            drop(fs::remove_dir_all(entry.path()));
+        }
+    }
+    Ok(())
+}
+
+fn scratch_root(packs_root: &Path) -> PathBuf {
+    packs_root
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .join(AUTH_SCRATCH_DIR)
+}
+
+fn set_mode(path: &Path, mode: u32) -> Result<(), String> {
+    #[cfg(unix)]
+    std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(mode))
+        .map_err(|_| "auth scratch is unavailable".to_owned())?;
+    #[cfg(not(unix))]
+    let _ = (path, mode);
+    Ok(())
+}
 
 pub(super) fn extra_env(
     provider: &GitIdentityProvider,
-    token: Option<&Secret>,
+    token_file: Option<&Path>,
 ) -> Vec<(String, String)> {
     let mut environment = vec![
         ("GIT_TERMINAL_PROMPT".into(), "0".into()),
@@ -37,7 +144,7 @@ pub(super) fn extra_env(
             ("GIT_COMMITTER_EMAIL".into(), identity.email),
         ]);
     }
-    if let Some(token) = token.and_then(|token| token.expose_text().ok()) {
+    if let Some(token_file) = token_file {
         let config = [
             ("core.hooksPath", "/dev/null"),
             ("credential.helper", ""),
@@ -51,7 +158,10 @@ pub(super) fn extra_env(
             ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),
             ("GIT_CONFIG_GLOBAL".into(), "/dev/null".into()),
             ("GIT_ASKPASS".into(), "/usr/local/bin/tether-askpass".into()),
-            ("TETHER_GIT_TOKEN".into(), token.into()),
+            (
+                TOKEN_FILE_ENV.into(),
+                token_file.to_string_lossy().into_owned(),
+            ),
         ]);
         environment[1].1 = (1 + config.len()).to_string();
         for (index, (key, value)) in config.into_iter().enumerate() {
@@ -97,7 +207,10 @@ fn valid_identity_value(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::super::git_config::GuestRepository;
-    use super::{GitIdentityProvider, extra_env, repository_env};
+    use super::{
+        GitIdentityProvider, TOKEN_FILE_ENV, extra_env, repository_env, sweep_auth_scratch,
+    };
+    use std::path::Path;
     use tether_vcs::Identity;
 
     fn env_value<'a>(environment: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -216,15 +329,22 @@ mod tests {
     #[test]
     fn auth_environment_contains_only_the_git_process_credentials() {
         let provider: GitIdentityProvider = std::sync::Arc::new(|| None);
-        let token = tether_secrets::Secret::from_text("github-token-12345");
-        let environment = extra_env(&provider, Some(&token));
+        let environment = extra_env(
+            &provider,
+            Some(Path::new("/private/run-scratch/auth-a/token")),
+        );
         assert_eq!(
             env_value(&environment, "GIT_ASKPASS"),
             Some("/usr/local/bin/tether-askpass")
         );
         assert_eq!(
-            env_value(&environment, "TETHER_GIT_TOKEN"),
-            Some("github-token-12345")
+            env_value(&environment, TOKEN_FILE_ENV),
+            Some("/private/run-scratch/auth-a/token")
+        );
+        assert!(
+            environment
+                .iter()
+                .all(|(_, value)| value != "github-token-12345")
         );
         assert_eq!(env_value(&environment, "GIT_CONFIG_COUNT"), Some("7"));
         assert_eq!(
@@ -243,6 +363,21 @@ mod tests {
 
         let normal = extra_env(&provider, None);
         assert!(env_value(&normal, "GIT_ASKPASS").is_none());
-        assert!(env_value(&normal, "TETHER_GIT_TOKEN").is_none());
+        assert!(env_value(&normal, TOKEN_FILE_ENV).is_none());
+    }
+
+    #[test]
+    fn auth_scratch_sweep_removes_only_stale_auth_directories() {
+        let root = tempfile::tempdir().unwrap();
+        let scratch = root.path().join("run-scratch");
+        let stale = scratch.join("auth-stale");
+        std::fs::create_dir_all(&stale).unwrap();
+        std::fs::write(stale.join("token"), "stale").unwrap();
+        std::fs::write(scratch.join("keep.txt"), "keep").unwrap();
+
+        sweep_auth_scratch(&root.path().join("packs")).unwrap();
+
+        assert!(!stale.exists());
+        assert!(scratch.join("keep.txt").exists());
     }
 }

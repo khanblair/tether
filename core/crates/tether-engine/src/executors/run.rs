@@ -78,6 +78,7 @@ impl RunTools {
     /// # Errors
     /// Returns an error when the Wasmtime engine cannot start.
     pub fn new(packs_root: PathBuf) -> Result<Self, String> {
+        environment::sweep_auth_scratch_once(&packs_root)?;
         let cache = ModuleCache::new().map_err(|error| {
             let failure = run_failure(RunErrorKind::SandboxCacheFailed);
             with_hint(format!("{error:?}"), &failure, HintContext::default())

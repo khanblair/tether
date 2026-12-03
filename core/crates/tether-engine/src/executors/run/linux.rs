@@ -6,11 +6,15 @@ use std::time::Duration;
 use super::super::RunReport;
 use super::super::hints::{Failure, RunErrorKind, add_git_login_hint, next_step};
 use super::run_support::{guest_cwd, run_blocking};
-use super::{LinuxRunOptions, RunContext, RunTools};
+use super::{LinuxRunOptions, LinuxRunnerLike, RunContext, RunTools};
 use tether_linux::{GuestEnvironment, RunCommand, RunRequest};
 use tether_secrets::{Redactor, Secret};
 
 impl RunTools {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "The Linux run keeps credential preparation and cleanup in one path."
+    )]
     pub(super) async fn run_linux(
         &self,
         command: &str,
@@ -46,16 +50,20 @@ impl RunTools {
             None
         };
         let token = self.git_token(options.git_auth, network)?;
+        let auth_scratch = self.auth_scratch(token.as_ref(), network)?;
+        let token_file = auth_scratch
+            .as_ref()
+            .map(super::environment::AuthScratch::token_path);
         let redactor = github_redactor(token.as_ref());
         let request_command = self.request_command(command, options.git_auth, network)?;
-        let mut extra_env = super::environment::extra_env(&self.git_identity, token.as_ref());
+        let mut extra_env = super::environment::extra_env(&self.git_identity, token_file);
         if let Some(repository) = &repository {
             extra_env.extend(super::environment::repository_env(repository));
         }
         let request = run_request(cwd, request_command, extra_env, options);
         let cancel = context.cancel.clone();
         let result = run_blocking(
-            move |sink| runner.run(&request, sink, &cancel),
+            move |sink| run_with_auth_cleanup(runner, request, cancel, auth_scratch, sink),
             context,
             redactor.clone(),
         )
@@ -65,6 +73,23 @@ impl RunTools {
             self.hinted(error, RunErrorKind::LinuxFailed, network)
         })?;
         Ok(self.finish_linux_output(result, command, options.git_auth, network))
+    }
+
+    fn auth_scratch(
+        &self,
+        token: Option<&Secret>,
+        network: bool,
+    ) -> Result<Option<super::environment::AuthScratch>, String> {
+        token
+            .map(|token| super::environment::AuthScratch::create(&self.packs_root, token))
+            .transpose()
+            .map_err(|_| {
+                self.hinted(
+                    "GitHub auth file could not be prepared",
+                    RunErrorKind::LinuxFailed,
+                    network,
+                )
+            })
     }
 
     fn request_command(
@@ -134,6 +159,24 @@ impl RunTools {
         }
         result
     }
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "The blocking runner closure owns every command resource until cleanup."
+)]
+fn run_with_auth_cleanup(
+    runner: Arc<dyn LinuxRunnerLike>,
+    request: RunRequest,
+    cancel: tokio_util::sync::CancellationToken,
+    auth_scratch: Option<super::environment::AuthScratch>,
+    sink: &mut dyn tether_linux::OutputSink,
+) -> Result<tether_linux::LinuxRunReport, tether_linux::LinuxError> {
+    let result = runner.run(&request, sink, &cancel);
+    if let Some(auth_scratch) = auth_scratch {
+        auth_scratch.cleanup();
+    }
+    result
 }
 
 fn run_request(

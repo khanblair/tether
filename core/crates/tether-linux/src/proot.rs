@@ -1,13 +1,22 @@
-use std::fs::OpenOptions;
-use std::io::Write;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::LinuxError;
 use crate::rootfs_io::ensure_hosts;
 
+mod command_builder;
+pub use command_builder::classify_network_failure;
+pub(crate) use command_builder::ensure_askpass;
+use command_builder::{
+    CommandPlan, append_askpass_bind, append_auth_bind, guest_environment, validate_bind_target,
+    validate_cwd, validate_host_path, validate_workspace,
+};
+
 const ASKPASS_PATH: &str = "/usr/local/bin/tether-askpass";
-const ASKPASS_SCRIPT: &str = "#!/bin/sh\n# Answers git's login prompts for the host github.com only, not lookalike hosts.\ncase \"$1\" in\n  *\"//github.com'\"*|*\"@github.com'\"*) ;;\n  *) exit 1 ;;\nesac\ncase \"$1\" in\n  *sername*) printf '%s\\n' x-access-token ;;\n  *assword*) printf '%s\\n' \"$TETHER_GIT_TOKEN\" ;;\n  *) exit 1 ;;\nesac\n";
+const TOKEN_FILE_ENV: &str = "TETHER_GIT_TOKEN_FILE";
+const AUTH_GUEST_DIR: &str = "/run/tether-auth";
+const AUTH_GUEST_FILE: &str = "/run/tether-auth/token";
+const ASKPASS_SCRIPT: &str = "#!/bin/sh\n# Answers git's login prompts for the host github.com only, not lookalike hosts.\ncase \"$1\" in\n  *\"//github.com'\"*|*\"@github.com'\"*) ;;\n  *) exit 1 ;;\nesac\ncase \"$1\" in\n  *sername*) printf '%s\\n' x-access-token ;;\n  *assword*) cat /run/tether-auth/token ;;\n  *) exit 1 ;;\nesac\n";
 
 /// Whether guest processes may use the project's network configuration.
 ///
@@ -156,7 +165,7 @@ impl ProotConfig {
         validate_bind_target(&tmp, true)?;
         validate_bind_target(&empty_resolv, false)?;
         validate_bind_target(&network_resolv, false)?;
-        let (hosts, askpass) = self.prepare_auth_files(extra_env)?;
+        let (hosts, askpass, auth_dir) = self.prepare_auth_files(extra_env)?;
         let mut arguments = vec![
             "-r".into(),
             rootfs.to_string_lossy().into_owned(),
@@ -180,6 +189,7 @@ impl ProotConfig {
         ]);
         arguments.extend(["-b".into(), format!("{}:/etc/hosts", hosts.display())]);
         append_askpass_bind(&mut arguments, askpass.as_ref());
+        append_auth_bind(&mut arguments, auth_dir.as_ref());
         if let Some(workspace) = &self.workspace {
             validate_workspace(workspace)?;
             arguments.extend(["-b".into(), format!("{}:/workspace", workspace.display())]);
@@ -196,195 +206,54 @@ impl ProotConfig {
     fn prepare_auth_files(
         &self,
         extra_env: &[(String, String)],
-    ) -> Result<(PathBuf, Option<PathBuf>), LinuxError> {
+    ) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), LinuxError> {
         let hosts = self.linux_root.join("etc/hosts");
         ensure_hosts(&hosts)?;
         validate_bind_target(&hosts, false)?;
         let auth = extra_env
             .iter()
             .any(|(name, value)| name == "GIT_ASKPASS" && value == ASKPASS_PATH);
+        let token_file = extra_env
+            .iter()
+            .find(|(name, _)| name == TOKEN_FILE_ENV)
+            .map(|(_, value)| PathBuf::from(value));
+        let auth_dir = match (auth, token_file) {
+            (true, Some(token_file)) => Some(prepare_auth_dir(&token_file)?),
+            (true, None) => {
+                return Err(LinuxError::Path("Git auth file is unavailable".into()));
+            }
+            (false, Some(_)) => {
+                return Err(LinuxError::Path("Git auth file requires askpass".into()));
+            }
+            (false, None) => None,
+        };
         let askpass = auth.then(|| self.linux_root.join("etc/tether-askpass"));
         if let Some(askpass) = &askpass {
             ensure_askpass(askpass)?;
             validate_bind_target(askpass, false)?;
         }
-        Ok((hosts, askpass))
+        Ok((hosts, askpass, auth_dir))
     }
 }
 
-#[derive(Debug)]
-pub(crate) struct CommandPlan {
-    pub(crate) arguments: Vec<String>,
-    pub(crate) environment: Vec<(String, String)>,
+fn is_auth_directory(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with("auth-"))
 }
 
-fn guest_environment(
-    config: &ProotConfig,
-    extra_env: &[(String, String)],
-    options: CommandOptions,
-) -> Result<Vec<(String, String)>, LinuxError> {
-    let mut environment = vec![(
-        "PROOT_TMP_DIR".into(),
-        config.linux_root.join("tmp").to_string_lossy().into_owned(),
-    )];
-    validate_host_path(&config.loader_path, "PRoot loader")?;
-    environment.push((
-        "PROOT_LOADER".into(),
-        config.loader_path.to_string_lossy().into_owned(),
-    ));
-    let term = match options.kind {
-        SessionKind::Command => "dumb",
-        SessionKind::Shell => "xterm-256color",
-    };
-    let path = match options.environment {
-        GuestEnvironment::Default => "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        GuestEnvironment::GitAuth => "/usr/bin:/bin",
-    };
-    environment.extend([
-        ("HOME".into(), "/root".into()),
-        ("PATH".into(), path.into()),
-        ("LANG".into(), "C.UTF-8".into()),
-        ("TMPDIR".into(), "/tmp".into()),
-        ("TERM".into(), term.into()),
-    ]);
-    if config.network == NetworkPolicy::Off {
-        environment.extend([
-            ("http_proxy".into(), "http://127.0.0.1:9".into()),
-            ("https_proxy".into(), "http://127.0.0.1:9".into()),
-            ("HTTP_PROXY".into(), "http://127.0.0.1:9".into()),
-            ("HTTPS_PROXY".into(), "http://127.0.0.1:9".into()),
-            ("ALL_PROXY".into(), "http://127.0.0.1:9".into()),
-            ("NO_PROXY".into(), String::new()),
-        ]);
-    }
-    for (name, value) in extra_env {
-        validate_env_name(name)?;
-        if name == "PATH" || name == "HOME" || name.starts_with("PROOT_") || name.starts_with("LD_")
-        {
-            return Err(LinuxError::Path("environment variable is reserved".into()));
-        }
-        environment.push((name.clone(), value.clone()));
-    }
-    Ok(environment)
+fn is_token_file(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name == "token")
 }
 
-fn validate_env_name(name: &str) -> Result<(), LinuxError> {
-    let mut bytes = name.bytes();
-    let valid = bytes
-        .next()
-        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
-        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
-    if valid {
-        Ok(())
-    } else {
-        Err(LinuxError::Path("environment name rejected".into()))
-    }
-}
-
-fn validate_cwd(cwd: &str) -> Result<(), LinuxError> {
-    let path = Path::new(cwd);
-    if !path.is_absolute() || path.components().any(|part| part == Component::ParentDir) {
-        return Err(LinuxError::Path("guest working directory rejected".into()));
-    }
-    Ok(())
-}
-
-fn validate_host_path(path: &Path, label: &str) -> Result<(), LinuxError> {
-    let text = path.to_string_lossy();
-    if !path.is_absolute()
-        || text
-            .bytes()
-            .any(|byte| matches!(byte, b':' | b',' | 0 | b'\n' | b'\r'))
-    {
-        return Err(LinuxError::Path(format!("{label} path rejected")));
-    }
-    Ok(())
-}
-
-fn validate_workspace(path: &Path) -> Result<(), LinuxError> {
-    validate_host_path(path, "workspace")?;
-    let metadata = std::fs::symlink_metadata(path)
-        .map_err(|_| LinuxError::Path("workspace is unavailable".into()))?;
-    if metadata.file_type().is_symlink() || !metadata.is_dir() {
-        return Err(LinuxError::Path(
-            "workspace must be a real directory".into(),
-        ));
-    }
-    Ok(())
-}
-
-fn validate_bind_target(path: &Path, directory: bool) -> Result<(), LinuxError> {
-    validate_host_path(path, "Linux bind")?;
-    let metadata = std::fs::symlink_metadata(path)
-        .map_err(|_| LinuxError::Path("Linux bind is unavailable".into()))?;
-    if metadata.file_type().is_symlink()
-        || (directory && !metadata.is_dir())
-        || (!directory && !metadata.is_file())
-    {
-        return Err(LinuxError::Path("Linux bind target is not real".into()));
-    }
-    Ok(())
-}
-
-pub(crate) fn ensure_askpass(path: &Path) -> Result<(), LinuxError> {
-    let parent = path
+fn prepare_auth_dir(token_file: &Path) -> Result<PathBuf, LinuxError> {
+    let parent = token_file
         .parent()
-        .ok_or_else(|| LinuxError::Path("askpass path has no parent".into()))?;
-    std::fs::create_dir_all(parent)
-        .map_err(|_| LinuxError::Path("askpass directory is unavailable".into()))?;
-    match std::fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_symlink() => {
-            return Err(LinuxError::Path("askpass path is a symlink".into()));
-        }
-        Ok(metadata) if metadata.is_file() => return Ok(()),
-        Ok(_) => return Err(LinuxError::Path("askpass path is not a file".into())),
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            return Err(LinuxError::Path("askpass path is unavailable".into()));
-        }
-        Err(_) => {}
+        .filter(|parent| is_auth_directory(parent))
+        .ok_or_else(|| LinuxError::Path("Git auth file path rejected".into()))?;
+    if !is_token_file(token_file) {
+        return Err(LinuxError::Path("Git auth file path rejected".into()));
     }
-    let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporary)
-        .map_err(|_| LinuxError::Path("askpass file could not be created".into()))?;
-    file.write_all(ASKPASS_SCRIPT.as_bytes())
-        .and_then(|()| file.sync_all())
-        .map_err(|_| LinuxError::Path("askpass file could not be written".into()))?;
-    #[cfg(unix)]
-    std::fs::set_permissions(
-        &temporary,
-        std::os::unix::fs::PermissionsExt::from_mode(0o755),
-    )
-    .map_err(|_| LinuxError::Path("askpass permissions could not be set".into()))?;
-    std::fs::rename(&temporary, path)
-        .map_err(|_| LinuxError::Path("askpass file could not be installed".into()))
-}
-
-fn append_askpass_bind(arguments: &mut Vec<String>, askpass: Option<&PathBuf>) {
-    if let Some(askpass) = askpass {
-        arguments.extend(["-b".into(), format!("{}:{ASKPASS_PATH}", askpass.display())]);
-    }
-}
-
-/// Classifies common package and tool failures caused by the offline policy.
-#[must_use]
-pub fn classify_network_failure(output: &str) -> bool {
-    let lower = output.to_ascii_lowercase();
-    let markers = [
-        "temporary error",
-        "temporary failure in name resolution",
-        "enotfound",
-        "eai_again",
-        "econnrefused 127.0.0.1:9",
-        "could not resolve host",
-        "spurious network error",
-        "network is unreachable",
-        "failed to resolve",
-        "max retries exceeded",
-        "failed to establish a new connection",
-    ];
-    markers.iter().any(|marker| lower.contains(marker))
-        || (lower.contains("unable to select packages") && lower.contains("fetch"))
+    validate_bind_target(parent, true)?;
+    validate_bind_target(token_file, false)?;
+    Ok(parent.to_owned())
 }

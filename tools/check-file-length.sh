@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Fails when a source file is over the length limit in docs/code-standards.md.
-# Limit: 400 lines, not counting tests. Rust inline tests start at `#[cfg(test)]` and are not counted.
+# Limit: 400 lines, not counting tests. A Rust inline test module starts at the `#[cfg(test)]` line that
+# is followed by an inline `mod name {` block and is not counted. A `#[cfg(test)]` on a `use`, a function, or
+# a `mod name;` file declaration does not end the count.
 # A file that holds only tests (`*_tests.rs`, `*_test.rs`, `*Test.kt`, `*Tests.kt`) may have 800 lines:
 # a test file is a list of independent cases, so splitting it adds files without making it easier to read.
 # Generated files and test folders are skipped.
@@ -23,7 +25,15 @@ limit_for() {
 
 count_lines() {
   case "$1" in
-    *.rs) awk '/^#\[cfg\(test\)\]/ { exit } { n++ } END { print n + 0 }' "$1" ;;
+    *.rs) awk '
+      /^#\[cfg\(test\)\]/ { start = NR; pending = 1; next }
+      pending && /^#\[/ { next }
+      pending {
+        if ($0 ~ /^(pub(\([a-z]+\))? )?mod [A-Za-z0-9_]+ *\{/) { print start - 1; done = 1; exit }
+        pending = 0
+      }
+      END { if (!done) print NR }
+    ' "$1" ;;
     *) wc -l < "$1" | tr -d ' ' ;;
   esac
 }
@@ -74,6 +84,20 @@ if [ "${1:-}" = "--self-test" ]; then
       exit 1
     fi
   done
+  # A `#[cfg(test)]` on a `use` line near the top does not hide the rest of the file.
+  { echo '#[cfg(test)]'; echo 'use std::fs;'; seq 1 "$limit"; } > "$tmp/Masked.rs"
+  if printf '%s\n' "$tmp/Masked.rs" | check_files >/dev/null; then
+    echo "self test failed: a file with a test-only use line and $((limit + 1)) code lines passed"
+    exit 1
+  fi
+  { seq 1 "$((limit - 1))"; echo '#[cfg(test)]'; echo 'mod tests {'; seq 1 "$limit"; echo '}'; } > "$tmp/WithTests.rs"
+  printf '%s\n' "$tmp/WithTests.rs" | check_files >/dev/null
+  # A `#[cfg(test)] mod name;` declaration near the top does not hide the rest of the file.
+  { echo '#[cfg(test)]'; echo 'mod unit_tests;'; seq 1 "$limit"; } > "$tmp/MaskedMod.rs"
+  if printf '%s\n' "$tmp/MaskedMod.rs" | check_files >/dev/null; then
+    echo "self test failed: a file with a test module declaration and $((limit + 2)) code lines passed"
+    exit 1
+  fi
   echo "self test ok"
   exit 0
 fi

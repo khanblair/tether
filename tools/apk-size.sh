@@ -147,8 +147,9 @@ PY
   "$self" "$dir/smaller.apk" --name k --baseline "$dir/b.json" >/dev/null || { echo "FAIL: smaller should pass"; return 1; }
   if "$self" "$dir/plus5.apk" --name k --baseline "$dir/b.json" >/dev/null; then echo "FAIL: +5 MB should fail"; return 1; fi
   if "$self" "$dir/base.apk" --name missing --baseline "$dir/b.json" >/dev/null; then echo "FAIL: a missing key should fail"; return 1; fi
-  base_size="$(stat -f '%z' "$dir/base.apk" 2>/dev/null || stat -c '%s' "$dir/base.apk")"
-  smaller_size="$(stat -f '%z' "$dir/smaller.apk" 2>/dev/null || stat -c '%s' "$dir/smaller.apk")"
+  # `wc -c` is the same on macOS and Linux. `stat -f` means file system status on Linux.
+  base_size="$(($(wc -c < "$dir/base.apk")))"
+  smaller_size="$(($(wc -c < "$dir/smaller.apk")))"
   "$self" "$dir/smaller.apk" --max-bytes "$base_size" >/dev/null || { echo "FAIL: a file under the cap should pass"; return 1; }
   "$self" "$dir/base.apk" --max-bytes "$base_size" >/dev/null || { echo "FAIL: a file at the cap should pass"; return 1; }
   if "$self" "$dir/base.apk" --max-bytes "$((smaller_size - 1))" >/dev/null; then echo "FAIL: an over-cap file should fail"; return 1; fi

@@ -81,8 +81,8 @@ pub enum FilesRuntimeError {
 /// Reads a saved project's files without changing them.
 #[derive(uniffi::Object)]
 pub struct FilesRuntime {
-    database_path: String,
-    workspaces_root: String,
+    pub(crate) database_path: String,
+    pub(crate) workspaces_root: String,
 }
 
 #[uniffi::export]

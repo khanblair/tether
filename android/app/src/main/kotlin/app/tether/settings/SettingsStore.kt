@@ -5,6 +5,9 @@ import androidx.core.content.edit
 import app.tether.core.generated.ProviderView
 import app.tether.session.SessionMode
 import app.tether.session.ThinkingEffort
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** The settings the app keeps on this phone. Nothing here is sent anywhere. */
 interface SettingsStore : AppDefaultSource {
@@ -40,6 +43,15 @@ interface SettingsStore : AppDefaultSource {
 
     /** Turns the biometric app lock on or off. */
     fun saveAppLockEnabled(enabled: Boolean)
+
+    /** Whether Tether is hidden from screenshots and the recent apps preview. */
+    fun hideInScreenshots(): Boolean
+
+    /** Turns screenshot protection on or off. */
+    fun saveHideInScreenshots(enabled: Boolean)
+
+    /** Emits the current screenshot protection setting and every later change. */
+    val hideInScreenshotsChanges: Flow<Boolean>
 }
 
 /** The settings in a private preferences file. An unknown saved value reads as its default. */
@@ -102,6 +114,18 @@ class PrefsSettingsStore(
         prefs.edit { putBoolean(APP_LOCK, enabled) }
     }
 
+    private val hideInScreenshotsState =
+        MutableStateFlow(prefs.getBoolean(HIDE_IN_SCREENSHOTS, false))
+
+    override fun hideInScreenshots(): Boolean = hideInScreenshotsState.value
+
+    override fun saveHideInScreenshots(enabled: Boolean) {
+        prefs.edit { putBoolean(HIDE_IN_SCREENSHOTS, enabled) }
+        hideInScreenshotsState.value = enabled
+    }
+
+    override val hideInScreenshotsChanges: Flow<Boolean> = hideInScreenshotsState.asStateFlow()
+
     private fun providerNamed(name: String): ProviderView? =
         ProviderView.entries.firstOrNull { it.name == name }
 
@@ -113,6 +137,7 @@ class PrefsSettingsStore(
         const val DEFAULT_MODE = "default_mode"
         const val DEFAULT_EFFORT = "default_effort"
         const val APP_LOCK = "app_lock"
+        const val HIDE_IN_SCREENSHOTS = "hide_in_screenshots"
         const val ONBOARDED = "onboarded"
     }
 }

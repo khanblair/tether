@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updates_play_title">Updates come from Google Play</string>
+    <string name="updates_play_body">Open Google Play to check for the latest version.</string>
+    <string name="settings_area_privacy_screen_capture">Hide Tether in screenshots and recent apps</string>
+    <string name="settings_area_privacy_screen_capture_body">When on, Android hides Tether from screenshots and the recent apps preview.</string>
+    <string name="settings_area_privacy_screen_capture_section">Screen privacy</string>
+</resources>

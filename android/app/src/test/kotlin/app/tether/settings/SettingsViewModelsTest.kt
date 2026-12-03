@@ -4,6 +4,7 @@ import app.tether.core.generated.ProviderView
 import app.tether.home.FakeProjectGateway
 import app.tether.home.ProjectInfo
 import app.tether.providers.FakeProviderGateway
+import app.tether.review.ReviewModelChoice
 import app.tether.session.SessionMode
 import app.tether.session.ThinkingEffort
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,7 @@ class ModelDefaultsViewModelTest {
         )
     private val projects = FakeProjectGateway(listOf(ProjectInfo("p1", "api", 1L)))
     private val defaults = FakeProjectDefaults()
+    private val review = FakeReviewGateway()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -95,7 +97,10 @@ class ModelDefaultsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel(store: FakeSettingsStore = FakeSettingsStore()) =
-        ModelDefaultsViewModel(store, providers, catalog, projects, defaults, io = dispatcher)
+        ModelDefaultsViewModel(
+            store,
+            ModelDefaultsDependencies(providers, catalog, projects, defaults, review, dispatcher),
+        )
 
     @Test
     fun only_providers_with_a_key_list_their_models() {
@@ -116,11 +121,14 @@ class ModelDefaultsViewModelTest {
         val vm =
             ModelDefaultsViewModel(
                 FakeSettingsStore(),
-                providers,
-                FakeModelCatalog(),
-                projects,
-                defaults,
-                dispatcher,
+                ModelDefaultsDependencies(
+                    providers,
+                    FakeModelCatalog(),
+                    projects,
+                    defaults,
+                    review,
+                    dispatcher,
+                ),
             )
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -195,6 +203,23 @@ class ModelDefaultsViewModelTest {
         assertEquals(DefaultModel(ProviderView.ANTHROPIC, "sonnet"), store.model)
         assertEquals(DefaultModel(ProviderView.ANTHROPIC, "sonnet"), vm.state.value.appDefault)
         assertNull(vm.state.value.picking)
+    }
+
+    @Test
+    fun the_review_model_is_loaded_and_saved_separately() {
+        review.saved = ReviewModelChoice(ProviderView.OPEN_AI, "old")
+        val vm = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(review.saved, vm.state.value.reviewModel)
+        vm.openReview()
+        vm.choose(DefaultModel(ProviderView.ANTHROPIC, "sonnet"))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            ReviewModelChoice(ProviderView.ANTHROPIC, "sonnet"),
+            vm.state.value.reviewModel,
+        )
     }
 
     @Test
@@ -481,5 +506,23 @@ class PrivacyViewModelTest {
 
         assertTrue(store.lock)
         assertTrue(vm.state.value.appLock)
+    }
+
+    @Test
+    fun the_screenshot_switch_reads_and_writes_the_saved_preference() {
+        val store = FakeSettingsStore(hideScreenshots = true)
+        val vm = PrivacyViewModel(store)
+
+        assertTrue(vm.state.value.hideInScreenshots)
+
+        vm.setHideInScreenshots(false)
+
+        assertFalse(store.hideInScreenshots())
+        assertFalse(vm.state.value.hideInScreenshots)
+    }
+
+    @Test
+    fun the_screenshot_switch_defaults_to_off() {
+        assertFalse(PrivacyViewModel(FakeSettingsStore()).state.value.hideInScreenshots)
     }
 }

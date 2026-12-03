@@ -2,6 +2,13 @@ package app.tether.home
 
 import app.tether.core.generated.SessionStatusView
 import app.tether.design.components.SessionState
+import app.tether.git.ChangeEntry
+import app.tether.git.DiffRequest
+import app.tether.git.GitBranch
+import app.tether.git.GitCommit
+import app.tether.git.GitFailure
+import app.tether.git.GitFailureException
+import app.tether.git.GitGateway
 import app.tether.session.FakeSessionGateway
 import app.tether.session.sessionInfo
 import org.junit.Assert.assertEquals
@@ -119,10 +126,91 @@ class CoreHomeSourcesTest {
     }
 
     @Test
+    fun git_branch_changes_and_executor_are_loaded() {
+        val git =
+            FakeHomeGit(
+                branch = "feature/login",
+                changes = listOf(change("a"), change("b")),
+            )
+        val source =
+            CoreProjectsSource(
+                projects,
+                sessions,
+                git,
+                ProjectExecutorSource { ProjectExecutor.Ci },
+            )
+
+        val summary = source.projects().first()
+
+        assertEquals("feature/login", summary.branch)
+        assertEquals(2, summary.uncommitted)
+        assertEquals(ProjectExecutor.Ci, summary.executor)
+        assertTrue(summary.hasRepository)
+    }
+
+    @Test
+    fun detached_head_has_a_repository_but_no_branch_chip_value() {
+        val summary =
+            CoreProjectsSource(projects, sessions, FakeHomeGit(branch = null)).projects().first()
+
+        assertEquals("", summary.branch)
+        assertTrue(summary.hasRepository)
+    }
+
+    @Test
+    fun a_non_repository_hides_branch_and_does_not_report_zero_changes() {
+        val summary =
+            CoreProjectsSource(projects, sessions, FakeHomeGit(failure = GitFailure.NotRepository))
+                .projects()
+                .first()
+
+        assertFalse(summary.hasRepository)
+        assertEquals(-1, summary.uncommitted)
+    }
+
+    @Test
+    fun git_errors_show_dash_sentinels() {
+        val summary =
+            CoreProjectsSource(projects, sessions, FakeHomeGit(failure = GitFailure.Unavailable))
+                .projects()
+                .first()
+
+        assertEquals(UNKNOWN_PROJECT_VALUE, summary.branch)
+        assertEquals(-1, summary.uncommitted)
+    }
+
+    @Test
     fun a_fresh_install_has_no_projects_and_no_sessions() {
         val empty = FakeProjectGateway()
         assertTrue(CoreProjectsSource(empty, sessions).projects().isEmpty())
         assertTrue(CoreSessionsSource(empty, sessions).sessions().isEmpty())
         assertTrue(CoreSessionsSource(empty, sessions).archivedSessions().isEmpty())
+    }
+
+    private fun change(path: String) = ChangeEntry(path, null, null)
+
+    private class FakeHomeGit(
+        private val branch: String? = "main",
+        private val changes: List<ChangeEntry> = emptyList(),
+        private val failure: GitFailure? = null,
+    ) : GitGateway {
+        override fun currentBranch(projectId: String): String? = failOr { branch }
+
+        override fun branches(projectId: String): List<GitBranch> = failOr { emptyList() }
+
+        override fun status(projectId: String): List<ChangeEntry> = failOr { changes }
+
+        override fun log(
+            projectId: String,
+            limit: Int,
+        ): List<GitCommit> = failOr { emptyList() }
+
+        override fun diff(
+            projectId: String,
+            request: DiffRequest,
+        ): String = failOr { "" }
+
+        private fun <T> failOr(block: () -> T): T =
+            failure?.let { throw GitFailureException(it) } ?: block()
     }
 }

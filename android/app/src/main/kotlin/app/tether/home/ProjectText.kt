@@ -18,7 +18,9 @@ internal fun projectSummary(
     now: Long,
 ): String {
     val ago = relativeTime(now, project.lastActivityAt).text()
-    return if (project.uncommitted > 0) {
+    return if (project.uncommitted < 0) {
+        UNKNOWN_PROJECT_VALUE
+    } else if (project.uncommitted > 0) {
         pluralStringResource(
             R.plurals.home_project_dirty,
             project.uncommitted,

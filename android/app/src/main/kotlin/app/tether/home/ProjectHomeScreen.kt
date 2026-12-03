@@ -113,18 +113,15 @@ private fun ProjectHomeBody(
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space4), modifier = modifier) {
-        ProjectFact(
-            label = stringResource(R.string.project_home_branch),
-            value = project.branch.ifBlank { stringResource(R.string.project_home_no_branch) },
-        )
+        if (project.hasRepository) {
+            ProjectFact(
+                label = stringResource(R.string.project_home_branch),
+                value = project.branch.ifBlank { stringResource(R.string.project_home_no_branch) },
+            )
+        }
         ProjectFact(
             label = stringResource(R.string.project_home_changes),
-            value =
-                pluralStringResource(
-                    R.plurals.project_home_change_count,
-                    project.uncommitted,
-                    project.uncommitted,
-                ),
+            value = changesText(project.uncommitted),
         )
         ProjectFact(
             label = stringResource(R.string.project_home_last_session),
@@ -351,9 +348,21 @@ private fun executorName(executor: ProjectExecutor?): String =
             ProjectExecutor.Sandbox -> R.string.project_home_sandbox
             ProjectExecutor.Ci -> R.string.project_home_ci
             ProjectExecutor.Linux -> R.string.project_home_linux
-            null -> R.string.project_home_no_executor
+            null -> R.string.home_project_unknown
         },
     )
+
+@Composable
+private fun changesText(uncommitted: Int): String =
+    if (uncommitted < 0) {
+        stringResource(R.string.home_project_unknown)
+    } else {
+        pluralStringResource(
+            R.plurals.project_home_change_count,
+            uncommitted,
+            uncommitted,
+        )
+    }
 
 /** Picks the newest saved session for this project's stable id. */
 fun latestSessionForProject(

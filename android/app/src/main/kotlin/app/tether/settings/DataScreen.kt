@@ -65,6 +65,8 @@ fun DataScreen(
     onOpenUpdates: () -> Unit,
     resetState: ResetUiState,
     onReset: () -> Unit,
+    onOpenBackup: () -> Unit,
+    resourceCard: @Composable () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -90,6 +92,13 @@ fun DataScreen(
                 onOpenWorkspace = onOpenWorkspace,
                 onClearCaches = { confirming = true },
             )
+            ListGroup {
+                ListRow(
+                    title = stringResource(R.string.backup_entry_title),
+                    onClick = onOpenBackup,
+                )
+            }
+            resourceCard()
             DeleteAllDataSection(
                 state = resetState,
                 sizeBytes = usage.appData + usage.linux + usage.runtimes,

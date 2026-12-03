@@ -26,12 +26,16 @@ pub struct LinterReport {
 /// Runs available linters and caches executable availability.
 pub struct LinterSuite {
     available: Mutex<BTreeMap<LinterTool, bool>>,
+    path: String,
 }
 
 impl Default for LinterSuite {
     fn default() -> Self {
         Self {
             available: Mutex::new(BTreeMap::new()),
+            path: std::env::var_os("PATH")
+                .map(|path| path.to_string_lossy().into_owned())
+                .unwrap_or_default(),
         }
     }
 }
@@ -43,25 +47,28 @@ impl LinterSuite {
         Self::default()
     }
 
-    /// Checks for a tool by asking the injected runner to execute `command -v`.
+    /// Creates an empty availability cache with an explicit executable path.
+    #[must_use]
+    pub fn with_path(path: impl Into<String>) -> Self {
+        Self {
+            available: Mutex::new(BTreeMap::new()),
+            path: path.into(),
+        }
+    }
+
+    /// Checks for a tool on the configured executable path.
     pub fn available(
         &self,
         tool: LinterTool,
-        working_dir: &Path,
-        runner: &dyn LinterRunner,
+        _working_dir: &Path,
+        _runner: &dyn LinterRunner,
     ) -> bool {
         if let Ok(cache) = self.available.lock()
             && let Some(value) = cache.get(&tool)
         {
             return *value;
         }
-        let command = LinterCommand {
-            program: "command".to_owned(),
-            args: vec!["-v".to_owned(), tool.program().to_owned()],
-        };
-        let available = runner
-            .run(&command, working_dir)
-            .is_ok_and(|output| output.exit_code == 0);
+        let available = find_on_path(tool.program(), &self.path).is_some();
         if let Ok(mut cache) = self.available.lock() {
             cache.insert(tool, available);
         }
@@ -146,6 +153,36 @@ impl LinterSuite {
     }
 }
 
+fn find_on_path(program: &str, path: &str) -> Option<PathBuf> {
+    if program.contains('/') || program.contains('\\') {
+        return executable_file(Path::new(program)).then(|| PathBuf::from(program));
+    }
+    if path.is_empty() {
+        return None;
+    }
+    std::env::split_paths(path)
+        .map(|directory| directory.join(program))
+        .find(|candidate| executable_file(candidate))
+}
+
+fn executable_file(path: &Path) -> bool {
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !metadata.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
 fn cap_output(mut output: Vec<u8>) -> Vec<u8> {
     if output.len() <= MAX_LINTER_OUTPUT_BYTES {
         return output;
@@ -165,18 +202,5 @@ fn skipped(reason: String) -> LinterReport {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{MAX_LINTER_OUTPUT_BYTES, cap_output};
-
-    #[test]
-    fn invalid_utf8_cap_uses_one_bounded_validation() {
-        let output = cap_output(vec![0xff; MAX_LINTER_OUTPUT_BYTES + 1_048_576]);
-        assert_eq!(output.len(), 0);
-    }
-
-    #[test]
-    fn oversized_output_is_cut_to_the_cap() {
-        let output = cap_output(vec![b'x'; MAX_LINTER_OUTPUT_BYTES + 1]);
-        assert_eq!(output.len(), MAX_LINTER_OUTPUT_BYTES);
-    }
-}
+#[path = "linters_tests.rs"]
+mod tests;

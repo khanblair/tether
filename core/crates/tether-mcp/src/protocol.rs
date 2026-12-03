@@ -23,10 +23,10 @@ pub(crate) async fn read_response(
     if !sse {
         let bytes = read_body(&mut reply.body, session, expected_id, cancel).await?;
         let value: Value = serde_json::from_slice(&bytes)
-            .map_err(|_| protocol(&session.config.name, "response is not JSON"))?;
+            .map_err(|_| protocol(session.server_name(), "response is not JSON"))?;
         let value = message(value, expected_id, session)
             .await?
-            .ok_or_else(|| protocol(&session.config.name, "response id did not match"))?;
+            .ok_or_else(|| protocol(session.server_name(), "response id did not match"))?;
         return Ok((value, session_id));
     }
     let mut parser = SseParser::new();
@@ -36,14 +36,14 @@ pub(crate) async fn read_response(
                 continue;
             }
             let value: Value = serde_json::from_str(&event.data)
-                .map_err(|_| protocol(&session.config.name, "SSE data is not JSON"))?;
+                .map_err(|_| protocol(session.server_name(), "SSE data is not JSON"))?;
             if let Some(value) = message(value, expected_id, session).await? {
                 return Ok((value, session_id));
             }
         }
     }
     Err(protocol(
-        &session.config.name,
+        session.server_name(),
         "SSE ended before the response",
     ))
 }
@@ -55,7 +55,7 @@ async fn message(
 ) -> Result<Option<Value>, McpError> {
     let Some(object) = value.as_object() else {
         return Err(protocol(
-            &session.config.name,
+            session.server_name(),
             "JSON-RPC message is not an object",
         ));
     };
@@ -91,7 +91,7 @@ async fn message(
     object
         .get("result")
         .cloned()
-        .ok_or_else(|| protocol(&session.config.name, "JSON-RPC response has no result"))
+        .ok_or_else(|| protocol(session.server_name(), "JSON-RPC response has no result"))
         .map(Some)
 }
 
@@ -112,7 +112,7 @@ async fn next_body(
     tokio::select! {
         biased;
         () = cancel.cancelled() => Err(session.cancelled(expected_id).await),
-        chunk = body.next_chunk() => chunk.map_err(|_| McpError::Network { server: session.config.name.clone(), message: "response body read failed".to_owned() }),
+        chunk = body.next_chunk() => chunk.map_err(|_| McpError::Network { server: session.server_name().to_owned(), message: "response body read failed".to_owned() }),
     }
 }
 

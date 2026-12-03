@@ -135,6 +135,22 @@ pub enum McpError {
         /// Safe network detail.
         message: String,
     },
+    /// The local stdio server could not be launched or used.
+    #[error("MCP server {server}: stdio error: {message}")]
+    Stdio {
+        /// Server display name.
+        server: String,
+        /// Safe process detail.
+        message: String,
+    },
+    /// The local stdio server exited before answering.
+    #[error("MCP server {server} exited: {stderr}")]
+    ServerExited {
+        /// Server display name.
+        server: String,
+        /// Bounded stderr tail.
+        stderr: String,
+    },
     /// The request deadline elapsed.
     #[error("MCP server {server}: request timed out")]
     Timeout {

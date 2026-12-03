@@ -67,8 +67,12 @@ pub enum ReviewRuntimeError {
     #[error("review model is unavailable")]
     ModelUnavailable,
     /// The reviewer returned malformed output or failed during the call.
-    #[error("review failed: {message}")]
-    Failed { message: String },
+    #[error("review failed: {reason}")]
+    Failed {
+        /// Plain explanation. Not named `message`: a UniFFI error field of that name clashes
+        /// with the Kotlin exception's own `message`.
+        reason: String,
+    },
     /// Local storage was unavailable.
     #[error("review storage is unavailable")]
     Unavailable,
@@ -134,7 +138,7 @@ impl ReviewRuntime {
         let model_id = model_id.trim().to_owned();
         if model_id.is_empty() || model_id.len() > 200 {
             return Err(ReviewRuntimeError::Failed {
-                message: "review model id is invalid".to_owned(),
+                reason: "review model id is invalid".to_owned(),
             });
         }
         let connection = rusqlite::Connection::open(&self.database_path)
@@ -172,7 +176,7 @@ impl ReviewRuntime {
         let result = self
             .runtime
             .block_on(run_review(provider, &model_id, &session.title, &diff))
-            .map_err(|message| ReviewRuntimeError::Failed { message })?;
+            .map_err(|reason| ReviewRuntimeError::Failed { reason })?;
         let view = review_view(result, model_label);
         let message_id = persist_review(&self.database_path, &session_id, &view)?;
         self.emit_review_ready(&session_id, &message_id);

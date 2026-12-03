@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_attached_files">Attached files</string>
+    <string name="share_file_too_large">Could not share %1$s. Files must be 10 MiB or smaller.</string>
+    <string name="share_start_failed">Could not start a session for this share.</string>
+</resources>

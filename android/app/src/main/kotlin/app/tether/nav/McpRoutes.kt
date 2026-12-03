@@ -15,6 +15,8 @@ import androidx.navigation.navArgument
 import app.tether.di.AppModule
 import app.tether.settings.mcp.AddMcpServerRoute
 import app.tether.settings.mcp.AddMcpServerViewModel
+import app.tether.settings.mcp.AddStdioMcpServerRoute
+import app.tether.settings.mcp.AddStdioMcpServerViewModel
 import app.tether.settings.mcp.McpServerDetailScreen
 import app.tether.settings.mcp.McpServerDetailViewModel
 import app.tether.settings.mcp.McpServersScreen
@@ -56,6 +58,7 @@ private fun McpListRoute(
     val list: McpServersViewModel =
         viewModel(factory = McpServersViewModel.factory(module.mcpGateway))
     var adding by remember { mutableStateOf(false) }
+    var addingStdio by remember { mutableStateOf(false) }
     LifecycleResumeEffect(list) {
         list.reload()
         onPauseOrDispose {}
@@ -65,12 +68,23 @@ private fun McpListRoute(
         onBack = nav::back,
         onOpenServer = { nav.open(mcpServerPath(it)) },
         onAddServer = { adding = true },
+        onAddStdioServer = { addingStdio = true },
     )
     if (adding) {
         AddMcpServerRoute(
             viewModel = viewModel(factory = AddMcpServerViewModel.factory(module.mcpGateway)),
             onDone = {
                 adding = false
+                list.reload()
+            },
+        )
+    }
+    if (addingStdio) {
+        AddStdioMcpServerRoute(
+            viewModel =
+                viewModel(factory = AddStdioMcpServerViewModel.factory(module.mcpGateway)),
+            onDone = {
+                addingStdio = false
                 list.reload()
             },
         )

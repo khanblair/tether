@@ -123,6 +123,26 @@ class McpServersViewModelTest {
         }
 
     @Test
+    fun a_stdio_test_waits_for_the_exact_command_and_cancel_does_not_run_it() =
+        runTest(dispatcher) {
+            gateway.serverList += sampleServer("local")
+            gateway.confirmationCommand = "node server.js"
+            val vm = model()
+            vm.test("local")
+            advanceUntilIdle()
+
+            assertEquals("node server.js", vm.state.value.confirmationCommand)
+            val callsBeforeCancel = gateway.calls.count { it == "test:local" }
+            vm.cancelTest()
+            vm.confirmTest()
+            advanceUntilIdle()
+
+            assertEquals(callsBeforeCancel, gateway.calls.count { it == "test:local" })
+            assertNull(vm.state.value.confirmationCommand)
+            assertNull(vm.state.value.testResults["local"])
+        }
+
+    @Test
     fun reload_reads_the_list_again() =
         runTest(dispatcher) {
             val vm = model()

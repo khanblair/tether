@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_add_stdio_server">Add stdio server</string>
+    <string name="mcp_stdio_add_title">Add stdio MCP server</string>
+    <string name="mcp_stdio_command_label">Command</string>
+    <string name="mcp_stdio_command_rule">The program to run inside Linux mode.</string>
+    <string name="mcp_stdio_arguments_label">Arguments</string>
+    <string name="mcp_stdio_arguments_rule">One argument per line. Up to 64 KiB total.</string>
+    <string name="mcp_stdio_environment_title">Environment</string>
+    <string name="mcp_stdio_environment_rule">Optional. Values are saved on this phone and are not shown again.</string>
+    <string name="mcp_stdio_environment_name_label">Variable name</string>
+    <string name="mcp_stdio_environment_value_label">Variable value</string>
+    <string name="mcp_stdio_environment_add">Add variable</string>
+    <string name="mcp_stdio_environment_remove">Remove variable</string>
+    <string name="mcp_stdio_saved">Stdio server added.</string>
+    <string name="mcp_stdio_display_command">Command that will run</string>
+    <string name="mcp_stdio_transport">Transport: stdio</string>
+    <string name="mcp_http_transport">Transport: HTTPS</string>
+    <string name="mcp_stdio_confirmation_title">Run this program?</string>
+    <string name="mcp_stdio_confirmation_body">This runs a program on this device. Run it?</string>
+    <string name="mcp_stdio_run">Run</string>
+    <string name="mcp_stdio_cancel">Cancel</string>
+    <string name="mcp_stdio_error_invalid_command">Enter a command.</string>
+    <string name="mcp_stdio_error_arguments_too_long">The arguments are larger than 64 KiB.</string>
+    <string name="mcp_stdio_error_too_many_environment">A server takes up to 8 environment variables.</string>
+    <string name="mcp_stdio_error_invalid_environment_name">Use letters, numbers, and underscores. Start with a letter or underscore.</string>
+    <string name="mcp_stdio_error_environment_value_too_long">An environment value is larger than 4 KiB.</string>
+    <string name="mcp_stdio_error_linux_required">Install or repair Linux mode before running this server.</string>
+</resources>

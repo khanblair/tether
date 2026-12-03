@@ -157,6 +157,45 @@ class McpServerDetailViewModelTest {
         }
 
     @Test
+    fun stdio_test_shows_the_exact_command_then_retries_after_confirmation() =
+        runTest(dispatcher) {
+            withTools()
+            val command = "API_KEY=<redacted> node server.js"
+            gateway.confirmationCommand = command
+            val vm = model()
+
+            vm.test()
+            advanceUntilIdle()
+            assertEquals(command, vm.state.value.confirmationCommand)
+            assertEquals(null, vm.state.value.testResult)
+
+            vm.confirmCommand()
+            advanceUntilIdle()
+            assertEquals(
+                McpTestResult.Connected(FakeMcpGateway.DEFAULT_TOOL_COUNT),
+                vm.state.value.testResult,
+            )
+            assertEquals(null, vm.state.value.confirmationCommand)
+        }
+
+    @Test
+    fun cancelling_stdio_confirmation_does_not_call_the_test_again() =
+        runTest(dispatcher) {
+            withTools()
+            gateway.confirmationCommand = "node server.js"
+            val vm = model()
+
+            vm.test()
+            advanceUntilIdle()
+            val callsBeforeCancel = gateway.calls.count { it == "test:$serverId" }
+            vm.cancelCommand()
+            advanceUntilIdle()
+
+            assertEquals(callsBeforeCancel, gateway.calls.count { it == "test:$serverId" })
+            assertEquals(null, vm.state.value.confirmationCommand)
+        }
+
+    @Test
     fun remove_asks_first_and_cancel_removes_nothing() =
         runTest(dispatcher) {
             withTools()

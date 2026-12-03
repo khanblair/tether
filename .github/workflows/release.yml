@@ -178,7 +178,11 @@ jobs:
             "full-arm64=$RUNNER_TEMP/apks/full-arm64.apk" \
             "full-universal=$RUNNER_TEMP/apks/full-universal.apk" \
             "play-aab=android/app/build/outputs/bundle/playRelease/app-play-release.aab"; do
-            tools/apk-size.sh "${spec#*=}" --name "${spec%%=*}" --baseline tools/apk-size-baseline.json >> "$report" || status=1
+            if [ "${spec%%=*}" = "full-arm64" ]; then
+              tools/apk-size.sh "${spec#*=}" --name "${spec%%=*}" --baseline tools/apk-size-baseline.json --max-bytes $((19 * 1024 * 1024)) >> "$report" || status=1
+            else
+              tools/apk-size.sh "${spec#*=}" --name "${spec%%=*}" --baseline tools/apk-size-baseline.json >> "$report" || status=1
+            fi
           done
           cat "$report"
           cat "$report" >> "$GITHUB_STEP_SUMMARY"
@@ -192,6 +196,14 @@ jobs:
           cp android/app/build/outputs/bundle/playRelease/app-play-release.aab "dist/tether-play-$TAG.aab"
           (cd dist && sha256sum * > SHA256SUMS)
           cat dist/SHA256SUMS
+
+      - name: Stage the Play bundle for the optional internal track upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-aab-release
+          path: android/app/build/outputs/bundle/playRelease/app-play-release.aab
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Publish the release
         env:
@@ -214,3 +226,49 @@ jobs:
           git commit -m "chore: release $TAG [skip release]"
           git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+
+  play-secret:
+    name: detect Play credentials
+    needs: release
+    if: needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.present.outputs.present }}
+    steps:
+      - id: present
+        name: Check whether the Play service account secret exists
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  play-internal:
+    name: upload Play internal draft
+    needs: [check, release, play-secret]
+    # PLAY_SERVICE_ACCOUNT_JSON is a repository secret containing the Google Play
+    # service-account JSON. Grant that account release access to the app in Play
+    # Console, then add the complete JSON as the secret. The listing must be
+    # approved before changing status from draft.
+    if: >-
+      needs.release.result == 'success' &&
+      needs.play-secret.outputs.present == 'true' &&
+      (startsWith(github.ref, 'refs/tags/') || startsWith(needs.check.outputs.tag, 'v'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the signed Play AAB
+        uses: actions/download-artifact@v7
+        with:
+          name: play-aab-release
+          path: ${{ runner.temp }}/play
+      - name: Upload a draft to the internal testing track
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.khanblair.tether
+          releaseFiles: ${{ runner.temp }}/play/app-play-release.aab
+          track: internal
+          status: draft

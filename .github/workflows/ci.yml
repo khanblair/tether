@@ -101,6 +101,8 @@ jobs:
         run: tools/release-version.sh --self-test
       - name: APK size script self test
         run: tools/apk-size.sh --self-test
+      - name: Runtime pack tooling self test
+        run: tools/packs/self-test.sh
       - name: No commit touches more than 15 files
         if: github.event_name == 'pull_request'
         env:

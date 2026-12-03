@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="platform_run_title">Agent run</string>
+    <string name="platform_run_channel_name">Agent runs</string>
+    <string name="platform_run_channel_description">Shows while an agent turn runs.</string>
+    <string name="platform_run_stop">Stop</string>
+    <string name="platform_approval_allow">Allow</string>
+    <string name="platform_approval_deny">Deny</string>
+    <string name="platform_approval_open">Open</string>
+</resources>

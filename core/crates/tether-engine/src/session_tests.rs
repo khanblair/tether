@@ -8,10 +8,11 @@ use std::sync::{Arc, Mutex};
 use tether_providers::{
     BoxFuture, ChatProvider, ChatRequest, ProviderError, ResponseUsage, StopReason, StreamEvent,
 };
-use tether_store::Store;
+use tether_store::{BlobStore, Store};
 use tether_types::{
     CoreEvent, MessagePart, ModelRef, PermissionMode, ProjectId, Provider, Role, SessionStatus,
 };
+use tether_workspace::PathGuard;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -19,6 +20,26 @@ use crate::{EventSink, SessionActor};
 
 struct ScriptedProvider {
     requests: Arc<Mutex<Vec<ChatRequest>>>,
+}
+
+#[test]
+fn native_web_search_uses_provider_capabilities() {
+    let cases = [
+        (Provider::Anthropic, "claude-sonnet-4-5", true),
+        (Provider::Anthropic, "claude-opus-4-1", true),
+        (Provider::Anthropic, "claude-haiku-4-5", true),
+        (Provider::OpenAi, "gpt-5", true),
+        (Provider::Gemini, "gemini-3-pro-preview", true),
+        (Provider::DeepSeek, "deepseek-chat", false),
+        (Provider::OpenAi, "unknown-model", false),
+    ];
+    for (provider, model, expected) in cases {
+        assert_eq!(
+            crate::model_supports_native_web_search(provider, model),
+            expected,
+            "{provider:?}/{model}"
+        );
+    }
 }
 
 impl ChatProvider for ScriptedProvider {
@@ -207,6 +228,54 @@ async fn a_plain_turn_streams_and_reopens_with_its_transcript() {
         reopened.load_session(&id).unwrap().unwrap().status,
         SessionStatus::Idle
     );
+}
+
+#[tokio::test]
+async fn a_file_mention_reaches_the_provider_request() {
+    let directory = tempfile::tempdir().unwrap();
+    let workspace = directory.path().join("workspace");
+    std::fs::create_dir(&workspace).unwrap();
+    std::fs::write(workspace.join("note.txt"), "important context").unwrap();
+    let path = directory.path().join("sessions.db");
+    let (store, id) = seeded_store(&path);
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let provider = Arc::new(ScriptedProvider {
+        requests: Arc::clone(&requests),
+    });
+    let mode = Arc::new(Mutex::new(PermissionMode::Ask));
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (actor, handle) = SessionActor::new_with_tool_runtime(
+        store,
+        &id,
+        Arc::new(move || Ok(Arc::clone(&provider) as Arc<dyn ChatProvider>)),
+        Arc::new(Recorder(tx)),
+        crate::ToolRuntime {
+            guard: PathGuard::new(&workspace).unwrap(),
+            blobs: BlobStore::open(directory.path().join("blobs")).unwrap(),
+            approver: Arc::new(|_: &str, _: &str| false),
+            mode,
+            handlers: Vec::new(),
+        },
+    )
+    .unwrap();
+    let task = tokio::spawn(actor.run());
+    let resolution = handle
+        .send_message_with_mentions("Please inspect @note.txt".into())
+        .await
+        .unwrap();
+    assert_eq!(resolution.attached[0].path, "note.txt");
+    while !matches!(next_event(&mut rx).await, CoreEvent::TurnFinished { .. }) {}
+    let mentioned = {
+        let requests = requests.lock().unwrap();
+        requests[0].messages.iter().any(|message| {
+            message.parts.iter().any(|part| {
+                matches!(part, MessagePart::Text { text } if text.contains("note.txt") && text.contains("important context"))
+            })
+        })
+    };
+    assert!(mentioned);
+    drop(handle);
+    task.await.unwrap();
 }
 
 #[tokio::test]

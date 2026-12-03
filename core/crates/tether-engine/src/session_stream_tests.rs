@@ -214,6 +214,10 @@ async fn cache_tokens_count_as_input_tokens() {
     let id = turn.id.clone();
     turn.handle.send_message("Hi".into()).await.unwrap();
     until_turn_end(&mut turn.rx).await;
+    assert_eq!(
+        turn.handle.context_usage().await.unwrap().context_tokens,
+        20
+    );
     let totals = turn.finish().await.session_usage(&id).unwrap();
     assert_eq!(totals.tokens_in, 20);
     assert_eq!(totals.tokens_out, 5);

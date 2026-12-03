@@ -51,6 +51,7 @@ impl SessionActor {
                 prompt_sources,
                 network: None,
                 environment: Arc::new(crate::environment::NoEnvironment),
+                attachments_root: None,
             },
         )
     }
@@ -70,6 +71,7 @@ impl SessionActor {
         let prompt_snapshot = load_snapshot(&store, id, &options.prompt_sources)?;
         let (tx, rx) = mpsc::channel(8);
         let active = Arc::new(Mutex::new(None));
+        let context_usage = Arc::new(Mutex::new(super::SessionContextUsage::default()));
         let budget = crate::budget::BudgetGate::new();
         let bypass_mode = options.tools.as_ref().map(|tools| Arc::clone(&tools.mode));
         let handle = SessionHandle {
@@ -92,8 +94,10 @@ impl SessionActor {
                 prompt_snapshot,
                 network: options.network,
                 environment: options.environment,
+                attachments_root: options.attachments_root,
                 previous_environment: None,
                 announced_skills: std::collections::HashSet::new(),
+                context_usage,
             },
             handle,
         ))
@@ -120,6 +124,7 @@ impl SessionActor {
                 prompt_sources: PromptSources::default(),
                 network: None,
                 environment: Arc::new(crate::environment::NoEnvironment),
+                attachments_root: None,
             },
         )
     }

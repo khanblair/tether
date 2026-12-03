@@ -6,13 +6,23 @@ use tether_types::PermissionMode;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
-use super::SessionActorError;
+use super::{SessionActorError, SessionContextUsage};
 use crate::RewindScope;
 use crate::commands::MentionResolution;
+
+/// A stored image reference included in a user turn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageAttachment {
+    /// SHA-256 attachment hash.
+    pub blob_hash: String,
+    /// Image media type.
+    pub media_type: String,
+}
 
 pub(super) enum Command {
     Send {
         text: String,
+        images: Vec<ImageAttachment>,
         outcome: Option<oneshot::Sender<MentionResolution>>,
     },
     Rewind {
@@ -47,6 +57,9 @@ pub(super) enum Command {
         focus: Option<String>,
         reply: oneshot::Sender<Result<(), SessionActorError>>,
     },
+    ContextUsage {
+        reply: oneshot::Sender<SessionContextUsage>,
+    },
 }
 
 /// Commands for one running session. Clones share its queue and interrupt token.
@@ -70,6 +83,7 @@ impl SessionHandle {
         self.tx
             .send(Command::Send {
                 text,
+                images: Vec::new(),
                 outcome: None,
             })
             .await
@@ -91,11 +105,34 @@ impl SessionHandle {
         self.tx
             .send(Command::Send {
                 text,
+                images: Vec::new(),
                 outcome: Some(reply),
             })
             .await
             .map_err(|_| SessionActorError::Stopped)?;
         result.await.map_err(|_| SessionActorError::Stopped)
+    }
+
+    /// Queues a turn with images already stored by the FFI attachment service.
+    ///
+    /// # Errors
+    /// Returns an error for empty text or a stopped actor.
+    pub async fn send_message_with_images(
+        &self,
+        text: String,
+        images: Vec<ImageAttachment>,
+    ) -> Result<(), SessionActorError> {
+        if text.trim().is_empty() {
+            return Err(SessionActorError::EmptyMessage);
+        }
+        self.tx
+            .send(Command::Send {
+                text,
+                images,
+                outcome: None,
+            })
+            .await
+            .map_err(|_| SessionActorError::Stopped)
     }
 
     /// Cancels the active provider request, if one is running.
@@ -207,6 +244,14 @@ impl SessionHandle {
         result.await.map_err(|_| SessionActorError::Stopped)?
     }
 
+    /// Approves the pending plan, selects its execution mode, and starts its turn.
+    ///
+    /// # Errors
+    /// Returns an error when the actor stops or cannot save the selected mode.
+    pub async fn approve_plan(&self, mode: PermissionMode) -> Result<(), SessionActorError> {
+        self.run_plan(mode).await
+    }
+
     /// Clears live model context and keeps the saved transcript.
     ///
     /// # Errors
@@ -257,5 +302,18 @@ impl SessionHandle {
             .await
             .map_err(|_| SessionActorError::Stopped)?;
         result.await.map_err(|_| SessionActorError::Stopped)?
+    }
+
+    /// Reads the last provider request size held by the actor.
+    ///
+    /// # Errors
+    /// Returns an error when the actor has stopped.
+    pub async fn context_usage(&self) -> Result<SessionContextUsage, SessionActorError> {
+        let (reply, result) = oneshot::channel();
+        self.tx
+            .send(Command::ContextUsage { reply })
+            .await
+            .map_err(|_| SessionActorError::Stopped)?;
+        result.await.map_err(|_| SessionActorError::Stopped)
     }
 }

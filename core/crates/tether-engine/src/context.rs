@@ -122,7 +122,9 @@ fn part_text(part: &MessagePart) -> &str {
         | MessagePart::Thinking { text }
         | MessagePart::CompactionSummary { text }
         | MessagePart::ToolResult { text, .. } => text,
-        MessagePart::ImageRef { .. } | MessagePart::ToolCall { .. } => "",
+        MessagePart::ImageRef { .. }
+        | MessagePart::Citations { .. }
+        | MessagePart::ToolCall { .. } => "",
     }
 }
 
@@ -213,5 +215,23 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![6, 0, 0, 13, 0, 1]
         );
+    }
+
+    #[test]
+    fn reported_context_size_drives_a_clamped_percent_and_unknown_is_none() {
+        let prompt = [PromptSection {
+            name: "Instructions".into(),
+            chars: 4,
+            approx_tokens: 1,
+        }];
+        assert_eq!(
+            breakdown(Some(100), &prompt, &[], &[], Some(30)).percent,
+            Some(30)
+        );
+        assert_eq!(
+            breakdown(Some(100), &prompt, &[], &[], Some(200)).percent,
+            Some(100)
+        );
+        assert_eq!(breakdown(None, &prompt, &[], &[], Some(30)).percent, None);
     }
 }

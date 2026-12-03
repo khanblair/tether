@@ -1,16 +1,21 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use tether_providers::{ChatRequest, ToolSpec};
+use tether_providers::{ChatRequest, ChatRequestOptions, ToolSpec};
 use tether_skills::{DiscoverInput, SkillsCatalog};
 use tether_types::{CoreError, CoreEvent, MessagePart, Role, SessionStatus, UsageSnapshot};
 use tokio_util::sync::CancellationToken;
 
 use super::compact::{compact_session, should_auto_compact};
 use super::{SessionActor, ToolLoop, ToolLoopContext};
-use crate::commands::{MentionResolution, context_block};
+#[path = "turn_attachments.rs"]
+mod turn_attachments;
+#[path = "turn_helpers.rs"]
+mod turn_helpers;
+use crate::commands::MentionResolution;
 use crate::environment_notice::{EnvironmentSnapshot, notice};
 use crate::prompt::{PromptBuilder, PromptInputs, current_date, load_instructions};
+use crate::tool_loop::TurnOptions;
 
 impl SessionActor {
     #[expect(
@@ -21,6 +26,7 @@ impl SessionActor {
         &mut self,
         text: String,
         mentions: MentionResolution,
+        images: Vec<super::ImageAttachment>,
     ) -> Result<(), CoreError> {
         let id = self.session.id.clone();
         if text.is_empty() {
@@ -29,7 +35,18 @@ impl SessionActor {
                 .map_err(super::store_error)?;
         } else {
             self.store
-                .begin_turn(&id, &text, super::now_ms())
+                .begin_turn_with_parts(
+                    &id,
+                    &text,
+                    &images
+                        .iter()
+                        .map(|image| MessagePart::ImageRef {
+                            blob_hash: image.blob_hash.clone(),
+                            media_type: image.media_type.clone(),
+                        })
+                        .collect::<Vec<_>>(),
+                    super::now_ms(),
+                )
                 .map_err(super::store_error)?;
         }
         let mut messages = self
@@ -40,7 +57,7 @@ impl SessionActor {
             .filter(|message| !message.rewound)
             .collect::<Vec<_>>();
         if !text.is_empty() {
-            append_mention_context(&mut messages, &mentions);
+            turn_helpers::append_mention_context(&mut messages, &mentions);
         }
         self.append_new_skill_note(&mut messages)?;
         let tool_specs = self.prompt_tool_specs()?;
@@ -55,7 +72,7 @@ impl SessionActor {
             .as_ref()
             .and_then(|previous| notice(previous, &current_environment));
         self.previous_environment = Some(current_environment);
-        append_environment_notice(&mut messages, environment_notice.as_deref());
+        turn_helpers::append_environment_notice(&mut messages, environment_notice.as_deref());
         let instructions = load_instructions(
             self.prompt_sources.global_instructions_path.as_deref(),
             self.prompt_sources.project_root.as_deref(),
@@ -66,7 +83,7 @@ impl SessionActor {
             .today
             .clone()
             .unwrap_or_else(current_date);
-        let prompt = PromptBuilder::build(&PromptInputs {
+        let mut prompt = PromptBuilder::build(&PromptInputs {
             environment,
             mode: self.session.mode,
             tool_specs: &tool_specs,
@@ -77,6 +94,23 @@ impl SessionActor {
             skills_index: snapshot.map(|value| value.skills_block.as_str()),
             today: &today,
         });
+        let native_search =
+            crate::model_supports_native_web_search(self.session.provider, &self.session.model_id);
+        let tool_web_fetch = tool_specs.iter().any(|tool| tool.name == "web_fetch");
+        let web_access = match (native_search, tool_web_fetch) {
+            (true, true) => {
+                "web_search (native) and web_fetch (tool) are available in this session."
+            }
+            (true, false) => {
+                "web_search (native) is available in this session; web_fetch is unavailable."
+            }
+            (false, true) => {
+                "web_search is unavailable in this session; web_fetch (tool) is available."
+            }
+            (false, false) => "web_search and web_fetch are unavailable in this session.",
+        };
+        prompt.text.push_str("\n\nWeb access: ");
+        prompt.text.push_str(web_access);
         if should_auto_compact(&self.store, &self.session, &prompt, &tool_specs, &messages)? {
             self.auto_compact().await?;
             messages = self
@@ -84,14 +118,16 @@ impl SessionActor {
                 .context_messages(&id)
                 .map_err(super::store_error)?;
         }
+        let request_messages = Self::prepare_messages(&messages);
         let request = ChatRequest {
             model_id: self.session.model_id.clone(),
             system: prompt.text,
-            messages,
+            messages: request_messages,
             tools: tool_specs,
             max_output_tokens: super::MAX_OUTPUT_TOKENS,
             reasoning: self.reasoning_for_request(),
         };
+        let options = self.request_options(&request.messages)?;
         let provider = (self.provider_for_turn)()?;
         let cancel = CancellationToken::new();
         if let Ok(mut active) = self.active.lock() {
@@ -109,14 +145,16 @@ impl SessionActor {
                 .await?;
         }
         let result = if self.tools.is_some() {
-            self.run_tools(provider, request, cancel.clone()).await
+            self.run_tools(provider, request, options, cancel.clone())
+                .await
         } else {
-            self.stream(provider, request, cancel).await
+            self.stream(provider, request, options, cancel).await
         };
         if let Ok(mut active) = self.active.lock() {
             *active = None;
         }
         let (usage, price_known, result) = result;
+        self.record_context_tokens(usage.tokens_in);
         if self.tools.is_none() {
             self.store
                 .record_response_usage(&tether_store::ResponseUsageRecord {
@@ -183,6 +221,7 @@ impl SessionActor {
         &mut self,
         provider: Arc<dyn tether_providers::ChatProvider>,
         request: ChatRequest,
+        options: ChatRequestOptions,
         cancel: CancellationToken,
     ) -> (UsageSnapshot, bool, Result<(), CoreError>) {
         let Some(tools) = self.tools.as_ref() else {
@@ -214,25 +253,21 @@ impl SessionActor {
             sink: Some(self.sink.as_ref()),
         };
         let result = loop_runner
-            .run_with_budget(provider, request, &mut context, &self.budget)
+            .run_with_budget_options(
+                provider,
+                request,
+                &mut context,
+                TurnOptions {
+                    budget: Some(&self.budget),
+                    options: &options,
+                },
+            )
             .await;
-        (UsageSnapshot::default(), true, result.map(|_| ()))
+        match result {
+            Ok(result) => (result.usage, true, Ok(())),
+            Err(error) => (UsageSnapshot::default(), true, Err(error)),
+        }
     }
-}
-
-fn append_environment_notice(messages: &mut [tether_types::Message], notice: Option<&str>) {
-    let Some(notice) = notice else {
-        return;
-    };
-    let Some(message) = messages.last_mut() else {
-        return;
-    };
-    if message.role != Role::User {
-        return;
-    }
-    message.parts.push(MessagePart::Text {
-        text: format!("\n\n{notice}"),
-    });
 }
 
 impl SessionActor {
@@ -241,7 +276,7 @@ impl SessionActor {
         messages: &mut [tether_types::Message],
     ) -> Result<(), CoreError> {
         self.announced_skills
-            .extend(agent_created_skill_names(messages));
+            .extend(turn_helpers::agent_created_skill_names(messages));
         let Some(catalog) = self.live_skill_catalog()? else {
             return Ok(());
         };
@@ -307,50 +342,8 @@ impl SessionActor {
                 snapshot
                     .skills_block
                     .lines()
-                    .filter_map(skill_name)
+                    .filter_map(turn_helpers::skill_name)
                     .collect::<HashSet<_>>()
             })
-    }
-}
-
-fn agent_created_skill_names(messages: &[tether_types::Message]) -> HashSet<String> {
-    messages
-        .iter()
-        .flat_map(|message| message.parts.iter())
-        .filter_map(|part| match part {
-            MessagePart::ToolResult {
-                is_error: false,
-                text,
-                ..
-            } => text
-                .strip_prefix("skill create completed: ")
-                .map(str::to_owned),
-            _ => None,
-        })
-        .collect()
-}
-
-fn skill_name(line: &str) -> Option<String> {
-    let text = line.strip_prefix("- ")?;
-    let name = text.split_once(':').map_or(text, |(name, _)| name).trim();
-    (!name.is_empty()).then(|| name.to_owned())
-}
-
-fn append_mention_context(messages: &mut [tether_types::Message], mentions: &MentionResolution) {
-    if mentions.attached.is_empty() {
-        return;
-    }
-    let context = context_block(&mentions.attached);
-    if let Some(message) = messages
-        .iter_mut()
-        .rev()
-        .find(|message| message.role == Role::User)
-        && let Some(MessagePart::Text { text }) = message
-            .parts
-            .iter_mut()
-            .find(|part| matches!(part, MessagePart::Text { .. }))
-    {
-        text.push_str("\n\n");
-        text.push_str(&context);
     }
 }

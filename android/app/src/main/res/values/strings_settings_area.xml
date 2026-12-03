@@ -16,7 +16,7 @@
     <string name="settings_area_list_skills">Skills and memory</string>
     <string name="settings_area_list_quality">Quality gate</string>
     <string name="settings_area_list_budgets">Budgets</string>
-    <string name="settings_area_not_available">Not available yet</string>
+    <string name="settings_area_not_available">Unavailable</string>
     <string name="settings_area_list_notifications">Notifications</string>
     <string name="settings_area_list_notifications_on">Allowed</string>
     <string name="settings_area_list_notifications_off">Off in system settings</string>
@@ -41,14 +41,12 @@
     <string name="settings_area_default_model_unset">Not set. New sessions use the first saved key.</string>
     <string name="settings_area_thinking_effort">Thinking effort</string>
     <string name="settings_area_effort_model_default">Model default</string>
-    <string name="settings_area_reviewer_model">Reviewer model</string>
-    <string name="settings_area_reviewer_model_na">Not available yet. Needs /review, which ships in phase P8.</string>
     <string name="settings_area_summary_model">Summary model</string>
-    <string name="settings_area_summary_model_na">Not available yet. Needs compaction, which ships in phase P9.</string>
+    <string name="settings_area_summary_model_na">Compaction is unavailable in this build.</string>
     <string name="settings_area_models_per_project">Per project</string>
     <string name="settings_area_uses_app_default">Uses the app default</string>
     <string name="settings_area_models_none">No models saved. Test the connection in Providers.</string>
-    <string name="settings_area_open_providers">Open Providers</string>
+    <string name="settings_area_open_providers">Open providers</string>
 
     <!-- Permissions. -->
     <string name="settings_area_permissions_title">Permissions</string>
@@ -57,9 +55,9 @@
     <string name="settings_area_default_mode">Default mode</string>
     <string name="settings_area_bypass_default_note">Bypass is turned on inside a session, with your biometric, and ends with it.</string>
     <string name="settings_area_saved_rules">Saved rules</string>
-    <string name="settings_area_saved_rules_na">Not available yet. Needs approval rules, which ship in phase P3.</string>
+    <string name="settings_area_saved_rules_na">Approval rules are unavailable in this build.</string>
     <string name="settings_area_push_guard">Push guard</string>
-    <string name="settings_area_push_guard_na">Not available yet. Needs GitHub pushes, which ship in phase P4.</string>
+    <string name="settings_area_push_guard_na">GitHub pushes are unavailable in this build.</string>
 
     <!-- Notifications. -->
     <string name="settings_area_notifications_title">Notifications</string>
@@ -101,5 +99,5 @@
     <!-- Screens the app cannot show yet. -->
     <string name="settings_area_skills_title">Skills and memory</string>
     <string name="settings_area_quality_title">Quality gate</string>
-    <string name="settings_area_quality_na_body">Not available yet. Needs the quality gate, which ships in phase P8.</string>
+    <string name="settings_area_quality_na_body">The quality gate is unavailable in this build.</string>
 </resources>

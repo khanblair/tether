@@ -19,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherTheme
@@ -141,6 +143,7 @@ private fun WorkflowProposalContent(
             Text(
                 stringResource(R.string.executors_workflow_proposal_title),
                 color = TetherTheme.colors.text,
+                modifier = Modifier.semantics { heading() },
             )
             Text(proposal.path, color = TetherTheme.colors.text2)
             Text(

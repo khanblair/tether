@@ -7,9 +7,9 @@
     <string name="executors_section_ci">CI</string>
     <string name="executors_section_network">Network</string>
     <string name="executors_no_project">Open a project to set its network access and check its CI.</string>
-    <string name="executors_not_available">Not available in this build</string>
+    <string name="executors_not_available">Unavailable in this build</string>
     <string name="executors_na_linux_build">This build has no Linux mode. Commands run in the sandbox.</string>
-    <string name="executors_na_config">This build is missing its executor settings, so this part cannot run.</string>
+    <string name="executors_na_config">This build lacks executor settings, so it cannot run this part.</string>
     <string name="executors_size_mb">%1$d MB</string>
     <string name="executors_try_again">Try again</string>
     <string name="executors_cancel">Cancel</string>
@@ -25,7 +25,7 @@
     <string name="executors_pack_ready">Ready. Version %1$s</string>
     <string name="executors_pack_failed">Install failed</string>
     <string name="executors_source">From %1$s</string>
-    <string name="executors_cancel_note">Tether stops waiting for this download. It is checked again when the download ends.</string>
+    <string name="executors_cancel_note">Tether stops waiting for this download. Tether checks it again when the download ends.</string>
 
     <!-- Linux mode. -->
     <string name="executors_linux_checking">Checking Linux mode</string>
@@ -86,7 +86,7 @@
     <string name="executors_run_failed">Failed</string>
     <string name="executors_run_cancelled">Cancelled</string>
     <string name="executors_run_finished">Finished</string>
-    <string name="executors_run_summary">%1$s on %2$s. Took %3$s. %4$s.</string>
+    <string name="executors_run_summary">%1$s on %2$s took %3$s. %4$s.</string>
     <string name="executors_run_summary_no_time">%1$s on %2$s. Took %3$s.</string>
     <string name="executors_duration_seconds">%1$d s</string>
     <string name="executors_duration_minutes">%1$d min %2$d s</string>

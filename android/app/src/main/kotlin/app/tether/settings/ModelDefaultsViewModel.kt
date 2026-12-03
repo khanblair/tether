@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import app.tether.core.generated.ProviderView
 import app.tether.home.ProjectGateway
 import app.tether.providers.ProviderGateway
+import app.tether.review.ReviewGateway
+import app.tether.review.ReviewModelChoice
 import app.tether.session.ThinkingEffort
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +42,9 @@ sealed interface ModelTarget {
         val id: String,
         val name: String,
     ) : ModelTarget
+
+    /** The second model used by `/review`. */
+    data object Review : ModelTarget
 }
 
 /**
@@ -55,8 +60,19 @@ data class ModelDefaultsUiState(
     val projects: List<ProjectModelRow> = emptyList(),
     val failed: Boolean = false,
     val picking: ModelTarget? = null,
+    val reviewModel: ReviewModelChoice? = null,
     val effort: ThinkingEffort? = null,
     val pickingEffort: Boolean = false,
+)
+
+/** The gateways and dispatcher used by the model defaults screen. */
+data class ModelDefaultsDependencies(
+    val providers: ProviderGateway,
+    val catalog: ModelCatalogGateway,
+    val projects: ProjectGateway,
+    val defaults: ProjectDefaultsGateway,
+    val review: ReviewGateway,
+    val io: CoroutineDispatcher = Dispatchers.IO,
 )
 
 /**
@@ -65,12 +81,14 @@ data class ModelDefaultsUiState(
  */
 class ModelDefaultsViewModel(
     private val store: SettingsStore,
-    private val providers: ProviderGateway,
-    private val catalog: ModelCatalogGateway,
-    private val projects: ProjectGateway,
-    private val defaults: ProjectDefaultsGateway,
-    private val io: CoroutineDispatcher = Dispatchers.IO,
+    dependencies: ModelDefaultsDependencies,
 ) : ViewModel() {
+    private val providers = dependencies.providers
+    private val catalog = dependencies.catalog
+    private val projects = dependencies.projects
+    private val defaults = dependencies.defaults
+    private val review = dependencies.review
+    private val io = dependencies.io
     private val mutableState =
         MutableStateFlow(
             ModelDefaultsUiState(appDefault = store.defaultModel(), effort = store.defaultEffort()),
@@ -93,6 +111,11 @@ class ModelDefaultsViewModel(
         mutableState.update { it.copy(pickingEffort = true, picking = null) }
     }
 
+    /** Opens the review model picker. */
+    fun openReview() {
+        mutableState.update { it.copy(picking = ModelTarget.Review, pickingEffort = false) }
+    }
+
     /** Closes the picker without a change. */
     fun close() {
         mutableState.update { it.copy(picking = null, pickingEffort = false) }
@@ -112,6 +135,7 @@ class ModelDefaultsViewModel(
             when (target) {
                 ModelTarget.App -> applyAppDefault(model)
                 is ModelTarget.Project -> applyProjectDefault(target.id, model)
+                ModelTarget.Review -> applyReviewModel(model)
             }
         }
     }
@@ -129,12 +153,14 @@ class ModelDefaultsViewModel(
                     }.filter { it.models.isNotEmpty() }
             }
         val rows = runCatching { projects.list().map { projectRow(it.id, it.name) } }
+        val savedReview = runCatching { review.reviewModel() }
         mutableState.update {
             it.copy(
                 loading = false,
                 providers = lists.getOrDefault(emptyList()),
                 projects = rows.getOrDefault(emptyList()),
-                failed = lists.isFailure || rows.isFailure,
+                reviewModel = savedReview.getOrNull(),
+                failed = lists.isFailure || rows.isFailure || savedReview.isFailure,
             )
         }
     }
@@ -178,5 +204,18 @@ class ModelDefaultsViewModel(
                 )
             }
         }.onFailure { mutableState.update { it.copy(failed = true) } }
+    }
+
+    private fun applyReviewModel(model: DefaultModel?) {
+        if (model == null) return
+        runCatching { review.setReviewModel(model.provider, model.modelId) }
+            .onSuccess {
+                mutableState.update {
+                    it.copy(
+                        picking = null,
+                        reviewModel = ReviewModelChoice(model.provider, model.modelId),
+                    )
+                }
+            }.onFailure { mutableState.update { it.copy(failed = true, picking = null) } }
     }
 }

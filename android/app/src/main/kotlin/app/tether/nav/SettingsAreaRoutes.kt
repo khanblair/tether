@@ -20,12 +20,14 @@ import app.tether.R
 import app.tether.TetherApp
 import app.tether.appearance.AppearanceScreen
 import app.tether.di.AppModule
+import app.tether.di.createReviewGateway
 import app.tether.drawer.DrawerSettingsScreen
 import app.tether.readiness.AndroidBatteryStateSource
 import app.tether.readiness.BatteryGuidanceScreen
 import app.tether.readiness.BatteryGuidanceViewModel
 import app.tether.settings.DataScreen
 import app.tether.settings.DataViewModel
+import app.tether.settings.ModelDefaultsDependencies
 import app.tether.settings.ModelDefaultsScreen
 import app.tether.settings.ModelDefaultsViewModel
 import app.tether.settings.NotificationsScreen
@@ -104,10 +106,13 @@ private fun NavGraphBuilder.profileAndModelRoutes(
                             initializer {
                                 ModelDefaultsViewModel(
                                     deps.store,
-                                    module.providerGateway,
-                                    deps.models,
-                                    module.projectGateway,
-                                    deps.projectDefaults,
+                                    ModelDefaultsDependencies(
+                                        providers = module.providerGateway,
+                                        catalog = deps.models,
+                                        projects = module.projectGateway,
+                                        defaults = deps.projectDefaults,
+                                        review = createReviewGateway(module),
+                                    ),
                                 )
                             }
                         },
@@ -332,6 +337,8 @@ private fun NavGraphBuilder.dataRoutes(
             onReset = resetViewModel::confirm,
             onOpenBackup = { nav.open(SETTINGS_BACKUP_ROUTE) },
             resourceCard = { ResourceUsageCard(resourceViewModel) },
+            logGateway = (appContext as TetherApp).logging,
+            messages = module.messages,
         )
     }
 }

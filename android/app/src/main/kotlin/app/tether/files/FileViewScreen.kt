@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
+import app.tether.core.generated.HighlightSpanView
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
@@ -127,7 +128,14 @@ private fun ViewerContent(
             )
         preview == null -> Unit
         preview.binary -> BinaryNotice(sizeText = format(preview.sizeBytes))
-        else -> TextBody(preview = preview, lines = state.lines, format = format)
+        else ->
+            TextBody(
+                preview = preview,
+                lines = state.lines,
+                syntax = state.syntax,
+                syntaxOff = state.syntaxOff,
+                format = format,
+            )
     }
 }
 
@@ -166,6 +174,8 @@ private fun BinaryNotice(sizeText: String) {
 private fun TextBody(
     preview: FilePreview,
     lines: List<String>,
+    syntax: Map<Int, List<HighlightSpanView>>,
+    syntaxOff: Boolean,
     format: (Long) -> String,
 ) {
     Column(
@@ -180,7 +190,14 @@ private fun TextBody(
                 color = TetherTheme.colors.text3,
             )
         }
-        CodeLines(lines = lines, modifier = Modifier.fillMaxWidth().weight(1f))
+        if (syntaxOff) {
+            Text(
+                text = stringResource(R.string.files_syntax_off_large),
+                style = MaterialTheme.typography.bodySmall,
+                color = TetherTheme.colors.text3,
+            )
+        }
+        CodeLines(lines = lines, syntax = syntax, modifier = Modifier.fillMaxWidth().weight(1f))
     }
 }
 
@@ -191,6 +208,7 @@ private fun TextBody(
 @Composable
 private fun CodeLines(
     lines: List<String>,
+    syntax: Map<Int, List<HighlightSpanView>>,
     modifier: Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -217,7 +235,12 @@ private fun CodeLines(
     ) {
         LazyColumn(modifier = Modifier.width(listWidth).fillMaxSize()) {
             itemsIndexed(lines) { index, line ->
-                CodeLine(number = index + 1, text = line, style = codeStyle)
+                CodeLine(
+                    number = index + 1,
+                    text = line,
+                    spans = syntax[index + 1].orEmpty(),
+                    style = codeStyle,
+                )
             }
         }
     }
@@ -227,8 +250,11 @@ private fun CodeLines(
 private fun CodeLine(
     number: Int,
     text: String,
+    spans: List<HighlightSpanView>,
     style: TextStyle,
 ) {
+    val colors = TetherTheme.colors
+    val annotated = remember(text, spans) { syntaxAnnotatedString(text, spans, TetherTheme.syntax) }
     Row(modifier = Modifier.padding(horizontal = TetherSpace.space2)) {
         Text(
             text = number.toString(),
@@ -240,9 +266,9 @@ private fun CodeLine(
         )
         Spacer(Modifier.width(TetherSpace.space2))
         Text(
-            text = text,
+            text = annotated,
             style = style,
-            color = TetherTheme.colors.text,
+            color = colors.text,
             softWrap = false,
             maxLines = 1,
         )

@@ -4148,8 +4148,10 @@ dependencies = [
 name = "tether-ffi"
 version = "0.0.4"
 dependencies = [
+ "jni",
  "reqwest 0.12.28",
  "rusqlite",
+ "rustls-platform-verifier",
  "serde_json",
  "sha2 0.11.1",
  "tempfile",

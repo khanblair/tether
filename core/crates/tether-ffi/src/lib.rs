@@ -55,6 +55,8 @@ mod storage_machine;
 mod storage_reset;
 mod storage_retention;
 mod storage_views;
+#[cfg(target_os = "android")]
+mod tls_android;
 mod updater;
 mod usage;
 mod vault;

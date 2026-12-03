@@ -11,9 +11,9 @@ class FakeAgentLoopGatewayTest {
         val fake = FakeAgentLoopGateway()
 
         fake.approve("s1", "t1", always = true)
-        fake.runPlan("s1", PermissionModeView.AUTO)
+        fake.approvePlan("s1", PermissionModeView.AUTO)
 
-        assertEquals(listOf("approve:s1,t1,true", "runPlan:s1,AUTO"), fake.log)
+        assertEquals(listOf("approve:s1,t1,true", "approvePlan:s1,AUTO"), fake.log)
     }
 
     @Test fun returnsTheScriptedValues() {

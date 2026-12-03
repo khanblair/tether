@@ -1,6 +1,8 @@
 package app.tether.session.agent
 
+import app.tether.core.generated.ApprovalKindView
 import app.tether.core.generated.CoreEventView
+import app.tether.core.generated.PendingApprovalView
 import app.tether.core.generated.PendingQuestionView
 import app.tether.core.generated.QuestionOptionView
 import app.tether.core.generated.QuestionView
@@ -8,6 +10,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AgentLoopMappingTest {
+    @Test
+    fun network_approval_keeps_the_core_kind() {
+        val pending =
+            PendingApprovalView(
+                "network",
+                ApprovalKindView.NETWORK_ACCESS,
+                "run",
+                "npm install\nproject\n" +
+                    "This command needs the network. Allow network access for this project?",
+            )
+
+        assertEquals(
+            app.tether.session.approval.ApprovalKind.NetworkAccess,
+            pending.toApprovalUi().kind,
+        )
+    }
+
     @Test
     fun mapsStructuredQuestionListsAndOptionDescriptions() {
         val event =

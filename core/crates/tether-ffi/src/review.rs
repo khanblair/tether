@@ -17,6 +17,9 @@ use crate::{EventSink, ProviderView, SecretVault};
 mod models;
 use models::{provider_name, providers, read_review_model};
 
+/// The client, model id, and display label chosen for a review.
+type ModelChoice = (Arc<dyn tether_engine::ChatProvider>, String, String);
+
 const REVIEW_MODEL_KEY: &str = "review_model";
 
 /// A reviewer finding linked to a changed file and line.
@@ -235,7 +238,7 @@ impl ReviewRuntime {
         &self,
         session_provider: Provider,
         session_model: &str,
-    ) -> Result<(Arc<dyn tether_engine::ChatProvider>, String, String), ReviewRuntimeError> {
+    ) -> Result<ModelChoice, ReviewRuntimeError> {
         if let Some(saved) = read_review_model(&self.database_path)? {
             let provider: Provider = saved.provider.into();
             let key = self.key(provider)?;
@@ -247,23 +250,10 @@ impl ReviewRuntime {
                 format!("{} / {}", provider.as_str(), saved.model_id),
             ));
         }
-        let candidates = providers()
-            .into_iter()
-            .filter(|provider| *provider != session_provider)
-            .map(|provider| {
-                self.client_if_key(provider)
-                    .map(|client| (provider, client))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        if let Some((provider, client)) = candidates
-            .into_iter()
-            .find_map(|(provider, client)| client.map(|client| (provider, client)))
-        {
-            return Ok((
-                client,
-                session_model.to_owned(),
-                format!("{} / {}", provider.as_str(), session_model),
-            ));
+        let store = Store::open(Path::new(&self.database_path))
+            .map_err(|_| ReviewRuntimeError::Unavailable)?;
+        if let Some(found) = self.other_provider_choice(&store, session_provider)? {
+            return Ok(found);
         }
         let key = self.key(session_provider)?;
         let client = provider_for(session_provider, &key)
@@ -277,6 +267,38 @@ impl ReviewRuntime {
                 session_model
             ),
         ))
+    }
+
+    /// Picks a second model from the first other provider that has a key and a catalog.
+    fn other_provider_choice(
+        &self,
+        store: &Store,
+        session_provider: Provider,
+    ) -> Result<Option<ModelChoice>, ReviewRuntimeError> {
+        providers()
+            .into_iter()
+            .filter(|provider| *provider != session_provider)
+            .map(|provider| self.catalog_choice(store, provider))
+            .find_map(Result::transpose)
+            .transpose()
+    }
+
+    /// Picks a model of `provider` from its catalog when the person has a key for it.
+    fn catalog_choice(
+        &self,
+        store: &Store,
+        provider: Provider,
+    ) -> Result<Option<ModelChoice>, ReviewRuntimeError> {
+        let first = store
+            .models(provider)
+            .map_err(|_| ReviewRuntimeError::Unavailable)?
+            .into_iter()
+            .next();
+        let (Some(model), Some(client)) = (first, self.client_if_key(provider)?) else {
+            return Ok(None);
+        };
+        let label = format!("{} / {}", provider.as_str(), model.id);
+        Ok(Some((client, model.id, label)))
     }
 
     fn key(&self, provider: Provider) -> Result<String, ReviewRuntimeError> {
@@ -428,3 +450,7 @@ mod tests {
         assert_eq!(transcript["findings"][0]["file"], "src/lib.rs");
     }
 }
+
+#[cfg(test)]
+#[path = "review_tests.rs"]
+mod review_tests;

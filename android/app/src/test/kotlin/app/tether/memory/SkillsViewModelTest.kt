@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -105,6 +106,43 @@ class SkillsViewModelTest {
         assertEquals(listOf("pdf-extract"), filterSkills(items, "  PDF ").map { it.folder })
         assertEquals(items, filterSkills(items, ""))
     }
+
+    @Test
+    fun toggling_a_skill_calls_core_and_updates_the_row() =
+        runTest(dispatcher) {
+            val gateway = FakeSkillsGateway(listOf(skill("fix-tests")))
+            val vm = SkillsViewModel(gateway, dispatcher)
+            advanceUntilIdle()
+
+            vm.setEnabled("fix-tests", false)
+            advanceUntilIdle()
+
+            assertEquals(listOf("fix-tests" to false), gateway.enabledCalls)
+            assertFalse(
+                vm.state.value.skills
+                    .single()
+                    .enabled,
+            )
+        }
+
+    @Test
+    fun a_failed_toggle_reverts_the_row_and_shows_an_error() =
+        runTest(dispatcher) {
+            val gateway = FakeSkillsGateway(listOf(skill("fix-tests")))
+            val vm = SkillsViewModel(gateway, dispatcher)
+            advanceUntilIdle()
+            gateway.failure = AreaFailure(AreaProblem.Unavailable)
+
+            vm.setEnabled("fix-tests", false)
+            advanceUntilIdle()
+
+            assertTrue(
+                vm.state.value.skills
+                    .single()
+                    .enabled,
+            )
+            assertEquals(AreaProblem.Unavailable, vm.state.value.problem)
+        }
 
     @Test
     fun the_detail_shows_the_parsed_skill() =

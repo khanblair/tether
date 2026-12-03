@@ -14,12 +14,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -47,8 +52,11 @@ fun SkillsScreen(
     onOpen: (String) -> Unit,
     onInstall: () -> Unit,
     onBack: () -> Unit,
+    installViewModel: SkillInstallViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val installState = installViewModel?.state?.collectAsStateWithLifecycle()?.value
+    var showInstall by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     Scaffold(
         containerColor = TetherTheme.colors.bg,
@@ -59,7 +67,9 @@ fun SkillsScreen(
                 actions = {
                     TetherTextButton(
                         label = stringResource(R.string.skills_install),
-                        onClick = onInstall,
+                        onClick = {
+                            if (installViewModel == null) onInstall() else showInstall = true
+                        },
                     )
                 },
             )
@@ -82,9 +92,21 @@ fun SkillsScreen(
                     state = state,
                     onQueryChange = viewModel::onQueryChange,
                     onOpen = onOpen,
+                    onSetEnabled = viewModel::setEnabled,
                 )
             }
         }
+    }
+    if (showInstall && installViewModel != null && installState != null) {
+        SkillInstallSheet(
+            state = installState,
+            viewModel = installViewModel,
+            onDismiss = { showInstall = false },
+            onInstalled = {
+                viewModel.refresh()
+                showInstall = false
+            },
+        )
     }
 }
 
@@ -93,7 +115,19 @@ private fun SkillsContent(
     state: SkillsUiState,
     onQueryChange: (String) -> Unit,
     onOpen: (String) -> Unit,
+    onSetEnabled: (String, Boolean) -> Unit,
 ) {
+    if (state.archivedCount > 0) {
+        InlineBanner(
+            text =
+                pluralStringResource(
+                    R.plurals.skills_upkeep_archived,
+                    state.archivedCount,
+                    state.archivedCount,
+                ),
+            tone = BannerTone.Info,
+        )
+    }
     state.problem?.let {
         InlineBanner(text = stringResource(it.messageRes()), tone = BannerTone.Danger)
     }
@@ -119,7 +153,7 @@ private fun SkillsContent(
             color = TetherTheme.colors.text2,
         )
     } else {
-        SkillGroup(skills = state.skills, onOpen = onOpen)
+        SkillGroup(skills = state.skills, onOpen = onOpen, onSetEnabled = onSetEnabled)
     }
 }
 
@@ -127,6 +161,7 @@ private fun SkillsContent(
 private fun SkillGroup(
     skills: List<SkillItem>,
     onOpen: (String) -> Unit,
+    onSetEnabled: (String, Boolean) -> Unit,
 ) {
     val shape = RoundedCornerShape(TetherRadius.md)
     Column(
@@ -144,7 +179,7 @@ private fun SkillGroup(
                     thickness = TetherBorder.hairline,
                 )
             }
-            SkillRow(skill = skill, onOpen = onOpen)
+            SkillRow(skill = skill, onOpen = onOpen, onSetEnabled = onSetEnabled)
         }
     }
 }
@@ -153,11 +188,19 @@ private fun SkillGroup(
 private fun SkillRow(
     skill: SkillItem,
     onOpen: (String) -> Unit,
+    onSetEnabled: (String, Boolean) -> Unit,
 ) {
     if (skill.valid) {
         ListRow(
             title = skill.name,
             subtitle = skill.description,
+            trailing = {
+                Switch(
+                    checked = skill.enabled,
+                    onCheckedChange = { onSetEnabled(skill.name, it) },
+                )
+            },
+            enabled = skill.enabled,
             onClick = { onOpen(skill.folder) },
         )
     } else {

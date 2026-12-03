@@ -10,6 +10,8 @@ lifecycle = "2.11.0"
 coreKtx = "1.19.1"
 coroutines = "1.11.0"
 jna = "5.19.1"
+# Must equal the rustls-platform-verifier-android crate version in core/Cargo.lock (CI checks it).
+rustlsPlatformVerifier = "0.2.0"
 detekt = "1.23.8"
 ktlintGradle = "14.2.0"
 junit = "4.13.2"
@@ -44,6 +46,7 @@ compose-material3 = { module = "androidx.compose.material3:material3" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+rustls-platform-verifier = { module = "org.rustls:rustls-platform-verifier", version.ref = "rustlsPlatformVerifier" }
 
 # Tests
 junit = { module = "junit:junit", version.ref = "junit" }

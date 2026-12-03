@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tether_secrets::Secret;
 
+use super::clone::credential_action;
 use super::test_support::{TempDir, add_commit, git_ok, init_repo, write};
 use super::{CancellationToken, CloneError, ClonePhase, CloneProgress, CloneRequest, clone};
 
@@ -99,6 +100,28 @@ fn clone_branch_cancel_destination_and_url_guards_work() {
     branch_clone(source_dir.path(), parent.path());
     cancellation_leaves_no_destination(source_dir.path(), parent.path());
     destination_and_url_guards(source_dir.path(), parent.path());
+}
+
+#[test]
+fn private_clone_credentials_are_only_returned_for_github() {
+    let github = gix::credentials::helper::Action::Get(gix::credentials::protocol::Context {
+        host: Some("github.com".into()),
+        ..Default::default()
+    });
+    let other_host = gix::credentials::helper::Action::Get(gix::credentials::protocol::Context {
+        host: Some("github.example.test".into()),
+        ..Default::default()
+    });
+    let accepted = credential_action(&github, "fake-token")
+        .expect("credential callback")
+        .expect("GitHub credential");
+    assert_eq!(accepted.identity.username, "x-access-token");
+    assert_eq!(accepted.identity.password, "fake-token");
+    assert!(
+        credential_action(&other_host, "fake-token")
+            .expect("credential callback")
+            .is_none()
+    );
 }
 
 fn branch_clone(source: &std::path::Path, parent: &std::path::Path) {

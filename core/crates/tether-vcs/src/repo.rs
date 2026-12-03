@@ -50,6 +50,15 @@ pub struct Identity {
     pub email: String,
 }
 
+impl From<&crate::GithubIdentity> for Identity {
+    fn from(identity: &crate::GithubIdentity) -> Self {
+        Self {
+            name: identity.name.clone(),
+            email: identity.email.clone(),
+        }
+    }
+}
+
 /// A file state in the index or worktree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord, PartialOrd)]
 pub enum FileState {

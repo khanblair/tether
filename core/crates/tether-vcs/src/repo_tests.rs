@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use super::test_support::{TempDir, add_commit, git_ok, identity, init_repo, write};
-use super::{DiffSpec, FileState, RepoError};
+use super::{DiffSpec, FileState, Identity, RepoError};
 
 #[test]
 fn status_reports_expected_entries_in_path_order() {
@@ -38,6 +38,26 @@ fn status_reports_expected_entries_in_path_order() {
             ("untracked.txt", None, Some(FileState::Untracked)),
         ]
     );
+}
+
+#[test]
+fn commit_uses_the_github_identity_name_and_email() {
+    let (dir, repo) = init_repo("github-identity");
+    write(&dir.path().join("change.txt"), b"change\n");
+    repo.stage_all().expect("stage change");
+    let github = crate::GithubIdentity {
+        login: "blair".into(),
+        id: 9,
+        name: "Blair Example".into(),
+        email: "9+blair@users.noreply.github.com".into(),
+    };
+
+    repo.commit("use account identity", &Identity::from(&github))
+        .expect("commit");
+
+    let commit = repo.log(1, None).expect("log").remove(0);
+    assert_eq!(commit.author_name, "Blair Example");
+    assert_eq!(commit.author_email, "9+blair@users.noreply.github.com");
 }
 
 #[test]

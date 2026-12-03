@@ -18,6 +18,19 @@ struct GateState {
     warned_session: bool,
     warned_day: bool,
     continue_requested: bool,
+    price: PriceGate,
+}
+
+/// The one-time price check for a session that has a money budget.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum PriceGate {
+    /// Not paused for an unknown price yet.
+    #[default]
+    Clear,
+    /// Paused because the model has no known price.
+    Paused,
+    /// The user continued once, so the session is not paused for price again.
+    Continued,
 }
 
 /// Coordinates an app decision while a session waits at a budget limit.
@@ -56,7 +69,7 @@ impl BudgetGate {
     /// Allows the currently paused request to proceed.
     pub(crate) fn continue_past_budget(&self) {
         if let Ok(mut state) = self.state.lock()
-            && state.paused.is_some()
+            && (state.paused.is_some() || state.price == PriceGate::Paused)
         {
             state.continue_requested = true;
             self.notify.notify_waiters();
@@ -89,6 +102,8 @@ impl BudgetGate {
             .map_err(|_| storage_error())?;
         let session_limit =
             override_limit.map_or(settings.session_limit_micros, |value| Some(value.0));
+        let money_budget = session_limit.is_some() || settings.daily_limit_micros.is_some();
+        self.check_price(store, target, money_budget).await?;
         if let Some(limit) = session_limit {
             let usage = ScopeSpend {
                 scope: BudgetScope::Session,
@@ -108,6 +123,40 @@ impl BudgetGate {
             self.check_scope(store, target, usage).await?;
         }
         Ok(())
+    }
+
+    /// Pauses a money-budget turn once when the model has no known price.
+    async fn check_price(
+        &self,
+        store: &mut Store,
+        target: CheckTarget<'_>,
+        money_budget: bool,
+    ) -> Result<(), CoreError> {
+        if !money_budget || self.price_gate()? == PriceGate::Continued {
+            return Ok(());
+        }
+        let known = crate::usage::model_price_known(
+            store,
+            target.session.provider,
+            &target.session.model_id,
+        )
+        .map_err(|_| storage_error())?;
+        if known {
+            return Ok(());
+        }
+        self.state.lock().map_err(|_| storage_error())?.price = PriceGate::Paused;
+        Self::mark_paused(store, target)?;
+        target.sink.on_event(CoreEvent::BudgetPriceUnknown {
+            session_id: target.session.id.clone(),
+        });
+        tokio::select! {
+            () = target.cancel.cancelled() => Err(cancelled()),
+            () = self.notify.notified() => self.finish_price_continue(store, target),
+        }
+    }
+
+    fn price_gate(&self) -> Result<PriceGate, CoreError> {
+        Ok(self.state.lock().map_err(|_| storage_error())?.price)
     }
 
     async fn check_scope(
@@ -161,6 +210,18 @@ impl BudgetGate {
         let mut state = self.state.lock().map_err(|_| storage_error())?;
         state.paused = Some(usage.scope);
         drop(state);
+        Self::mark_paused(store, target)?;
+        target.sink.on_event(CoreEvent::BudgetReached {
+            session_id: target.session.id.clone(),
+            scope: usage.scope,
+            spent_micros: usage.spent,
+            limit_micros: usage.limit,
+        });
+        Ok(())
+    }
+
+    /// Saves the paused status and tells the app the session stopped.
+    fn mark_paused(store: &mut Store, target: CheckTarget<'_>) -> Result<(), CoreError> {
         store
             .set_session_status(&target.session.id, SessionStatus::Paused, current_ms())
             .map_err(|_| storage_error())?;
@@ -168,11 +229,31 @@ impl BudgetGate {
             session_id: target.session.id.clone(),
             status: SessionStatus::Paused,
         });
-        target.sink.on_event(CoreEvent::BudgetReached {
+        Ok(())
+    }
+
+    fn finish_price_continue(
+        &self,
+        store: &Store,
+        target: CheckTarget<'_>,
+    ) -> Result<(), CoreError> {
+        let mut state = self.state.lock().map_err(|_| storage_error())?;
+        if !state.continue_requested {
+            return Err(cancelled());
+        }
+        state.continue_requested = false;
+        state.price = PriceGate::Continued;
+        drop(state);
+        Self::resume(store, target)
+    }
+
+    fn resume(store: &Store, target: CheckTarget<'_>) -> Result<(), CoreError> {
+        store
+            .set_session_status(&target.session.id, SessionStatus::Requesting, current_ms())
+            .map_err(|_| storage_error())?;
+        target.sink.on_event(CoreEvent::SessionUpdated {
             session_id: target.session.id.clone(),
-            scope: usage.scope,
-            spent_micros: usage.spent,
-            limit_micros: usage.limit,
+            status: SessionStatus::Requesting,
         });
         Ok(())
     }
@@ -198,14 +279,8 @@ impl BudgetGate {
             }
             BudgetScope::Day => state.continued_day = Some(usage.spent),
         }
-        store
-            .set_session_status(&target.session.id, SessionStatus::Requesting, current_ms())
-            .map_err(|_| storage_error())?;
-        target.sink.on_event(CoreEvent::SessionUpdated {
-            session_id: target.session.id.clone(),
-            status: SessionStatus::Requesting,
-        });
-        Ok(())
+        drop(state);
+        Self::resume(store, target)
     }
 
     fn reached(&self, usage: ScopeSpend) -> bool {
@@ -248,3 +323,7 @@ fn cancelled() -> CoreError {
         message: "budget pause interrupted".into(),
     }
 }
+
+#[cfg(test)]
+#[path = "budget_price_tests.rs"]
+mod price_tests;

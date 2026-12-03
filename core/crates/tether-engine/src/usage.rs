@@ -2,7 +2,7 @@
 
 use tether_providers::{ResponseUsage, bundled_price, cost_micros};
 use tether_store::{Store, StoreError};
-use tether_types::{SessionId, UsageSnapshot};
+use tether_types::{ModelPrice, Provider, SessionId, UsageSnapshot};
 
 /// A response's priced totals and whether its price was known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,9 +26,7 @@ pub(crate) fn price_response(
     let session = store
         .load_session(session_id)?
         .ok_or(StoreError::MissingSessionRow)?;
-    let price = store
-        .model_price(session.provider, model_id)?
-        .or_else(|| bundled_price(session.provider, model_id));
+    let price = lookup_price(store, session.provider, model_id)?;
     let snapshot = UsageSnapshot {
         tokens_in: response
             .input_tokens
@@ -41,6 +39,28 @@ pub(crate) fn price_response(
         snapshot,
         price_known: price.is_some(),
     })
+}
+
+/// Returns whether the model has a cached catalog or bundled price.
+///
+/// # Errors
+/// Returns an error when the model catalog cannot be read.
+pub(crate) fn model_price_known(
+    store: &Store,
+    provider: Provider,
+    model_id: &str,
+) -> Result<bool, StoreError> {
+    Ok(lookup_price(store, provider, model_id)?.is_some())
+}
+
+fn lookup_price(
+    store: &Store,
+    provider: Provider,
+    model_id: &str,
+) -> Result<Option<ModelPrice>, StoreError> {
+    Ok(store
+        .model_price(provider, model_id)?
+        .or_else(|| bundled_price(provider, model_id)))
 }
 
 /// Formats a Unix millisecond timestamp as its UTC date.

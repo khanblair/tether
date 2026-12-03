@@ -30,6 +30,14 @@ fn doctor_is_an_open_command() {
 }
 
 #[test]
+fn review_resolves_to_the_review_command_kind() {
+    let resolved = CommandRegistry::builtin()
+        .resolve("/review", &Capabilities::empty().with(Feature::Review), &[])
+        .expect("review command");
+    assert_eq!(resolved.command.kind, CommandKind::Review);
+}
+
+#[test]
 fn gated_commands_report_their_feature() {
     let registry = CommandRegistry::builtin();
     let error = registry
@@ -109,6 +117,31 @@ fn mention_parser_handles_boundaries_and_punctuation() {
 }
 
 #[test]
+fn mention_resolution_reports_truncation_and_workspace_skips() {
+    let directory = tempfile::tempdir().unwrap();
+    let workspace = directory.path().join("workspace");
+    std::fs::create_dir(&workspace).unwrap();
+    std::fs::write(workspace.join("large.txt"), "line\n".repeat(20_000)).unwrap();
+    let guard = tether_workspace::PathGuard::new(&workspace).unwrap();
+    let outside = directory.path().join("outside.txt");
+    std::fs::write(&outside, "outside").unwrap();
+    let result = resolve_mentions(
+        &guard,
+        &format!("@large.txt @missing.txt @{}", outside.display()),
+    );
+    assert!(result.attached[0].text.contains("[truncated]"));
+    assert!(
+        result
+            .skipped
+            .iter()
+            .any(|item| { item.path == "missing.txt" && item.reason == "file does not exist" })
+    );
+    assert!(result.skipped.iter().any(|item| {
+        item.path == outside.display().to_string() && item.reason.contains("outside the workspace")
+    }));
+}
+
+#[test]
 fn custom_commands_replace_arguments_and_builtin_wins() {
     let registry = CommandRegistry::builtin();
     let custom = [CustomCommand {
@@ -149,6 +182,27 @@ fn init_prompt_contains_reviewable_file_instructions() {
 }
 
 #[test]
+fn init_writing_rules_are_checked_as_project_prose() {
+    let registry = CommandRegistry::builtin();
+    let resolved = registry
+        .resolve("/init", &Capabilities::empty(), &[])
+        .unwrap();
+    let CommandKind::Prompt(prompt) = resolved.command.kind else {
+        panic!("init is not a prompt")
+    };
+    let findings = tether_quality::check_prose(&prompt, tether_quality::ProseKind::Markdown);
+    assert!(findings.is_empty(), "init prompt findings: {findings:?}");
+    assert_ne!(
+        tether_quality::check_prose(
+            "This seamless solution is very robust and innovative.",
+            tether_quality::ProseKind::Markdown
+        )
+        .len(),
+        0
+    );
+}
+
+#[test]
 fn export_omits_thinking_and_truncates_tool_results() {
     use tether_types::{Message, MessageId, MessagePart, Role, SessionId, ToolCallId};
 
@@ -171,6 +225,12 @@ fn export_omits_thinking_and_truncates_tool_results() {
                     tool: "read_file".into(),
                     args_json: "{}".into(),
                 },
+                MessagePart::Citations {
+                    sources: vec![tether_types::Citation {
+                        title: "Source".into(),
+                        url: "https://example.test/source".into(),
+                    }],
+                },
             ],
         },
         Message {
@@ -191,5 +251,6 @@ fn export_omits_thinking_and_truncates_tool_results() {
     let markdown = export_session_messages_markdown("Title", "model", &messages);
     assert!(!markdown.contains("secret thinking"));
     assert!(markdown.contains("target: read_file"));
+    assert!(markdown.contains("[Source](https://example.test/source)"));
     assert!(markdown.len() < 2_400);
 }

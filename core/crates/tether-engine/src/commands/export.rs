@@ -72,6 +72,16 @@ fn render_part(output: &mut String, part: &MessagePart, results: &HashMap<ToolCa
                 output.push_str("\n```\n");
             }
         }
+        MessagePart::Citations { sources } => {
+            output.push_str("\nSources:\n");
+            for source in sources {
+                output.push_str("- [");
+                output.push_str(&source.title);
+                output.push_str("](");
+                output.push_str(&source.url);
+                output.push_str(")\n");
+            }
+        }
         MessagePart::ImageRef { .. }
         | MessagePart::Thinking { .. }
         | MessagePart::CompactionSummary { .. } => {}

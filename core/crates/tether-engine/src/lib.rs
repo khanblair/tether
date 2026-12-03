@@ -23,7 +23,8 @@ pub mod project_profile;
 mod project_profile_tests;
 pub mod prompt;
 mod provider_connection;
-mod quality;
+pub mod quality;
+pub mod review;
 mod rewind;
 mod session;
 mod session_provider;
@@ -50,12 +51,16 @@ pub use executors::{
     detect_port,
 };
 pub use provider_connection::{ProviderCheck, check_provider, provider_test_targets};
+pub use quality::{
+    ProcessLinterRunner, QualityCommitGate, TimedLinterRunner, draft_commit_message,
+};
 pub use rewind::{RewindError, RewindScope, rewind_checkpoint, rewind_conversation_only};
 pub use session::{
-    ProviderFactory, SessionActor, SessionActorError, SessionActorOptions, SessionHandle,
-    ToolRuntime,
+    ImageAttachment, ProviderFactory, SessionActor, SessionActorError, SessionActorOptions,
+    SessionContextUsage, SessionHandle, ToolRuntime,
 };
-pub use session_provider::provider_for;
+pub use session_provider::{model_supports_native_web_search, provider_for};
+pub use tether_providers::ChatProvider;
 pub use tool_loop::ci_tools::{CiLogResult, CiLogsRequest, CiRunService, CiTools};
 pub use tool_loop::git_tools::{
     CommitGate, CommitInput, GateFinding, GateSeverity, GitIdentityReader, GitRemoteWriter,
@@ -77,8 +82,8 @@ use std::sync::Arc;
 
 pub use tether_providers::BoxFuture;
 use tether_types::CoreEvent;
+use tether_types::{ApprovalKind, SessionId, ToolCallId};
 pub use tether_types::{QuestionItem, QuestionOption};
-use tether_types::{SessionId, ToolCallId};
 use tokio_util::sync::CancellationToken;
 
 /// The prepared action shown to the user before approval.
@@ -88,6 +93,8 @@ pub struct ApprovalRequest {
     pub session_id: SessionId,
     /// Provider call identifier.
     pub tool_call_id: ToolCallId,
+    /// The approval surface shown by the app.
+    pub kind: ApprovalKind,
     /// Tool name.
     pub tool: String,
     /// Guarded display target.

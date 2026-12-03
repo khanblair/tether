@@ -25,6 +25,8 @@ pub enum Effect {
     Internal,
     /// Writes memory, vault, or skill state that persists after the session.
     StateWrite,
+    /// Writes memory, vault, or skill state after the person turned on approval for it.
+    StateWriteGated,
     /// Changes a protected project file that alters how the agent behaves or which gates run.
     ProtectedEdit,
     /// Is not owned by a registered handler.
@@ -150,12 +152,13 @@ fn table_decision(mode: PermissionMode, effect: Effect) -> Decision {
             PermissionMode::Plan => block(mode, "logins"),
             _ => Decision::Ask,
         },
-        Effect::StateWrite | Effect::ProtectedEdit => persistence_decision(mode, effect),
+        Effect::StateWrite | Effect::StateWriteGated | Effect::ProtectedEdit => {
+            persistence_decision(mode, effect)
+        }
     }
 }
 
-/// Decides the calls that persist state or change agent behavior: `StateWrite` and
-/// `ProtectedEdit`.
+/// Decides calls that persist state or change agent behavior.
 fn persistence_decision(mode: PermissionMode, effect: Effect) -> Decision {
     match effect {
         Effect::StateWrite => match mode {
@@ -163,7 +166,18 @@ fn persistence_decision(mode: PermissionMode, effect: Effect) -> Decision {
                 mode,
                 "memory, vault, and skill writes because they persist after the session",
             ),
-            _ => Decision::Allow,
+            PermissionMode::Ask | PermissionMode::AcceptEdits => Decision::Ask,
+            PermissionMode::Auto | PermissionMode::Bypass => Decision::Allow,
+        },
+        Effect::StateWriteGated => match mode {
+            PermissionMode::Plan => block(
+                mode,
+                "memory, vault, and skill writes because they persist after the session",
+            ),
+            PermissionMode::Ask | PermissionMode::AcceptEdits | PermissionMode::Auto => {
+                Decision::Ask
+            }
+            PermissionMode::Bypass => Decision::Allow,
         },
         _ => match mode {
             PermissionMode::Plan => block(

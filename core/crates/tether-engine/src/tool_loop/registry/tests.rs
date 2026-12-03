@@ -246,3 +246,18 @@ fn a_protected_edit_shows_that_it_changes_agent_behavior() {
     assert!(shown.starts_with(".tether/config.toml"), "{shown}");
     assert!(shown.contains("changes how the agent behaves"), "{shown}");
 }
+
+#[test]
+fn a_state_write_shows_its_path_preview_and_approval_reason() {
+    let call = PreparedCall {
+        tool: "memory".into(),
+        effect: Effect::StateWrite,
+        target: "memory: durable fact".into(),
+        executor: None,
+        payload: json!({"target":"memory","entry":"durable fact"}),
+    };
+    let shown = call.display_target();
+    assert!(shown.contains("memory/MEMORY.md"), "{shown}");
+    assert!(shown.contains("Preview: durable fact"), "{shown}");
+    assert!(shown.contains("needs your approval"), "{shown}");
+}

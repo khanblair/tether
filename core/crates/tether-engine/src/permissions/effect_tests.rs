@@ -10,7 +10,7 @@ fn request<'a>(tool: &'a str, target: &'a str) -> PermissionRequest<'a> {
 }
 
 #[test]
-fn state_writes_persist_so_plan_blocks_them_and_other_modes_allow_them() {
+fn state_writes_ask_in_ask_and_accept_edits_modes() {
     for (mode, expected) in [
         (
             PermissionMode::Plan,
@@ -18,8 +18,8 @@ fn state_writes_persist_so_plan_blocks_them_and_other_modes_allow_them() {
                 reason: "Plan mode blocks memory, vault, and skill writes because they persist after the session".into(),
             },
         ),
-        (PermissionMode::Ask, Decision::Allow),
-        (PermissionMode::AcceptEdits, Decision::Allow),
+        (PermissionMode::Ask, Decision::Ask),
+        (PermissionMode::AcceptEdits, Decision::Ask),
         (PermissionMode::Auto, Decision::Allow),
         (PermissionMode::Bypass, Decision::Allow),
     ] {
@@ -29,6 +29,54 @@ fn state_writes_persist_so_plan_blocks_them_and_other_modes_allow_them() {
             "{mode:?}"
         );
     }
+}
+
+#[test]
+fn gated_state_writes_ask_in_every_mode_except_bypass() {
+    let blocked = Decision::Block {
+        reason: "Plan mode blocks memory, vault, and skill writes because they persist after the session".into(),
+    };
+    for (mode, expected) in [
+        (PermissionMode::Plan, blocked),
+        (PermissionMode::Ask, Decision::Ask),
+        (PermissionMode::AcceptEdits, Decision::Ask),
+        (PermissionMode::Auto, Decision::Ask),
+        (PermissionMode::Bypass, Decision::Allow),
+    ] {
+        assert_eq!(
+            decide(
+                mode,
+                Effect::StateWriteGated,
+                &[],
+                request("memory", "memory: x")
+            ),
+            expected,
+            "{mode:?}"
+        );
+    }
+}
+
+#[test]
+fn an_always_rule_never_relaxes_a_gated_state_write() {
+    let rules = [PermissionRule {
+        id: "r1".into(),
+        tool: "memory".into(),
+        pattern: "memory: x".into(),
+        executor: None,
+    }];
+    assert_eq!(
+        decide(
+            PermissionMode::Auto,
+            Effect::StateWriteGated,
+            &rules,
+            request("memory", "memory: x")
+        ),
+        Decision::Ask
+    );
+    assert_eq!(
+        rule_for(Effect::StateWriteGated, "memory", "memory: x", None),
+        None
+    );
 }
 
 #[test]

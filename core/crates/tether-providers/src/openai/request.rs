@@ -3,19 +3,34 @@
 use serde_json::{Map, Value, json};
 
 use super::messages::to_api_input;
-use crate::{ChatRequest, ProviderError, ReasoningEffort, ToolSpec};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, ReasoningEffort, ToolSpec};
 
 /// Builds a request that asks for reasoning summaries, as the default configuration does.
 #[cfg(test)]
 pub(super) fn build_body(request: &ChatRequest) -> Result<Value, ProviderError> {
-    build_body_with(request, true)
+    build_body_with_options(request, &ChatRequestOptions::default(), true, false)
 }
 
 /// Builds a streaming Responses API request. With `reasoning_summary` set, a reasoning effort
 /// also asks for a summary, because OpenAI sends summary deltas only on request.
+#[cfg(test)]
 pub(super) fn build_body_with(
     request: &ChatRequest,
     reasoning_summary: bool,
+) -> Result<Value, ProviderError> {
+    build_body_with_options(
+        request,
+        &ChatRequestOptions::default(),
+        reasoning_summary,
+        false,
+    )
+}
+
+pub(super) fn build_body_with_options(
+    request: &ChatRequest,
+    options: &ChatRequestOptions,
+    reasoning_summary: bool,
+    supports_native_web_search: bool,
 ) -> Result<Value, ProviderError> {
     let mut body = Map::new();
     body.insert("model".to_owned(), json!(request.model_id));
@@ -30,10 +45,16 @@ pub(super) fn build_body_with(
     }
     body.insert(
         "input".to_owned(),
-        Value::Array(to_api_input(&request.messages)?),
+        Value::Array(to_api_input(&request.messages, options, &request.model_id)?),
     );
-    if !request.tools.is_empty() {
-        body.insert("tools".to_owned(), tools_json(&request.tools)?);
+    let tools = tools_json(
+        &request.tools,
+        options,
+        supports_native_web_search,
+        &request.model_id,
+    )?;
+    if tools.as_array().is_some_and(|tools| !tools.is_empty()) {
+        body.insert("tools".to_owned(), tools);
     }
     if let Some(effort) = request.reasoning {
         let mut reasoning = json!({ "effort": effort_name(effort) });
@@ -53,12 +74,39 @@ fn effort_name(effort: ReasoningEffort) -> &'static str {
     }
 }
 
-fn tools_json(tools: &[ToolSpec]) -> Result<Value, ProviderError> {
+fn tools_json(
+    tools: &[ToolSpec],
+    options: &ChatRequestOptions,
+    supports_native_web_search: bool,
+    model: &str,
+) -> Result<Value, ProviderError> {
     tools
         .iter()
         .map(tool_json)
         .collect::<Result<Vec<_>, _>>()
-        .map(Value::Array)
+        .and_then(|mut tools| {
+            if let Some(search) = web_search_tool(options, supports_native_web_search, model)? {
+                tools.push(search);
+            }
+            Ok(Value::Array(tools))
+        })
+}
+
+fn web_search_tool(
+    options: &ChatRequestOptions,
+    supported: bool,
+    model: &str,
+) -> Result<Option<Value>, ProviderError> {
+    if !options.native_web_search {
+        return Ok(None);
+    }
+    if !supported {
+        return Err(ProviderError::NotSupported {
+            model: model.to_owned(),
+            feature: "native web search".to_owned(),
+        });
+    }
+    Ok(Some(json!({"type": "web_search"})))
 }
 
 fn tool_json(tool: &ToolSpec) -> Result<Value, ProviderError> {

@@ -21,6 +21,8 @@ pub(super) enum WireEvent {
     OutputItemDone { item: OutputItem },
     #[serde(rename = "response.function_call_arguments.done")]
     FunctionArgsDone { item_id: String },
+    #[serde(rename = "response.output_text.annotation.added")]
+    OutputTextAnnotationAdded { annotation: UrlCitation },
     #[serde(rename = "response.completed")]
     Completed { response: ResponseBody },
     #[serde(rename = "response.incomplete")]
@@ -43,6 +45,12 @@ pub(super) struct OutputItem {
     pub(super) name: Option<String>,
     #[serde(rename = "type")]
     pub(super) kind: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct UrlCitation {
+    pub(super) url: Option<String>,
+    pub(super) title: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]

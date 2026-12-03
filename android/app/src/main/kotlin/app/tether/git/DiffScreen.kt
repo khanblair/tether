@@ -32,7 +32,8 @@ import kotlinx.coroutines.launch
 /**
  * The diff screen for one file, or for all changes when [DiffUiState.path] is null. It has the
  * Staged and Not staged switch, the file chips, and the diff. [onSetStaged] reads the other side,
- * [onToggleWrap] turns line wrapping on or off, and [onRetry] reads the diff again.
+ * [onToggleWrap] turns line wrapping on or off, and [onRetry] reads the diff again. [onKeepHunk]
+ * and [onUndoHunk] act on one hunk by its key.
  */
 @Composable
 fun DiffScreen(
@@ -41,6 +42,8 @@ fun DiffScreen(
     onToggleWrap: () -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    onKeepHunk: (HunkKey) -> Unit = {},
+    onUndoHunk: (HunkKey) -> Unit = {},
 ) {
     val allTitle = stringResource(R.string.git_diff_title_all)
     val stagedLabel = stringResource(R.string.git_section_staged)
@@ -71,12 +74,14 @@ fun DiffScreen(
                 label = { if (it) stagedLabel else unstagedLabel },
                 modifier = Modifier.padding(horizontal = TetherSpace.space4),
             )
+            state.notice?.let { NoticeBanner(notice = it) }
             LoadableContent(state.content, onRetry) { content ->
                 DiffBody(
                     content = content,
                     path = state.path,
                     wrap = state.wrap,
                     listState = listState,
+                    hunkActions = HunkActions(state.reviewed, onKeepHunk, onUndoHunk),
                 )
             }
         }
@@ -87,12 +92,33 @@ fun DiffScreen(
  * The loaded diff: a banner when the core cut it, then the file chips and the list. An empty
  * diff gets one sentence instead. A chip tap scrolls the list to that file's header.
  */
+/** The result of the last hunk action: a success or a reason it failed. */
+@Composable
+private fun NoticeBanner(notice: DiffNotice) {
+    val (text, tone) =
+        when (notice) {
+            DiffNotice.HunkUndone -> stringResource(R.string.git_hunk_undone) to BannerTone.Success
+            DiffNotice.FileChanged ->
+                stringResource(R.string.git_hunk_changed) to BannerTone.Warning
+            DiffNotice.UndoFailed -> stringResource(R.string.cards_error_other) to BannerTone.Danger
+        }
+    InlineBanner(
+        text = text,
+        tone = tone,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = TetherSpace.space4),
+    )
+}
+
 @Composable
 private fun DiffBody(
     content: DiffContent,
     path: String?,
     wrap: Boolean,
     listState: LazyListState,
+    hunkActions: HunkActions,
 ) {
     val rows = remember(content.files) { flattenDiff(content.files) }
     val scope = rememberCoroutineScope()
@@ -122,6 +148,7 @@ private fun DiffBody(
                 wrap = wrap,
                 listState = listState,
                 modifier = Modifier.weight(1f),
+                hunkActions = hunkActions,
             )
         }
     }

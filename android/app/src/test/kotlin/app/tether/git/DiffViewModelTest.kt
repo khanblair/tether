@@ -1,5 +1,7 @@
 package app.tether.git
 
+import app.tether.core.generated.HunkInput
+import app.tether.core.generated.HunkLineInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -118,6 +120,70 @@ class DiffViewModelTest {
 
         assertFalse(vm.state.value.wrap)
         assertEquals(1, gateway.diffRequests.size)
+    }
+
+    @Test
+    fun keep_marks_a_hunk_reviewed_without_a_read() {
+        val vm = createViewModel()
+
+        vm.keepHunk(HunkKey(0, 0))
+
+        assertEquals(setOf(HunkKey(0, 0)), vm.state.value.reviewed)
+        assertEquals(1, gateway.diffRequests.size)
+    }
+
+    @Test
+    fun undo_sends_the_hunk_and_reads_the_diff_again() {
+        val vm = createViewModel()
+        vm.keepHunk(HunkKey(0, 0))
+
+        vm.undoHunk(HunkKey(0, 0))
+        dispatcher.scheduler.runCurrent()
+
+        val request = gateway.undoRequests.single()
+        assertEquals(PROJECT, request.first)
+        assertEquals("a.txt", request.second)
+        assertEquals(
+            listOf(HunkLineInput.Removed("old"), HunkLineInput.Added("new")),
+            request.third.lines,
+        )
+        assertEquals(DiffNotice.HunkUndone, vm.state.value.notice)
+        assertEquals(emptySet<HunkKey>(), vm.state.value.reviewed)
+        assertEquals(2, gateway.diffRequests.size)
+    }
+
+    @Test
+    fun undo_of_a_changed_file_keeps_the_diff_and_says_so() {
+        val vm = createViewModel()
+        gateway.undoFailure = HunkUndoException(HunkUndoProblem.FileChanged)
+
+        vm.undoHunk(HunkKey(0, 0))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(DiffNotice.FileChanged, vm.state.value.notice)
+        assertTrue(vm.state.value.content is Loadable.Ready)
+        assertEquals(1, gateway.diffRequests.size)
+    }
+
+    @Test
+    fun undo_of_another_failure_says_it_could_not_undo() {
+        val vm = createViewModel()
+        gateway.undoFailure = HunkUndoException(HunkUndoProblem.Failed)
+
+        vm.undoHunk(HunkKey(0, 0))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(DiffNotice.UndoFailed, vm.state.value.notice)
+    }
+
+    @Test
+    fun a_hunk_key_with_no_loaded_hunk_does_nothing() {
+        val vm = createViewModel()
+
+        vm.undoHunk(HunkKey(4, 0))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(emptyList<Triple<String, String, HunkInput>>(), gateway.undoRequests)
     }
 
     private companion object {

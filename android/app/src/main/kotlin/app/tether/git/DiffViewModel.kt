@@ -2,6 +2,7 @@ package app.tether.git
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.tether.core.generated.HunkInput
 import app.tether.providers.callCore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -38,8 +39,35 @@ class DiffViewModel(
     /** The user picked a side. Picking the side already shown does nothing. */
     fun setStaged(staged: Boolean) {
         if (staged == mutableState.value.staged) return
-        mutableState.update { it.copy(staged = staged) }
+        mutableState.update { it.copy(staged = staged, notice = null) }
         load()
+    }
+
+    /** The user marked a hunk Keep. This only changes the view state. */
+    fun keepHunk(key: HunkKey) {
+        mutableState.update { it.copy(reviewed = it.reviewed + key) }
+    }
+
+    /**
+     * Reverts one hunk in the working tree. The other hunks stay as they are. On success the
+     * diff is read again; on failure the notice says why. A hunk that cannot be read does nothing.
+     */
+    fun undoHunk(key: HunkKey) {
+        val (file, input) = hunkTarget(key) ?: return
+        viewModelScope.launch {
+            val outcome = callCore(io) { gateway.undoHunk(projectId, file.path, input) }
+            outcome.fold(
+                onSuccess = {
+                    mutableState.update {
+                        it.copy(notice = DiffNotice.HunkUndone, reviewed = it.reviewed - key)
+                    }
+                    load()
+                },
+                onFailure = { failure ->
+                    mutableState.update { it.copy(notice = failure.undoNotice()) }
+                },
+            )
+        }
     }
 
     /** The user turned line wrapping on or off. No read is needed. */
@@ -49,7 +77,16 @@ class DiffViewModel(
 
     /** Reads the diff again. Also used by Try again after a failure. */
     fun retry() {
+        mutableState.update { it.copy(notice = null) }
         load()
+    }
+
+    /** The file and the core input of the hunk named by [key], once the diff has loaded. */
+    private fun hunkTarget(key: HunkKey): Pair<DiffFile, HunkInput>? {
+        val files = (mutableState.value.content as? Loadable.Ready)?.value?.files.orEmpty()
+        val file = files.getOrNull(key.fileIndex)
+        val input = file?.hunks?.getOrNull(key.hunkIndex)?.toHunkInput()
+        return if (file != null && input != null) file to input else null
     }
 
     private fun load() {
@@ -67,6 +104,13 @@ class DiffViewModel(
                 mutableState.update { it.copy(content = result) }
             }
     }
+
+    private fun Throwable.undoNotice(): DiffNotice =
+        if (this is HunkUndoException && problem == HunkUndoProblem.FileChanged) {
+            DiffNotice.FileChanged
+        } else {
+            DiffNotice.UndoFailed
+        }
 
     private fun readDiff(request: DiffRequest): DiffContent {
         val text = gateway.diff(projectId, request)

@@ -1,9 +1,12 @@
 package app.tether.git
 
+import app.tether.core.generated.FilesRuntime
 import app.tether.core.generated.GitDiffSpecView
 import app.tether.core.generated.GitRuntime
 import app.tether.core.generated.GitRuntimeException
+import app.tether.core.generated.HunkInput
 import app.tether.core.generated.SecretVault
+import app.tether.core.generated.WorkspaceEditRuntimeException
 
 /** How many commits the History tab asks for. The core accepts 1 to 50. */
 const val GIT_HISTORY_LIMIT = 50
@@ -33,6 +36,16 @@ interface GitGateway {
         projectId: String,
         request: DiffRequest,
     ): String
+
+    /**
+     * Reverts one hunk of [path] in the working tree and leaves the other hunks as they are.
+     * Throws [HunkUndoException] when the file changed since the diff was read.
+     */
+    fun undoHunk(
+        projectId: String,
+        path: String,
+        hunk: HunkInput,
+    )
 }
 
 /**
@@ -41,6 +54,7 @@ interface GitGateway {
  */
 class CoreGitGateway(
     private val runtime: Lazy<GitRuntime>,
+    private val files: Lazy<FilesRuntime>,
 ) : GitGateway {
     private val git: GitRuntime by runtime
 
@@ -105,6 +119,20 @@ class CoreGitGateway(
             )
         }
 
+    override fun undoHunk(
+        projectId: String,
+        path: String,
+        hunk: HunkInput,
+    ) {
+        try {
+            files.value.undoHunk(projectId, path, hunk)
+        } catch (failure: WorkspaceEditRuntimeException.HunkDoesNotMatch) {
+            throw HunkUndoException(HunkUndoProblem.FileChanged, failure)
+        } catch (failure: WorkspaceEditRuntimeException) {
+            throw HunkUndoException(HunkUndoProblem.Failed, failure)
+        }
+    }
+
     private inline fun <T> guard(block: () -> T): T =
         try {
             block()
@@ -121,4 +149,8 @@ fun createGitGateway(
     databasePath: String,
     workspacesRoot: String,
     vault: SecretVault,
-): GitGateway = CoreGitGateway(lazy { GitRuntime(databasePath, workspacesRoot, vault) })
+): GitGateway =
+    CoreGitGateway(
+        runtime = lazy { GitRuntime(databasePath, workspacesRoot, vault) },
+        files = lazy { FilesRuntime(databasePath, workspacesRoot) },
+    )

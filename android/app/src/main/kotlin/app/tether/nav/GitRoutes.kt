@@ -104,6 +104,8 @@ private fun NavGraphBuilder.gitDiffRoute(
             onToggleWrap = diff::toggleWrap,
             onRetry = diff::retry,
             onBack = nav::back,
+            onKeepHunk = diff::keepHunk,
+            onUndoHunk = diff::undoHunk,
         )
     }
 }

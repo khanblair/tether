@@ -1,5 +1,7 @@
 package app.tether.git
 
+import app.tether.core.generated.HunkInput
+
 /**
  * A Git gateway for unit tests. Each call returns or throws at once. Set a field to script the
  * next answer; a failure is a [GitFailureException], as the real gateway throws. Calls are
@@ -60,5 +62,17 @@ class FakeGitGateway : GitGateway {
         diffRequests += request
         diffFailure?.let { throw GitFailureException(it) }
         return diffText
+    }
+
+    var undoFailure: HunkUndoException? = null
+    val undoRequests = mutableListOf<Triple<String, String, HunkInput>>()
+
+    override fun undoHunk(
+        projectId: String,
+        path: String,
+        hunk: HunkInput,
+    ) {
+        undoRequests += Triple(projectId, path, hunk)
+        undoFailure?.let { throw it }
     }
 }

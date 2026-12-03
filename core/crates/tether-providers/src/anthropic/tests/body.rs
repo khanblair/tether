@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 use tether_types::{MessagePart, Role, ToolCallId};
 
 use super::{message, request, text};
-use crate::anthropic::request::build_body;
-use crate::{ChatRequest, ProviderError, ReasoningEffort, ToolSpec};
+use crate::anthropic::request::{build_body, build_body_with};
+use crate::{ChatRequest, ChatRequestOptions, ImageData, ProviderError, ReasoningEffort, ToolSpec};
+use tether_types::Support;
 
 fn tool(name: &str) -> ToolSpec {
     ToolSpec {
@@ -42,6 +43,21 @@ fn with_reasoning(effort: ReasoningEffort, max_output_tokens: u32) -> Value {
     chat.reasoning = Some(effort);
     chat.max_output_tokens = max_output_tokens;
     body_of(&chat)
+}
+
+fn image_options() -> ChatRequestOptions {
+    let mut options = ChatRequestOptions {
+        supports_images: Support::Yes,
+        ..ChatRequestOptions::default()
+    };
+    options.image_data.insert(
+        "abc".to_owned(),
+        ImageData {
+            mime_type: "image/png".to_owned(),
+            bytes: vec![0, 1, 2],
+        },
+    );
+    options
 }
 
 #[test]
@@ -178,7 +194,55 @@ fn an_image_part_is_rejected() {
         }],
     )];
     let error = build_body(&chat).unwrap_err();
-    assert!(matches!(error, ProviderError::InvalidRequest { .. }));
+    assert!(matches!(error, ProviderError::InvalidImage { .. }));
+}
+
+#[test]
+fn an_image_part_uses_an_anthropic_base64_source() {
+    let mut chat = request();
+    chat.messages[0].parts.push(MessagePart::ImageRef {
+        blob_hash: "abc".to_owned(),
+        media_type: "image/png".to_owned(),
+    });
+    let body = build_body_with(&chat, &image_options(), false).unwrap();
+    assert_eq!(
+        body["messages"][0]["content"][1],
+        json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAEC"}})
+    );
+}
+
+#[test]
+fn images_are_rejected_when_the_catalog_says_no() {
+    let mut chat = request();
+    chat.messages[0].parts.push(MessagePart::ImageRef {
+        blob_hash: "abc".to_owned(),
+        media_type: "image/png".to_owned(),
+    });
+    let mut options = image_options();
+    options.supports_images = Support::No;
+    assert!(matches!(
+        build_body_with(&chat, &options, false),
+        Err(ProviderError::NotSupported { .. })
+    ));
+}
+
+#[test]
+fn native_web_search_is_declared_and_rejected_for_unsupported_models() {
+    let mut chat = request();
+    chat.model_id = "claude-3-7-sonnet-20250219".to_owned();
+    let options = ChatRequestOptions {
+        native_web_search: true,
+        ..ChatRequestOptions::default()
+    };
+    assert_eq!(
+        build_body_with(&chat, &options, true).unwrap()["tools"],
+        json!([{"type":"web_search_20250305","name":"web_search","max_uses":5}])
+    );
+    chat.model_id = "claude-3-opus-20240229".to_owned();
+    assert!(matches!(
+        build_body_with(&chat, &options, false),
+        Err(ProviderError::NotSupported { .. })
+    ));
 }
 
 #[test]

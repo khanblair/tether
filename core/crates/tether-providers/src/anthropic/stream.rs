@@ -4,10 +4,13 @@ use std::collections::HashMap;
 
 use tether_types::ToolCallId;
 
-use super::wire::{BlockStart, Delta, MessageDeltaBody, WireError, WireEvent, WireUsage};
+use super::wire::{
+    BlockStart, Delta, MessageDeltaBody, SearchContent, SearchResult, WireError, WireEvent,
+    WireUsage,
+};
 use crate::sse::SseEvent;
 use crate::transport::StreamMapper;
-use crate::{ProviderError, ResponseUsage, StopReason, StreamEvent};
+use crate::{Citation, ProviderError, ResponseUsage, StopReason, StreamEvent};
 
 /// What the adapter remembers between events of one response.
 #[derive(Debug, Default)]
@@ -81,12 +84,21 @@ impl StreamState {
 
     /// Starts tracking a tool call. Other block types need no state.
     fn block_started(&mut self, index: u64, block: BlockStart) -> Vec<StreamEvent> {
-        let BlockStart::ToolUse { id, name } = block else {
-            return Vec::new();
-        };
-        let id = ToolCallId::new(id);
-        self.tool_calls.insert(index, id.clone());
-        vec![StreamEvent::ToolCallStarted { id, name }]
+        match block {
+            BlockStart::ToolUse { id, name } => {
+                let id = ToolCallId::new(id);
+                self.tool_calls.insert(index, id.clone());
+                vec![StreamEvent::ToolCallStarted { id, name }]
+            }
+            BlockStart::WebSearchToolResult { content } => match content {
+                SearchContent::Results(results) => citations(results),
+                SearchContent::Error(error) => {
+                    let _ = error;
+                    Vec::new()
+                }
+            },
+            BlockStart::ServerToolUse | BlockStart::Other => Vec::new(),
+        }
     }
 
     /// Maps a delta to text, reasoning, or a fragment of tool call arguments.
@@ -142,6 +154,22 @@ impl StreamState {
         let stop_reason = map_stop_reason(self.stop_reason.as_deref());
         vec![StreamEvent::Finished { stop_reason }]
     }
+}
+
+fn citations(results: Vec<SearchResult>) -> Vec<StreamEvent> {
+    let urls = results
+        .into_iter()
+        .filter_map(|result| {
+            Some(Citation {
+                title: result.title?,
+                url: result.url?,
+            })
+        })
+        .collect::<Vec<_>>();
+    (!urls.is_empty())
+        .then_some(StreamEvent::Citations { urls })
+        .into_iter()
+        .collect()
 }
 
 /// Maps Anthropic's stop reason text. A missing reason counts as a normal end of turn.

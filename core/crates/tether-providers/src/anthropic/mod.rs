@@ -16,7 +16,10 @@ use std::fmt;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::{BoxFuture, ChatProvider, ChatRequest, ProviderError, StreamEvent};
+use crate::{
+    BoxFuture, ChatProvider, ChatRequest, ChatRequestOptions, ProviderClient, ProviderError,
+    StreamEvent,
+};
 
 /// The address of Anthropic's API.
 const DEFAULT_BASE_URL: &str = "https://api.anthropic.com";
@@ -92,6 +95,52 @@ impl ChatProvider for AnthropicProvider {
             cancel,
         ))
     }
+
+    fn stream_chat_with_options<'a>(
+        &'a self,
+        request: &'a ChatRequest,
+        options: &'a ChatRequestOptions,
+        events: mpsc::Sender<StreamEvent>,
+        cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        Box::pin(http::stream_chat_with_options(
+            &self.client,
+            &self.config,
+            http::StreamInput {
+                request,
+                options,
+                events,
+                cancel,
+            },
+        ))
+    }
+}
+
+impl ProviderClient for AnthropicProvider {
+    fn supports_native_web_search(&self, model: &str) -> bool {
+        supports_native_web_search(model)
+    }
+
+    fn supports_images(&self, model: &str) -> tether_types::Support {
+        if supports_images(model) {
+            tether_types::Support::Yes
+        } else {
+            tether_types::Support::Unknown
+        }
+    }
+}
+
+fn supports_native_web_search(model: &str) -> bool {
+    model.contains("claude-3-5-haiku")
+        || model.contains("claude-3-7-sonnet")
+        || model.contains("claude-4")
+        || model.contains("claude-opus-4")
+        || model.contains("claude-sonnet-4")
+        || model.contains("claude-haiku-4")
+}
+
+fn supports_images(model: &str) -> bool {
+    supports_native_web_search(model) || model.contains("claude-3")
 }
 
 impl crate::ModelCatalog for AnthropicProvider {
@@ -104,6 +153,10 @@ impl crate::ModelCatalog for AnthropicProvider {
         cancel: CancellationToken,
     ) -> BoxFuture<'_, Result<Vec<tether_types::ModelInfo>, ProviderError>> {
         Box::pin(models::list(&self.client, &self.config, cancel))
+    }
+
+    fn supports_native_web_search(&self, model: &str) -> bool {
+        <Self as crate::ProviderClient>::supports_native_web_search(self, model)
     }
 }
 

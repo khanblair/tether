@@ -6,17 +6,24 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::AnthropicConfig;
-use super::request::build_body;
+use super::request::build_body_with;
 use super::stream::StreamState;
 use super::wire::ErrorBody;
 use crate::transport::{Call, ErrorStyle, run, secret_header};
-use crate::{ChatRequest, ProviderError, StreamEvent};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, StreamEvent};
 
 /// The API version header value this adapter is written against.
 const API_VERSION: &str = "2023-06-01";
 
 /// Anthropic's error bodies are `{"type":"error","error":{"type":..,"message":..}}`.
 pub(super) struct AnthropicErrors;
+
+pub(super) struct StreamInput<'a> {
+    pub(super) request: &'a ChatRequest,
+    pub(super) options: &'a ChatRequestOptions,
+    pub(super) events: mpsc::Sender<StreamEvent>,
+    pub(super) cancel: CancellationToken,
+}
 
 impl ErrorStyle for AnthropicErrors {
     fn message(&self, body: &[u8]) -> Option<String> {
@@ -35,7 +42,30 @@ pub(super) async fn stream_chat(
     events: mpsc::Sender<StreamEvent>,
     cancel: CancellationToken,
 ) -> Result<(), ProviderError> {
-    let body = build_body(request)?;
+    let options = ChatRequestOptions::default();
+    stream_chat_with_options(
+        client,
+        config,
+        StreamInput {
+            request,
+            options: &options,
+            events,
+            cancel,
+        },
+    )
+    .await
+}
+
+pub(super) async fn stream_chat_with_options(
+    client: &Client,
+    config: &AnthropicConfig,
+    input: StreamInput<'_>,
+) -> Result<(), ProviderError> {
+    let body = build_body_with(
+        input.request,
+        input.options,
+        super::supports_native_web_search(&input.request.model_id),
+    )?;
     let mut headers = HeaderMap::new();
     headers.insert("x-api-key", secret_header(&config.api_key)?);
     headers.insert("anthropic-version", HeaderValue::from_static(API_VERSION));
@@ -46,5 +76,5 @@ pub(super) async fn stream_chat(
         body: &body,
         errors: &AnthropicErrors,
     };
-    run(call, StreamState::default(), events, cancel).await
+    run(call, StreamState::default(), input.events, input.cancel).await
 }

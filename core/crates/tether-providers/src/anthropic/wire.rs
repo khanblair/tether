@@ -51,8 +51,33 @@ pub(super) enum BlockStart {
         id: String,
         name: String,
     },
+    ServerToolUse,
+    WebSearchToolResult {
+        #[serde(default)]
+        content: SearchContent,
+    },
     #[serde(other)]
     Other,
+}
+
+/// Web search results are a list on success and an error object on failure.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub(super) enum SearchContent {
+    Results(Vec<SearchResult>),
+    Error(serde_json::Value),
+}
+
+impl Default for SearchContent {
+    fn default() -> Self {
+        Self::Error(serde_json::Value::Null)
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct SearchResult {
+    pub(super) title: Option<String>,
+    pub(super) url: Option<String>,
 }
 
 /// The change a `content_block_delta` event carries.

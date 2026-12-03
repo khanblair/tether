@@ -1,6 +1,8 @@
+use std::fmt::Write;
 use std::sync::Arc;
 
 use serde_json::Value;
+use tether_types::PermissionMode;
 use tether_vcs::{DiffSpec, FileState, Repo};
 use tokio_util::sync::CancellationToken;
 
@@ -17,6 +19,8 @@ pub(super) struct LocalDeps {
     pub(super) gates: Vec<Arc<dyn CommitGate>>,
     /// Stops the action before it touches the repository.
     pub(super) cancel: CancellationToken,
+    /// Permission mode used for commit-gate policy.
+    pub(super) permission_mode: PermissionMode,
 }
 
 pub(super) fn init(root: &std::path::Path, payload: &Value) -> Result<String, String> {
@@ -44,7 +48,13 @@ pub(super) fn execute(
         "git_diff" => diff(&repo, payload),
         "git_log" => log(&repo, payload),
         "git_branch" => branch(&repo, payload),
-        "git_commit" => commit(&repo, payload, &*deps.identity, &deps.gates),
+        "git_commit" => commit(
+            &repo,
+            payload,
+            &*deps.identity,
+            &deps.gates,
+            deps.permission_mode,
+        ),
         _ => Err("unknown git tool".into()),
     }
 }
@@ -119,12 +129,32 @@ fn commit(
     payload: &Value,
     identity: &dyn GitIdentityReader,
     gates: &[Arc<dyn CommitGate>],
+    permission_mode: PermissionMode,
 ) -> Result<String, String> {
     let message = string(payload, "message")?;
     let saved = identity
         .identity()?
         .ok_or_else(|| "Sign in to GitHub or set a name and email in Settings first".to_owned())?;
     stage(repo, payload)?;
+    let input = staged_input(repo, message)?;
+    let findings = gates
+        .iter()
+        .flat_map(|gate| gate.check(&input))
+        .collect::<Vec<_>>();
+    let blocks = findings
+        .iter()
+        .filter(|finding| finding.severity == GateSeverity::Block)
+        .collect::<Vec<_>>();
+    if !blocks.is_empty() && permission_mode == PermissionMode::Auto {
+        return Err(blocked_error(&blocks));
+    }
+    let id = repo
+        .commit(message, &saved)
+        .map_err(|error| error.to_string())?;
+    Ok(commit_output(&id, message, &findings, permission_mode))
+}
+
+fn staged_input(repo: &Repo, message: &str) -> Result<CommitInput, String> {
     let changed_paths = repo
         .status()
         .map_err(|error| error.to_string())?
@@ -135,40 +165,45 @@ fn commit(
     if changed_paths.is_empty() {
         return Err("nothing is staged to commit".into());
     }
-    let input = CommitInput {
+    Ok(CommitInput {
         message: message.to_owned(),
         staged_diff: repo
             .diff(DiffSpec::Staged)
             .map_err(|error| error.to_string())?,
         changed_paths,
-    };
-    let findings = gates
-        .iter()
-        .flat_map(|gate| gate.check(&input))
-        .collect::<Vec<_>>();
-    let blocks = findings
-        .iter()
-        .filter(|finding| finding.severity == GateSeverity::Block)
-        .collect::<Vec<_>>();
-    if !blocks.is_empty() {
-        return Err(format_findings("Fix these before committing:", &blocks));
-    }
-    let id = repo
-        .commit(message, &saved)
-        .map_err(|error| error.to_string())?;
-    let warnings = findings
-        .iter()
-        .filter(|finding| finding.severity == GateSeverity::Warn)
-        .collect::<Vec<_>>();
+    })
+}
+
+fn commit_output(
+    id: &str,
+    message: &str,
+    findings: &[GateFinding],
+    permission_mode: PermissionMode,
+) -> String {
     let mut output = format!(
         "Committed {id}: {}",
         message.lines().next().unwrap_or_default()
     );
-    if !warnings.is_empty() {
-        output.push('\n');
-        output.push_str(&format_findings("Warnings:", &warnings));
+    let reported = findings.iter().filter(|finding| {
+        finding.severity == GateSeverity::Warn
+            || (finding.severity == GateSeverity::Block && permission_mode != PermissionMode::Auto)
+    });
+    let mut warnings = Vec::new();
+    let mut blocks = Vec::new();
+    for finding in reported {
+        match finding.severity {
+            GateSeverity::Warn => warnings.push(finding),
+            GateSeverity::Block => blocks.push(finding),
+            GateSeverity::Info => {}
+        }
     }
-    Ok(output)
+    if !warnings.is_empty() {
+        let _write_result = write!(output, "\n{}", format_findings("Warnings:", &warnings));
+    }
+    if !blocks.is_empty() {
+        let _write_result = write!(output, "\n{}", format_findings("Findings:", &blocks));
+    }
+    output
 }
 
 fn stage(repo: &Repo, payload: &Value) -> Result<(), String> {
@@ -188,10 +223,33 @@ fn format_findings(prefix: &str, findings: &[&GateFinding]) -> String {
     for finding in findings {
         output.push('\n');
         output.push_str(&finding.rule_id);
+        if !finding.path.is_empty() {
+            let _write_result = write!(output, " {}:{}", finding.path, finding.line);
+        }
         output.push_str(": ");
         output.push_str(&finding.message);
     }
     output
+}
+
+fn blocked_error(findings: &[&GateFinding]) -> String {
+    let findings = findings
+        .iter()
+        .map(|finding| {
+            serde_json::json!({
+                "rule_id": finding.rule_id,
+                "file": finding.path,
+                "line": finding.line,
+                "message": finding.message,
+            })
+        })
+        .collect::<Vec<_>>();
+    serde_json::json!({
+        "error": "commit_blocked",
+        "message": "Fix the blocking findings and retry the commit.",
+        "findings": findings,
+    })
+    .to_string()
 }
 
 fn filter_diff_path(text: &str, path: &str) -> String {

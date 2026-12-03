@@ -127,6 +127,7 @@ fn tools(default_branch: &str) -> GitTools {
         github_owner: Some("blair".into()),
         remote_writer: Arc::new(NoRemote),
         gates: Vec::new(),
+        permission_mode: None,
     })
 }
 
@@ -407,3 +408,6 @@ fn optional_text_arguments_that_are_supplied_validate() {
 #[cfg(test)]
 #[path = "git_regression_tests.rs"]
 mod regression;
+#[cfg(test)]
+#[path = "git_regression_pr_tests.rs"]
+mod regression_pr;

@@ -91,6 +91,7 @@ fn empty_handler() -> GitTools {
         github_owner: None,
         remote_writer: Arc::new(NoRemote),
         gates: Vec::new(),
+        permission_mode: None,
     })
 }
 

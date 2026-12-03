@@ -29,6 +29,24 @@ impl super::super::CommitGate for FindingGate {
     }
 }
 
+struct FixLoopGate(AtomicUsize);
+
+impl super::super::CommitGate for FixLoopGate {
+    fn check(&self, _input: &super::super::CommitInput) -> Vec<super::super::GateFinding> {
+        if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+            vec![super::super::GateFinding {
+                severity: super::super::GateSeverity::Block,
+                rule_id: "quality.block".into(),
+                path: "file.txt".into(),
+                line: 1,
+                message: "fix the staged file".into(),
+            }]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
 struct ReceivePackTransport {
     bare: PathBuf,
 }
@@ -220,7 +238,7 @@ fn response(body: &str) -> HttpResponse {
 
 async fn push_call(repo: &Repo, bare: &Path, args: &str) -> Result<String, String> {
     let handler = GitTools::new(GitToolsConfig {
-        remote_url: Some("https://github.test/acme/repo.git".into()),
+        remote_url: Some("https://github.com/acme/repo.git".into()),
         default_branch: Some("main".into()),
         identity: Arc::new(NoIdentity),
         transport: Arc::new(ReceivePackFactory(bare.to_owned())),
@@ -228,6 +246,7 @@ async fn push_call(repo: &Repo, bare: &Path, args: &str) -> Result<String, Strin
         github_owner: None,
         remote_writer: Arc::new(NoRemote),
         gates: Vec::new(),
+        permission_mode: None,
     });
     let guard = PathGuard::new(repo.path()).unwrap();
     let call = handler.prepare("git_push", args, &PrepareContext { guard: &guard })?;
@@ -262,6 +281,7 @@ fn local_call(
         identity,
         gates,
         cancel: CancellationToken::new(),
+        permission_mode: PermissionMode::Auto,
     };
     super::super::local::execute(repo.path(), tool, &call.payload, &deps)
 }
@@ -318,6 +338,8 @@ fn commit_uses_stored_identity_and_reports_gate_severities_exactly() {
     let warn = Arc::new(FindingGate(vec![super::super::GateFinding {
         severity: super::super::GateSeverity::Warn,
         rule_id: "quality.warn".into(),
+        path: String::new(),
+        line: 0,
         message: "review this change".into(),
     }]));
     let result = local_call(
@@ -348,26 +370,58 @@ fn block_gate_stops_before_commit_and_info_does_not_change_success() {
         super::super::GateFinding {
             severity: super::super::GateSeverity::Info,
             rule_id: "quality.info".into(),
+            path: String::new(),
+            line: 0,
             message: "informational".into(),
         },
         super::super::GateFinding {
             severity: super::super::GateSeverity::Block,
             rule_id: "quality.block".into(),
+            path: String::new(),
+            line: 0,
             message: "do not commit".into(),
         },
     ]));
-    assert_eq!(
-        local_call(
-            &repo,
-            "git_commit",
-            r#"{"message":"Add file"}"#,
-            Arc::new(FixedIdentity),
-            vec![block],
-        )
-        .unwrap_err(),
-        "Fix these before committing:\nquality.block: do not commit"
-    );
+    let error = local_call(
+        &repo,
+        "git_commit",
+        r#"{"message":"Add file"}"#,
+        Arc::new(FixedIdentity),
+        vec![block],
+    )
+    .unwrap_err();
+    let payload: serde_json::Value = serde_json::from_str(&error).unwrap();
+    assert_eq!(payload["error"], "commit_blocked");
+    assert_eq!(payload["findings"][0]["rule_id"], "quality.block");
     assert_eq!(repo.output(&["rev-list", "--count", "HEAD"]).trim(), "1");
+}
+
+#[test]
+fn blocked_commit_can_be_fixed_and_retried_as_a_scripted_sequence() {
+    let repo = Repo::on_branch("main");
+    std::fs::write(repo.path().join("file.txt"), "content\n").unwrap();
+    let gate = Arc::new(FixLoopGate(AtomicUsize::new(0)));
+    let first = local_call(
+        &repo,
+        "git_commit",
+        r#"{"message":"Add file"}"#,
+        Arc::new(FixedIdentity),
+        vec![Arc::clone(&gate) as Arc<dyn super::super::CommitGate>],
+    )
+    .unwrap_err();
+    assert!(first.contains("quality.block"));
+    assert_eq!(repo.output(&["rev-list", "--count", "HEAD"]).trim(), "1");
+    std::fs::write(repo.path().join("file.txt"), "fixed content\n").unwrap();
+    let result = local_call(
+        &repo,
+        "git_commit",
+        r#"{"message":"Add file"}"#,
+        Arc::new(FixedIdentity),
+        vec![gate],
+    )
+    .unwrap();
+    assert!(result.starts_with("Committed "));
+    assert_eq!(repo.output(&["rev-list", "--count", "HEAD"]).trim(), "2");
 }
 
 #[test]
@@ -503,14 +557,7 @@ fn repository_creation_asks_in_every_mode_except_bypass() {
 async fn empty_project_can_init_commit_create_push_and_open_pr() {
     let workspace = tempfile::tempdir().unwrap();
     let push_posts = Arc::new(AtomicUsize::new(0));
-    let api = GithubApi::new(vec![
-        response(
-            r#"{"clone_url":"https://github.com/blair/new-repo.git","html_url":"https://github.com/blair/new-repo","default_branch":"main"}"#,
-        ),
-        response(
-            r#"{"number":7,"html_url":"https://github.com/blair/new-repo/pull/7","title":"Add note","body":"","state":"open","head":{"sha":"head-sha","ref":"main"},"base":{"ref":"main"}}"#,
-        ),
-    ]);
+    let api = empty_project_api();
     let remote_writer = Arc::new(RecordingRemote::new());
     let handler = GitTools::new(GitToolsConfig {
         remote_url: None,
@@ -521,6 +568,7 @@ async fn empty_project_can_init_commit_create_push_and_open_pr() {
         github_owner: Some("blair".into()),
         remote_writer: Arc::clone(&remote_writer) as Arc<dyn GitRemoteWriter>,
         gates: Vec::new(),
+        permission_mode: None,
     });
     std::fs::write(workspace.path().join("note.txt"), "hello\n").unwrap();
     for (tool, args) in [
@@ -552,6 +600,47 @@ async fn empty_project_can_init_commit_create_push_and_open_pr() {
     assert_eq!(push_posts.load(Ordering::Relaxed), 1);
 }
 
+fn empty_project_api() -> Arc<GithubApi> {
+    GithubApi::new(vec![
+        response(
+            r#"{"clone_url":"https://github.com/blair/new-repo.git","html_url":"https://github.com/blair/new-repo","default_branch":"main"}"#,
+        ),
+        response(
+            r#"{"number":7,"html_url":"https://github.com/blair/new-repo/pull/7","title":"Add note","body":"","state":"open","head":{"sha":"head-sha","ref":"main"},"base":{"ref":"main"}}"#,
+        ),
+        response(r#"{"check_runs":[]}"#),
+        response("[]"),
+        response("[]"),
+    ])
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pull_request_description_slop_is_returned_before_github_call() {
+    let repo = Repo::on_branch("feature/work");
+    let api = GithubApi::new(Vec::new());
+    let handler = GitTools::new(GitToolsConfig {
+        remote_url: Some("https://github.com/acme/repo.git".into()),
+        default_branch: Some("main".into()),
+        identity: Arc::new(NoIdentity),
+        transport: Arc::new(NestedFactory),
+        github: Arc::new(GithubFactory(api)),
+        github_owner: None,
+        remote_writer: Arc::new(NoRemote),
+        gates: Vec::new(),
+        permission_mode: None,
+    });
+    let call = prepare(
+        &repo,
+        "pr_create",
+        r#"{"title":"Utilize this change","body":"A clear body."}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        execute_call(&handler, repo.path(), call).await.unwrap_err(),
+        "PR description has quality findings:\nwarn banned-word:utilize at line 1: banned-word:utilize"
+    );
+}
+
 #[test]
 fn force_push_always_reaches_approver_even_with_a_stored_rule() {
     let rule = PermissionRule {
@@ -581,6 +670,39 @@ fn force_push_always_reaches_approver_even_with_a_stored_rule() {
             crate::permissions::Decision::Ask
         );
     }
+}
+
+#[test]
+fn remote_branch_delete_always_reaches_approver_even_in_bypass() {
+    let repo = Repo::on_branch("feature/work");
+    let call = prepare(&repo, "git_push", r#"{"delete":true}"#).unwrap();
+    let request = crate::permissions::PermissionRequest {
+        tool: "git_push",
+        target: &call.target,
+        executor: None,
+    };
+    let rule = PermissionRule {
+        id: "stored".into(),
+        tool: "git_push".into(),
+        pattern: "*".into(),
+        executor: None,
+    };
+    for mode in [
+        PermissionMode::Ask,
+        PermissionMode::AcceptEdits,
+        PermissionMode::Auto,
+        PermissionMode::Bypass,
+    ] {
+        assert_eq!(
+            permission(mode, call.effect, &rule, request),
+            crate::permissions::Decision::Ask,
+            "{mode:?} must ask before deleting a remote branch"
+        );
+    }
+    assert!(matches!(
+        permission(PermissionMode::Plan, call.effect, &rule, request),
+        crate::permissions::Decision::Block { .. }
+    ));
 }
 
 fn permission(
@@ -642,54 +764,5 @@ async fn push_test_double_covers_new_fast_forward_non_fast_forward_force_and_del
             .status()
             .unwrap()
             .success()
-    );
-}
-
-#[test]
-fn pull_request_status_caps_comments_and_maps_missing_head() {
-    let pull = pr(4, "feature/work", "main");
-    let comments = (0..31)
-        .map(|index| PullRequestComment {
-            author: format!("user{index}"),
-            body: "x".repeat(501),
-            path: Some("src/lib.rs".into()),
-            line: Some(9),
-        })
-        .collect();
-    let text = super::super::remote::test_status_text(
-        &pull,
-        vec![CheckRun {
-            name: "build".into(),
-            status: "completed".into(),
-            conclusion: Some("success".into()),
-            details_url: None,
-        }],
-        comments,
-    );
-    assert!(text.starts_with("PR #4: \ncheck build: completed (success)\ncomment user0: "));
-    assert_eq!(text.matches("comment ").count(), 30);
-    assert_eq!(
-        text.lines().nth(2).unwrap(),
-        format!("comment user0: {} at src/lib.rs:9", "x".repeat(500))
-    );
-    assert_eq!(
-        super::super::remote::test_create_error(GithubError::Validation {
-            messages: vec!["head branch does not exist".into()],
-        }),
-        "Push the branch first"
-    );
-    assert_eq!(
-        super::super::remote::test_create_error(GithubError::BadCredentials),
-        "GitHub credentials were rejected"
-    );
-    assert_eq!(
-        super::super::remote::test_create_error(GithubError::RateLimited { reset_at: 42 }),
-        "GitHub rate limit exceeded until 42"
-    );
-    assert_eq!(
-        super::super::remote::test_create_error(GithubError::Validation {
-            messages: vec!["title is too short".into()],
-        }),
-        "GitHub request was invalid: [\"title is too short\"]"
     );
 }

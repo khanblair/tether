@@ -138,12 +138,13 @@ fun SkillInstallSheet(
 
 @Composable
 private fun PreviewContent(preview: SkillInstallPreview) {
+    val totalBytes = preview.files.sumOf { it.bytes }
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
         Text(preview.name, color = TetherTheme.colors.text)
         Text(preview.description, color = TetherTheme.colors.text2)
         Text(preview.sourceLabel, color = TetherTheme.colors.text3)
         Text(
-            stringResource(R.string.skills_install_size, preview.files.sumOf { it.bytes }),
+            stringResource(R.string.skills_install_size, totalBytes.toString()),
             color = TetherTheme.colors.text2,
         )
         Text(

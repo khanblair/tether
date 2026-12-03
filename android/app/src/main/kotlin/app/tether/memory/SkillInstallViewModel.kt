@@ -80,7 +80,11 @@ class SkillInstallViewModel(
             callCore(io) { gateway.approveInstall(preview.id) }.fold(
                 onSuccess = { name ->
                     mutableState.update {
-                        it.copy(phase = SkillInstallPhase.Idle, installedName = name)
+                        it.copy(
+                            phase = SkillInstallPhase.Idle,
+                            preview = null,
+                            installedName = name,
+                        )
                     }
                 },
                 onFailure = { failure -> fail(failure) },

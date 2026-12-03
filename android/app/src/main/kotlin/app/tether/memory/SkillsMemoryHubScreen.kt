@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
@@ -106,6 +107,7 @@ private fun KnowledgeSection(viewModel: KnowledgeSettingsViewModel) {
             text = stringResource(R.string.knowledge_section_title),
             style = MaterialTheme.typography.titleSmall,
             color = TetherTheme.colors.text,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             text = stringResource(R.string.knowledge_section_body),

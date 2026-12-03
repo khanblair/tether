@@ -56,6 +56,36 @@ class SkillInstallViewModelTest {
             assertFalse(vm.state.value.phase == SkillInstallPhase.Installing)
         }
 
+    @Test
+    fun cancelling_after_preview_calls_core_once() =
+        runTest(dispatcher) {
+            val gateway = FakeSkillsGateway().also { it.preview = preview(canInstall = true) }
+            val vm = SkillInstallViewModel(gateway, dispatcher)
+
+            vm.previewUrl()
+            advanceUntilIdle()
+            vm.cancel()
+            advanceUntilIdle()
+
+            assertEquals(listOf("q1"), gateway.cancelled)
+        }
+
+    @Test
+    fun cancelling_after_install_does_not_cancel_the_installed_skill() =
+        runTest(dispatcher) {
+            val gateway = FakeSkillsGateway().also { it.preview = preview(canInstall = true) }
+            val vm = SkillInstallViewModel(gateway, dispatcher)
+
+            vm.previewUrl()
+            advanceUntilIdle()
+            vm.approve()
+            advanceUntilIdle()
+            vm.cancel()
+            advanceUntilIdle()
+
+            assertTrue(gateway.cancelled.isEmpty())
+        }
+
     private fun preview(canInstall: Boolean) =
         SkillInstallPreview(
             id = "q1",

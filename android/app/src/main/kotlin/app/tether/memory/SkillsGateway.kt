@@ -152,7 +152,7 @@ class CoreSkillsGateway(
             runtime.approveSkillInstall(id, app.tether.core.generated.SkillScopeView.User).name
         }
 
-    override fun cancelInstall(id: String) = installGuard { runtime.discardQuarantine(id) }
+    override fun cancelInstall(id: String) = installGuard { runtime.cancelSkillInstall(id) }
 
     override fun setEnabled(
         name: String,
@@ -160,11 +160,7 @@ class CoreSkillsGateway(
     ) = guard { sessionRuntime?.value?.setSkillEnabled(name, enabled) ?: Unit }
 
     override fun runUpkeep(nowMs: Long): Int =
-        guard {
-            runtime.runSkillUpkeep(nowMs).count {
-                it.to == app.tether.core.generated.SkillStateView.ARCHIVED
-            }
-        }
+        guard { runtime.runSkillUpkeep(nowMs).archivedCount.toInt() }
 
     private inline fun <T> guard(block: () -> T): T =
         try {

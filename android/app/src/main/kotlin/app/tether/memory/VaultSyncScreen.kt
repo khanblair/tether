@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -323,6 +325,7 @@ private fun PathList(
             text = heading,
             style = MaterialTheme.typography.labelLarge,
             color = TetherTheme.colors.text2,
+            modifier = Modifier.semantics { heading() },
         )
         paths.forEach { path ->
             Text(

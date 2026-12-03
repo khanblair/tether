@@ -137,7 +137,6 @@ private fun SampleRow(
     ListRow(
         title = item.name,
         subtitle = item.description,
-        subtitleMaxLines = SAMPLE_DESCRIPTION_LINES,
         trailing = {
             SampleTrailing(item = item, installing = installing, onInstall = onInstall)
         },
@@ -173,9 +172,6 @@ private fun SampleTrailing(
         }
     }
 }
-
-/** A sample description shows at most this many lines. */
-private const val SAMPLE_DESCRIPTION_LINES = 3
 
 /** The sources and licenses row. It opens to show the notice text, which can be selected. */
 @Composable

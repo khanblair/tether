@@ -2,6 +2,7 @@ package app.tether.memory
 
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,18 +25,18 @@ class PrefsSkillUpkeepNoticeStore(
     override fun lastRunMs(): Long = preferences.getLong(KEY_LAST_RUN, 0L)
 
     override fun saveLastRunMs(nowMs: Long) {
-        preferences.edit().putLong(KEY_LAST_RUN, nowMs).apply()
+        preferences.edit { putLong(KEY_LAST_RUN, nowMs) }
     }
 
     override fun addArchived(count: Int) {
         if (count > 0) {
-            preferences.edit().putInt(KEY_ARCHIVED, archived() + count).apply()
+            preferences.edit { putInt(KEY_ARCHIVED, archived() + count) }
         }
     }
 
     override fun consumeArchivedCount(): Int {
         val count = archived()
-        preferences.edit().remove(KEY_ARCHIVED).apply()
+        preferences.edit { remove(KEY_ARCHIVED) }
         return count
     }
 

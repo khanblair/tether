@@ -70,6 +70,7 @@ internal fun SkillsRuntimeException.installProblem(): SkillInstallProblem =
     when (this) {
         is SkillsRuntimeException.InvalidUrl -> SkillInstallProblem.BadUrl
         is SkillsRuntimeException.Download -> SkillInstallProblem.Offline
+        is SkillsRuntimeException.Offline -> SkillInstallProblem.Offline
         is SkillsRuntimeException.TooLarge -> SkillInstallProblem.TooLarge
         is SkillsRuntimeException.NotASkill -> SkillInstallProblem.InvalidArchive
         is SkillsRuntimeException.SeveralSkills -> SkillInstallProblem.SeveralSkills

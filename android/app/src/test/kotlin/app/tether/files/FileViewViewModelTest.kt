@@ -1,5 +1,8 @@
 package app.tether.files
 
+import app.tether.core.generated.HighlightKindView
+import app.tether.core.generated.HighlightLineView
+import app.tether.core.generated.HighlightSpanView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -13,9 +16,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import app.tether.core.generated.HighlightKindView
-import app.tether.core.generated.HighlightLineView
-import app.tether.core.generated.HighlightSpanView
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FileViewViewModelTest {
@@ -98,7 +98,13 @@ class FileViewViewModelTest {
         val vm = viewModel("a.kt")
 
         assertEquals(1, highlighter.calls)
-        assertEquals(HighlightKindView.KEYWORD, vm.state.value.syntax.getValue(1).single().kind)
+        assertEquals(
+            HighlightKindView.KEYWORD,
+            vm.state.value.syntax
+                .getValue(1)
+                .single()
+                .kind,
+        )
         assertFalse(vm.state.value.syntaxOff)
     }
 

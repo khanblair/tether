@@ -41,12 +41,14 @@ fun coloredRanges(
     for (span in spans.sortedBy { it.startCol }) {
         val startCol = span.startCol.toInt()
         val endCol = span.endCol.toInt()
-        if (startCol >= endCol || endCol > codePoints) continue
-        val start = line.offsetByCodePoints(0, startCol)
-        val end = line.offsetByCodePoints(0, endCol)
-        if (start < covered) continue
-        ranges += ColoredRange(start, end, span.kind)
-        covered = end
+        if (startCol < endCol && endCol <= codePoints) {
+            val start = line.offsetByCodePoints(0, startCol)
+            val end = line.offsetByCodePoints(0, endCol)
+            if (start >= covered) {
+                ranges += ColoredRange(start, end, span.kind)
+                covered = end
+            }
+        }
     }
     return ranges
 }
@@ -64,6 +66,7 @@ fun syntaxColorOf(
         HighlightKindView.TYPE -> colors.type
         HighlightKindView.FUNCTION -> colors.function
         HighlightKindView.PUNCTUATION -> colors.punctuation
+        HighlightKindView.PLAIN -> colors.variable
     }
 
 /** The line as text with each colored range styled. Text outside the ranges stays plain. */

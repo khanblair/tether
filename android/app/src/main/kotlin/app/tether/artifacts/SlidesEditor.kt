@@ -19,9 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.ChipTone
 import app.tether.design.components.ListGroup
@@ -102,6 +105,7 @@ private fun SlideTabs(
                         )
                     },
                 tone = if (position == index) ChipTone.Accent else ChipTone.Neutral,
+                leadingIcon = if (position == index) TetherIcons.CircleCheck else null,
                 onClick = { onSelect(position) },
             )
         }
@@ -139,6 +143,7 @@ private fun SlidePresentation(
                     slide.title,
                     style = MaterialTheme.typography.headlineSmall,
                     color = TetherTheme.colors.text,
+                    modifier = Modifier.semantics { heading() },
                 )
                 slide.body.forEach { line ->
                     Text(

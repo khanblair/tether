@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.ChipTone
 import app.tether.design.components.ListGroup
@@ -43,6 +44,7 @@ internal fun ScheduleFilters(
             TetherChip(
                 label = stringResource(filter.labelRes()),
                 tone = if (filter == selected) ChipTone.Accent else ChipTone.Neutral,
+                leadingIcon = if (filter == selected) TetherIcons.CircleCheck else null,
                 onClick = { onSelect(filter) },
             )
         }

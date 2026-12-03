@@ -239,6 +239,7 @@ private fun KindChips(
             TetherChip(
                 label = stringResource(kind?.labelRes() ?: R.string.artifacts_all),
                 tone = if (kind == selected) ChipTone.Accent else ChipTone.Neutral,
+                leadingIcon = if (kind == selected) TetherIcons.CircleCheck else null,
                 onClick = { onSelect(kind) },
             )
         }

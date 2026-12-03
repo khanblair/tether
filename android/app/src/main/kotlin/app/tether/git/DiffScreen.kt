@@ -88,10 +88,6 @@ fun DiffScreen(
     }
 }
 
-/**
- * The loaded diff: a banner when the core cut it, then the file chips and the list. An empty
- * diff gets one sentence instead. A chip tap scrolls the list to that file's header.
- */
 /** The result of the last hunk action: a success or a reason it failed. */
 @Composable
 private fun NoticeBanner(notice: DiffNotice) {

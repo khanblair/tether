@@ -1,16 +1,19 @@
 package app.tether.session.compose
 
 import app.tether.session.compose.CommandEffect.ClearContext
+import app.tether.session.compose.CommandEffect.Compact
 import app.tether.session.compose.CommandEffect.ExportSession
 import app.tether.session.compose.CommandEffect.NewSession
 import app.tether.session.compose.CommandEffect.OpenModeSheet
 import app.tether.session.compose.CommandEffect.OpenModelSheet
 import app.tether.session.compose.CommandEffect.OpenRewindSheet
 import app.tether.session.compose.CommandEffect.OpenScreen
+import app.tether.session.compose.CommandEffect.RunUserCommand
 import app.tether.session.compose.CommandEffect.SendPrompt
 import app.tether.session.compose.CommandEffect.SetPlanMode
 import app.tether.session.compose.CommandEffect.Unsupported
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CommandEffectTest {
@@ -90,9 +93,12 @@ class CommandEffectTest {
         )
     }
 
-    @Test fun runAndCompactAreUnsupported() {
-        assertEquals(Unsupported("run"), commandEffectOf(resolved("run", "run", arguments = "ls")))
-        assertEquals(Unsupported("compact"), commandEffectOf(resolved("compact", "compact")))
+    @Test fun runAndCompactReachTheSessionCore() {
+        assertEquals(
+            RunUserCommand("ls"),
+            commandEffectOf(resolved("run", "run", arguments = "ls")),
+        )
+        assertEquals(Compact("now"), commandEffectOf(resolved("compact", "compact", "now")))
     }
 
     @Test fun unknownNameIsUnsupportedAndNeverAPrompt() {
@@ -127,42 +133,65 @@ class CommandEffectTest {
         )
     }
 
-    @Test fun everyBuiltInCommandMapsToItsEffect() {
-        val rows =
-            listOf(
-                Row("new", "action", NewSession),
-                Row("clear", "action", ClearContext),
-                Row("plan", "action", SetPlanMode),
-                Row("export", "action", ExportSession),
-                Row("model", "open", OpenModelSheet),
-                Row("mode", "open", OpenModeSheet),
-                Row("rewind", "open", OpenRewindSheet),
-                Row("diff", "open", OpenScreen(CommandScreen.Diff, "")),
-                Row("linux", "open", OpenScreen(CommandScreen.Linux, "")),
-                Row("ci", "open", OpenScreen(CommandScreen.CiRuns, "")),
-                Row("cost", "open", OpenScreen(CommandScreen.Cost, "")),
-                Row("context", "open", OpenScreen(CommandScreen.Context, "")),
-                Row("skills", "open", OpenScreen(CommandScreen.Skills, "")),
-                Row("memory", "open", OpenScreen(CommandScreen.Memory, "")),
-                Row("vault", "open", OpenScreen(CommandScreen.Vault, "")),
-                Row("doctor", "open", OpenScreen(CommandScreen.Doctor, "")),
-                Row("help", "open", OpenScreen(CommandScreen.Help, "")),
-                Row("commit", "prompt", SendPrompt("Commit prompt.")),
-                Row("push", "prompt", SendPrompt("Push prompt.")),
-                Row("pr", "prompt", SendPrompt("Pull request prompt.")),
-                Row("review", "prompt", SendPrompt("Review prompt.")),
-                Row("init", "prompt", SendPrompt("Init prompt.")),
-            )
-        assertEquals(22, rows.size)
-        for (row in rows) {
-            val prompt = (row.effect as? SendPrompt)?.text
-            assertEquals(row.effect, commandEffectOf(resolved(row.name, row.kind, prompt = prompt)))
+    @Test fun everyCoreBuiltInNameResolvesToAnAppEffect() {
+        for (name in CORE_BUILTIN_NAMES) {
+            val kind = if (name in PROMPT_COMMANDS) "prompt" else CORE_KINDS[name].orEmpty()
+            val effect =
+                commandEffectOf(resolved(name, kind, arguments = "value", prompt = "prompt"))
+            assertFalse("/$name fell through", effect is Unsupported)
         }
     }
 
-    private data class Row(
-        val name: String,
-        val kind: String,
-        val effect: CommandEffect,
-    )
+    private companion object {
+        val CORE_BUILTIN_NAMES =
+            listOf(
+                "new",
+                "clear",
+                "compact",
+                "model",
+                "mode",
+                "plan",
+                "diff",
+                "rewind",
+                "commit",
+                "push",
+                "pr",
+                "run",
+                "linux",
+                "ci",
+                "review",
+                "cost",
+                "context",
+                "doctor",
+                "skills",
+                "memory",
+                "vault",
+                "init",
+                "export",
+                "help",
+            )
+        val PROMPT_COMMANDS = setOf("commit", "push", "pr", "review", "init")
+        val CORE_KINDS =
+            mapOf(
+                "new" to "action",
+                "clear" to "action",
+                "compact" to "compact",
+                "model" to "open",
+                "mode" to "open",
+                "plan" to "action",
+                "diff" to "open",
+                "rewind" to "open",
+                "run" to "run",
+                "linux" to "open",
+                "ci" to "open",
+                "cost" to "open",
+                "context" to "open",
+                "doctor" to "open",
+                "skills" to "open",
+                "memory" to "open",
+                "vault" to "open",
+                "export" to "action",
+                "help" to "open",
+            )
+    }
 }

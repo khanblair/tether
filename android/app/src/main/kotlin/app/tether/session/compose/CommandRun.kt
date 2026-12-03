@@ -40,13 +40,26 @@ interface CommandUi {
     fun chooseExportFile()
 }
 
-/** The sentences a command run can show, read from the string resources by the caller. */
-class RunWords(
+/** Notices for commands that change the session or open a command screen. */
+data class CommandNotices(
     val cleared: String,
     val planOn: String,
     val exported: String,
-    val failed: String,
     val notAvailable: String,
+)
+
+/** Notices for commands that compact context or run user commands. */
+data class CompactNotices(
+    val compacting: String,
+    val compacted: String,
+    val runMissing: String,
+    val failed: String,
+)
+
+/** The sentences a command run can show, read from the string resources by the caller. */
+class RunWords(
+    val commands: CommandNotices,
+    val compact: CompactNotices,
 )
 
 /** Runs the effect of one slash command on [connection]. Core calls run on the IO dispatcher. */
@@ -56,20 +69,39 @@ class CommandRunner(
     private val ui: CommandUi,
     private val words: RunWords,
 ) {
-    /** Runs [effect]. A failed core call shows [RunWords.failed] and changes nothing else. */
+    /** Runs [effect]. A failed core call shows the failure notice and changes nothing else. */
     suspend fun run(effect: CommandEffect) {
         when (effect) {
             is CommandEffect.SendPrompt -> ui.sendPrompt(effect.text)
             CommandEffect.NewSession -> hooks.newSession()
-            CommandEffect.ClearContext -> core(words.cleared) { connection.clearContext() }
-            CommandEffect.SetPlanMode -> core(words.planOn) { setPlan() }
+            CommandEffect.ClearContext -> core(words.commands.cleared) { connection.clearContext() }
+            is CommandEffect.Compact -> compact(effect.focus)
+            is CommandEffect.RunUserCommand -> runUserCommand(effect.command)
+            CommandEffect.SetPlanMode -> core(words.commands.planOn) { setPlan() }
             CommandEffect.ExportSession -> ui.chooseExportFile()
             CommandEffect.OpenModelSheet -> hooks.openSheet(SessionSheetKind.Model)
             CommandEffect.OpenModeSheet -> hooks.openSheet(SessionSheetKind.Mode)
             CommandEffect.OpenRewindSheet -> hooks.openSheet(SessionSheetKind.Rewind)
             is CommandEffect.OpenScreen -> hooks.openScreen(effect.target, effect.arguments)
-            is CommandEffect.Unsupported -> ui.notify(words.notAvailable)
+            is CommandEffect.Unsupported -> ui.notify(words.commands.notAvailable)
         }
+    }
+
+    private suspend fun compact(focus: String) {
+        ui.notify(words.compact.compacting)
+        core(words.compact.compacted) { connection.compact(focus.ifBlank { null }) }
+    }
+
+    private suspend fun runUserCommand(command: String) {
+        if (command.isBlank()) {
+            ui.notify(words.compact.runMissing)
+            return
+        }
+        val ok =
+            withContext(Dispatchers.IO) {
+                runCatching { connection.runUserCommand(command) }.isSuccess
+            }
+        if (ok) hooks.applied() else ui.notify(words.compact.failed)
     }
 
     /** Switches to Plan mode, then asks the screen to reload as the mode sheet does. */
@@ -93,6 +125,6 @@ class CommandRunner(
                 }
             }
         if (ok) hooks.applied()
-        ui.notify(if (ok) done else words.failed)
+        ui.notify(if (ok) done else words.compact.failed)
     }
 }

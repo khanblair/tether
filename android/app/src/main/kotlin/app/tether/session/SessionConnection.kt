@@ -9,6 +9,9 @@ import app.tether.core.generated.SessionRunner
 import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.SessionRuntimeException
 import app.tether.core.generated.SessionStatusView
+import app.tether.platform.AgentSessionControl
+import app.tether.platform.AgentSessionRegistry
+import app.tether.platform.TetherPlatform
 import app.tether.session.agent.AgentLoopGateway
 import app.tether.session.agent.CoreAgentLoopGateway
 import app.tether.session.compose.CommandsGateway
@@ -30,8 +33,10 @@ class SessionConnection(
     val sessionId: String,
     private val workspacesRoot: String? = null,
     private val requireWorkspace: Boolean = false,
+    private val platform: TetherPlatform? = null,
 ) : AutoCloseable,
-    SessionProcessControl {
+    SessionProcessControl,
+    AgentSessionControl {
     private val events = MutableSharedFlow<CoreEventView>(extraBufferCapacity = 64)
     val changes: SharedFlow<CoreEventView> = events
     private val sink =
@@ -52,17 +57,21 @@ class SessionConnection(
             throw error
         }
 
-    /** The project this session belongs to. */
-    val projectId: String =
+    private val record =
         try {
-            runtime.loadSession(sessionId).projectId
+            runtime.loadSession(sessionId)
         } catch (error: SessionRuntimeException) {
             runner.close()
             runtime.close()
             throw error
         }
 
+    /** The project this session belongs to. */
+    val projectId: String = record.projectId
+
     init {
+        platform?.bind(runtime)
+        AgentSessionRegistry.register(sessionId, record.title, record.projectId, this)
         ServerProcessRegistry.register(sessionId, runner.listProcesses())
         ServerProcessRegistry.attach(sessionId, this)
     }
@@ -98,6 +107,7 @@ class SessionConnection(
 
     /** Sends a turn and returns the `@` mentions the core could not attach, with the reasons. */
     fun send(text: String): List<SkippedMention> {
+        AgentSessionRegistry.markRunning(sessionId)
         val outcome = runner.sendMessageWithOutcome(text)
         return outcome.skippedPaths.zip(outcome.skippedReasons, ::SkippedMention)
     }
@@ -107,11 +117,31 @@ class SessionConnection(
         runner.clearContext()
     }
 
+    /** Compacts this session and keeps the optional focus in the generated summary. */
+    fun compact(focus: String?) {
+        runtime.compact(sessionId, focus?.ifBlank { null })
+    }
+
+    /** Runs a user command through the core's default executor and returns its output. */
+    fun runUserCommand(command: String): String = runtime.runUserCommand(sessionId, command, null)
+
     /** The whole session as Markdown, for saving to a file. */
     fun exportMarkdown(): String = runtime.exportSession(sessionId)
 
-    fun stop() {
+    override fun stop() {
         runner.interrupt()
+    }
+
+    override fun approve(toolCallId: String) {
+        runtime.approve(sessionId, toolCallId, false)
+    }
+
+    override fun deny(toolCallId: String) {
+        runtime.deny(sessionId, toolCallId, null)
+    }
+
+    override fun setAppForeground(foreground: Boolean) {
+        runtime.setAppForeground(foreground)
     }
 
     /**
@@ -126,6 +156,8 @@ class SessionConnection(
     }
 
     override fun close() {
+        AgentSessionRegistry.unregister(sessionId)
+        platform?.unbind(runtime)
         ServerProcessRegistry.close(sessionId)
         runner.close()
         runtime.close()

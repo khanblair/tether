@@ -16,6 +16,12 @@ data class SessionInfo(
     val updatedAtMs: Long,
 )
 
+/** The full text of one offloaded tool result. [truncated] is true when it passed the 4 MiB cap. */
+data class FullToolOutput(
+    val text: String,
+    val truncated: Boolean,
+)
+
 /**
  * What the session-list screens need from the Rust core. Every call blocks, so callers run it off
  * the main thread. A fake implements this in unit tests.
@@ -60,6 +66,12 @@ interface SessionGateway {
         sessionId: String,
         title: String,
     )
+
+    /** The full output stored under [blobId] for a tool result of [sessionId], capped at 4 MiB. */
+    fun toolResultFull(
+        sessionId: String,
+        blobId: String,
+    ): FullToolOutput
 }
 
 /**
@@ -121,6 +133,14 @@ class CoreSessionGateway(
         sessionId: String,
         title: String,
     ) = coreCall { runtime.renameSession(sessionId, title) }
+
+    override fun toolResultFull(
+        sessionId: String,
+        blobId: String,
+    ): FullToolOutput =
+        runtime.toolResultFull(sessionId, blobId).let { view ->
+            FullToolOutput(text = view.text, truncated = view.truncated)
+        }
 }
 
 /** The event sink for list and create calls. No turn runs through it, so events are dropped. */

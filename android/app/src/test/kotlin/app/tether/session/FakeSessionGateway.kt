@@ -89,6 +89,19 @@ class FakeSessionGateway : SessionGateway {
         renamed += sessionId to title
     }
 
+    var fullOutput: FullToolOutput = FullToolOutput(text = "", truncated = false)
+    var fullOutputError: Throwable? = null
+    val fullOutputRequests = mutableListOf<Pair<String, String>>()
+
+    override fun toolResultFull(
+        sessionId: String,
+        blobId: String,
+    ): FullToolOutput {
+        fullOutputRequests += sessionId to blobId
+        fullOutputError?.let { throw it }
+        return fullOutput
+    }
+
     /** The effort calls, in order: the session id and the level (null clears it). */
     val efforts = mutableListOf<Pair<String, ThinkingEffort?>>()
 

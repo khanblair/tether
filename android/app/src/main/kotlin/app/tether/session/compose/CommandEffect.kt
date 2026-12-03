@@ -31,6 +31,16 @@ sealed interface CommandEffect {
     /** Hides earlier messages from future context. */
     data object ClearContext : CommandEffect
 
+    /** Compacts the current session, optionally keeping the supplied focus. */
+    data class Compact(
+        val focus: String,
+    ) : CommandEffect
+
+    /** Runs a user-entered command through the session's default executor. */
+    data class RunUserCommand(
+        val command: String,
+    ) : CommandEffect
+
     /** Switches the session to Plan mode. */
     data object SetPlanMode : CommandEffect
 

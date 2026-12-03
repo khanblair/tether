@@ -13,20 +13,21 @@ internal const val CRASH_DIR = "crash"
  */
 object CrashRecorder {
     /** Installs the handler. Call it once, first in `Application.onCreate`. */
-    fun install(context: Context) {
+    fun install(
+        context: Context,
+        writeLog: ((String) -> Unit)? = null,
+    ) {
         val store = FileCrashStore(context.filesDir.resolve(CRASH_DIR))
         val version = versionName(context)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
+            runCatching {
                 store.write(formatCrashReport(Instant.now(), version, thread.name, error))
-            } catch (
-                @Suppress("TooGenericExceptionCaught") _: Throwable,
-            ) {
-                // Nothing else can be done here. The previous handler still runs below.
-            } finally {
-                previous?.uncaughtException(thread, error)
             }
+            runCatching {
+                writeLog?.invoke("${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+            }
+            previous?.uncaughtException(thread, error)
         }
     }
 

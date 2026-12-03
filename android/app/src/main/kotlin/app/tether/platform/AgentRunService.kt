@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -85,14 +84,10 @@ class AgentRunService : Service() {
         private const val OPEN_REQUEST_CODE = 7302
         private const val STOP_REQUEST_CODE = 7303
 
-        /** Starts the service in the form Android requires for the current API level. */
+        /** Starts the service for an interactive agent turn. */
         fun start(context: Context) {
             val intent = Intent(context, AgentRunService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(context, intent)
-            } else {
-                context.startService(intent)
-            }
+            ContextCompat.startForegroundService(context, intent)
         }
 
         /** Refreshes the ongoing notice after the core reports a new step. */

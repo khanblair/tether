@@ -27,10 +27,15 @@ class OemBatteryGuidesTest {
                 "app.tether",
             )
 
-        assertEquals("miui.intent.action.APP_PERM_EDITOR", candidates.first().action)
-        assertEquals("package:app.tether", candidates[1].data)
-        assertEquals("android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS", candidates[2].action)
-        assertEquals("android.settings.APPLICATION_DETAILS_SETTINGS", candidates[3].action)
+        assertEquals(
+            listOf(
+                "miui.intent.action.APP_PERM_EDITOR",
+                "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS",
+                "android.settings.APPLICATION_DETAILS_SETTINGS",
+            ),
+            candidates.map { it.action },
+        )
+        assertEquals("package:app.tether", candidates[2].data)
     }
 
     @Test

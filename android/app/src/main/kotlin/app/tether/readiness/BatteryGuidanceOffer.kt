@@ -2,6 +2,7 @@ package app.tether.readiness
 
 import android.content.Context
 import android.os.PowerManager
+import androidx.core.content.edit
 
 const val LONG_RUN_GUIDANCE_THRESHOLD_MS = 30L * 60L * 1_000L
 
@@ -27,7 +28,7 @@ class BatteryGuidanceOfferStore(
                 ?.isIgnoringBatteryOptimizations(appContext.packageName) != true
 
     fun markShown() {
-        preferences.edit().putBoolean(SHOWN, true).apply()
+        preferences.edit { putBoolean(SHOWN, true) }
     }
 
     private companion object {

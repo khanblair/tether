@@ -2,9 +2,9 @@ package app.tether.readiness
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.net.toUri
 
 /** One candidate system screen. The package is optional for an explicit OEM screen. */
 data class BatteryIntentCandidate(
@@ -47,12 +47,6 @@ fun batteryIntentCandidates(
         }
     return buildList {
         oem?.let(::add)
-        add(
-            BatteryIntentCandidate(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                data = "package:$packageName",
-            ),
-        )
         add(BatteryIntentCandidate(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         add(
             BatteryIntentCandidate(
@@ -90,7 +84,7 @@ fun BatteryIntentCandidate.toIntent(): Intent {
     val candidate = this
     return Intent(candidate.action).apply {
         candidate.packageName?.let(::setPackage)
-        candidate.data?.let { value -> setData(Uri.parse(value)) }
+        candidate.data?.let { value -> setData(value.toUri()) }
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

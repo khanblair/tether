@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="battery_title">Keep Tether running</string>
-    <string name="battery_intro">Allow Tether to run in the background so long agent turns can finish with the screen off.</string>
+    <string name="battery_intro">Check battery settings for Tether so long agent turns can finish with the screen off.</string>
     <string name="battery_state_exempt">Battery optimization is off for Tether.</string>
     <string name="battery_state_needs_action">Battery optimization may pause Tether.</string>
     <string name="battery_step">%1$d. %2$s</string>
     <string name="battery_open_settings">Open battery settings</string>
     <string name="battery_offer_title">Keep Tether running</string>
-    <string name="battery_offer_body">This turn ran for a while. Allow Tether to keep working when the screen is off.</string>
+    <string name="battery_offer_body">This turn ran for a while. Check battery settings so Tether can keep working when the screen is off.</string>
     <string name="battery_offer_open">Show me how</string>
     <string name="battery_offer_later">Not now</string>
     <string name="settings_area_list_battery">Keep Tether running</string>

@@ -4,9 +4,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import app.tether.MainActivity
 import app.tether.R
 import app.tether.core.generated.NotifyPlatform
@@ -43,6 +45,12 @@ fun buildApprovalNotificationContent(
     return ApprovalNotificationContent(tool, collapsed, expanded)
 }
 
+/**
+ * The runtime permission for notices. A literal because the framework constant needs API 33;
+ * `ContextCompat.checkSelfPermission` answers from the notification setting before that.
+ */
+private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+
 /** Posts approval actions when the session is outside the visible app. */
 class ApprovalNotificationPlatform(
     private val context: Context,
@@ -56,9 +64,8 @@ class ApprovalNotificationPlatform(
         target: String,
         summary: String,
     ) {
-        if (AgentSessionRegistry.isAppForeground() ||
-            !NotificationManagerCompat.from(context).areNotificationsEnabled()
-        ) {
+        val permission = ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS)
+        if (!canPostNotifications(context) || permission != PackageManager.PERMISSION_GRANTED) {
             return
         }
         val id = notificationId(toolCallId)
@@ -145,6 +152,10 @@ class ApprovalNotificationPlatform(
 
     private fun notificationId(key: String): Int = NOTIFICATION_BASE + (key.hashCode() and ID_MASK)
 }
+
+private fun canPostNotifications(context: Context): Boolean =
+    !AgentSessionRegistry.isAppForeground() &&
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 /** Answers an approval from a lock-screen action through the same open-session registry as the
  * UI.

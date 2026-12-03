@@ -3,6 +3,7 @@ package app.tether.home
 import androidx.compose.runtime.Immutable
 import app.tether.core.generated.ProviderView
 import app.tether.design.components.SessionState
+import app.tether.storage.backup.RestoreBanner
 import app.tether.updates.UpdatesUiState
 import java.time.Instant
 import java.time.ZoneId
@@ -55,6 +56,7 @@ data class DashboardUiState(
     val projectCount: Int,
     val providers: List<ProviderReady>?,
     val now: Long,
+    val restoreBanner: RestoreBanner? = null,
 )
 
 /** Builds the Home state from the loaded data. Pure, so the tests need no Android. */

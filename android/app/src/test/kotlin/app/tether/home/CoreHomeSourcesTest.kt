@@ -1,5 +1,6 @@
 package app.tether.home
 
+import app.tether.core.generated.HunkInput
 import app.tether.core.generated.SessionStatusView
 import app.tether.design.components.SessionState
 import app.tether.git.ChangeEntry
@@ -209,6 +210,12 @@ class CoreHomeSourcesTest {
             projectId: String,
             request: DiffRequest,
         ): String = failOr { "" }
+
+        override fun undoHunk(
+            projectId: String,
+            path: String,
+            hunk: HunkInput,
+        ) = failOr { }
 
         private fun <T> failOr(block: () -> T): T =
             failure?.let { throw GitFailureException(it) } ?: block()

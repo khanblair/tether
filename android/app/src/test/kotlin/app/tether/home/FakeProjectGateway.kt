@@ -13,6 +13,10 @@ class FakeProjectGateway(
     /** Throws this from the next [create] call, then clears itself. */
     var failNext: Exception? = null
 
+    var skillTrust = ProjectSkillTrust(false, false, emptyList())
+    val trustCalls = mutableListOf<String>()
+    val untrustCalls = mutableListOf<String>()
+
     override fun list(): List<ProjectInfo> = projects.toList()
 
     override fun create(name: String): CreateProjectResult {
@@ -28,4 +32,19 @@ class FakeProjectGateway(
     }
 
     override fun load(id: String): ProjectInfo? = projects.firstOrNull { it.id == id }
+
+    override fun projectSkillTrust(id: String): ProjectSkillTrust {
+        if (load(id) == null) throw ProjectTrustFailure(RuntimeException("missing"))
+        return skillTrust
+    }
+
+    override fun trustProject(id: String) {
+        trustCalls += id
+        skillTrust = skillTrust.copy(trusted = true)
+    }
+
+    override fun untrustProject(id: String) {
+        untrustCalls += id
+        skillTrust = skillTrust.copy(trusted = false)
+    }
 }

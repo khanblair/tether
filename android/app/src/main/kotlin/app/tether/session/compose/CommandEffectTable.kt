@@ -8,6 +8,7 @@ import app.tether.session.compose.CommandEffect.OpenModeSheet
 import app.tether.session.compose.CommandEffect.OpenModelSheet
 import app.tether.session.compose.CommandEffect.OpenRewindSheet
 import app.tether.session.compose.CommandEffect.OpenScreen
+import app.tether.session.compose.CommandEffect.Review
 import app.tether.session.compose.CommandEffect.RunUserCommand
 import app.tether.session.compose.CommandEffect.SendPrompt
 import app.tether.session.compose.CommandEffect.SetPlanMode
@@ -20,6 +21,7 @@ private const val KIND_PROMPT = "prompt"
 private const val KIND_SKILL = "skill"
 private const val KIND_COMPACT = "compact"
 private const val KIND_RUN = "run"
+private const val KIND_REVIEW = "review"
 
 /**
  * One row of the command table. [kind] is the core kind the command must have. [effect] builds
@@ -70,7 +72,7 @@ private val commandTable: Map<String, CommandRow> =
         "commit" to prompt,
         "push" to prompt,
         "pr" to prompt,
-        "review" to prompt,
+        "review" to CommandRow(KIND_REVIEW) { Review },
         "init" to prompt,
     )
 

@@ -47,6 +47,9 @@ sealed interface CommandEffect {
     /** Exports the current session as Markdown. */
     data object ExportSession : CommandEffect
 
+    /** Reviews the pending diff with the configured second model. */
+    data object Review : CommandEffect
+
     /** Opens the model picker. */
     data object OpenModelSheet : CommandEffect
 

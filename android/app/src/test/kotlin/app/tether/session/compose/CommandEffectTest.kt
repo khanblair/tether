@@ -8,6 +8,7 @@ import app.tether.session.compose.CommandEffect.OpenModeSheet
 import app.tether.session.compose.CommandEffect.OpenModelSheet
 import app.tether.session.compose.CommandEffect.OpenRewindSheet
 import app.tether.session.compose.CommandEffect.OpenScreen
+import app.tether.session.compose.CommandEffect.Review
 import app.tether.session.compose.CommandEffect.RunUserCommand
 import app.tether.session.compose.CommandEffect.SendPrompt
 import app.tether.session.compose.CommandEffect.SetPlanMode
@@ -78,12 +79,15 @@ class CommandEffectTest {
                     "Write a commit message for the current changes, then commit them. fix typo",
                 "push" to "Push the current branch. origin",
                 "pr" to "Draft and open a pull request for the current changes. ",
-                "review" to "Review the uncommitted changes with a second model. auth",
                 "init" to "Inspect the repository manifests. ",
             )
         for ((name, text) in prompts) {
             assertEquals(SendPrompt(text), commandEffectOf(resolved(name, "prompt", prompt = text)))
         }
+    }
+
+    @Test fun reviewResolvesToTheReviewEffect() {
+        assertEquals(Review, commandEffectOf(resolved("review", "review")))
     }
 
     @Test fun promptCommandWithoutPromptTextIsUnsupported() {
@@ -170,7 +174,7 @@ class CommandEffectTest {
                 "export",
                 "help",
             )
-        val PROMPT_COMMANDS = setOf("commit", "push", "pr", "review", "init")
+        val PROMPT_COMMANDS = setOf("commit", "push", "pr", "init")
         val CORE_KINDS =
             mapOf(
                 "new" to "action",
@@ -192,6 +196,7 @@ class CommandEffectTest {
                 "vault" to "open",
                 "export" to "action",
                 "help" to "open",
+                "review" to "review",
             )
     }
 }

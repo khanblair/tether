@@ -1,5 +1,8 @@
 package app.tether.session.compose
 
+import app.tether.review.ReviewCallException
+import app.tether.review.ReviewGateway
+import app.tether.review.ReviewProblem
 import app.tether.session.SessionConnection
 import app.tether.session.SessionMode
 import app.tether.session.SessionSheetControl
@@ -14,18 +17,27 @@ class CommandHooks(
     val openScreen: (CommandScreen, String) -> Unit,
     val newSession: () -> Unit,
     val applied: () -> Unit,
+    val review: ReviewGateway? = null,
+    val reviewStarted: () -> Unit = {},
+    val reviewFinished: () -> Unit = {},
 )
 
 /** The hooks a slash command uses, from the session's [env] and its open sheet [control]. */
 fun commandHooksOf(
     env: SessionSheetEnv,
     control: SessionSheetControl,
+    review: ReviewGateway? = null,
+    reviewStarted: () -> Unit = {},
+    reviewFinished: () -> Unit = {},
 ): CommandHooks =
     CommandHooks(
         openSheet = control::openSheet,
         openScreen = env.openScreen,
         newSession = env.newSession,
         applied = control::applied,
+        review = review,
+        reviewStarted = reviewStarted,
+        reviewFinished = reviewFinished,
     )
 
 /** What the composer lets a slash command show or send. */
@@ -56,10 +68,21 @@ data class CompactNotices(
     val failed: String,
 )
 
+/** The sentences shown while a review runs or fails. */
+data class ReviewNotices(
+    val reviewing: String,
+    val noModel: String,
+    val noChanges: String,
+    val provider: String,
+    val offline: String,
+    val unavailable: String,
+)
+
 /** The sentences a command run can show, read from the string resources by the caller. */
 class RunWords(
     val commands: CommandNotices,
     val compact: CompactNotices,
+    val review: ReviewNotices,
 )
 
 /** Runs the effect of one slash command on [connection]. Core calls run on the IO dispatcher. */
@@ -79,6 +102,7 @@ class CommandRunner(
             is CommandEffect.RunUserCommand -> runUserCommand(effect.command)
             CommandEffect.SetPlanMode -> core(words.commands.planOn) { setPlan() }
             CommandEffect.ExportSession -> ui.chooseExportFile()
+            CommandEffect.Review -> review()
             CommandEffect.OpenModelSheet -> hooks.openSheet(SessionSheetKind.Model)
             CommandEffect.OpenModeSheet -> hooks.openSheet(SessionSheetKind.Mode)
             CommandEffect.OpenRewindSheet -> hooks.openSheet(SessionSheetKind.Rewind)
@@ -104,11 +128,40 @@ class CommandRunner(
         if (ok) hooks.applied() else ui.notify(words.compact.failed)
     }
 
+    private suspend fun review() {
+        val gateway = hooks.review
+        if (gateway == null) {
+            ui.notify(words.review.unavailable)
+            return
+        }
+        hooks.reviewStarted()
+        ui.notify(words.review.reviewing)
+        try {
+            withContext(Dispatchers.IO) { gateway.run(connection.sessionId) }
+            hooks.applied()
+        } catch (error: ReviewCallException) {
+            ui.notify(error.problem.toNotice(words.review))
+        } catch (_: Exception) {
+            ui.notify(words.review.unavailable)
+        } finally {
+            hooks.reviewFinished()
+        }
+    }
+
     /** Switches to Plan mode, then asks the screen to reload as the mode sheet does. */
     private fun setPlan() {
         connection.settings.setMode(connection.sessionId, SessionMode.PLAN)
         connection.reopen()
     }
+
+    private fun ReviewProblem.toNotice(words: ReviewNotices): String =
+        when (this) {
+            ReviewProblem.NoModel -> words.noModel
+            ReviewProblem.NoChanges -> words.noChanges
+            ReviewProblem.Offline -> words.offline
+            is ReviewProblem.Provider -> words.provider
+            ReviewProblem.Unavailable -> words.unavailable
+        }
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun core(

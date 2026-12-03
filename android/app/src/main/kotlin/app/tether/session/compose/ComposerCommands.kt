@@ -83,4 +83,13 @@ private fun runWordsFrom(context: Context): RunWords =
                 runMissing = context.getString(R.string.command_run_missing),
                 failed = context.getString(R.string.compose_command_failed),
             ),
+        review =
+            ReviewNotices(
+                reviewing = context.getString(R.string.review_reviewing),
+                noModel = context.getString(R.string.review_error_no_model),
+                noChanges = context.getString(R.string.review_error_no_changes),
+                provider = context.getString(R.string.review_error_provider),
+                offline = context.getString(R.string.review_error_offline),
+                unavailable = context.getString(R.string.review_error_unavailable),
+            ),
     )

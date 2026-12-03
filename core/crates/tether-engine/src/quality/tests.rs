@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tether_quality::{LinterCommand, LinterOutput, LinterRunner};
+use tether_vcs::Repo;
 use tether_workspace::PathGuard;
 
 use crate::{CommitGate, CommitInput, GateSeverity};
@@ -53,25 +54,28 @@ fn gate_reads_a_changed_quality_threshold_on_the_next_run() {
 }
 
 struct FakeLinter {
-    available: bool,
     slow: bool,
+}
+
+/// A folder with an executable `ruff` file, to use as the linter search path.
+fn path_with_ruff() -> (tempfile::TempDir, String) {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = tempfile::tempdir().expect("bin dir");
+    let ruff = bin.path().join("ruff");
+    fs::write(&ruff, "#!/bin/sh\n").expect("write ruff");
+    fs::set_permissions(&ruff, fs::Permissions::from_mode(0o755)).expect("make executable");
+    let path = bin.path().to_string_lossy().into_owned();
+    (bin, path)
 }
 
 impl LinterRunner for FakeLinter {
     fn run(
         &self,
-        command: &LinterCommand,
+        _command: &LinterCommand,
         _working_dir: &std::path::Path,
     ) -> Result<LinterOutput, String> {
         if self.slow {
             std::thread::sleep(Duration::from_millis(50));
-        }
-        if command.program == "command" {
-            return Ok(LinterOutput {
-                exit_code: i32::from(!self.available),
-                stdout: Vec::new(),
-                stderr: Vec::new(),
-            });
         }
         Ok(LinterOutput {
             exit_code: 1,
@@ -92,14 +96,13 @@ fn commit_input(path: &str) -> CommitInput {
 #[test]
 fn commit_gate_merges_available_linter_findings() {
     let root = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::init(root.path(), "main").expect("init repo");
     fs::write(root.path().join("sample.py"), "print('x')\n# line\n").expect("write source");
-    let gate = QualityCommitGate::new(root.path()).with_linter(
-        Arc::new(FakeLinter {
-            available: true,
-            slow: false,
-        }),
-        Duration::from_secs(1),
-    );
+    repo.stage(&["sample.py"]).expect("stage source");
+    let (_bin, path) = path_with_ruff();
+    let gate = QualityCommitGate::new(root.path())
+        .with_linter(Arc::new(FakeLinter { slow: false }), Duration::from_secs(1))
+        .with_linter_path(path);
     let findings = gate.check(&commit_input("sample.py"));
     assert!(findings.iter().any(|finding| {
         finding.rule_id == "lint.ruff.E501" && finding.severity == GateSeverity::Block
@@ -109,14 +112,13 @@ fn commit_gate_merges_available_linter_findings() {
 #[test]
 fn missing_linter_is_reported_as_an_info_skip() {
     let root = tempfile::tempdir().expect("tempdir");
+    let repo = Repo::init(root.path(), "main").expect("init repo");
     fs::write(root.path().join("sample.py"), "print('x')\n").expect("write source");
-    let gate = QualityCommitGate::new(root.path()).with_linter(
-        Arc::new(FakeLinter {
-            available: false,
-            slow: false,
-        }),
-        Duration::from_secs(1),
-    );
+    repo.stage(&["sample.py"]).expect("stage source");
+    let empty = tempfile::tempdir().expect("empty path dir");
+    let gate = QualityCommitGate::new(root.path())
+        .with_linter(Arc::new(FakeLinter { slow: false }), Duration::from_secs(1))
+        .with_linter_path(empty.path().to_string_lossy().into_owned());
     let findings = gate.check(&commit_input("sample.py"));
     assert!(findings.iter().any(|finding| {
         finding.rule_id == "lint.skipped" && finding.severity == GateSeverity::Info
@@ -126,10 +128,7 @@ fn missing_linter_is_reported_as_an_info_skip() {
 #[test]
 fn linter_timeout_becomes_a_skip_without_blocking() {
     let runner = TimedLinterRunner::new(
-        Arc::new(FakeLinter {
-            available: true,
-            slow: true,
-        }),
+        Arc::new(FakeLinter { slow: true }),
         Duration::from_millis(1),
     );
     let output = runner.run(

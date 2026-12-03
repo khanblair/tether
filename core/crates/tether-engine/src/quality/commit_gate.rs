@@ -1,13 +1,17 @@
 //! Commit gate: runs the quality registry and linters over staged changes.
 
+#[cfg(test)]
+#[path = "commit_gate_tests.rs"]
+mod commit_gate_tests;
+
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
 use tether_quality::{
     Batch, FileChange, Finding, LinterRunner, LinterSuite, ProjectManifest, Registry, Severity,
 };
+use tether_vcs::{Repo, RepoError};
 
 use crate::config;
 use crate::tool_loop::git_tools::{CommitGate, CommitInput, GateFinding, GateSeverity};
@@ -20,6 +24,7 @@ pub struct QualityCommitGate {
     registry: Registry,
     linter: Option<Arc<dyn LinterRunner>>,
     linter_timeout: Duration,
+    linter_path: Option<String>,
 }
 
 /// Drafts a short commit message from the staged diff and recent subjects.
@@ -47,6 +52,7 @@ impl QualityCommitGate {
             registry: Registry::default(),
             linter: None,
             linter_timeout: Duration::from_secs(10),
+            linter_path: None,
         }
     }
 
@@ -57,11 +63,28 @@ impl QualityCommitGate {
         self.linter_timeout = timeout;
         self
     }
+
+    /// Sets the executable search path used to find linters, instead of the process `PATH`.
+    #[must_use]
+    pub fn with_linter_path(mut self, path: impl Into<String>) -> Self {
+        self.linter_path = Some(path.into());
+        self
+    }
 }
 
 impl CommitGate for QualityCommitGate {
     fn check(&self, input: &CommitInput) -> Vec<GateFinding> {
-        let changes = staged_changes(&self.root, input);
+        let Ok(repo) = Repo::open(&self.root) else {
+            return vec![index_error()];
+        };
+        let Ok(StagedChanges {
+            changes,
+            linter_paths,
+            mismatched_paths,
+        }) = staged_changes(&repo, input)
+        else {
+            return vec![index_error()];
+        };
         let manifest = read_manifest(&self.root);
         let thresholds = read_thresholds(&self.root);
         let mut findings = self
@@ -70,19 +93,25 @@ impl CommitGate for QualityCommitGate {
         let mut skipped = None;
         if let Some(runner) = &self.linter {
             let runner = TimedLinterRunner::new(Arc::clone(runner), self.linter_timeout);
-            let report = LinterSuite::new().run_all(
-                &input
-                    .changed_paths
-                    .iter()
-                    .map(PathBuf::from)
-                    .collect::<Vec<_>>(),
-                &self.root,
-                &runner,
-            );
+            let suite = self
+                .linter_path
+                .clone()
+                .map_or_else(LinterSuite::new, LinterSuite::with_path);
+            let report = suite.run_all(&linter_paths, &self.root, &runner);
             findings.extend(report.findings);
             skipped = report.skipped;
         }
         let mut output = findings.into_iter().map(gate_finding).collect::<Vec<_>>();
+        if self.linter.is_some() {
+            output.extend(mismatched_paths.into_iter().map(|path| GateFinding {
+                severity: GateSeverity::Info,
+                rule_id: "lint.skipped".to_owned(),
+                path: display_path(&path),
+                line: 0,
+                message:
+                    "linters skipped: the working copy differs from the staged copy".to_owned(),
+            }));
+        }
         if let Some(reason) = skipped {
             output.push(GateFinding {
                 severity: GateSeverity::Info,
@@ -110,38 +139,62 @@ fn gate_finding(finding: Finding) -> GateFinding {
     }
 }
 
-fn staged_changes(root: &Path, input: &CommitInput) -> Vec<FileChange> {
-    input
-        .changed_paths
-        .iter()
-        .filter_map(|path| {
-            let path = PathBuf::from(path);
-            let new_path = root.join(&path);
-            let new_text = std::fs::read(&new_path)
-                .ok()
-                .and_then(|bytes| String::from_utf8(bytes).ok());
-            let old_text = staged_old_text(root, &path);
-            (new_text.is_some() || old_text.is_some()).then_some(FileChange {
+fn index_error() -> GateFinding {
+    GateFinding {
+        severity: GateSeverity::Block,
+        rule_id: "quality.index_read".to_owned(),
+        path: String::new(),
+        line: 0,
+        message: "Could not read the staged files for the commit gate.".to_owned(),
+    }
+}
+
+/// The staged files of one commit and which of them the linters may read.
+struct StagedChanges {
+    changes: Vec<FileChange>,
+    /// Paths whose working copy equals the staged copy.
+    linter_paths: Vec<PathBuf>,
+    /// Paths whose working copy differs from the staged copy.
+    mismatched_paths: Vec<PathBuf>,
+}
+
+fn staged_changes(repo: &Repo, input: &CommitInput) -> Result<StagedChanges, RepoError> {
+    let mut changes = Vec::new();
+    let mut linter_paths = Vec::new();
+    let mut mismatched_paths = Vec::new();
+    for name in &input.changed_paths {
+        let path = PathBuf::from(name);
+        let new_bytes = repo.read_index_blob(name)?;
+        let old_bytes = repo.read_head_blob(name)?;
+        let working_bytes = worktree_bytes(repo.path(), &path);
+        if new_bytes.is_some() && new_bytes == working_bytes {
+            linter_paths.push(path.clone());
+        } else if new_bytes != working_bytes {
+            mismatched_paths.push(path.clone());
+        }
+        let old_text = old_bytes.and_then(|bytes| String::from_utf8(bytes).ok());
+        let new_text = new_bytes.and_then(|bytes| String::from_utf8(bytes).ok());
+        if old_text.is_some() || new_text.is_some() {
+            changes.push(FileChange {
                 path,
                 old_text,
                 new_text,
-            })
-        })
-        .collect()
+            });
+        }
+    }
+    Ok(StagedChanges {
+        changes,
+        linter_paths,
+        mismatched_paths,
+    })
 }
 
-fn staged_old_text(root: &Path, path: &Path) -> Option<String> {
-    let output = Command::new("git")
-        .arg("show")
-        .arg(format!("HEAD:{}", path.display()))
-        .current_dir(root)
-        .output()
-        .ok()?;
-    output
-        .status
-        .success()
-        .then(|| String::from_utf8(output.stdout).ok())
-        .flatten()
+fn worktree_bytes(root: &Path, path: &Path) -> Option<Vec<u8>> {
+    let full = root.join(path);
+    std::fs::symlink_metadata(&full)
+        .ok()
+        .filter(std::fs::Metadata::is_file)?;
+    std::fs::read(full).ok()
 }
 
 fn read_manifest(root: &Path) -> ProjectManifest {

@@ -37,6 +37,27 @@ pub struct QualityFindingRecordView {
     pub advice: String,
 }
 
+/// FFI view of one CI job in a progress event.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CiJobView {
+    /// Job name.
+    pub name: String,
+    /// Job status.
+    pub status: String,
+    /// Job conclusion when one exists.
+    pub conclusion: Option<String>,
+}
+
+impl From<tether_types::CiJob> for CiJobView {
+    fn from(job: tether_types::CiJob) -> Self {
+        Self {
+            name: job.name,
+            status: job.status,
+            conclusion: job.conclusion,
+        }
+    }
+}
+
 /// FFI view of [`CoreEvent`]. Ids are plain strings.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum CoreEventView {
@@ -115,6 +136,8 @@ pub enum CoreEventView {
         elapsed_ms: u64,
         /// Number of polls completed.
         attempt: u32,
+        /// Jobs from the latest poll.
+        jobs: Vec<CiJobView>,
     },
     /// The model proposed a tool call.
     ToolProposed {
@@ -164,6 +187,10 @@ pub enum CoreEventView {
         tool_call_id: String,
         /// How it ended.
         status: ToolCallStatusView,
+        /// Process exit code for the `run` tool, when one exists.
+        exit_code: Option<i32>,
+        /// Monotonic duration in milliseconds.
+        duration_ms: Option<u64>,
     },
     /// The session checklist changed.
     TodoUpdated {

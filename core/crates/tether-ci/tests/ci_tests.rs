@@ -378,6 +378,7 @@ async fn poll_run_records_backoff_reset_progress_and_success() {
     assert_eq!(progress[1].attempt, 2);
     assert_eq!(progress[2].status, "queued");
     assert_eq!(progress[3].status, "in_progress");
+    assert_eq!(progress[3].jobs[0].status, "running");
     assert_eq!(progress[4].conclusion.as_deref(), Some("success"));
 }
 
@@ -394,6 +395,49 @@ fn poll_success_http() -> Arc<FakeHttp> {
         response(200, &run_body("completed", Some("success"))),
         response(200, &jobs_body("completed", Some("success"), "completed")),
     ])
+}
+
+#[tokio::test]
+async fn poll_progress_carries_at_most_fifty_bounded_jobs() {
+    let http = FakeHttp::new([
+        response(200, &run_body("in_progress", None)),
+        response(200, &many_jobs_body()),
+        response(200, &run_body("completed", Some("success"))),
+        response(200, &jobs_body("completed", Some("success"), "completed")),
+    ]);
+    let api = client(http);
+    let progress = Arc::new(Mutex::new(Vec::<PollProgress>::new()));
+    let captured = Arc::clone(&progress);
+
+    poll_run(
+        &api,
+        run_ref(),
+        PollConfig::default(),
+        &RecordingSleeper::default(),
+        CancellationToken::new(),
+        move |event| captured.lock().expect("progress lock").push(event),
+    )
+    .await
+    .expect("poll");
+
+    let progress = progress.lock().expect("progress lock");
+    assert_eq!(progress[0].jobs.len(), 50);
+    assert_eq!(progress[0].jobs[0].name.chars().count(), 200);
+    assert_eq!(progress[0].jobs[0].status, "running");
+}
+
+fn many_jobs_body() -> String {
+    let jobs = (0..55)
+        .map(|index| {
+            let name = if index == 0 {
+                "x".repeat(250)
+            } else {
+                format!("job-{index}")
+            };
+            format!(r#"{{"id":{index},"name":"{name}","status":"in_progress","conclusion":null,"steps":[]}}"#)
+        })
+        .collect::<Vec<_>>();
+    format!(r#"{{"jobs":[{}]}}"#, jobs.join(","))
 }
 
 #[tokio::test]

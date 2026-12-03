@@ -3,6 +3,7 @@
 //! These are the engine's own types. They carry no UniFFI code; `tether-ffi`
 //! turns the ones the UI sees into view types.
 
+mod ci;
 mod error;
 mod event;
 mod ids;
@@ -14,6 +15,7 @@ mod text;
 mod todo;
 mod usage;
 
+pub use ci::CiJob;
 pub use error::CoreError;
 pub use event::{
     ApprovalKind, BudgetScope, CoreEvent, PreviewTarget, ProcessStatus, QualityCounts,

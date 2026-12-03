@@ -1,6 +1,7 @@
 //! The provider and tool exchange loop for one turn.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use tether_providers::{ChatProvider, ChatRequest, StopReason};
 use tether_types::{
@@ -17,6 +18,7 @@ use super::{
     ToolLoopResult, TurnOptions, cancelled, fence_last_result, invalid, now_ms, set_status,
     storage_error,
 };
+use crate::executors::{RunOutcome, parse_run_result};
 use crate::permissions::{self, Decision, PermissionRequest};
 
 impl ToolLoop {
@@ -268,6 +270,7 @@ impl ToolLoop {
                             },
                         )
                     };
+                let started = Instant::now();
                 let result = match decision {
                     Decision::Allow => {
                         set_status(context, SessionStatus::RunningTool)?;
@@ -312,6 +315,8 @@ impl ToolLoop {
                         }
                     }
                 };
+                let (exit_code, duration_ms) =
+                    finished_metadata(&call.name, &text, is_error, started.elapsed());
                 if staged_skill {
                     context
                         .store
@@ -325,6 +330,8 @@ impl ToolLoop {
                         session_id: context.session_id.clone(),
                         tool_call_id: call.id.clone(),
                         status,
+                        exit_code,
+                        duration_ms: Some(duration_ms),
                     });
                 }
                 if call.name == "submit_plan" && !is_error {
@@ -345,5 +352,49 @@ impl ToolLoop {
             }
         }
         Err(invalid("tool exchange limit reached"))
+    }
+}
+
+fn finished_metadata(
+    tool: &str,
+    text: &str,
+    is_error: bool,
+    duration: Duration,
+) -> (Option<i32>, u64) {
+    let exit_code = if tool == "run" && !is_error {
+        match parse_run_result(text, false).outcome {
+            RunOutcome::Exited(code) => Some(code),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    (
+        exit_code,
+        u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::finished_metadata;
+    use std::time::Duration;
+
+    #[test]
+    fn finished_run_call_carries_exit_code_and_duration() {
+        let output = "executor: linux\nreason: selected\nexit code 23\nduration: 4 ms\n";
+
+        assert_eq!(
+            finished_metadata("run", output, false, Duration::from_millis(12)),
+            (Some(23), 12)
+        );
+    }
+
+    #[test]
+    fn finished_read_call_carries_duration_without_exit_code() {
+        assert_eq!(
+            finished_metadata("read_file", "contents", false, Duration::from_millis(7)),
+            (None, 7)
+        );
     }
 }

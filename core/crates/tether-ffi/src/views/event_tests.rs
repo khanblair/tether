@@ -203,22 +203,78 @@ fn tool_progress_events_convert() {
                 chunk: "ok".into(),
             },
         ),
-        (
-            CoreEvent::ToolFinished {
-                session_id: sid(),
-                tool_call_id: cid(),
-                status: ToolCallStatus::Succeeded,
-            },
-            CoreEventView::ToolFinished {
-                session_id: "s1".into(),
-                tool_call_id: "c1".into(),
-                status: ToolCallStatusView::Succeeded,
-            },
-        ),
     ];
     for (event, view) in pairs {
         assert_eq!(CoreEventView::from(event), view);
     }
+}
+
+#[test]
+fn tool_finished_events_convert_typed_exit_code_and_duration() {
+    assert_eq!(
+        CoreEventView::from(CoreEvent::ToolFinished {
+            session_id: sid(),
+            tool_call_id: cid(),
+            status: ToolCallStatus::Succeeded,
+            exit_code: Some(0),
+            duration_ms: Some(12),
+        }),
+        CoreEventView::ToolFinished {
+            session_id: "s1".into(),
+            tool_call_id: "c1".into(),
+            status: ToolCallStatusView::Succeeded,
+            exit_code: Some(0),
+            duration_ms: Some(12),
+        }
+    );
+    assert_eq!(
+        CoreEventView::from(CoreEvent::ToolFinished {
+            session_id: sid(),
+            tool_call_id: cid(),
+            status: ToolCallStatus::Succeeded,
+            exit_code: None,
+            duration_ms: Some(7),
+        }),
+        CoreEventView::ToolFinished {
+            session_id: "s1".into(),
+            tool_call_id: "c1".into(),
+            status: ToolCallStatusView::Succeeded,
+            exit_code: None,
+            duration_ms: Some(7),
+        }
+    );
+}
+
+#[test]
+fn ci_progress_maps_jobs() {
+    let event = CoreEvent::CiRunProgress {
+        run_id: 7,
+        status: "in_progress".into(),
+        conclusion: None,
+        elapsed_ms: 15,
+        attempt: 2,
+        jobs: vec![tether_types::CiJob {
+            name: "build".into(),
+            status: "running".into(),
+            conclusion: None,
+        }],
+    };
+
+    assert_eq!(
+        CoreEventView::from(event),
+        CoreEventView::CiRunProgress {
+            run_id: 7,
+            status: "in_progress".into(),
+            conclusion: None,
+            elapsed_ms: 15,
+            attempt: 2,
+            jobs: vec![CiJobView {
+                name: "build".into(),
+                status: "running".into(),
+                conclusion: None,
+            }],
+        }
+    );
 }
 
 #[test]

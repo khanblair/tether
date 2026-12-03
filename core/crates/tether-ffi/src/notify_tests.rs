@@ -225,6 +225,8 @@ fn tool_finish_does_not_expose_a_stale_progress_action() {
         session_id: id.clone(),
         tool_call_id: call.clone(),
         status: ToolCallStatus::Succeeded,
+        exit_code: None,
+        duration_ms: Some(1),
     });
     clock.0.store(2_000, Ordering::SeqCst);
     state.event(&CoreEvent::ToolStarted {

@@ -1,8 +1,8 @@
 //! Events the core sends to the platform layer.
 
 use crate::{
-    ConnectionStatus, CoreError, MessageId, Plan, Provider, SessionId, SessionStatus, TodoItem,
-    ToolCallId, ToolCallStatus, UsageSnapshot,
+    CiJob, ConnectionStatus, CoreError, MessageId, Plan, Provider, SessionId, SessionStatus,
+    TodoItem, ToolCallId, ToolCallStatus, UsageSnapshot,
 };
 
 /// One answer option in a question shown to the user.
@@ -193,6 +193,8 @@ pub enum CoreEvent {
         elapsed_ms: u64,
         /// Number of polls completed.
         attempt: u32,
+        /// Bounded job details from the latest poll.
+        jobs: Vec<CiJob>,
     },
     /// The model proposed a tool call.
     ToolProposed {
@@ -242,6 +244,10 @@ pub enum CoreEvent {
         tool_call_id: ToolCallId,
         /// How it ended.
         status: ToolCallStatus,
+        /// Process exit code for the `run` tool, when one exists.
+        exit_code: Option<i32>,
+        /// Monotonic duration from tool start to completion in milliseconds.
+        duration_ms: Option<u64>,
     },
     /// The session checklist changed.
     TodoUpdated {

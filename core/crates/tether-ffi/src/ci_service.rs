@@ -171,18 +171,30 @@ async fn dispatch_and_poll(
         cancel,
         |progress| {
             if let Some(sink) = sink {
-                sink.on_event(CoreEvent::CiRunProgress {
-                    run_id: progress.run_id,
-                    status: progress.status,
-                    conclusion: progress.conclusion,
-                    elapsed_ms: u64::try_from(progress.elapsed.as_millis()).unwrap_or(u64::MAX),
-                    attempt: progress.attempt,
-                });
+                sink.on_event(progress_event(progress));
             }
         },
     )
     .await
     .map_err(|error| failed(error.to_string()))
+}
+fn progress_event(progress: tether_ci::PollProgress) -> CoreEvent {
+    CoreEvent::CiRunProgress {
+        run_id: progress.run_id,
+        status: progress.status,
+        conclusion: progress.conclusion,
+        elapsed_ms: u64::try_from(progress.elapsed.as_millis()).unwrap_or(u64::MAX),
+        attempt: progress.attempt,
+        jobs: progress
+            .jobs
+            .into_iter()
+            .map(|job| tether_types::CiJob {
+                name: job.name,
+                status: job.status,
+                conclusion: job.conclusion,
+            })
+            .collect(),
+    }
 }
 async fn find_run_with_retry(
     target: &CiTarget<'_>,

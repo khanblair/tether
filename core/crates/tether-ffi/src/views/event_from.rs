@@ -67,12 +67,14 @@ impl From<CoreEvent> for CoreEventView {
                 conclusion,
                 elapsed_ms,
                 attempt,
+                jobs,
             } => Self::CiRunProgress {
                 run_id,
                 status,
                 conclusion,
                 elapsed_ms,
                 attempt,
+                jobs: jobs.into_iter().map(Into::into).collect(),
             },
             CoreEvent::ToolProposed {
                 session_id,
@@ -118,10 +120,14 @@ impl From<CoreEvent> for CoreEventView {
                 session_id,
                 tool_call_id,
                 status,
+                exit_code,
+                duration_ms,
             } => Self::ToolFinished {
                 session_id: session_id.into(),
                 tool_call_id: tool_call_id.into(),
                 status: status.into(),
+                exit_code,
+                duration_ms,
             },
             CoreEvent::TodoUpdated { session_id, items } => Self::TodoUpdated {
                 session_id: session_id.into(),

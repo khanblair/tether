@@ -406,6 +406,7 @@ fn interactive_approval_answers_once_and_unknown_ids_are_not_found() {
         let request = ApprovalRequest {
             session_id: session.clone(),
             tool_call_id: tether_types::ToolCallId::new("call-1"),
+            kind: tether_types::ApprovalKind::Tool,
             tool: "write_file".into(),
             target: "note.txt".into(),
         };

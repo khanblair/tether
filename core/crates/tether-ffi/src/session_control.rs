@@ -54,6 +54,18 @@ impl SessionRuntime {
             .block_on(runner.handle.run_plan(mode))
             .map_err(|error| map_actor_error(&error))
     }
+
+    /// Approves the pending plan, selects a working mode, and starts execution.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::run_plan`].
+    pub fn approve_plan(
+        &self,
+        session_id: &str,
+        working_mode: PermissionModeView,
+    ) -> Result<(), SessionRuntimeError> {
+        self.run_plan(session_id, working_mode)
+    }
 }
 
 fn require_session(store: &Store, id: &SessionId) -> Result<(), SessionRuntimeError> {

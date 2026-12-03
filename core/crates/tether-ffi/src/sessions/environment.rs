@@ -93,7 +93,7 @@ impl EnvironmentSource for LiveEnvironment {
             );
         let linux_network = store
             .as_ref()
-            .and_then(|store| store.project_network(&self.project_id).ok());
+            .and_then(|store| store.project_network_state(&self.project_id).ok().flatten());
         let (remote, identity_set) = git_settings(
             self.project_root.as_deref(),
             store.as_ref(),

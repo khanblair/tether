@@ -122,6 +122,10 @@ fn fake_runtime(
         runtime: Arc::clone(&runtime.runtime),
         valid: AtomicBool::new(true),
         background: None,
+        session_id: session_id.clone(),
+        provider: tether_types::Provider::OpenAi,
+        image_support: tether_types::Support::Unknown,
+        attachments_root: runtime.files_root.join("attachments"),
     });
     runtime
         .runners

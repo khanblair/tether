@@ -38,6 +38,12 @@ impl SessionRuntime {
             .load_session(&id)
             .map_err(|_| SessionRuntimeError::Unavailable)?
             .ok_or(SessionRuntimeError::NotFound)?;
+        let image_support = store
+            .models(session.provider)
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .into_iter()
+            .find(|model| model.id == session.model_id)
+            .map_or(tether_types::Support::Unknown, |model| model.caps.images);
         provider_key(&self.vault, session.provider)?;
         let provider_factory = session_provider_factory(Arc::clone(&self.vault), session.provider);
         let sink = self.session_sink();
@@ -84,6 +90,7 @@ impl SessionRuntime {
                     prompt_sources: sources,
                     network: Some(Arc::clone(&self.network)),
                     environment,
+                    attachments_root: Some(self.files_root.join("attachments")),
                 },
             )
             .map(|(actor, handle)| (actor, handle, Some(background)))
@@ -113,6 +120,7 @@ impl SessionRuntime {
                     prompt_sources: sources,
                     network: Some(Arc::clone(&self.network)),
                     environment,
+                    attachments_root: Some(self.files_root.join("attachments")),
                 },
             )
             .map(|(actor, handle)| (actor, handle, None))
@@ -124,6 +132,10 @@ impl SessionRuntime {
             runtime: Arc::clone(&self.runtime),
             valid: AtomicBool::new(true),
             background,
+            session_id: id.clone(),
+            provider: session.provider,
+            image_support,
+            attachments_root: self.files_root.join("attachments"),
         });
         runners.insert(id, Arc::clone(&runner));
         Ok(runner)
@@ -218,9 +230,10 @@ pub(super) fn session_tool_runtime(
             .map_err(|_| SessionRuntimeError::Unavailable)?
             .with_background_manager(Arc::clone(&background)),
         ),
-        Arc::new(tether_engine::SessionTools::new(
+        Arc::new(tether_engine::SessionTools::with_blobs(
             wiring.approver.questions(),
             Arc::new(Mutex::new(session_store)),
+            blobs.clone(),
         )),
     ];
     handlers.extend(git_handler);
@@ -271,7 +284,7 @@ pub(super) fn skill_catalog(
         project_root,
         project_trusted: trusted,
         user_dir: &files_root.join("skills"),
-        bundled: &[],
+        bundled: &tether_skills::bundled::discovery_skills(&tether_skills::bundled::package_root()),
     });
     for name in store
         .disabled_skills()

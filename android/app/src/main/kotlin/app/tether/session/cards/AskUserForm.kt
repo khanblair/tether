@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +32,7 @@ import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
@@ -265,14 +265,13 @@ private fun OtherField(
     busy: Boolean,
     onTextChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    TetherTextField(
         value = text,
         onValueChange = onTextChange,
         modifier = Modifier.fillMaxWidth(),
         enabled = !busy,
         label = { Text(text = stringResource(R.string.cards_ask_other)) },
         placeholder = { Text(text = stringResource(R.string.cards_ask_hint)) },
-        shape = RoundedCornerShape(TetherRadius.sm),
         supportingText = {
             if (text.length >= ANSWER_COUNTER_FROM) {
                 Text(

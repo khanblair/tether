@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +17,7 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SegmentedControl
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 import app.tether.settings.SettingsPage
 
@@ -49,7 +49,7 @@ fun CloneScreen(
         title = stringResource(R.string.github_clone_title),
         onBack = onBack,
     ) {
-        OutlinedTextField(
+        TetherTextField(
             value = state.url,
             onValueChange = onUrlChange,
             modifier = Modifier.fillMaxWidth(),
@@ -85,7 +85,7 @@ fun CloneScreen(
                     onLoadMore = onLoadMore,
                 )
         }
-        OutlinedTextField(
+        TetherTextField(
             value = state.projectName,
             onValueChange = onProjectNameChange,
             modifier = Modifier.fillMaxWidth(),

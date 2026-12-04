@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,6 +30,7 @@ import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSheet
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 import app.tether.preview.INDEX_FILE
 import kotlinx.coroutines.CoroutineDispatcher
@@ -207,7 +207,7 @@ fun RenameSheet(
             modifier = Modifier.padding(horizontal = TetherSpace.space4),
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
         ) {
-            OutlinedTextField(
+            TetherTextField(
                 value = state.title,
                 onValueChange = onTitleChange,
                 singleLine = true,

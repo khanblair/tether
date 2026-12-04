@@ -58,6 +58,17 @@ class FakeSessionGateway : SessionGateway {
         archiveCalls += sessionId to archived
     }
 
+    /** The pin calls, in order: the session id and whether it was pinned. */
+    val pinCalls = mutableListOf<Pair<String, Boolean>>()
+
+    override fun pin(
+        sessionId: String,
+        pinned: Boolean,
+    ) {
+        maybeFail()
+        pinCalls += sessionId to pinned
+    }
+
     override fun defaultModel(provider: ProviderView): String? {
         maybeFail()
         return models[provider]
@@ -120,4 +131,11 @@ fun sessionInfo(
     status: SessionStatusView = SessionStatusView.IDLE,
     title: String = "Session $id",
     updatedAtMs: Long = 0L,
-) = SessionInfo(id = id, title = title, status = status, updatedAtMs = updatedAtMs)
+    pinned: Boolean = false,
+) = SessionInfo(
+    id = id,
+    title = title,
+    status = status,
+    updatedAtMs = updatedAtMs,
+    pinned = pinned,
+)

@@ -53,3 +53,10 @@ fun attentionItems(
         updates.newerVersion?.let { AttentionItem.Update(it, updates.currentVersion) }
     return approvals + failures + listOfNotNull(update)
 }
+
+/**
+ * How many sessions need the user: the approvals and the failures. A newer app version is not a
+ * session, so it does not count. The menu button's dot and the Sessions badge use this count.
+ */
+fun sessionsNeedingYou(items: List<AttentionItem>): Int =
+    items.count { it !is AttentionItem.Update }

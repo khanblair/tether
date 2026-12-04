@@ -14,6 +14,7 @@ data class SessionInfo(
     val title: String,
     val status: SessionStatusView,
     val updatedAtMs: Long,
+    val pinned: Boolean = false,
 )
 
 /** The full text of one offloaded tool result. [truncated] is true when it passed the 4 MiB cap. */
@@ -37,6 +38,12 @@ interface SessionGateway {
     fun archive(
         sessionId: String,
         archived: Boolean,
+    )
+
+    /** Pins [sessionId] (true) or unpins it (false). A pin is not activity; it works mid-turn. */
+    fun pin(
+        sessionId: String,
+        pinned: Boolean,
     )
 
     /** The first model in [provider]'s saved list, or null when the list is empty. */
@@ -93,6 +100,7 @@ class CoreSessionGateway(
                 title = record.title,
                 status = record.status,
                 updatedAtMs = record.updatedAtMs,
+                pinned = record.pinned,
             )
         }
 
@@ -103,6 +111,7 @@ class CoreSessionGateway(
                 title = record.title,
                 status = record.status,
                 updatedAtMs = record.updatedAtMs,
+                pinned = record.pinned,
             )
         }
 
@@ -110,6 +119,11 @@ class CoreSessionGateway(
         sessionId: String,
         archived: Boolean,
     ) = coreCall { runtime.archiveSession(sessionId, archived) }
+
+    override fun pin(
+        sessionId: String,
+        pinned: Boolean,
+    ) = coreCall { runtime.pinSession(sessionId, pinned) }
 
     override fun defaultModel(provider: ProviderView): String? = runtime.defaultModel(provider)
 

@@ -29,6 +29,13 @@ class AttentionItemsTest {
     private val release = ReleaseSummary("0.0.4", notes = "", publishedAt = "", apkSizeBytes = 0L)
 
     @Test
+    fun the_menu_dot_counts_sessions_and_not_the_update() {
+        val items = attentionItems(sessions, updates(release = release))
+        assertEquals(3, sessionsNeedingYou(items))
+        assertEquals(0, sessionsNeedingYou(attentionItems(emptyList(), updates(release = release))))
+    }
+
+    @Test
     fun every_source_maps_in_order_approvals_then_failures_then_the_update() {
         val items = attentionItems(sessions, updates(release = release))
         assertEquals(

@@ -3,9 +3,11 @@ package app.tether.nav
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -15,6 +17,7 @@ import app.tether.R
 import app.tether.core.generated.SessionRuntimeException
 import app.tether.di.AppModule
 import app.tether.di.createReviewGateway
+import app.tether.session.FirstMessageSaver
 import app.tether.session.SessionConnection
 import app.tether.session.SessionSheetEnv
 import app.tether.session.SessionUnavailableScreen
@@ -59,6 +62,10 @@ internal fun SessionRoute(
                 },
         )
     val open by holder.state.collectAsStateWithLifecycle()
+    // A message typed on Home. It is taken once and kept across a recreation, so it goes out once.
+    val startDraft by rememberSaveable(sessionId, stateSaver = FirstMessageSaver) {
+        mutableStateOf(sessionId?.let(module.startDrafts::take))
+    }
     val connection = (open as? SessionOpen.Opened)?.connection
     val projectId = connection?.projectId
     val reviewGateway = remember(module) { createReviewGateway(module) }
@@ -104,6 +111,7 @@ internal fun SessionRoute(
             onOpenBattery = { nav.open(SETTINGS_BATTERY_ROUTE) },
             emptyState = loads?.let { found -> { SessionLoadsCard(found) } },
             initialDraft = draft,
+            startDraft = startDraft,
             initialImage = image,
             artifactGateway = module.artifactGateway,
             onOpenArtifact = { id -> nav.open("artifacts/${android.net.Uri.encode(id)}") },
@@ -149,7 +157,7 @@ private suspend fun openSession(
 
 /** What the project loads into a session, or null when it cannot be read. */
 @Suppress("TooGenericExceptionCaught")
-private suspend fun readLoads(
+internal suspend fun readLoads(
     module: AppModule,
     projectId: String,
 ): SessionLoads? =

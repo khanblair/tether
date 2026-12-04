@@ -61,6 +61,7 @@ import app.tether.session.QuietEvents
 import app.tether.session.SessionGateway
 import app.tether.session.SessionSettingsGateway
 import app.tether.session.SessionStarter
+import app.tether.session.StartDrafts
 import app.tether.session.createSessionSettingsGateway
 import app.tether.session.loads.CoreSessionLoadsGateway
 import app.tether.session.loads.SessionLoadsGateway
@@ -303,6 +304,9 @@ class AppModule(
 
     /** Announces that sessions were archived, restored, or deleted. The lists read again. */
     val sessionChanges: SessionChanges = SessionChanges()
+
+    /** The message typed on Home, held until the new session's screen takes it and sends it. */
+    val startDrafts: StartDrafts = StartDrafts()
 
     /**
      * Runs [block] on the app's own scope, off the main thread. It finishes even when the screen

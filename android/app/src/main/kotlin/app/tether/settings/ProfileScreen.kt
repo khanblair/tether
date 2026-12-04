@@ -2,7 +2,6 @@ package app.tether.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +12,7 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SectionTitle
+import app.tether.design.components.TetherTextField
 
 /** The local profile: one display name. Nothing about it leaves the phone. */
 @Composable
@@ -23,7 +23,7 @@ fun ProfileScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     SettingsPage(title = stringResource(R.string.settings_area_profile_title), onBack = onBack) {
         SectionTitle(text = stringResource(R.string.settings_area_profile_name))
-        OutlinedTextField(
+        TetherTextField(
             value = state.name,
             onValueChange = viewModel::onNameChange,
             modifier = Modifier.fillMaxWidth(),

@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import app.tether.design.components.SecretField
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 
 /** The stdio add sheet with its view model. */
@@ -131,7 +131,7 @@ private fun StdioBasics(
     state: AddStdioMcpServerUiState,
     callbacks: StdioFormCallbacks,
 ) {
-    OutlinedTextField(
+    TetherTextField(
         value = state.name,
         onValueChange = callbacks.onNameChange,
         modifier = Modifier.fillMaxWidth(),
@@ -143,7 +143,7 @@ private fun StdioBasics(
         textStyle = TetherTheme.mono,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
     )
-    OutlinedTextField(
+    TetherTextField(
         value = state.command,
         onValueChange = callbacks.onCommandChange,
         modifier = Modifier.fillMaxWidth(),
@@ -155,7 +155,7 @@ private fun StdioBasics(
         textStyle = TetherTheme.mono,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
     )
-    OutlinedTextField(
+    TetherTextField(
         value = state.arguments,
         onValueChange = callbacks.onArgumentsChange,
         modifier = Modifier.fillMaxWidth(),
@@ -206,7 +206,7 @@ private fun EnvironmentRow(
 ) {
     val editable = state.addedId == null && !state.adding
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
-        OutlinedTextField(
+        TetherTextField(
             value = draft.name,
             onValueChange = { callbacks.onEnvironmentNameChange(index, it) },
             modifier = Modifier.fillMaxWidth(),

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -15,6 +14,7 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 
 /**
@@ -89,7 +89,7 @@ private fun LimitField(
         problem?.let { stringResource(it.messageRes()) }
             ?: stringResource(R.string.budgets_limit_hint)
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space1)) {
-        OutlinedTextField(
+        TetherTextField(
             value = value,
             onValueChange = onChange,
             modifier = Modifier.fillMaxWidth(),

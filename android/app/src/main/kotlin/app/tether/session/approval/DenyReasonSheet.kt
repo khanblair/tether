@@ -4,12 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +25,7 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
-import app.tether.design.tokens.TetherRadius
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.agent.AgentLoopFailure
 
@@ -76,7 +73,7 @@ internal fun DenyReasonContent(
         modifier = Modifier.padding(horizontal = TetherSpace.space4),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
     ) {
-        OutlinedTextField(
+        TetherTextField(
             value = reason,
             onValueChange = onReasonChange,
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -91,12 +88,6 @@ internal fun DenyReasonContent(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
-            shape = RoundedCornerShape(TetherRadius.sm),
-            colors =
-                OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = TetherTheme.colors.accentInk,
-                    unfocusedBorderColor = TetherTheme.colors.lineInput,
-                ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (!busy) onSubmit() }),
         )

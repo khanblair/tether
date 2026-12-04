@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import app.tether.design.components.SecretField
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 
 /** The add sheet with its view model. It collects the state and passes each action down. */
@@ -136,7 +136,7 @@ private fun NameAndAddress(
     callbacks: AddMcpServerCallbacks,
     editable: Boolean,
 ) {
-    OutlinedTextField(
+    TetherTextField(
         value = state.name,
         onValueChange = callbacks.onNameChange,
         modifier = Modifier.fillMaxWidth(),
@@ -152,7 +152,7 @@ private fun NameAndAddress(
                 keyboardType = KeyboardType.Ascii,
             ),
     )
-    OutlinedTextField(
+    TetherTextField(
         value = state.url,
         onValueChange = callbacks.onUrlChange,
         modifier = Modifier.fillMaxWidth(),
@@ -182,7 +182,7 @@ private fun HeaderFields(
     val valueBroken = draft.value.isNotEmpty() && !isValidHeaderValue(draft.value)
     val toggle = { callbacks.onToggleReveal(index) }
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
-        OutlinedTextField(
+        TetherTextField(
             value = draft.name,
             onValueChange = { callbacks.onHeaderNameChange(index, it) },
             modifier = Modifier.fillMaxWidth(),

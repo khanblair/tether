@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +14,7 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 import app.tether.settings.SettingsPage
 
@@ -44,7 +44,7 @@ fun GitIdentityScreen(
             color = TetherTheme.colors.text2,
         )
         Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space3)) {
-            OutlinedTextField(
+            TetherTextField(
                 value = state.name,
                 onValueChange = onNameChange,
                 modifier = Modifier.fillMaxWidth(),
@@ -58,7 +58,7 @@ fun GitIdentityScreen(
                     }
                 },
             )
-            OutlinedTextField(
+            TetherTextField(
                 value = state.email,
                 onValueChange = onEmailChange,
                 modifier = Modifier.fillMaxWidth(),

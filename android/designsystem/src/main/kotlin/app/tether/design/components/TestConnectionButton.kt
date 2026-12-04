@@ -39,7 +39,7 @@ fun TestConnectionButton(
         onClick = onTest,
         modifier = modifier.fillMaxWidth().heightIn(min = TetherSize.touchMin),
         enabled = clickable,
-        shape = RoundedCornerShape(TetherRadius.sm),
+        shape = RoundedCornerShape(TetherRadius.full),
         border =
             BorderStroke(
                 width = TetherBorder.input,

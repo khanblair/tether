@@ -56,7 +56,7 @@ fun TetherChip(
     onClick: (() -> Unit)? = null,
 ) {
     val palette = chipPalette(tone)
-    val shape = RoundedCornerShape(TetherRadius.sm)
+    val shape = RoundedCornerShape(TetherRadius.full)
     val clickable =
         if (onClick != null) {
             Modifier.clickable(role = Role.Button, onClick = onClick)

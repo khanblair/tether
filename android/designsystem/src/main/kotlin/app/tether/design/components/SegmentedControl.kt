@@ -40,7 +40,7 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(TetherRadius.sm)
+    val shape = RoundedCornerShape(TetherRadius.full)
     Row(
         modifier =
             modifier

@@ -46,7 +46,7 @@ fun TetherTopBar(
                 }
             }
         },
-        navigationIcon = navigationIcon,
+        navigationIcon = { AlignedNavigationIcon(navigationIcon) },
         actions = actions,
         colors =
             TopAppBarDefaults.topAppBarColors(

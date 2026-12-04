@@ -15,7 +15,7 @@ import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 
-/** The one primary action on a screen. Plum in light mode, mint in dark mode. */
+/** The one primary action on a screen, a pill. Plum in light mode, mint in dark mode. */
 @Composable
 fun PrimaryButton(
     label: String,
@@ -28,7 +28,7 @@ fun PrimaryButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = TetherSize.touchMin),
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(TetherRadius.sm),
+        shape = RoundedCornerShape(TetherRadius.full),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = TetherTheme.colors.accent,

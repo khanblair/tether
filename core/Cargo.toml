@@ -64,7 +64,7 @@ tokio = { version = "1", features = ["sync", "time", "rt", "macros", "fs", "io-u
 tokio-util = "0.7"
 zeroize = "1"
 chacha20poly1305 = { version = "0.10", features = ["stream"] }
-argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 uniffi = "0.32"
 # Android only: gix pulls rustls-platform-verifier for git over HTTPS, and it needs a JNI init.
 jni = "0.22"

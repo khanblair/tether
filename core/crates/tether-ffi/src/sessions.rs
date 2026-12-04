@@ -389,6 +389,9 @@ mod reasoning_tests;
 #[path = "sessions/archive_tests.rs"]
 mod archive_tests;
 #[cfg(test)]
+#[path = "sessions/pin_tests.rs"]
+mod pin_tests;
+#[cfg(test)]
 #[path = "sessions/process_tests.rs"]
 mod process_tests;
 #[cfg(test)]

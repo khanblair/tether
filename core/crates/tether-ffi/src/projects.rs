@@ -191,6 +191,19 @@ impl ProjectRuntime {
             .map_err(|_| ProjectRuntimeError::Unavailable)
     }
 
+    /// Sets a project's pin without changing its activity time.
+    ///
+    /// # Errors
+    /// Returns `NotFound` for an unknown project, or `Unavailable` for a store error.
+    pub fn pin_project(&self, project_id: String, pinned: bool) -> Result<(), ProjectRuntimeError> {
+        self.store()?
+            .set_project_pinned(&ProjectId::new(project_id), pinned)
+            .map_err(|error| match error {
+                StoreError::MissingProject => ProjectRuntimeError::NotFound,
+                _ => ProjectRuntimeError::Unavailable,
+            })
+    }
+
     /// Loads a saved project by id.
     ///
     /// # Errors

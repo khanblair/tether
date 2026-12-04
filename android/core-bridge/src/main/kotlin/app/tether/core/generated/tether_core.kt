@@ -1139,6 +1139,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_projectruntime_load_project(
     ): Int
+    external fun uniffi_tether_core_checksum_method_projectruntime_pin_project(
+    ): Int
     external fun uniffi_tether_core_checksum_method_projectruntime_set_new_project_root(
     ): Int
     external fun uniffi_tether_core_checksum_method_projectruntime_set_project_defaults(
@@ -1378,6 +1380,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_sessionruntime_list_archived_sessions(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_list_models(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_pin_session(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_rename_session(
     ): Int
@@ -1877,6 +1881,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_projectruntime_load_project(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_projectruntime_pin_project(`ptr`: Long,`projectId`: RustBuffer.ByValue,`pinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_method_projectruntime_set_new_project_root(`ptr`: Long,`root`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_method_projectruntime_set_project_defaults(`ptr`: Long,`projectId`: RustBuffer.ByValue,`provider`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2163,6 +2169,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_list_models(`ptr`: Long,`provider`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_pin_session(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`pinned`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_rename_session(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_search_sessions(`ptr`: Long,`projectId`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2775,6 +2783,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_projectruntime_load_project() and 0xFFFF) != 45624) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_projectruntime_pin_project() and 0xFFFF) != 13335) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_projectruntime_set_new_project_root() and 0xFFFF) != 5173) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3133,6 +3144,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_models() and 0xFFFF) != 10661) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_pin_session() and 0xFFFF) != 10429) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_rename_session() and 0xFFFF) != 36028) {
@@ -11059,6 +11073,14 @@ public interface ProjectRuntimeInterface {
     fun `loadProject`(`id`: kotlin.String): ProjectView
     
     /**
+     * Sets a project's pin without changing its activity time.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown project, or `Unavailable` for a store error.
+     */
+    fun `pinProject`(`projectId`: kotlin.String, `pinned`: kotlin.Boolean)
+    
+    /**
      * Saves the root used for new projects. Existing projects keep their roots.
      *
      * # Errors
@@ -11509,6 +11531,27 @@ open class ProjectRuntime: Disposable, AutoCloseable, ProjectRuntimeInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Sets a project's pin without changing its activity time.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown project, or `Unavailable` for a store error.
+     */
+    @Throws(ProjectRuntimeException::class)override fun `pinProject`(`projectId`: kotlin.String, `pinned`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ProjectRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_projectruntime_pin_project(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterBoolean.lower(`pinned`),_status)
+}
+    }
+    
     
 
     
@@ -15803,6 +15846,14 @@ public interface SessionRuntimeInterface {
     fun `listModels`(`provider`: ProviderView): List<ModelView>
     
     /**
+     * Sets a session's pin without changing its activity time or interrupting a turn.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown session, or `Unavailable` for a store error.
+     */
+    fun `pinSession`(`sessionId`: kotlin.String, `pinned`: kotlin.Boolean)
+    
+    /**
      * Renames a session with a trimmed, nonblank title.
      *
      * # Errors
@@ -17516,6 +17567,27 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Sets a session's pin without changing its activity time or interrupting a turn.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown session, or `Unavailable` for a store error.
+     */
+    @Throws(SessionRuntimeException::class)override fun `pinSession`(`sessionId`: kotlin.String, `pinned`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_pin_session(
+        it,
+        
+        FfiConverterString.lower(`sessionId`),
+        FfiConverterBoolean.lower(`pinned`),_status)
+}
+    }
+    
     
 
     
@@ -26304,6 +26376,11 @@ data class ProjectView (
      * Default permission mode for new sessions.
      */
     var `defaultMode`: PermissionModeView?
+    , 
+    /**
+     * Whether the project is pinned.
+     */
+    var `pinned`: kotlin.Boolean
     
 ){
     
@@ -26330,6 +26407,7 @@ public object FfiConverterTypeProjectView: FfiConverterRustBuffer<ProjectView> {
             FfiConverterOptionalTypeProviderView.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalTypePermissionModeView.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -26343,7 +26421,8 @@ public object FfiConverterTypeProjectView: FfiConverterRustBuffer<ProjectView> {
             FfiConverterUInt.allocationSize(value.`sessionCount`) +
             FfiConverterOptionalTypeProviderView.allocationSize(value.`defaultProvider`) +
             FfiConverterOptionalString.allocationSize(value.`defaultModelId`) +
-            FfiConverterOptionalTypePermissionModeView.allocationSize(value.`defaultMode`)
+            FfiConverterOptionalTypePermissionModeView.allocationSize(value.`defaultMode`) +
+            FfiConverterBoolean.allocationSize(value.`pinned`)
     )
 
     override fun write(value: ProjectView, buf: ByteBuffer) {
@@ -26357,6 +26436,7 @@ public object FfiConverterTypeProjectView: FfiConverterRustBuffer<ProjectView> {
             FfiConverterOptionalTypeProviderView.write(value.`defaultProvider`, buf)
             FfiConverterOptionalString.write(value.`defaultModelId`, buf)
             FfiConverterOptionalTypePermissionModeView.write(value.`defaultMode`, buf)
+            FfiConverterBoolean.write(value.`pinned`, buf)
     }
 }
 
@@ -28621,6 +28701,11 @@ data class SessionRecordView (
     var `webSearch`: kotlin.Boolean
     , 
     /**
+     * Whether the session is pinned.
+     */
+    var `pinned`: kotlin.Boolean
+    , 
+    /**
      * Whether the selected model supports native web search.
      */
     var `webSearchSupported`: kotlin.Boolean
@@ -28652,6 +28737,7 @@ public object FfiConverterTypeSessionRecordView: FfiConverterRustBuffer<SessionR
             FfiConverterOptionalTypeReasoningEffortView.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -28667,6 +28753,7 @@ public object FfiConverterTypeSessionRecordView: FfiConverterRustBuffer<SessionR
             FfiConverterLong.allocationSize(value.`updatedAtMs`) +
             FfiConverterOptionalTypeReasoningEffortView.allocationSize(value.`reasoningEffort`) +
             FfiConverterBoolean.allocationSize(value.`webSearch`) +
+            FfiConverterBoolean.allocationSize(value.`pinned`) +
             FfiConverterBoolean.allocationSize(value.`webSearchSupported`)
     )
 
@@ -28682,6 +28769,7 @@ public object FfiConverterTypeSessionRecordView: FfiConverterRustBuffer<SessionR
             FfiConverterLong.write(value.`updatedAtMs`, buf)
             FfiConverterOptionalTypeReasoningEffortView.write(value.`reasoningEffort`, buf)
             FfiConverterBoolean.write(value.`webSearch`, buf)
+            FfiConverterBoolean.write(value.`pinned`, buf)
             FfiConverterBoolean.write(value.`webSearchSupported`, buf)
     }
 }

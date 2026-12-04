@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="route_sessions_title">Sessions</string>
+
+    <!-- Drawer -->
+    <string name="drawer_home_action">Go to Home</string>
+    <string name="drawer_sessions_destination">Sessions</string>
+    <string name="drawer_pinned">Pinned</string>
+    <string name="drawer_recents">Recents</string>
+    <string name="drawer_pinned_collapse">Hide pinned sessions</string>
+    <string name="drawer_pinned_expand">Show pinned sessions</string>
+    <plurals name="drawer_see_all_more">
+        <item quantity="one">See all sessions · %1$d more</item>
+        <item quantity="other">See all sessions · %1$d more</item>
+    </plurals>
+    <string name="drawer_search_pill">Search</string>
+    <string name="drawer_settings_action">Settings</string>
+    <string name="drawer_new_session_action">New session</string>
+    <string name="drawer_session_subtitle">%1$s · %2$s</string>
+
+    <!-- Menu button with the attention dot -->
+    <string name="menu_button">Open menu</string>
+    <plurals name="menu_button_attention">
+        <item quantity="one">Open menu. %1$d session needs you.</item>
+        <item quantity="other">Open menu. %1$d sessions need you.</item>
+    </plurals>
+
+    <!-- Sessions screen -->
+    <string name="sessions_search_action">Search sessions</string>
+    <string name="sessions_search_close">Close search</string>
+    <string name="sessions_filter_action">Filter sessions</string>
+    <string name="sessions_filter_all">All</string>
+    <string name="sessions_filter_pinned">Pinned</string>
+    <string name="sessions_filter_archived">Archived</string>
+    <string name="sessions_group_needs_you">Needs you</string>
+    <string name="sessions_group_running">Running</string>
+    <string name="sessions_group_earlier">Earlier</string>
+    <string name="sessions_group_archived">Archived</string>
+    <string name="sessions_empty_title">No sessions yet</string>
+    <string name="sessions_empty_body">Start one from Home or from a project.</string>
+    <string name="sessions_empty_pinned">No pinned sessions. Pin one from its menu.</string>
+    <string name="sessions_empty_archived">No archived sessions.</string>
+    <string name="sessions_failed">Could not change the session. Try again.</string>
+    <string name="sessions_row_actions">Actions for %1$s</string>
+    <string name="sessions_pin">Pin</string>
+    <string name="sessions_unpin">Unpin</string>
+    <string name="sessions_rename">Rename</string>
+    <string name="sessions_archive">Archive</string>
+    <string name="sessions_unarchive">Restore</string>
+    <string name="sessions_select">Select</string>
+    <string name="sessions_new">New session</string>
+    <plurals name="sessions_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="sessions_selection_close">Clear selection</string>
+</resources>

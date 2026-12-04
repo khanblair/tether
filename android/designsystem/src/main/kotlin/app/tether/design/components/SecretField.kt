@@ -3,12 +3,9 @@ package app.tether.design.components
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,7 +16,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
-import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 
 /**
@@ -44,14 +40,14 @@ fun SecretField(
     enabled: Boolean = true,
     onPaste: (() -> Unit)? = null,
 ) {
-    OutlinedTextField(
+    TetherTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = true,
         textStyle = TetherTheme.mono,
-        label = { Text(text = label, style = MaterialTheme.typography.bodySmall) },
+        label = { Text(text = label) },
         placeholder = {
             if (placeholder.isNotEmpty()) {
                 Text(
@@ -93,8 +89,6 @@ fun SecretField(
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Done,
             ),
-        shape = RoundedCornerShape(TetherRadius.sm),
-        colors = secretFieldColors(),
     )
 }
 
@@ -127,23 +121,3 @@ private fun SecretTrailing(
         }
     }
 }
-
-@Composable
-private fun secretFieldColors() =
-    OutlinedTextFieldDefaults.colors(
-        focusedTextColor = TetherTheme.colors.text,
-        unfocusedTextColor = TetherTheme.colors.text,
-        disabledTextColor = TetherTheme.colors.textDisabled,
-        focusedContainerColor = TetherTheme.colors.surface,
-        unfocusedContainerColor = TetherTheme.colors.surface,
-        disabledContainerColor = TetherTheme.colors.surfaceSunken,
-        focusedBorderColor = TetherTheme.colors.accent,
-        unfocusedBorderColor = TetherTheme.colors.lineInput,
-        disabledBorderColor = TetherTheme.colors.line,
-        errorBorderColor = TetherTheme.colors.danger,
-        focusedLabelColor = TetherTheme.colors.text2,
-        unfocusedLabelColor = TetherTheme.colors.text3,
-        errorLabelColor = TetherTheme.colors.danger,
-        cursorColor = TetherTheme.colors.accent,
-        errorCursorColor = TetherTheme.colors.danger,
-    )

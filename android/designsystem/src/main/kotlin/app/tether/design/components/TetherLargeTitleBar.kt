@@ -33,7 +33,7 @@ fun TetherLargeTitleBar(
     Column(modifier = modifier.fillMaxWidth()) {
         TopAppBar(
             title = {},
-            navigationIcon = navigationIcon,
+            navigationIcon = { AlignedNavigationIcon(navigationIcon) },
             actions = actions,
             colors =
                 TopAppBarDefaults.topAppBarColors(

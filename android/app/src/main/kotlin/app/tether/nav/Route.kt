@@ -13,6 +13,7 @@ enum class Route(
     Onboarding("onboarding", R.string.route_onboarding_title),
     Projects("projects", R.string.route_projects_title),
     Attention("attention", R.string.route_attention_title),
+    Sessions("sessions", R.string.route_sessions_title),
     ProjectHome("project-home", R.string.route_project_home_title),
     Session("session", R.string.route_session_title),
     Skills("skills", R.string.route_skills_title),

@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.AttentionIconButton
 import app.tether.design.components.ListGroup
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.ProjectRow
@@ -43,6 +44,7 @@ import app.tether.design.tokens.TetherSpace
 @Composable
 fun ProjectsScreen(
     viewModel: ProjectsViewModel,
+    attentionCount: Int,
     onOpenMenu: () -> Unit,
     onOpenProject: (String) -> Unit,
     onNewProject: (NewProjectChoice) -> Unit,
@@ -68,6 +70,7 @@ fun ProjectsScreen(
         topBar = {
             ProjectsTopBar(
                 showSearch = hasProjects,
+                attentionCount = attentionCount,
                 onOpenMenu = onOpenMenu,
                 onToggleSearch = toggleSearch,
             )
@@ -98,15 +101,17 @@ fun ProjectsScreen(
 @Composable
 private fun ProjectsTopBar(
     showSearch: Boolean,
+    attentionCount: Int,
     onOpenMenu: () -> Unit,
     onToggleSearch: () -> Unit,
 ) {
     TetherTopBar(
         title = stringResource(R.string.route_projects_title),
         navigationIcon = {
-            TetherIconButton(
+            AttentionIconButton(
                 icon = TetherIcons.Menu,
-                contentDescription = stringResource(R.string.home_menu_action),
+                hasAttention = attentionCount > 0,
+                contentDescription = menuDescription(attentionCount),
                 onClick = onOpenMenu,
             )
         },

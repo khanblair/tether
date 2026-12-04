@@ -123,5 +123,4 @@
     <string name="session_search_scope_project">This project</string>
     <string name="session_search_scope_all">All projects</string>
     <string name="session_error_search">The search could not run.</string>
-    <string name="drawer_search_all">Search all messages for \"%1$s\"</string>
 </resources>

@@ -16,6 +16,7 @@ internal fun NavGraphBuilder.placeholderRoutes(nav: TetherNav) {
             Route.Cost,
             Route.ImportProject,
             Route.Attention,
+            Route.Sessions,
             Route.Settings,
             Route.Providers,
             Route.About,

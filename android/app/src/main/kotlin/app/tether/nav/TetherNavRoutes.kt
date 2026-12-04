@@ -2,6 +2,7 @@ package app.tether.nav
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,7 +27,7 @@ import kotlinx.coroutines.withContext
 internal fun NavGraphBuilder.tetherNavRoutes(
     module: AppModule,
     nav: TetherNav,
-    attention: List<AttentionItem>,
+    attention: State<List<AttentionItem>>,
     shared: SharedText?,
 ) {
     registerPrimaryRoutes(module, nav, attention)
@@ -37,7 +38,7 @@ internal fun NavGraphBuilder.tetherNavRoutes(
 private fun NavGraphBuilder.registerPrimaryRoutes(
     module: AppModule,
     nav: TetherNav,
-    attention: List<AttentionItem>,
+    attention: State<List<AttentionItem>>,
 ) {
     onboardingRoutes(module = module, nav = nav)
     homeRoutes(module = module, nav = nav, attentionItems = attention)

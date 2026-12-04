@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -15,6 +14,7 @@ import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 import app.tether.home.ProjectNameProblem
 
@@ -83,7 +83,7 @@ internal fun ProjectNameField(
             ProjectNameProblem.ControlCharacter -> stringResource(R.string.archive_name_control)
             null -> stringResource(R.string.archive_name_helper)
         }
-    OutlinedTextField(
+    TetherTextField(
         value = state.name,
         onValueChange = onNameChange,
         label = { Text(stringResource(R.string.archive_project_name_label)) },

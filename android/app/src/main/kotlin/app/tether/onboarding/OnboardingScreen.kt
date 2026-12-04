@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.shell.BackButton
@@ -93,7 +93,7 @@ private fun WelcomeStep(
             style = MaterialTheme.typography.bodyLarge,
             color = TetherTheme.colors.text2,
         )
-        OutlinedTextField(
+        TetherTextField(
             value = name,
             onValueChange = onNameChange,
             modifier = Modifier.fillMaxWidth(),

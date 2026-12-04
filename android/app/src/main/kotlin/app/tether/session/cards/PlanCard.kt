@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +26,7 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
@@ -168,7 +168,7 @@ private fun PlanEditor(
     onSave: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
-        OutlinedTextField(
+        TetherTextField(
             value = planDraft,
             onValueChange = onDraftChange,
             modifier = Modifier.fillMaxWidth().heightIn(min = TetherSize.touchMin),
@@ -176,7 +176,6 @@ private fun PlanEditor(
             label = { Text(text = stringResource(R.string.cards_plan_edit_label)) },
             textStyle = MaterialTheme.typography.bodyLarge,
             minLines = 4,
-            shape = RoundedCornerShape(TetherRadius.sm),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
             PrimaryButton(

@@ -6,7 +6,6 @@ import android.os.Environment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,6 +27,7 @@ import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TetherTextField
 import app.tether.settings.SettingsPage
 import app.tether.settings.selectedTrailing
 
@@ -164,7 +164,7 @@ private fun WorkspacePathField(
     state: WorkspaceUiState,
     onPathChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    TetherTextField(
         value = state.pathInput,
         onValueChange = onPathChange,
         modifier = Modifier.fillMaxWidth(),

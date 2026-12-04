@@ -11,7 +11,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -31,6 +30,7 @@ import app.tether.design.components.ListRow
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.SegmentedControl
 import app.tether.design.components.TetherChip
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 
 private const val WEEKDAY_COUNT = 7
@@ -88,7 +88,7 @@ internal fun LazyListScope.nameAndPromptItems(
         )
     }
     item {
-        OutlinedTextField(
+        TetherTextField(
             value = form.title,
             onValueChange = { title -> model.edit { it.copy(title = title) } },
             label = { Text(stringResource(R.string.schedules_task_title)) },
@@ -97,7 +97,7 @@ internal fun LazyListScope.nameAndPromptItems(
         )
     }
     item {
-        OutlinedTextField(
+        TetherTextField(
             value = form.prompt,
             onValueChange = { prompt -> model.edit { it.copy(prompt = prompt) } },
             label = { Text(stringResource(R.string.schedules_prompt)) },
@@ -212,7 +212,7 @@ internal fun LazyListScope.timeItems(
     item { SectionTitle(text = stringResource(R.string.schedules_time)) }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(TetherSpace.space3)) {
-            OutlinedTextField(
+            TetherTextField(
                 value = form.hour,
                 onValueChange = { hour -> model.edit { it.copy(hour = hour) } },
                 label = { Text(stringResource(R.string.schedules_hour)) },
@@ -220,7 +220,7 @@ internal fun LazyListScope.timeItems(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
+            TetherTextField(
                 value = form.minute,
                 onValueChange = { minute -> model.edit { it.copy(minute = minute) } },
                 label = { Text(stringResource(R.string.schedules_minute)) },
@@ -309,7 +309,7 @@ internal fun LazyListScope.limitItems(
         }
     }
     item {
-        OutlinedTextField(
+        TetherTextField(
             value = form.maxSpendMinor,
             onValueChange = { spend -> model.edit { it.copy(maxSpendMinor = spend) } },
             label = { Text(stringResource(R.string.schedules_spend_limit)) },

@@ -15,11 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,9 +42,9 @@ import app.tether.R
 import app.tether.design.ACCENT_SWATCHES
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
+import app.tether.design.components.TetherTextField
 import app.tether.design.deriveAccentPalette
 import app.tether.design.tokens.TetherBorder
-import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.design.tokens.TetherTokens
@@ -189,7 +186,7 @@ fun CustomAccentPicker(
                 valueRange = 0f..SATURATION_MAX,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            TetherTextField(
                 value = hex,
                 onValueChange = { input ->
                     hex = input
@@ -209,8 +206,6 @@ fun CustomAccentPicker(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(TetherRadius.sm),
-                colors = pickerFieldColors(),
             )
             if (adjustedForReadability(color)) {
                 Text(
@@ -253,20 +248,6 @@ private fun HueSlider(
         },
     )
 }
-
-@Composable
-private fun pickerFieldColors() =
-    OutlinedTextFieldDefaults.colors(
-        focusedTextColor = TetherTheme.colors.text,
-        unfocusedTextColor = TetherTheme.colors.text,
-        focusedContainerColor = TetherTheme.colors.surface,
-        unfocusedContainerColor = TetherTheme.colors.surface,
-        focusedBorderColor = TetherTheme.colors.accent,
-        unfocusedBorderColor = TetherTheme.colors.lineInput,
-        errorBorderColor = TetherTheme.colors.danger,
-        errorSupportingTextColor = TetherTheme.colors.danger,
-        cursorColor = TetherTheme.colors.accent,
-    )
 
 private fun hueBrush(): Brush =
     Brush.horizontalGradient(

@@ -20,6 +20,11 @@ internal class AgentLoopFullOutputGateway(
         archived: Boolean,
     ) = unsupported<Unit>()
 
+    override fun pin(
+        sessionId: String,
+        pinned: Boolean,
+    ) = unsupported<Unit>()
+
     override fun defaultModel(provider: ProviderView): String? = unsupported()
 
     override fun createSession(

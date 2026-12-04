@@ -13,4 +13,5 @@ data class SessionSummary(
     val updatedAt: Long,
     val pullRequest: Int? = null,
     val projectId: String? = null,
+    val pinned: Boolean = false,
 )

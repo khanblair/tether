@@ -115,5 +115,6 @@ class CoreSessionsSource(
             state = status.toSessionState(),
             updatedAt = updatedAtMs,
             projectId = project.id,
+            pinned = pinned,
         )
 }

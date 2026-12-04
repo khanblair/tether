@@ -89,6 +89,20 @@ class CoreHomeSourcesTest {
     }
 
     @Test
+    fun a_pinned_session_keeps_its_pin_and_an_unpinned_one_does_not() {
+        sessions.sessionsByProject["blog"] =
+            listOf(
+                sessionInfo("pinned", pinned = true),
+                sessionInfo("plain"),
+            )
+
+        val byId = CoreSessionsSource(projects, sessions).sessions().associateBy { it.id }
+
+        assertTrue(byId.getValue("pinned").pinned)
+        assertFalse(byId.getValue("plain").pinned)
+    }
+
+    @Test
     fun archived_sessions_map_their_fields_and_project_per_project() {
         sessions.archivedByProject["api"] =
             listOf(

@@ -53,6 +53,10 @@ data class DashboardUiState(
     val dayNames: List<String>,
     val shares: List<ModelShare>,
     val recentProjects: List<ProjectSummary>,
+    /** Every project, most recently active first. Home starts a session in the first one. */
+    val projects: List<ProjectSummary>,
+    /** The session changed last, or null when there is none. Home offers to continue it. */
+    val lastSession: SessionSummary?,
     val projectCount: Int,
     val providers: List<ProviderReady>?,
     val now: Long,
@@ -90,6 +94,8 @@ fun dashboardState(
         dayNames = weekdayLabels(today, locale, TextStyle.FULL),
         shares = modelShares(usage.byModel),
         recentProjects = projects.sortedByDescending { it.lastActivityAt }.take(RECENT_PROJECTS),
+        projects = projects.sortedByDescending { it.lastActivityAt },
+        lastSession = sessions.maxByOrNull { it.updatedAt },
         projectCount = projects.size,
         providers = providers,
         now = now,

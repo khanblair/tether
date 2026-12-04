@@ -171,4 +171,26 @@ class DashboardStateTest {
     fun the_state_carries_the_now_time() {
         assertEquals(now, build().now)
     }
+
+    @Test
+    fun home_lists_every_project_newest_first_and_names_the_last_session() {
+        val state =
+            build(
+                projects = listOf(project("old", 100L), project("new", 900L), project("mid", 500L)),
+                sessions =
+                    listOf(
+                        session("a", SessionState.Done, updatedAt = 10L),
+                        session("b", SessionState.Idle, updatedAt = 30L),
+                        session("c", SessionState.Failed, updatedAt = 20L),
+                    ),
+            )
+
+        assertEquals(listOf("new", "mid", "old"), state.projects.map { it.id })
+        assertEquals("b", state.lastSession?.id)
+    }
+
+    @Test
+    fun home_has_no_last_session_when_there_are_no_sessions() {
+        assertEquals(null, build().lastSession)
+    }
 }

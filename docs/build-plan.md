@@ -300,6 +300,17 @@ Goal: v1.0 meets every success criterion and ships.
 | P10-09 | Store listing, privacy policy, data safety form | n/a | Approved by Play review | P10-07 |
 | P10-10 | Name and trademark check (Q6) | n/a | Decision recorded | n/a |
 
+## P13. UX redesign
+
+Goal: a Home that opens on the composer, a lean drawer, and one Sessions list, with the same header, menu, and create button on every list screen. The reference and the reasoning are in `docs/specs/ux-redesign-brief.md`. Steps R1 to R7 of the brief become tasks here as they start; R4 to R7 are not written yet.
+
+| ID | Task | Feature | Done when | Depends on |
+|---|---|---|---|---|
+| P13-01 | Pin flag for sessions and projects in the core | F3 | Schema 0025 adds `pinned` to sessions and projects; `pin_session` and `pin_project` set it; a pin leaves activity times alone and works while a turn runs; the views carry `pinned`; the bindings are regenerated | P1-15 |
+| P13-02 | Shared list parts (brief step R1): attention dot on the menu button, large title bar, selection top bar, popover menu, round create button, five icons | F19 | Each part has a registry row and is used by a screen in P13-03 or P13-04; `just check` passes | P0-12 |
+| P13-03 | Lean drawer and the Sessions screen (brief step R2): Pinned and Recents, bottom row, Sessions with Needs you, Running, Earlier, filter, search, selection, pin and archive; Needs attention folds into it | F3 | The drawer lists Pinned and Recents with the project as the subtitle; a waiting session shows a dot on the menu button of Home, Projects, and Sessions; Sessions groups, filters, searches, pins, and archives; the Needs attention route opens Sessions | P13-01, P13-02 |
+| P13-04 | Composer-first Home (brief step R3): the real composer, a project chip, a run-in chip; the dashboard cards leave Home | F3 | Home opens on the composer; Send creates a session in the chosen project through the existing start path and sends the typed message once in the real session screen; the Needs you strip and the Continue row show only when they have content | P13-03 |
+
 ## After v1
 
 | ID | Task | Release |

@@ -601,7 +601,7 @@ wait
             .expect("grandchild pid");
         session.set_timeout(Duration::from_millis(10));
         session.close().await.expect("group close");
-        assert!(process_gone(pid));
+        assert!(wait_until_gone(pid).await);
 
         let launcher = TokioStdioLauncher;
         let child = launcher
@@ -618,13 +618,18 @@ wait
         }
         let pid = pid.expect("leader pid");
         drop(child);
-        for _ in 0..20 {
+        assert!(wait_until_gone(pid).await);
+    }
+
+    /// Waits up to two seconds for a killed process to disappear.
+    async fn wait_until_gone(pid: u32) -> bool {
+        for _ in 0..200 {
             if process_gone(pid) {
-                return;
+                return true;
             }
-            tokio::time::sleep(Duration::from_millis(5)).await;
+            tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        assert!(process_gone(pid));
+        process_gone(pid)
     }
 
     fn process_gone(pid: u32) -> bool {

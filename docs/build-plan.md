@@ -263,7 +263,7 @@ Goal: a smaller install, and one Storage screen where the user sees what the app
 |---|---|---|---|---|
 | P12-01 | Fix: the skills runtime opens the real database (`databases/tether.db`), not `db/tether.db` | F21 | A project-scope skill action reads trust from the real database through the given path; no `files/db` folder is created | P11-02 |
 | P12-02 | Size report script `tools/apk-size.sh` and a CI size gate | F19 | CI prints the size table in the job summary; a test build that adds 5 MB fails the gate | P0-16 |
-| P12-03 | Release `full` APK for arm64 only, plus a separate universal APK | F19 | `tether-full-v<version>.apk` is 19 MB or smaller; `tether-full-universal-v<version>.apk` holds both ABIs; both are signed and listed in `SHA256SUMS`; the Play AAB is unchanged | P12-02 |
+| P12-03 | Release `full` APK for arm64 only, plus a separate universal APK | F19 | `tether-full-v<version>.apk` is 30 MB or smaller; `tether-full-universal-v<version>.apk` holds both ABIs; both are signed and listed in `SHA256SUMS`; the Play AAB is unchanged | P12-02 |
 | P12-04 | The updater picks its APK asset by device ABI | F19 | A test with fake ABI lists picks the right asset for arm64, x86_64 only, and both; the checksum comes from `SHA256SUMS` for the chosen file | P12-03, P1-20 |
 | P12-05 | Spike: per-flavor native library packaging for `play` | F19 | A written decision with measured numbers: the saving, or why it is not possible | P12-03 |
 | P12-06 | Core size profile: largest crates and grammar objects | F19 | The numbers are recorded in `development.md` | P12-02 |

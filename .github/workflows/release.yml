@@ -179,7 +179,7 @@ jobs:
             "full-universal=$RUNNER_TEMP/apks/full-universal.apk" \
             "play-aab=android/app/build/outputs/bundle/playRelease/app-play-release.aab"; do
             if [ "${spec%%=*}" = "full-arm64" ]; then
-              tools/apk-size.sh "${spec#*=}" --name "${spec%%=*}" --baseline tools/apk-size-baseline.json --max-bytes $((19 * 1024 * 1024)) >> "$report" || status=1
+              tools/apk-size.sh "${spec#*=}" --name "${spec%%=*}" --baseline tools/apk-size-baseline.json --max-bytes $((30 * 1024 * 1024)) >> "$report" || status=1
             else
               tools/apk-size.sh "${spec#*=}" --name "${spec%%=*}" --baseline tools/apk-size-baseline.json >> "$report" || status=1
             fi

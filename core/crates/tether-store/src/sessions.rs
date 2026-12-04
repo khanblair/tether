@@ -37,6 +37,8 @@ pub struct SessionRecord {
     pub reasoning_effort: Option<ReasoningEffort>,
     /// Whether provider-native web search is enabled for this session.
     pub web_search: bool,
+    /// Whether the session is pinned.
+    pub pinned: bool,
 }
 
 impl Store {
@@ -87,6 +89,7 @@ impl Store {
             updated_at: now_ms,
             reasoning_effort: None,
             web_search: true,
+            pinned: false,
         })
     }
 

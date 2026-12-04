@@ -26,6 +26,9 @@ mod models_tests;
 mod permission_rules;
 #[cfg(test)]
 mod permission_rules_tests;
+mod pins;
+#[cfg(test)]
+mod pins_tests;
 mod project_delete;
 #[cfg(test)]
 mod project_delete_tests;

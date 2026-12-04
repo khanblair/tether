@@ -10,7 +10,7 @@ use crate::{Store, StoreError};
 const PROJECT_COLUMNS: &str = "SELECT p.id, p.name, p.path, p.root, p.created_at,
     COALESCE(MAX(s.updated_at), p.created_at), COUNT(s.id),
     p.default_provider, p.default_model_id, p.default_mode,
-    p.archived_at, p.archive_name, p.archive_sha256, p.archive_bytes
+    p.archived_at, p.archive_name, p.archive_sha256, p.archive_bytes, p.pinned
     FROM projects p LEFT JOIN sessions s ON s.project_id = p.id AND s.archived = 0";
 
 /// A saved project and its current session activity.
@@ -38,6 +38,8 @@ pub struct ProjectRecord {
     pub default_mode: Option<PermissionMode>,
     /// Archive metadata when the project files are archived.
     pub archive: Option<ProjectArchive>,
+    /// Whether the project is pinned.
+    pub pinned: bool,
 }
 
 /// Saved metadata for an archived project.
@@ -77,6 +79,7 @@ type ProjectRow = (
     Option<String>,
     Option<String>,
     Option<i64>,
+    bool,
 );
 
 impl Store {
@@ -147,6 +150,7 @@ impl Store {
             default_model_id: None,
             default_mode: None,
             archive: None,
+            pinned: false,
         })
     }
 
@@ -291,6 +295,7 @@ fn project_row(row: &Row<'_>) -> rusqlite::Result<ProjectRow> {
         row.get(11)?,
         row.get(12)?,
         row.get(13)?,
+        row.get(14)?,
     ))
 }
 
@@ -324,6 +329,7 @@ fn decode_project(row: ProjectRow) -> Result<ProjectRecord, StoreError> {
                 })
             })
             .transpose()?,
+        pinned: row.14,
     })
 }
 

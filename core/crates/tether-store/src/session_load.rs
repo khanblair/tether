@@ -17,6 +17,7 @@ type SessionRow = (
     i64,
     Option<String>,
     bool,
+    bool,
 );
 
 impl Store {
@@ -107,7 +108,7 @@ impl Store {
         let row: Option<SessionRow> = self.conn
             .query_row(
                 "SELECT project_id, title, provider, model_id, mode, status, created_at, updated_at, \
-                reasoning_effort, web_search FROM sessions WHERE id = ?1",
+                reasoning_effort, web_search, pinned FROM sessions WHERE id = ?1",
                 [id.as_str()],
                 |row| {
                     Ok((
@@ -121,6 +122,7 @@ impl Store {
                         row.get(7)?,
                         row.get(8)?,
                         row.get(9)?,
+                        row.get(10)?,
                     ))
                 },
             )
@@ -136,6 +138,7 @@ impl Store {
             updated_at,
             reasoning_effort,
             web_search,
+            pinned,
         )) = row
         else {
             return Ok(None);
@@ -155,6 +158,7 @@ impl Store {
             updated_at,
             reasoning_effort,
             web_search,
+            pinned,
         }))
     }
 

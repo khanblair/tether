@@ -42,6 +42,7 @@ fun TranscriptScreen(
     onOpenBattery: (() -> Unit)? = null,
     emptyState: (@Composable () -> Unit)? = null,
     initialDraft: String? = null,
+    startDraft: FirstMessage? = null,
     initialImage: String? = null,
     artifactGateway: ArtifactGateway? = null,
     onOpenArtifact: ((String) -> Unit)? = null,
@@ -118,6 +119,25 @@ fun TranscriptScreen(
             onFailed = { turn = turn.onSendFailed() },
         )
     LaunchedEffect(agent) { agent?.hydrate() }
+    StartDraftEffect(
+        draft = startDraft,
+        connection = connection,
+        transcriptLoaded = snapshot != null,
+        transcriptEmpty = messages.isEmpty(),
+        send = { active, message ->
+            scope.sendFirstMessage(
+                context = context,
+                connection = active,
+                message = message,
+                messages = sheets?.messages,
+                hooks =
+                    SendHooks(
+                        onStart = { startTurn() },
+                        onFailed = { turn = turn.onSendFailed() },
+                    ),
+            )
+        },
+    )
     SnapshotReload(
         connection = connection,
         reloads = sheetControl.reloads,

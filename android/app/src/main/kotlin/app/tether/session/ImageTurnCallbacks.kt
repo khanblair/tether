@@ -21,6 +21,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+/** What a send reports: [onStart] runs first, [onFailed] runs when the core refuses the send. */
+internal class SendHooks(
+    val onStart: () -> Unit,
+    val onFailed: () -> Unit,
+)
+
 internal data class ImageTurnCallbacks(
     val onStart: () -> Unit,
     val onFailed: () -> Unit,

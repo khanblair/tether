@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.di.AppModule
+import app.tether.session.FirstMessage
 import app.tether.session.StartResult
 import app.tether.session.compose.CommandScreen
 import kotlinx.coroutines.CancellationException
@@ -80,7 +81,9 @@ internal fun rememberStartMessages(): StartMessages {
 /**
  * Starts a session in the project with [projectId] and opens the real session screen. A start
  * that cannot finish shows the message that fits it, with a way to Providers when a key or a
- * model is missing, and stays where it is.
+ * model is missing, and stays where it is. A [draft] is held for the new session's screen, which
+ * sends it once; [onNotStarted] runs when no session started, so the caller can give the draft
+ * back to the person.
  */
 internal fun startNewSession(
     module: AppModule,
@@ -88,17 +91,22 @@ internal fun startNewSession(
     projectId: String?,
     scope: CoroutineScope,
     messages: StartMessages,
+    draft: FirstMessage? = null,
+    onNotStarted: () -> Unit = {},
 ) {
     if (projectId == null) {
         module.messages.show(messages.failed)
+        onNotStarted()
         return
     }
     scope.launch {
         val result = startSafely(module, projectId)
         val notice = messages.noticeFor(result)
         if (result is StartResult.Started) {
+            draft?.let { module.startDrafts.put(result.sessionId, it) }
             nav.open("session/${Uri.encode(result.sessionId)}")
         } else if (notice != null) {
+            onNotStarted()
             module.messages.show(
                 text = notice.text,
                 actionLabel = notice.actionLabel,

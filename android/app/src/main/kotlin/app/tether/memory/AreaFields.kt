@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import app.tether.design.TetherTheme
+import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
@@ -39,7 +39,7 @@ internal fun AreaTextField(
     enabled: Boolean = true,
 ) {
     val message = error ?: hint
-    OutlinedTextField(
+    TetherTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),

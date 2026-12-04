@@ -4,16 +4,12 @@ import android.net.Uri
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,11 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -39,8 +36,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import app.tether.R
 import app.tether.design.TetherTheme
-import app.tether.design.tokens.TetherBorder
-import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherRatio
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.compose.ComposeAssistDeps
@@ -54,6 +49,8 @@ import java.io.File
  * The session input. The field grows with text, capped at 40% of the display height. While
  * [sendBlocked] is true, Send is off: a message cannot go out while an approval waits. The plus
  * sheet holds photo, file, mention and command entries. [supportsImages] turns image input on.
+ * [sessionControls] false leaves out the plus button and the mode and model chips, for Home,
+ * where no session exists yet.
  */
 @Composable
 fun Composer(
@@ -73,6 +70,7 @@ fun Composer(
     assist: ComposeAssistDeps? = null,
     initialDraft: String? = null,
     initialImage: String? = null,
+    sessionControls: Boolean = true,
 ) {
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val draft = initialDraft.orEmpty()
@@ -87,6 +85,7 @@ fun Composer(
     var stagedCamera by rememberSaveable { mutableStateOf<String?>(null) }
     var cameraUnavailable by rememberSaveable { mutableStateOf(false) }
     var plusOpen by rememberSaveable { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     val picker = rememberImagePicker { picked -> images = (images + picked).take(MAX_IMAGES) }
     val takePhoto =
         rememberCameraCapture(
@@ -115,7 +114,7 @@ fun Composer(
                 onEdit = { edit -> field = edit.toFieldValue() },
             )
         }
-        ComposerFrame {
+        ComposerFrame(focused = focused) {
             StagedImageSlot(images = images, onRemove = { uri ->
                 if (stagedCamera != null && uri == Uri.fromFile(File(stagedCamera!!)).toString()) {
                     discardCamera(stagedCamera)
@@ -123,32 +122,50 @@ fun Composer(
                 }
                 images = images - uri
             })
-            ComposerField(
-                value = field,
-                onValueChange = { field = it },
-                maxHeight = maximum,
-            )
-            ComposerBar(
-                mode = mode,
-                modelLabel = modelLabel,
-                running = running,
-                canSend = composerCanSend(input, images.isNotEmpty(), sendBlocked, supportsImages),
-                onPlus = { plusOpen = true },
-                onOpenMode = onOpenMode,
-                onOpenModel = onOpenModel,
-                onVoice = openVoice,
-                onStop = onStop,
-                onSend = {
-                    val targets =
-                        ComposerSendTargets(
-                            onSend = onSend,
-                            onSendImages = onSendImages,
-                            onSent = { sentImages ->
-                                field = TextFieldValue("")
-                                if (sentImages) images = emptyList()
-                            },
-                        )
-                    sendComposerDraft(input, images, supportsImages, targets)
+            ComposerRows(
+                sessionControls = sessionControls,
+                plus = { PlusButton(onClick = { plusOpen = true }) },
+                field = { rowModifier ->
+                    ComposerField(
+                        value = field,
+                        onValueChange = { field = it },
+                        maxHeight = maximum,
+                        hint = stringResource(composerHintRes(sessionControls)),
+                        modifier = rowModifier.onFocusChanged { focused = it.isFocused },
+                    )
+                },
+                bar = { rowModifier ->
+                    ComposerBar(
+                        mode = mode,
+                        modelLabel = modelLabel,
+                        running = running,
+                        canSend =
+                            composerCanSend(
+                                input,
+                                images.isNotEmpty(),
+                                sendBlocked,
+                                supportsImages,
+                            ),
+                        onPlus = { plusOpen = true },
+                        onOpenMode = onOpenMode,
+                        onOpenModel = onOpenModel,
+                        onVoice = openVoice,
+                        onStop = onStop,
+                        sessionControls = sessionControls,
+                        onSend = {
+                            val targets =
+                                ComposerSendTargets(
+                                    onSend = onSend,
+                                    onSendImages = onSendImages,
+                                    onSent = { sentImages ->
+                                        field = TextFieldValue("")
+                                        if (sentImages) images = emptyList()
+                                    },
+                                )
+                            sendComposerDraft(input, images, supportsImages, targets)
+                        },
+                        modifier = rowModifier,
+                    )
                 },
             )
         }
@@ -169,6 +186,7 @@ fun Composer(
             },
             onDismiss = { plusOpen = false },
             onPick = onPick,
+            rows = plusRowsFor(sessionControls),
         )
     }
 }
@@ -213,29 +231,13 @@ private fun sendComposerDraft(
     }
 }
 
-/** The rounded input box: a surface with a 1 dp input line border. */
-@Composable
-internal fun ComposerFrame(content: @Composable ColumnScope.() -> Unit) {
-    val colors = TetherTheme.colors
-    val shape = RoundedCornerShape(TetherRadius.md)
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(colors.surface)
-                .border(TetherBorder.hairline, colors.lineInput, shape)
-                .padding(TetherSpace.space1),
-        content = content,
-    )
-}
-
 /** The text field with an inline placeholder, not a floating label. It grows up to [maxHeight]. */
 @Composable
 internal fun ComposerField(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     maxHeight: Dp,
+    hint: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = TetherTheme.colors
@@ -257,7 +259,7 @@ internal fun ComposerField(
                 Box {
                     if (value.text.isEmpty()) {
                         Text(
-                            text = stringResource(R.string.composer_hint),
+                            text = hint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.text3,
                         )
@@ -345,14 +347,15 @@ internal fun composerCanSend(
     image: String?,
     sendBlocked: Boolean,
     supportsImages: Boolean = true,
-): Boolean = !sendBlocked && supportsImages && (input.isNotBlank() || image != null)
+): Boolean =
+    !sendBlocked && (input.isNotBlank() || image != null) && (image == null || supportsImages)
 
 internal fun composerCanSend(
     input: String,
     hasImages: Boolean,
     sendBlocked: Boolean,
     supportsImages: Boolean,
-): Boolean = !sendBlocked && supportsImages && (input.isNotBlank() || hasImages)
+): Boolean = !sendBlocked && (input.isNotBlank() || hasImages) && (!hasImages || supportsImages)
 
 /** Opens the system picker for images. [onPicked] gets only image URIs. */
 @Composable

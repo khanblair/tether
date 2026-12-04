@@ -21,7 +21,8 @@ import app.tether.design.tokens.TetherSpace
 
 /**
  * The plus sheet "Add to message": four rows for what the composer can take. [onPick] runs the
- * row's action. The caller closes the sheet.
+ * row's action. The caller closes the sheet. [rows] picks the rows to show; Home offers only
+ * the ones that work before a session exists.
  */
 @Composable
 internal fun PlusSheet(
@@ -33,17 +34,16 @@ internal fun PlusSheet(
     webSearchSupported: Boolean = false,
     webSearch: Boolean = false,
     onWebSearchChange: ((Boolean) -> Unit)? = null,
+    rows: List<PlusRow> = PlusRow.entries,
 ) {
     TetherSheet(
         title = stringResource(R.string.compose_plus_title),
         onDismiss = onDismiss,
         modifier = modifier,
     ) {
-        PlusRowItem(PlusRow.PHOTO, TetherInputIcons.Image, draft, supportsImages, onPick)
-        PlusRowItem(PlusRow.CAMERA, TetherInputIcons.Camera, draft, supportsImages, onPick)
-        PlusRowItem(PlusRow.FILE, TetherInputIcons.Paperclip, draft, supportsImages, onPick)
-        PlusRowItem(PlusRow.MENTION, TetherInputIcons.AtSign, draft, supportsImages, onPick)
-        PlusRowItem(PlusRow.COMMANDS, TetherInputIcons.SquareSlash, draft, supportsImages, onPick)
+        rows.forEach { row ->
+            PlusRowItem(row, plusIcon(row), draft, supportsImages, onPick)
+        }
         if (webSearchSupported) {
             WebSearchToggle(webSearch, onWebSearchChange)
         }
@@ -93,6 +93,15 @@ private fun PlusRowItem(
         onClick = if (block == null) ({ onPick(row) }) else null,
     )
 }
+
+private fun plusIcon(row: PlusRow): ImageVector =
+    when (row) {
+        PlusRow.PHOTO -> TetherInputIcons.Image
+        PlusRow.CAMERA -> TetherInputIcons.Camera
+        PlusRow.FILE -> TetherInputIcons.Paperclip
+        PlusRow.MENTION -> TetherInputIcons.AtSign
+        PlusRow.COMMANDS -> TetherInputIcons.SquareSlash
+    }
 
 @StringRes
 private fun plusTitleRes(row: PlusRow): Int =

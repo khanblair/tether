@@ -30,9 +30,11 @@ Compact (phone portrait), from top to bottom:
 └──────────────────────────────┘
 ```
 
-- The navigation drawer (≡) is the only navigation: Home, optional destinations including Artifacts and Scheduled tasks, then sessions. Edit drawer can hide optional entries and the session section. Home, New session, Settings, and Edit drawer stay reachable; hidden destinations still open from direct links. There is no bottom navigation bar; the composer owns the bottom edge.
+- The navigation drawer (≡) is the only navigation: the destinations, then the pinned and recent sessions, then one bottom row. Edit drawer (in Settings) can hide optional entries and the session section. Home, New session, Settings, and Edit drawer stay reachable; hidden destinations still open from direct links. There is no bottom navigation bar; the composer owns the bottom edge.
+- The menu button on a top-level screen (Home, Projects, Sessions) shows an accent dot when a session needs the user, and its description says how many ("Open menu. 2 sessions need you."). A newer app version is not a session, so it does not show the dot.
 
 - Back is an arrow icon (`arrow-left`) whose content description is "Back". Never the word "Back" as a text button.
+- The navigation icon of a top bar (menu or back) sits so its visible edge lines up with the 16 dp screen padding, the same edge as the titles and rows below it. The icon draws its lines about 4 dp inside its button, so the button moves 4 dp toward the screen edge and keeps its full touch target.
 - The system action bar is off. Every screen draws its own top bar.
 - Screen padding is `space.4` horizontally. The transcript caps at `layout.transcript-max` wide.
 - The keyboard pushes the composer and approval bar up; the transcript stays scrolled to the newest item if it was already at the bottom.
@@ -48,28 +50,27 @@ Compact (phone portrait), from top to bottom:
   storage is the default. In the `full` flavor on Android 11 and later, Choose a folder opens the shared folder controls.
 
 ### Home
-- The app opens here. Top bar: menu button (opens the drawer), the title "Home", and the bell. One scrolling column of cards, `space.4` apart. A card is `surface`, `radius.md`, a hairline `line` border, and no shadow.
-- The cards, top to bottom:
-  1. **Summary line.** One sentence about now: "2 things need you. 1 session is running." or "Nothing needs you right now."
-  2. **Needs you now.** Up to three Needs attention items, then the sessions running now. **See all** opens Needs attention. The card is hidden when both lists are empty.
-  3. **Today.** One card with three stats side by side: sessions, tokens, and files changed. Each has a plain secondary line that compares with yesterday. Hidden until there is any usage.
-  4. **Usage, last 7 days.** A sentence first ("212k tokens this week, 18% more than last week."), then a bar chart of tokens per day, then **By model**: each model with its share in numbers and a thin bar. A **Show data** button opens the table behind the chart. Cost is not shown until prices are wired (P1-14).
-  5. **Recent projects.** The three most recently active projects, and **All projects**.
-  6. **Providers.** "2 of 5 providers have a key" with one row per provider ("Key saved" or "No key yet"). It counts saved keys and says nothing about whether a key works. With no key at all, the card says sessions need a key and shows one primary button, **Add a key**.
-- Charts are bars with `chart` colors, a text summary, and a data table. No pie or donut charts. Each chart has a content description with the same sentence.
-- Every build shows only real data, never sample numbers: with no usage the Usage card says "No usage yet. It appears here after your first session."
-- The cards are not a grid of equal tiles: each has its own shape and one clear action.
+- The app opens here. Top bar: the menu button (with the attention dot), the title "Tether", and Search. There is no greeting. The composer sits at the bottom. It is the same composer as in a session, without the mode and model chips, because no session exists yet. The plus button sits left of the field and opens Photo, Camera, and File (File says why it is off); Mention a file and Commands wait for a session. Voice input works.
+- Above the composer, two chips. The **project** chip names the project the session starts in: the most recently active one, or the one chosen with `ProjectPickerSheet`. The **executor** chip names that project's executor and opens Executors settings. It is hidden when the project has no executor saved.
+- Send creates the session in the chosen project through the same start path as every other way to start one, opens the real session screen, and sends the typed message and any images there once. The message does not stay in the box. With no provider key or no project, Send is off and the body says why.
+- The body, top to bottom, each part only when it has content:
+  1. **Restore banner**, after a backup restore.
+  2. **What is missing.** No provider key: "No provider key yet. Add one to start a session." with **Add a key**. No project: "Create a project before starting a session." with **New project**.
+  3. **Needs you now.** Up to three Needs you items, then the sessions running now. **See all** opens Sessions.
+  4. **Continue.** The latest session, with its project and state.
+  5. **What a new session loads** for the chosen project: the instructions file, memory entries, skills, and the last session.
+- Home has no cards for usage, today, recent projects, or providers. Usage and cost is a drawer destination, providers are in Settings, and projects are in Projects.
+- Every build shows only real data, never sample numbers.
 
 ### Drawer
-- Header: the logo, "Tether", and the theme toggle on the right.
-- Destinations, current one highlighted with `tonal`: **Home**, **Projects**, **Needs attention** (with the count when it is not zero), **Usage and cost**, **Runs**.
-- Then a session search and the sessions grouped by project. This part scrolls together with the destinations.
-- Pinned at the bottom: **New session**, **Settings**, **Skills and memory**.
-- Choosing a destination clears the screens above Home, so Back from any of them goes Home. The drawer opens by swipe only on Home and Projects. On every screen an open drawer closes when the dimmed area is tapped, when it is swiped away, or with Back.
+- Header: the logo and "Tether". Tapping it opens Home. The theme choice is not here; it lives in Settings, Appearance.
+- Destinations, current one highlighted with `tonal`: **Projects**, **Sessions** (with the count of sessions that need the user when it is not zero), **Runs**, **Usage and cost**, **Artifacts**, **Scheduled tasks**, and **Skills and memory**. Edit drawer can hide the optional ones. Usage and cost and Skills and memory leave the drawer when the Usage screen and the Settings regroup ship (brief steps R6).
+- Then a **Pinned** group, which collapses, and **Recents**: one flat list of sessions, newest first, with the project name and the state as the subtitle ("tether · Needs approval"). Recents show the 20 newest unpinned sessions, then "See all sessions" with the count that is left, which opens Sessions. A pin never counts against the 20. Long press renames a session; Sessions has the same action in a visible menu.
+- One bottom row, always in the same place: **Settings** (round), **Search** (wide, opens message search), and **New session** (round, the accent). Edit drawer is in Settings.
+- Choosing a destination clears the screens above Home, so Back from any of them goes Home. The drawer opens by swipe only on Home, Projects, and Sessions. On every screen an open drawer closes when the dimmed area is tapped, when it is swiped away, or with Back.
 
-### Theme toggle
-- One icon button in the drawer header. It cycles System, Light, Dark, and System again. The icon shows the current choice (monitor, sun, moon). The content description names it: "Theme: System. Switch to Light."
-- The choice is saved and applies at once. Settings > Appearance shows the same choice.
+### Theme choice
+- Settings, Appearance holds the choice: System, Light, or Dark. It is saved and applies at once. The drawer has no theme button.
 
 ### Project list
 - Reached from the drawer. Its top bar has a menu button, the title, and Search.
@@ -78,12 +79,14 @@ Compact (phone portrait), from top to bottom:
 - Empty state explains what a project is in one sentence and offers the same three actions.
 - Search filters the list by project name in place; it does not open another screen.
 
-### Needs attention
-- The bell in the Home top bar opens it, and so does the drawer link. A dot on the bell shows when anything needs the user, and the dot clears when the list is empty.
-- It lists, newest first, in three groups: **Waiting for you** (a session needs approval, with the session and project named), **Failed** (a run or session stopped with an error, with the reason in one line), and **Updates** (a newer app version is out).
-- Each row opens what it names: the session, or About for an update. There is no "mark as read": an item leaves the list when its cause is gone.
-- Empty state: "Nothing needs you right now." One sentence, no illustration.
-- It is not a notification history. System notifications (approvals in the background, run results) are separate and stay in the Android shade.
+### Sessions
+- A drawer destination. Large title, the menu button (with the attention dot), Search, and Filter. The round **New session** button sits bottom right.
+- Three groups, each only when it has rows: **Needs you** (sessions that wait for approval, then sessions that failed, newest first, then a newer app version, which opens About), **Running**, and **Earlier**. Each row has a status mark, the title, and the project and state. A row has a visible overflow menu: Select, Pin or Unpin, Rename, Archive.
+- Filter menu: All, Pinned, Archived. Archived rows offer Restore. A filter that is not All puts a dot on the Filter button.
+- Search turns the top bar into a field in place and filters by title or project. Closing it clears the text.
+- Selection: a long press or the Select item starts it. The top bar becomes "N selected" with Pin or Unpin and Archive or Restore for all selected rows. Back or the close button ends it. Delete stays in the session menu, because a batch delete needs a confirmation that names each session.
+- Empty: one sentence, and "Start one from Home or from a project." for a new install.
+- The old Needs attention route opens this screen. System notifications (approvals in the background, run results) are separate and stay in the Android shade.
 
 ### Project home
 - Shows repo and branch, uncommitted changes (tap opens the diff), default executor, and recent sessions.
@@ -245,6 +248,16 @@ Header: "Edited 3 files  +42 −7". Body: file list with counts. Footer: quality
 ### Plan card
 
 Numbered steps, files to touch, commands to run, open questions. Footer: **Run this plan** (primary), **Edit plan**, **Keep planning**.
+
+### Input fields, buttons, and menus
+
+These follow the shapes of a chat app, so a form feels the same on every screen.
+
+- **Composer.** A rounded box with a corner radius of half `size.composer-min`, so one line is a pill like the chips above it and a taller box keeps the same soft corner. Its input line turns to the accent while it has focus. With session controls the field sits above a bar of plus, chips, voice, and send. On Home, where no session exists, the field, voice, and send share one row, so an idle composer is one line and grows with the text.
+- **Form fields.** `TetherTextField`: the label sits above the field and never moves, the field is a rounded outline (`radius.md`) that turns to the accent on focus, and an error shows in the danger color with text under the field. Placeholders show an example of real input. Search fields (`TetherSearchField`) are pills (`radius.full`) with a search icon.
+- **Buttons.** The primary button and the outlined test button are pills (`radius.full`). One primary button per screen, at the bottom, full width on a form. A disabled primary button shows why in the text under the field above it.
+- **Chips.** Pills (`radius.full`) with an icon on the left and a caret when they open a choice.
+- **Menus and choices.** A short list of actions or one choice opens a popover at its button, with the destructive item last. A choice that needs a sentence of explanation, or a form, opens a sheet.
 
 ## 5. Interactions
 

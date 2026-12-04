@@ -245,3 +245,20 @@ Recommended answer first.
 - `docs/ui-registry.md`: new entries for the popover menu, the round create button, the selection top bar, the large-title top bar, the tile, and the usage meter card.
 - `docs/build-plan.md`: tasks R1 to R7 with a "done when" line each.
 - `docs/progress-tracker.md`: a decisions log entry per answer in section 12.
+
+## 14. Build notes for R1 to R3
+
+Written 2026-12-04, while building. Where the build differs from the sections above:
+
+- **Pins.** Built with schema 0025 for sessions and projects. Only sessions show pins so far (drawer Pinned group, Sessions screen). The project pin waits for R4.
+- **Drawer.** Usage and cost and Skills and memory stay in the drawer until R6, because the Usage screen and the Settings regroup do not exist yet. Cutting them now would leave those screens without an entry point. The Edit drawer switch for the session list now controls Pinned and Recents. The persisted "attention" flag now controls the Sessions entry.
+- **Sessions screen.** Selection offers Pin and Archive. Delete stays in the session menu, because a batch delete needs a confirmation that names each session.
+- **Needs attention.** The route stays and opens Sessions, so a saved link still works. The Updates group is one row in Needs you that opens About.
+- **Run-in.** The run-in chip names the project's executor and opens Executors settings. The Run-in sheet with readiness per row is not built; it needs a readiness read that Home does not have.
+- **Home.** The usage, today, recent projects, and providers cards are gone from Home. The usage source returned no data in every build, so nothing real was lost. The card code stays for the Usage screen in R6.
+- **Composer on Home.** It is the real composer. A flag leaves out the plus button and the mode and model chips, because each needs a session. The typed message is held in memory, the session is created through the normal start path, and the new session screen sends it once.
+- **Input fields, buttons, and menus.** Added on Blair's request after the first screenshots: the composer is a pill whose corner radius is half its one-line height and whose line turns to the accent on focus; form fields use one component (`TetherTextField`) with the label above; search fields are pills; primary and outlined buttons, chips, and the segmented control are pills. Rules are in `docs/ui-rules.md`, section 4.
+- **Plus button on Home.** It stays left of the field. Photo and Camera stage images that travel with the first message; File shows its reason; Mention a file and Commands are not offered until a session exists.
+- **Found while checking on the emulator.** The menu dot read a list frozen in the navigation graph, so it never showed (fixed: the routes read observable state). `composerCanSend` required image support to send any text (fixed, with tests). The row menu opened at the row edge instead of its button, and the search bar ignored the status bar inset (both fixed).
+- **Not built.** A select (dropdown) form field, because no form needs one yet; the popover menu is the dropdown. The Run-in sheet. Delete in selection mode.
+

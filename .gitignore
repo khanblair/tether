@@ -36,3 +36,6 @@ site-dist/
 
 # Claude Code local state
 .claude/
+
+# Reference screenshots of another app (they show private account data)
+images/claude-images/

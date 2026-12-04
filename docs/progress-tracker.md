@@ -509,6 +509,7 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Doc | Change |
 |---|---|---|
+| 2026-12-04 | specs/ux-redesign-brief (new), progress-tracker | UX redesign brief from 26 reference screenshots: screen map, flows, icon and placement rules, build order R1 to R7, 8 decisions for Blair. No code changed |
 | 2026-12-04 | progress-tracker | Rows for the stdio process test race that failed `CI` on `main` |
 | 2026-12-04 | build-plan, progress-tracker | The arm64 APK size target is 30 MB (P12-03, D66), and the rows for the `Runtime packs` trigger fix and the `Release` size gate |
 | 2026-12-04 | architecture, progress-tracker | Restore path checks and the single recovery copy, the review model rule, historical images for text-only models, hunk undo of a new file, the commit gate reading the index, and the `PATH` lookup for linters |

@@ -19,7 +19,7 @@ mod todo;
 mod types;
 mod usage;
 
-pub use approval::{PendingApprovalView, PermissionRuleView};
+pub use approval::{ApprovalKindView, PendingApprovalView, PermissionRuleView};
 pub use checkpoint::{CheckpointView, RewindScopeView};
 pub use context::{CompactionView, ContextBreakdownView, ContextSectionView, InterruptionView};
 pub use error::{CoreErrorView, ErrorKindView};
@@ -31,13 +31,13 @@ pub use project::{ProjectView, WorkspaceLocationView};
 pub use question::{PendingQuestionView, QuestionAnswerView, QuestionOptionView, QuestionView};
 pub use session::{
     ModelView, PromptSectionView, ReasoningEffortView, SessionRecordView, SessionUsageView,
-    SupportView, TranscriptHitView,
+    SupportView, ToolResultFullView, TranscriptHitView,
 };
 pub use todo::{TodoItemView, TodoStatusView};
 pub use types::{
-    BudgetScopeView, ConnectionStatusView, ExecutorView, MessagePartView, MessageView,
-    ModelRefView, PermissionModeView, PreviewTargetView, ProcessStatusView, ProviderView, RoleView,
-    SessionStatusView, ToolCallStatusView, UsageSnapshotView,
+    BudgetScopeView, CitationView, ConnectionStatusView, ExecutorView, MessagePartView,
+    MessageView, ModelRefView, PermissionModeView, PreviewTargetView, ProcessStatusView,
+    ProviderView, RoleView, SessionStatusView, ToolCallStatusView, UsageSnapshotView,
 };
 pub use usage::{
     BudgetView, DayUsageView, ModelUsageView, ProjectUsageView, UsageSummaryView, UsageTotalsView,

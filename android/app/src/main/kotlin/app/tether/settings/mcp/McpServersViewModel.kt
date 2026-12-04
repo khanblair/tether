@@ -23,6 +23,8 @@ data class McpServersUiState(
     val actionProblem: McpProblem? = null,
     val testing: Set<String> = emptySet(),
     val testResults: Map<String, McpTestResult> = emptyMap(),
+    val confirmationServerId: String? = null,
+    val confirmationCommand: String? = null,
 )
 
 /**
@@ -56,20 +58,61 @@ class McpServersViewModel(
     }
 
     /** Connects to [id] once and keeps the result under its row. Ignored while that test runs. */
-    fun test(id: String) {
+    fun test(
+        id: String,
+        confirmedCommand: String = "",
+    ) {
         if (id in state.value.testing) return
-        mutableState.update { it.copy(testing = it.testing + id) }
+        mutableState.update {
+            it.copy(
+                testing = it.testing + id,
+                confirmationServerId = null,
+                confirmationCommand = null,
+            )
+        }
         viewModelScope.launch {
-            val result =
-                callCore(io) { gateway.test(id) }
-                    .fold(
-                        onSuccess = { McpTestResult.Connected(it) },
-                        onFailure = { McpTestResult.Failed },
-                    )
-            mutableState.update {
-                it.copy(testing = it.testing - id, testResults = it.testResults + (id to result))
-            }
-            loadServers()
+            callCore(io) { gateway.test(id, confirmedCommand) }
+                .onSuccess { count ->
+                    mutableState.update {
+                        it.copy(
+                            testing = it.testing - id,
+                            testResults = it.testResults + (id to McpTestResult.Connected(count)),
+                        )
+                    }
+                    loadServers()
+                }.onFailure { failure ->
+                    if (failure is McpConfirmationRequired) {
+                        mutableState.update {
+                            it.copy(
+                                testing = it.testing - id,
+                                confirmationServerId = id,
+                                confirmationCommand = failure.command,
+                            )
+                        }
+                    } else {
+                        mutableState.update {
+                            it.copy(
+                                testing = it.testing - id,
+                                testResults = it.testResults + (id to McpTestResult.Failed),
+                            )
+                        }
+                        loadServers()
+                    }
+                }
+        }
+    }
+
+    /** Runs the pending test with the exact command the core returned. */
+    fun confirmTest() {
+        val id = state.value.confirmationServerId ?: return
+        val command = state.value.confirmationCommand ?: return
+        test(id, command)
+    }
+
+    /** Dismisses the stdio command confirmation without running the process. */
+    fun cancelTest() {
+        mutableState.update {
+            it.copy(confirmationServerId = null, confirmationCommand = null)
         }
     }
 

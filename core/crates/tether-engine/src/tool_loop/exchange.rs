@@ -1,0 +1,400 @@
+//! The provider and tool exchange loop for one turn.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use tether_providers::{ChatProvider, ChatRequest, StopReason};
+use tether_types::{
+    CoreError, CoreEvent, MessagePart, PermissionMode, Role, SessionStatus, ToolCallStatus,
+    UsageSnapshot,
+};
+
+use super::execution::{execute_call, save_cancelled_calls};
+use super::offload::append_tool_result;
+use super::streak::FailureStreak;
+use super::stream::response;
+use super::{
+    AskInput, MAX_EXCHANGES, NetworkInput, PrepareContext, ToolLoop, ToolLoopContext,
+    ToolLoopResult, TurnOptions, cancelled, fence_last_result, invalid, now_ms, set_status,
+    storage_error,
+};
+use crate::executors::{RunOutcome, parse_run_result};
+use crate::permissions::{self, Decision, PermissionRequest};
+
+impl ToolLoop {
+    #[expect(
+        clippy::too_many_lines,
+        clippy::excessive_nesting,
+        clippy::cognitive_complexity,
+        reason = "the exchange loop keeps response and tool ordering visible"
+    )]
+    pub(super) async fn run_inner(
+        &self,
+        provider: Arc<dyn ChatProvider>,
+        mut request: ChatRequest,
+        context: &mut ToolLoopContext<'_>,
+        turn: TurnOptions<'_>,
+    ) -> Result<ToolLoopResult, CoreError> {
+        request.tools = self.specs();
+        let mut usage = UsageSnapshot::default();
+        let mut failure_streak = FailureStreak::default();
+        for exchange in 1..=MAX_EXCHANGES {
+            if let Some(budget) = turn.budget {
+                let session = context
+                    .store
+                    .load_session(context.session_id)
+                    .map_err(|_| storage_error())?
+                    .ok_or_else(storage_error)?;
+                let sink = context.sink.ok_or_else(storage_error)?;
+                let target = crate::budget::CheckTarget {
+                    session: &session,
+                    sink,
+                    cancel: &context.cancel,
+                };
+                budget.check(context.store, target, now_ms()).await?;
+            }
+            let response = response(
+                Arc::clone(&provider),
+                request.clone(),
+                context,
+                turn.options,
+            )
+            .await?;
+            usage.tokens_in = usage.tokens_in.saturating_add(response.usage.tokens_in);
+            usage.tokens_out = usage.tokens_out.saturating_add(response.usage.tokens_out);
+            let mut parts = Vec::new();
+            if !response.thinking.is_empty() {
+                parts.push(MessagePart::Thinking {
+                    text: response.thinking.clone(),
+                });
+            }
+            if !response.text.is_empty() {
+                parts.push(MessagePart::Text {
+                    text: response.text.clone(),
+                });
+            }
+            for call in &response.calls {
+                parts.push(MessagePart::ToolCall {
+                    id: call.id.clone(),
+                    tool: call.name.clone(),
+                    args_json: call.args.clone(),
+                });
+            }
+            if !response.citations.is_empty() {
+                parts.push(MessagePart::Citations {
+                    sources: response
+                        .citations
+                        .iter()
+                        .map(|citation| tether_types::Citation {
+                            title: citation.title.clone(),
+                            url: citation.url.clone(),
+                        })
+                        .collect(),
+                });
+            }
+            let assistant = if let Some(id) = response.message_id {
+                context
+                    .store
+                    .replace_message_parts(&id, &parts)
+                    .map_err(|_| storage_error())?;
+                context
+                    .store
+                    .messages(context.session_id)
+                    .map_err(|_| storage_error())?
+                    .into_iter()
+                    .find(|message| message.id == id)
+                    .ok_or_else(storage_error)?
+            } else {
+                context
+                    .store
+                    .append_message(context.session_id, Role::Assistant, &parts, now_ms())
+                    .map_err(|_| storage_error())?
+            };
+            if !response.citations.is_empty()
+                && let Some(sink) = context.sink
+            {
+                sink.on_event(CoreEvent::Citations {
+                    session_id: context.session_id.clone(),
+                    message_id: assistant.id.clone(),
+                    citations: response
+                        .citations
+                        .iter()
+                        .map(|citation| tether_types::Citation {
+                            title: citation.title.clone(),
+                            url: citation.url.clone(),
+                        })
+                        .collect(),
+                });
+            }
+            request.messages.push(assistant.clone());
+            let session = context
+                .store
+                .load_session(context.session_id)
+                .map_err(|_| storage_error())?
+                .ok_or_else(storage_error)?;
+            context
+                .store
+                .record_response_usage(&tether_store::ResponseUsageRecord {
+                    session_id: context.session_id.clone(),
+                    provider: session.provider,
+                    model_id: request.model_id.clone(),
+                    project_id: session.project_id.as_str().into(),
+                    day: crate::usage::utc_day_from_ms(now_ms()),
+                    usage: response.usage,
+                    price_known: response.price_known,
+                    now_ms: now_ms(),
+                })
+                .map_err(|_| storage_error())?;
+            usage.cost_micros = usage.cost_micros.saturating_add(response.usage.cost_micros);
+            if response.stop != StopReason::ToolUse {
+                return Ok(ToolLoopResult {
+                    messages: request.messages,
+                    final_text: response.text,
+                    exchanges: exchange,
+                    usage,
+                });
+            }
+            if response.calls.is_empty() {
+                return Err(invalid("provider requested tools without a call"));
+            }
+            let mut exchange_changes = Vec::new();
+            for (index, call) in response.calls.iter().enumerate() {
+                if context.cancel.is_cancelled() {
+                    save_cancelled_calls(context, &response.calls[index..])?;
+                    return Err(cancelled());
+                }
+                let prepare = self.registry.prepare(
+                    &call.name,
+                    &call.args,
+                    &PrepareContext { guard: &self.guard },
+                );
+                let mut prepared = match prepare {
+                    Ok(prepared) => prepared,
+                    Err(error) => {
+                        let text = failure_streak
+                            .failure_hint(&call.name, &error)
+                            .map_or(error.clone(), |hint| format!("{error}\n{hint}"));
+                        append_tool_result(context, &mut request, &call.id, true, &text)?;
+                        continue;
+                    }
+                };
+                if let Some(sink) = context.sink {
+                    sink.on_event(CoreEvent::ToolProposed {
+                        session_id: context.session_id.clone(),
+                        tool_call_id: call.id.clone(),
+                        tool: call.name.clone(),
+                        target: prepared.display_target(),
+                    });
+                }
+                if context.cancel.is_cancelled() {
+                    save_cancelled_calls(context, &response.calls[index..])?;
+                    return Err(cancelled());
+                }
+                set_status(context, SessionStatus::CheckingTool)?;
+                let project_id = context
+                    .store
+                    .load_session(context.session_id)
+                    .map_err(|_| storage_error())?
+                    .ok_or_else(storage_error)?
+                    .project_id;
+                let mut rules = context
+                    .store
+                    .permission_rules(&project_id)
+                    .map_err(|_| storage_error())?;
+                rules.extend(
+                    crate::config::project_allowed_command_rules(
+                        context.store,
+                        &project_id,
+                        self.guard.root(),
+                    )
+                    .map_err(|_| storage_error())?,
+                );
+                let mode = (context.mode)();
+                let network_once = self
+                    .network_access(
+                        &mut prepared,
+                        NetworkInput {
+                            project_id: &project_id,
+                            id: &call.id,
+                            mode,
+                        },
+                        context,
+                    )
+                    .await;
+                let network_once = match network_once {
+                    Ok(network_once) => network_once,
+                    Err(error) => {
+                        append_tool_result(context, &mut request, &call.id, true, &error)?;
+                        continue;
+                    }
+                };
+                if network_once && let Some(object) = prepared.payload.as_object_mut() {
+                    object.insert("_network_override".into(), serde_json::Value::Bool(true));
+                }
+                let staged_skill = prepared.tool == "skill_manage"
+                    && prepared.effect == crate::permissions::Effect::Edit;
+                if staged_skill {
+                    let change = crate::tool_loop::knowledge_tools::staged_skill_change(
+                        context.session_id,
+                        &call.id,
+                        &prepared,
+                    );
+                    context
+                        .store
+                        .stage_skill_change(&change)
+                        .map_err(|_| storage_error())?;
+                }
+                let decision =
+                    if mode == PermissionMode::Plan && self.registry.blocks_in_plan(&prepared) {
+                        Decision::Block {
+                            reason: "Plan mode blocks calls that change files or saved state"
+                                .to_owned(),
+                        }
+                    } else {
+                        if self.registry.auto_approves(&prepared) {
+                            rules.push(tether_types::PermissionRule {
+                                id: "mcp-auto".to_owned(),
+                                tool: prepared.tool.clone(),
+                                pattern: "*".to_owned(),
+                                executor: None,
+                            });
+                        }
+                        permissions::decide(
+                            mode,
+                            prepared.effect,
+                            &rules,
+                            PermissionRequest {
+                                tool: &prepared.tool,
+                                target: &prepared.target,
+                                executor: prepared.executor,
+                            },
+                        )
+                    };
+                let started = Instant::now();
+                let result = match decision {
+                    Decision::Allow => {
+                        set_status(context, SessionStatus::RunningTool)?;
+                        execute_call(self, prepared, &call.id, context, &assistant.id).await
+                    }
+                    Decision::Block { reason } => Err(reason),
+                    Decision::Ask => {
+                        self.ask(
+                            prepared,
+                            AskInput {
+                                id: &call.id,
+                                project_id: &project_id,
+                                anchor: &assistant.id,
+                            },
+                            context,
+                        )
+                        .await
+                    }
+                };
+                let (is_error, text, status) = match result {
+                    Ok(execution) => {
+                        failure_streak.success();
+                        exchange_changes.extend(execution.changes);
+                        (false, execution.text, ToolCallStatus::Succeeded)
+                    }
+                    Err(error)
+                        if error == "denied by the user"
+                            || error.starts_with("denied by the user:") =>
+                    {
+                        let text = error;
+                        let text = failure_streak
+                            .failure_hint(&call.name, &text)
+                            .map_or(text.clone(), |hint| format!("{text}\n{hint}"));
+                        (true, text, ToolCallStatus::Denied)
+                    }
+                    Err(error) => {
+                        let text = error;
+                        if let Some(hint) = failure_streak.failure_hint(&call.name, &text) {
+                            (true, format!("{text}\n{hint}"), ToolCallStatus::Blocked)
+                        } else {
+                            (true, text, ToolCallStatus::Blocked)
+                        }
+                    }
+                };
+                let (exit_code, duration_ms) =
+                    finished_metadata(&call.name, &text, is_error, started.elapsed());
+                if staged_skill {
+                    context
+                        .store
+                        .delete_skill_change(context.session_id, &call.id)
+                        .map_err(|_| storage_error())?;
+                }
+                append_tool_result(context, &mut request, &call.id, is_error, &text)?;
+                fence_last_result(&mut request.messages, &call.name);
+                if let Some(sink) = context.sink {
+                    sink.on_event(CoreEvent::ToolFinished {
+                        session_id: context.session_id.clone(),
+                        tool_call_id: call.id.clone(),
+                        status,
+                        exit_code,
+                        duration_ms: Some(duration_ms),
+                    });
+                }
+                if call.name == "submit_plan" && !is_error {
+                    return Ok(ToolLoopResult {
+                        messages: request.messages,
+                        final_text: text,
+                        exchanges: exchange,
+                        usage,
+                    });
+                }
+            }
+            if !exchange_changes.is_empty() && !context.cancel.is_cancelled() {
+                let last_call_id = response.calls.last().map(|call| &call.id);
+                if let Some(last_call_id) = last_call_id {
+                    self.finish_quality(context, &mut request, exchange_changes, last_call_id)
+                        .await;
+                }
+            }
+        }
+        Err(invalid("tool exchange limit reached"))
+    }
+}
+
+fn finished_metadata(
+    tool: &str,
+    text: &str,
+    is_error: bool,
+    duration: Duration,
+) -> (Option<i32>, u64) {
+    let exit_code = if tool == "run" && !is_error {
+        match parse_run_result(text, false).outcome {
+            RunOutcome::Exited(code) => Some(code),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    (
+        exit_code,
+        u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::finished_metadata;
+    use std::time::Duration;
+
+    #[test]
+    fn finished_run_call_carries_exit_code_and_duration() {
+        let output = "executor: linux\nreason: selected\nexit code 23\nduration: 4 ms\n";
+
+        assert_eq!(
+            finished_metadata("run", output, false, Duration::from_millis(12)),
+            (Some(23), 12)
+        );
+    }
+
+    #[test]
+    fn finished_read_call_carries_duration_without_exit_code() {
+        assert_eq!(
+            finished_metadata("read_file", "contents", false, Duration::from_millis(7)),
+            (None, 7)
+        );
+    }
+}

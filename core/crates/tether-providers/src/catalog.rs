@@ -21,6 +21,11 @@ pub trait ModelCatalog: Send + Sync {
         Box::pin(std::future::ready(Ok(())))
     }
 
+    /// Returns whether `model` supports the provider's native web search tool.
+    fn supports_native_web_search(&self, _model: &str) -> bool {
+        false
+    }
+
     /// Lists models with context, price, and capability badges.
     fn list_models(
         &self,

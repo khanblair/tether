@@ -2,6 +2,9 @@ package app.tether.home
 
 import app.tether.core.generated.SessionStatusView
 import app.tether.design.components.SessionState
+import app.tether.git.GitFailure
+import app.tether.git.GitFailureException
+import app.tether.git.GitGateway
 import app.tether.session.SessionGateway
 import app.tether.session.SessionInfo
 
@@ -26,28 +29,65 @@ internal fun SessionStatusView.toSessionState(): SessionState =
     }
 
 /**
- * The projects from the core. Branch is blank and uncommitted is 0 until Git data is wired, and a
- * project is running when any of its sessions is running.
+ * The projects from the core. Git and executor reads happen with the other source reads, off the
+ * main thread in the view model. A missing repository is distinct from a failed Git read.
  */
 class CoreProjectsSource(
     private val projects: ProjectGateway,
     private val sessions: SessionGateway,
+    private val git: GitGateway? = null,
+    private val executors: ProjectExecutorSource? = null,
 ) : ProjectsSource {
     override fun projects(): List<ProjectSummary> =
         projects.list().map { project ->
+            val gitFacts = git?.facts(project.id) ?: GitFacts()
             ProjectSummary(
                 id = project.id,
                 name = project.name,
-                branch = "",
-                uncommitted = 0,
+                branch = gitFacts.branch,
+                uncommitted = gitFacts.uncommitted,
                 lastActivityAt = project.lastActivityMs,
                 running =
                     sessions.listSessions(project.id).any {
                         it.status.toSessionState() == SessionState.Running
                     },
+                executor =
+                    executors?.let { source ->
+                        runCatching { source.executor(project.id) }.getOrNull()
+                    },
+                hasRepository = gitFacts.hasRepository,
             )
         }
+
+    private fun GitGateway.facts(projectId: String): GitFacts {
+        var hasRepository = true
+        val branch =
+            try {
+                currentBranch(projectId).orEmpty()
+            } catch (failure: GitFailureException) {
+                if (failure.failure == GitFailure.NotRepository) hasRepository = false
+                UNKNOWN_PROJECT_VALUE
+            } catch (_: RuntimeException) {
+                UNKNOWN_PROJECT_VALUE
+            }
+        val uncommitted =
+            try {
+                status(projectId).size
+            } catch (failure: GitFailureException) {
+                if (failure.failure == GitFailure.NotRepository) hasRepository = false
+                -1
+            } catch (_: RuntimeException) {
+                -1
+            }
+        return GitFacts(branch, uncommitted, hasRepository)
+    }
 }
+
+private data class GitFacts(
+    val branch: String = "",
+    val uncommitted: Int = 0,
+    val hasRepository: Boolean = true,
+)
 
 /**
  * The sessions of every project, from the core, each with its own last change time. Sessions keep

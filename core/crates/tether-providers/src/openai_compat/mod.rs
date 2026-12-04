@@ -12,7 +12,10 @@ use std::fmt;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::{BoxFuture, ChatProvider, ChatRequest, ProviderError, StreamEvent};
+use crate::{
+    BoxFuture, ChatProvider, ChatRequest, ChatRequestOptions, ProviderClient, ProviderError,
+    StreamEvent,
+};
 
 const DEEPSEEK_BASE_URL: &str = "https://api.deepseek.com";
 const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
@@ -128,6 +131,43 @@ impl ChatProvider for OpenAiCompatProvider {
             cancel,
         ))
     }
+
+    fn stream_chat_with_options<'a>(
+        &'a self,
+        request: &'a ChatRequest,
+        options: &'a ChatRequestOptions,
+        events: mpsc::Sender<StreamEvent>,
+        cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        Box::pin(http::stream_chat_with_options(
+            &self.client,
+            &self.config,
+            http::StreamInput {
+                request,
+                options,
+                events,
+                cancel,
+            },
+        ))
+    }
+}
+
+impl ProviderClient for OpenAiCompatProvider {
+    fn supports_native_web_search(&self, model: &str) -> bool {
+        supports_native_web_search(self.config.dialect, model)
+    }
+
+    fn supports_images(&self, _model: &str) -> tether_types::Support {
+        if self.config.dialect == Dialect::DeepSeek {
+            tether_types::Support::No
+        } else {
+            tether_types::Support::Unknown
+        }
+    }
+}
+
+fn supports_native_web_search(dialect: Dialect, model: &str) -> bool {
+    dialect == Dialect::OpenRouter && !model.is_empty()
 }
 
 #[cfg(test)]

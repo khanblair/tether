@@ -10,6 +10,7 @@ pub mod deepseek;
 mod error;
 mod event;
 pub mod gemini;
+mod image;
 pub mod openai;
 pub mod openai_compat;
 pub mod openrouter;
@@ -32,13 +33,15 @@ pub use catalog::ModelCatalog;
 pub use client::{client_builder, http_client};
 pub use deepseek::{DeepSeekConfig, DeepSeekProvider};
 pub use error::ProviderError;
-pub use event::{ResponseUsage, StopReason, StreamEvent};
+pub use event::{Citation, ResponseUsage, StopReason, StreamEvent};
 pub use gemini::{GeminiConfig, GeminiProvider};
 pub use openai::{OpenAiConfig, OpenAiProvider};
 pub use openai_compat::{Dialect, OpenAiCompatConfig, OpenAiCompatProvider};
 pub use openrouter::{OpenRouterConfig, OpenRouterProvider};
 pub use pricing::{bundled_as_of, bundled_details, bundled_price, cost_micros, parse_usd_micros};
-pub use request::{ChatRequest, ReasoningEffort, ToolSpec};
+pub use request::{
+    ChatRequest, ChatRequestOptions, ImageData, ReasoningEffort, ToolSpec, WebSearchOptions,
+};
 
 /// A boxed future, so [`ChatProvider`] can be used as a trait object.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -61,6 +64,30 @@ pub trait ChatProvider: Send + Sync {
         events: mpsc::Sender<StreamEvent>,
         cancel: CancellationToken,
     ) -> BoxFuture<'a, Result<(), ProviderError>>;
+
+    /// Streams one response using resolved image data and provider options.
+    ///
+    /// The default keeps existing callers compatible. Providers override it to map images and
+    /// native web search into their wire format.
+    fn stream_chat_with_options<'a>(
+        &'a self,
+        request: &'a ChatRequest,
+        options: &'a ChatRequestOptions,
+        events: mpsc::Sender<StreamEvent>,
+        cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        let _ = options;
+        self.stream_chat(request, events, cancel)
+    }
+}
+
+/// Capabilities exposed by a concrete provider client.
+pub trait ProviderClient {
+    /// Returns whether this provider can add native web search for `model`.
+    fn supports_native_web_search(&self, model: &str) -> bool;
+
+    /// Returns the catalog image capability known for `model`.
+    fn supports_images(&self, model: &str) -> tether_types::Support;
 }
 
 #[cfg(test)]

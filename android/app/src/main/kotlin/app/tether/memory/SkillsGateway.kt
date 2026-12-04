@@ -1,7 +1,9 @@
 package app.tether.memory
 
+import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.SkillsRuntime
 import app.tether.core.generated.SkillsRuntimeException
+import java.net.URI
 
 /** One skill folder as the list shows it. An invalid skill has an [error] and no parsed name. */
 data class SkillItem(
@@ -10,6 +12,7 @@ data class SkillItem(
     val description: String,
     val valid: Boolean,
     val error: String?,
+    val enabled: Boolean = true,
 )
 
 /** One parsed skill with its body, read only. */
@@ -48,16 +51,50 @@ interface SkillsGateway {
 
     /** The sources and licenses text of the sample skills. */
     fun samplesNotice(): String
+
+    /** Previews a GitHub source in quarantine without installing it. */
+    fun previewUrl(url: String): SkillInstallPreview
+
+    /** Previews a copied local ZIP in quarantine without installing it. */
+    fun previewZip(path: String): SkillInstallPreview
+
+    /** Approves one clean quarantined skill for private user storage. */
+    fun approveInstall(id: String): String
+
+    /** Removes one pending quarantine item. */
+    fun cancelInstall(id: String)
+
+    /** Persists the enabled state of a skill. */
+    fun setEnabled(
+        name: String,
+        enabled: Boolean,
+    )
+
+    /** Runs prune-only skill upkeep and returns the number of archived skills. */
+    fun runUpkeep(nowMs: Long): Int
 }
 
-/** The real gateway over the UniFFI [SkillsRuntime]. Core errors leave as [AreaFailure]. */
+/**
+ * The real gateway over [SkillsRuntime]. List and read errors use [AreaFailure]; install calls use
+ * the typed [SkillInstallFailure] instead.
+ */
 class CoreSkillsGateway(
     private val lazyRuntime: Lazy<SkillsRuntime>,
+    private val sessionRuntime: Lazy<SessionRuntime>? = null,
 ) : SkillsGateway {
     private val runtime: SkillsRuntime by lazyRuntime
 
     override fun list(): List<SkillItem> =
         guard {
+            val enabledNames =
+                sessionRuntime?.let { runtime ->
+                    runCatching {
+                        runtime.value
+                            .commandSheet()
+                            .map { it.name }
+                            .toSet()
+                    }.getOrNull()
+                }
             runtime.list().map { view ->
                 SkillItem(
                     folder = view.folder,
@@ -65,6 +102,7 @@ class CoreSkillsGateway(
                     description = view.description,
                     valid = view.valid,
                     error = view.error,
+                    enabled = enabledNames?.contains(view.name) ?: true,
                 )
             }
         }
@@ -101,10 +139,64 @@ class CoreSkillsGateway(
 
     override fun samplesNotice(): String = guard { runtime.sampleSkillsNotice() }
 
+    override fun previewUrl(url: String): SkillInstallPreview {
+        validateUrl(url)
+        return installGuard { runtime.skillInstallPreviewUrl(url).toPreview() }
+    }
+
+    override fun previewZip(path: String): SkillInstallPreview =
+        installGuard { runtime.skillInstallPreviewZip(path).toPreview() }
+
+    override fun approveInstall(id: String): String =
+        installGuard {
+            runtime.approveSkillInstall(id, app.tether.core.generated.SkillScopeView.User).name
+        }
+
+    override fun cancelInstall(id: String) = installGuard { runtime.cancelSkillInstall(id) }
+
+    override fun setEnabled(
+        name: String,
+        enabled: Boolean,
+    ) = guard { sessionRuntime?.value?.setSkillEnabled(name, enabled) ?: Unit }
+
+    override fun runUpkeep(nowMs: Long): Int =
+        guard { runtime.runSkillUpkeep(nowMs).archivedCount.toInt() }
+
     private inline fun <T> guard(block: () -> T): T =
         try {
             block()
         } catch (failure: SkillsRuntimeException) {
             throw AreaFailure(failure.problem(), failure)
         }
+
+    private inline fun <T> installGuard(block: () -> T): T =
+        try {
+            block()
+        } catch (failure: SkillsRuntimeException) {
+            throw SkillInstallFailure(failure.installProblem(), failure)
+        }
+
+    private fun validateUrl(url: String) {
+        val uri = runCatching { URI(url) }.getOrNull()
+        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
+            throw SkillInstallFailure(SkillInstallProblem.BadUrl)
+        }
+        if (uri.host != "github.com" && uri.host != "www.github.com") {
+            throw SkillInstallFailure(SkillInstallProblem.NotGithub)
+        }
+    }
 }
+
+private fun app.tether.core.generated.QuarantineView.toPreview(): SkillInstallPreview =
+    SkillInstallPreview(
+        id = id,
+        name = name,
+        description = description,
+        files = files.map { SkillInstallFile(it.path, it.bytes.toLong(), it.isScript) },
+        findings =
+            scan.findings.map {
+                SkillScanFinding(it.ruleId, it.severity, it.path, it.line.toInt(), it.message)
+            },
+        canInstall = canInstall,
+        sourceLabel = sourceLabel,
+    )

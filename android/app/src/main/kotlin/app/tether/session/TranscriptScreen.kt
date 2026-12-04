@@ -1,12 +1,16 @@
 package app.tether.session
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
@@ -14,7 +18,11 @@ import app.tether.artifacts.ArtifactGateway
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.MessageView
 import app.tether.core.generated.RoleView
+import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TextButtonTone
 import app.tether.messages.AppMessages
+import app.tether.readiness.BatteryGuidanceOfferStore
+import app.tether.review.ReviewGateway
 import app.tether.session.agent.rememberAgentLoop
 import app.tether.session.agent.rememberAgentScreen
 import app.tether.session.compose.CommandScreen
@@ -31,10 +39,14 @@ fun TranscriptScreen(
     onBack: () -> Unit,
     sheets: SessionSheetEnv? = null,
     onOpenBudgets: (() -> Unit)? = null,
+    onOpenBattery: (() -> Unit)? = null,
     emptyState: (@Composable () -> Unit)? = null,
     initialDraft: String? = null,
+    initialImage: String? = null,
     artifactGateway: ArtifactGateway? = null,
     onOpenArtifact: ((String) -> Unit)? = null,
+    reviewGateway: ReviewGateway? = null,
+    onOpenFinding: ((String, Int) -> Unit)? = null,
 ) {
     var snapshot by remember(connection) { mutableStateOf<TranscriptSnapshot?>(null) }
     var failed by remember(connection) { mutableStateOf(false) }
@@ -43,6 +55,10 @@ fun TranscriptScreen(
     var proposalFor by remember(connection) { mutableStateOf<MessageView?>(null) }
     val sheetControl = remember(connection) { SessionSheetControl() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val batteryOfferStore = remember { BatteryGuidanceOfferStore(context) }
+    var turnStartedAt by remember(connection) { mutableLongStateOf(0L) }
+    var showBatteryOffer by remember(connection) { mutableStateOf(false) }
     val offline = rememberOffline()
     val messages = snapshot?.messages.orEmpty()
     val agent = rememberAgentLoop(connection)
@@ -65,6 +81,7 @@ fun TranscriptScreen(
 
     /** A turn starts: the last turn's cards clear, and the send shows as running. */
     fun startTurn() {
+        turnStartedAt = android.os.SystemClock.elapsedRealtime()
         agent?.onNewTurn()
         turn = turn.onSendStarted()
     }
@@ -112,6 +129,11 @@ fun TranscriptScreen(
         onEvent = { event ->
             agent?.onEvent(event)
             turn = turn.onEvent(event, System.currentTimeMillis())
+            maybeShowBatteryOffer(
+                event,
+                turnStartedAt,
+                batteryOfferStore,
+            ) { showBatteryOffer = true }
             handleServerEvent(event, serverState, sheets, stoppedFormat) { target ->
                 serverPreview = target
                 sheets?.messages?.show(previewReady, openLabel) { openServerPreview(target) }
@@ -175,15 +197,28 @@ fun TranscriptScreen(
                         sendBlocked = agentUi?.approvalsWaiting == true,
                         files = sheets?.files,
                         messages = sheets?.messages,
-                        commands = sheets?.let { commandHooksOf(it, sheetControl) },
+                        commands =
+                            sheets?.let {
+                                commandHooksOf(
+                                    it,
+                                    sheetControl,
+                                    review = reviewGateway,
+                                    reviewStarted = { turn = turn.onSendStarted() },
+                                    reviewFinished = { turn = turn.copy(running = false) },
+                                )
+                            },
                         mode = composerMode(snapshot),
                         supportsImages = snapshot?.supportsImages == true,
+                        webSearchSupported = snapshot?.details?.webSearchSupported == true,
+                        webSearch = snapshot?.details?.webSearch == true,
                         onOpenMode = sheetOpener(sheets, sheetControl, SessionSheetKind.Mode),
                         onOpenModel = sheetOpener(sheets, sheetControl, SessionSheetKind.Model),
                         initialDraft = initialDraft,
+                        initialImage = initialImage,
                     )
                 }
             },
+        onOpenFinding = onOpenFinding,
     )
     MessageSheetSlot(
         message = actionsFor,
@@ -209,6 +244,44 @@ fun TranscriptScreen(
         control = sheetControl,
         isRunning = { turn.running },
     )
+    if (showBatteryOffer) {
+        AlertDialog(
+            onDismissRequest = { showBatteryOffer = false },
+            title = { Text(stringResource(R.string.battery_offer_title)) },
+            text = { Text(stringResource(R.string.battery_offer_body)) },
+            confirmButton = {
+                TetherTextButton(
+                    label = stringResource(R.string.battery_offer_open),
+                    onClick = {
+                        showBatteryOffer = false
+                        onOpenBattery?.invoke()
+                    },
+                )
+            },
+            dismissButton = {
+                TetherTextButton(
+                    label = stringResource(R.string.battery_offer_later),
+                    onClick = { showBatteryOffer = false },
+                    tone = TextButtonTone.Neutral,
+                )
+            },
+        )
+    }
+}
+
+private fun maybeShowBatteryOffer(
+    event: CoreEventView,
+    turnStartedAt: Long,
+    store: BatteryGuidanceOfferStore,
+    onOffer: () -> Unit,
+) {
+    if (event is CoreEventView.TurnFinished &&
+        turnStartedAt > 0L &&
+        store.shouldOffer(turnStartedAt, android.os.SystemClock.elapsedRealtime())
+    ) {
+        store.markShown()
+        onOffer()
+    }
 }
 
 /** Retry shows only when a session is open and a user message is there to send again. */

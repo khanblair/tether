@@ -3,7 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tether_providers::{ChatProvider, ChatRequest, ResponseUsage, StopReason, StreamEvent};
+use tether_providers::{
+    ChatProvider, ChatRequest, ChatRequestOptions, ResponseUsage, StopReason, StreamEvent,
+};
 use tether_types::{CoreError, CoreEvent, MessageId, SessionStatus, UsageSnapshot};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
@@ -16,27 +18,34 @@ impl SessionActor {
         &mut self,
         provider: Arc<dyn ChatProvider>,
         request: ChatRequest,
+        options: ChatRequestOptions,
         cancel: CancellationToken,
     ) -> (UsageSnapshot, bool, Result<(), CoreError>) {
         let model_id = request.model_id.clone();
         let mut output = Output::default();
-        let result = self
-            .stream_attempts(&provider, &request, &cancel, &mut output)
-            .await;
+        let call = ProviderCall {
+            provider: &provider,
+            request: &request,
+            options: &options,
+            cancel: &cancel,
+        };
+        let result = self.stream_attempts(call, &mut output).await;
+        let result = match result {
+            Ok(()) => self.save_citations(&mut output),
+            Err(error) => Err(error),
+        };
         self.finish_usage(model_id.as_str(), output.usage, result)
     }
 
     /// Sends the request until it finishes, waiting out network drops on the way.
     async fn stream_attempts(
         &mut self,
-        provider: &Arc<dyn ChatProvider>,
-        request: &ChatRequest,
-        cancel: &CancellationToken,
+        call: ProviderCall<'_>,
         output: &mut Output,
     ) -> Result<(), CoreError> {
-        self.wait_if_offline(cancel).await?;
-        while self.attempt(provider, request, cancel, output).await? {
-            self.wait_if_offline(cancel).await?;
+        self.wait_if_offline(call.cancel).await?;
+        while self.attempt(call, output).await? {
+            self.wait_if_offline(call.cancel).await?;
         }
         Ok(())
     }
@@ -45,18 +54,18 @@ impl SessionActor {
     /// and the request must be sent again.
     async fn attempt(
         &mut self,
-        provider: &Arc<dyn ChatProvider>,
-        request: &ChatRequest,
-        cancel: &CancellationToken,
+        call: ProviderCall<'_>,
         output: &mut Output,
     ) -> Result<bool, CoreError> {
+        let cancel = call.cancel;
         let (tx, mut rx) = mpsc::channel(32);
-        let attempt = request.clone();
+        let attempt = call.request.clone();
+        let attempt_options = call.options.clone();
         let attempt_cancel = cancel.clone();
-        let attempt_provider = Arc::clone(provider);
+        let attempt_provider = Arc::clone(call.provider);
         let provider_task = tokio::spawn(async move {
             attempt_provider
-                .stream_chat(&attempt, tx, attempt_cancel)
+                .stream_chat_with_options(&attempt, &attempt_options, tx, attempt_cancel)
                 .await
         });
         if let Err(error) = self.collect(&mut rx, output).await {
@@ -220,6 +229,7 @@ impl SessionActor {
                     .get_or_insert_with(|| Instant::now() + Duration::from_millis(TEXT_BATCH_MS));
             }
             StreamEvent::Usage(usage) => output.usage = usage,
+            StreamEvent::Citations { urls } => output.citations.extend(urls),
             StreamEvent::Finished { stop_reason } => {
                 if stop_reason == StopReason::ToolUse {
                     return Err(CoreError::InvalidInput {
@@ -280,6 +290,50 @@ impl SessionActor {
         output.deadline = None;
         Ok(())
     }
+
+    fn save_citations(&mut self, output: &mut Output) -> Result<(), CoreError> {
+        if output.citations.is_empty() {
+            return Ok(());
+        }
+        let id = if let Some(id) = &output.message_id {
+            id.clone()
+        } else {
+            self.store
+                .create_assistant_message(&self.session.id, now_ms())
+                .map_err(store_error)?
+        };
+        let citations = output
+            .citations
+            .drain(..)
+            .map(|citation| tether_types::Citation {
+                title: citation.title,
+                url: citation.url,
+            })
+            .collect::<Vec<_>>();
+        self.store
+            .append_message_parts(
+                &id,
+                &[tether_types::MessagePart::Citations {
+                    sources: citations.clone(),
+                }],
+            )
+            .map_err(store_error)?;
+        self.sink.on_event(CoreEvent::Citations {
+            session_id: self.session.id.clone(),
+            message_id: id,
+            citations,
+        });
+        Ok(())
+    }
+}
+
+/// Borrowed inputs for one provider request, sent again after a network drop.
+#[derive(Clone, Copy)]
+struct ProviderCall<'a> {
+    provider: &'a Arc<dyn ChatProvider>,
+    request: &'a ChatRequest,
+    options: &'a ChatRequestOptions,
+    cancel: &'a CancellationToken,
 }
 
 #[derive(Default)]
@@ -293,4 +347,5 @@ struct Output {
     message_id: Option<MessageId>,
     usage: ResponseUsage,
     finished: bool,
+    citations: Vec<tether_providers::Citation>,
 }

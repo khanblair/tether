@@ -41,6 +41,13 @@ const TRUNCATED: &str = include_str!(concat!(
     "/../../fixtures/provider-streams/gemini-truncated.sse"
 ));
 
+const SEARCH: &str = r#"
+data: {"candidates":[{"content":{"parts":[{"text":"Grounded"}]},"groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://www.google.com","title":"Google"}}]}}]}
+
+data: {"candidates":[{"finishReason":"STOP"}]}
+
+"#;
+
 fn run(fixture: &str) -> (Vec<StreamEvent>, Result<(), ProviderError>) {
     run_with_prefix(fixture, "gemini_test_0")
 }
@@ -159,6 +166,26 @@ fn unknown_parts_are_ignored() {
         ..Default::default()
     };
     assert_eq!(state.handle(&event).unwrap(), Vec::new());
+}
+
+#[test]
+fn grounding_metadata_emits_citations_not_client_tool_calls() {
+    let (events, outcome) = run(SEARCH);
+    assert_eq!(outcome, Ok(()));
+    assert!(events.contains(&StreamEvent::TextDelta {
+        text: "Grounded".to_owned()
+    }));
+    assert!(events.contains(&StreamEvent::Citations {
+        urls: vec![crate::Citation {
+            title: "Google".to_owned(),
+            url: "https://www.google.com".to_owned(),
+        }]
+    }));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, StreamEvent::ToolCallStarted { .. }))
+    );
 }
 
 #[test]

@@ -7,7 +7,7 @@ use tether_types::ToolCallId;
 use super::wire::{OutputItem, ResponseBody, Usage, WireError, WireEvent};
 use crate::sse::SseEvent;
 use crate::transport::StreamMapper;
-use crate::{ProviderError, ResponseUsage, StopReason, StreamEvent};
+use crate::{Citation, ProviderError, ResponseUsage, StopReason, StreamEvent};
 
 #[derive(Debug, Default)]
 pub(super) struct StreamState {
@@ -37,6 +37,7 @@ impl StreamMapper for StreamState {
             }
             WireEvent::FunctionArgsDelta { item_id, delta } => Ok(self.args_delta(&item_id, delta)),
             WireEvent::OutputItemDone { item } => Ok(self.item_finished(&item)),
+            WireEvent::OutputTextAnnotationAdded { annotation } => Ok(annotation_event(annotation)),
             WireEvent::FunctionArgsDone { item_id } => Ok(self.finish_call(&item_id)),
             WireEvent::Completed { response } => Ok(self.complete(&response)),
             WireEvent::Incomplete { response } => Ok(self.incomplete(&response)),
@@ -62,6 +63,16 @@ impl StreamMapper for StreamState {
             })
         }
     }
+}
+
+fn annotation_event(annotation: super::wire::UrlCitation) -> Vec<StreamEvent> {
+    let Some(url) = annotation.url else {
+        return Vec::new();
+    };
+    let title = annotation.title.unwrap_or_else(|| url.clone());
+    vec![StreamEvent::Citations {
+        urls: vec![Citation { title, url }],
+    }]
 }
 
 impl StreamState {

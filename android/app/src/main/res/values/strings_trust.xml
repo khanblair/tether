@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_trust_title">Project skills</string>
+    <string name="project_trust_body">This project has skills that can tell the agent what to do. Trust them only if you trust the source.</string>
+    <string name="project_trust_names">Skills in this project</string>
+    <string name="project_trust_trust">Trust skills</string>
+    <string name="project_trust_not_now">Not now</string>
+    <string name="project_trust_switch">Trust project skills</string>
+    <string name="project_trust_enabled">Project skills are trusted.</string>
+    <string name="project_trust_disabled">Project skills are not trusted.</string>
+    <string name="project_trust_failed">Could not save the project trust choice. Try again.</string>
+</resources>

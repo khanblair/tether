@@ -21,10 +21,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.BannerTone
+import app.tether.design.components.InlineBanner
 import app.tether.design.components.NotificationBell
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
+import app.tether.storage.backup.RestoreBanner
+import app.tether.storage.backup.restoreBannerText
 
 /**
  * Home, the start screen: a summary sentence and cards for what needs the user, today's usage,
@@ -71,6 +75,7 @@ fun DashboardScreen(
             onOpenProviders = onOpenProviders,
             onNewProjectClick = { sheetOpen = true },
             onRenameSession = onRenameSession,
+            onDismissRestoreBanner = viewModel::dismissRestoreBanner,
             modifier = Modifier.padding(padding),
         )
     }
@@ -132,6 +137,7 @@ private fun DashboardBody(
     onOpenProviders: () -> Unit,
     onNewProjectClick: () -> Unit,
     onRenameSession: (SessionSummary) -> Unit,
+    onDismissRestoreBanner: () -> Unit,
     modifier: Modifier,
 ) {
     LazyColumn(
@@ -139,6 +145,16 @@ private fun DashboardBody(
         contentPadding = PaddingValues(TetherSpace.space4),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space4),
     ) {
+        state.restoreBanner?.let { banner ->
+            item {
+                InlineBanner(
+                    text = restoreBannerLabel(banner),
+                    tone = restoreBannerTone(banner),
+                    actionLabel = stringResource(R.string.gaps_dismiss),
+                    onAction = onDismissRestoreBanner,
+                )
+            }
+        }
         item {
             Text(
                 text = summaryText(state.summary),
@@ -176,3 +192,16 @@ private fun DashboardBody(
         }
     }
 }
+
+private fun restoreBannerTone(banner: RestoreBanner): BannerTone =
+    when (banner) {
+        RestoreBanner.Finished -> BannerTone.Success
+        is RestoreBanner.Failed -> BannerTone.Danger
+    }
+
+@Composable
+private fun restoreBannerLabel(banner: RestoreBanner): String =
+    when (banner) {
+        RestoreBanner.Finished -> stringResource(R.string.gaps_backup_restored)
+        is RestoreBanner.Failed -> restoreBannerText(banner)
+    }

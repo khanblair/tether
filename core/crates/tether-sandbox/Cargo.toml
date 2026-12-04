@@ -22,3 +22,7 @@ wat.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "cold_start"
+harness = false

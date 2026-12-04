@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ci_job_status_queued">Queued</string>
+    <string name="ci_job_status_running">Running</string>
+    <string name="ci_job_status_passed">Passed</string>
+    <string name="ci_job_status_failed">Failed</string>
+    <string name="ci_job_status_cancelled">Cancelled</string>
+    <plurals name="ci_jobs_more">
+        <item quantity="one">And %1$d more job</item>
+        <item quantity="other">And %1$d more jobs</item>
+    </plurals>
+</resources>

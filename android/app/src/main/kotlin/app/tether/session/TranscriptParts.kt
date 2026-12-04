@@ -1,5 +1,6 @@
 package app.tether.session
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -27,7 +27,6 @@ import app.tether.core.generated.RoleView
 import app.tether.design.TetherTheme
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
-import app.tether.files.FilesGateway
 import app.tether.messages.AppMessages
 import app.tether.providers.providerNameRes
 import app.tether.session.agent.AgentScreenUi
@@ -37,16 +36,14 @@ import app.tether.session.agent.ToolCardState
 import app.tether.session.agent.agentLiveItems
 import app.tether.session.agent.liveSection
 import app.tether.session.agent.segmentParts
-import app.tether.session.compose.CommandHooks
-import app.tether.session.compose.ComposeAssistDeps
+import app.tether.session.cards.ReviewSystemNote
 import app.tether.session.compose.SkippedMention
-import app.tether.session.compose.rememberCommandSend
-import app.tether.session.compose.skippedMentionsLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private const val TURN_FOOTER_KEY = "turn-footer"
 
@@ -85,49 +82,6 @@ internal fun CoroutineScope.resendLastMessage(
     sendTurn(connection, text, onStart, onFailed)
 }
 
-@Composable
-internal fun ComposerControls(
-    connection: SessionConnection,
-    modelId: String,
-    running: Boolean,
-    onSendStart: () -> Unit,
-    onSendFailed: () -> Unit,
-    sendBlocked: Boolean = false,
-    files: FilesGateway? = null,
-    messages: AppMessages? = null,
-    commands: CommandHooks? = null,
-    mode: SessionMode = SessionMode.ACCEPT_EDITS,
-    supportsImages: Boolean = false,
-    onOpenMode: (() -> Unit)? = null,
-    onOpenModel: (() -> Unit)? = null,
-    initialDraft: String? = null,
-) {
-    val scope = rememberCoroutineScope()
-    val skippedText = stringResource(R.string.compose_skipped_files)
-    val assist =
-        remember(connection, files) {
-            files?.let { ComposeAssistDeps(connection.commands, it, connection.projectId) }
-        }
-    val sendPlain: (String) -> Unit = { text ->
-        scope.sendTurn(connection, text, onSendStart, onSendFailed) { skipped ->
-            messages?.show(skippedText.format(skippedMentionsLine(skipped)))
-        }
-    }
-    Composer(
-        modelLabel = modelId,
-        mode = mode,
-        running = running,
-        onSend = rememberCommandSend(connection, commands, messages, sendPlain),
-        onStop = { scope.launch(Dispatchers.IO) { connection.stop() } },
-        onOpenModel = onOpenModel,
-        onOpenMode = onOpenMode,
-        supportsImages = supportsImages,
-        sendBlocked = sendBlocked,
-        assist = assist,
-        initialDraft = initialDraft,
-    )
-}
-
 /**
  * The transcript rows, or the empty line when there is nothing to show. [messages] are the rows to
  * draw. The live section of [agent] follows them, then the turn footer.
@@ -150,6 +104,7 @@ internal fun TranscriptList(
     onRegenerate: (() -> Unit)? = null,
     toasts: AppMessages? = null,
     onPreviewHtml: ((String) -> Unit)? = null,
+    onOpenFinding: ((String, Int) -> Unit)? = null,
     emptyState: (@Composable () -> Unit)? = null,
 ) {
     val footer = turn.hasFooter
@@ -180,6 +135,7 @@ internal fun TranscriptList(
                 onEdit = onEditMessage,
                 onRegenerate = onRegenerate,
                 onPreviewHtml = if (message.id == liveId) null else onPreviewHtml,
+                onOpenFinding = onOpenFinding,
             )
         }
         if (agent != null) agentLiveItems(agent, tools, rowModifier, onSendPlanEdit)
@@ -249,6 +205,7 @@ internal fun TranscriptMessage(
     onEdit: ((MessageView) -> Unit)? = null,
     onRegenerate: (() -> Unit)? = null,
     onPreviewHtml: ((String) -> Unit)? = null,
+    onOpenFinding: ((String, Int) -> Unit)? = null,
 ) {
     if (message.role == RoleView.USER) {
         UserBubble(
@@ -273,7 +230,7 @@ internal fun TranscriptMessage(
     val toolState = tools ?: ToolCardState.Empty
     val pressed = modifier.then(pressModifier)
     if (message.role == RoleView.SYSTEM_NOTE) {
-        SystemNote(message, pressed)
+        SystemNote(message, pressed, onOpenFinding)
     } else {
         AgentMessage(message, pressed, toolState, live, anchor, onCopy, onRegenerate, onPreviewHtml)
     }
@@ -284,13 +241,9 @@ internal fun TranscriptMessage(
 private fun SystemNote(
     message: MessageView,
     modifier: Modifier,
+    onOpenFinding: ((String, Int) -> Unit)?,
 ) {
-    Text(
-        text = plainText(message),
-        style = MaterialTheme.typography.labelMedium,
-        color = TetherTheme.colors.text2,
-        modifier = modifier.padding(horizontal = TetherSpace.space4),
-    )
+    ReviewSystemNote(message, plainText(message), modifier, onOpenFinding)
 }
 
 /**
@@ -386,6 +339,12 @@ internal fun MessagePartBody(
 ) {
     when (part) {
         is MessagePartView.Text -> MarkdownBlocks(part.text, onPreviewHtml)
+        is MessagePartView.ImageRef ->
+            LocalImageThumbnail(
+                uri = Uri.fromFile(File(part.path)),
+                contentDescription = stringResource(R.string.composer_image_selected),
+            )
+        is MessagePartView.Citations -> CitationSources(part.sources)
         is MessagePartView.Thinking -> Text(part.text, color = TetherTheme.colors.text2)
         is MessagePartView.CompactionSummary -> Text(part.text, color = TetherTheme.colors.text2)
         else ->

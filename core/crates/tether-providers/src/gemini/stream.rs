@@ -7,7 +7,7 @@ use tether_types::ToolCallId;
 use super::wire::{Response, Usage, WireError};
 use crate::sse::SseEvent;
 use crate::transport::StreamMapper;
-use crate::{ProviderError, ResponseUsage, StopReason, StreamEvent};
+use crate::{Citation, ProviderError, ResponseUsage, StopReason, StreamEvent};
 
 #[derive(Debug)]
 pub(super) struct StreamState {
@@ -16,6 +16,7 @@ pub(super) struct StreamState {
     next_call: usize,
     has_tool_call: bool,
     finished: bool,
+    citations: HashSet<String>,
 }
 
 impl StreamState {
@@ -26,6 +27,7 @@ impl StreamState {
             next_call: 0,
             has_tool_call: false,
             finished: false,
+            citations: HashSet::new(),
         }
     }
 }
@@ -49,6 +51,7 @@ impl StreamMapper for StreamState {
             .into_iter()
             .collect::<Vec<_>>();
         if let Some(candidate) = response.candidates.first() {
+            events.extend(self.citation_events(candidate.grounding.as_ref()));
             events.extend(self.content_events(candidate.content.as_ref()));
             events.extend(self.finished_event(candidate.finish_reason.as_deref()));
         } else if response
@@ -81,6 +84,27 @@ impl StreamMapper for StreamState {
 }
 
 impl StreamState {
+    fn citation_events(
+        &mut self,
+        grounding: Option<&super::wire::GroundingMetadata>,
+    ) -> Vec<StreamEvent> {
+        let urls = grounding
+            .into_iter()
+            .flat_map(|metadata| metadata.chunks.iter())
+            .filter_map(|chunk| chunk.web.as_ref())
+            .filter_map(|source| Some((source.title.as_ref()?, source.uri.as_ref()?)))
+            .filter(|(_, url)| self.citations.insert((*url).clone()))
+            .map(|(title, url)| Citation {
+                title: title.clone(),
+                url: url.clone(),
+            })
+            .collect::<Vec<_>>();
+        (!urls.is_empty())
+            .then_some(StreamEvent::Citations { urls })
+            .into_iter()
+            .collect()
+    }
+
     fn content_events(&mut self, content: Option<&super::wire::Content>) -> Vec<StreamEvent> {
         content
             .into_iter()

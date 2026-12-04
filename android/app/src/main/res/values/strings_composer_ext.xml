@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_image_unsupported">This model cannot read images. Choose another model.</string>
+    <string name="composer_image_too_large">This image is too large. Choose a smaller image.</string>
+    <string name="composer_image_too_many">Too many images are attached. Remove an image and try again.</string>
+    <string name="composer_image_type_not_allowed">This image type is not supported.</string>
+    <string name="composer_image_unavailable">Tether could not read the image. Choose it again.</string>
+    <string name="composer_image_selected">Image</string>
+    <plurals name="composer_image_count">
+        <item quantity="one">%1$d image attached</item>
+        <item quantity="other">%1$d attached</item>
+    </plurals>
+    <plurals name="composer_context_tokens">
+        <item quantity="one">%1$d token</item>
+        <item quantity="other">%1$d tokens</item>
+    </plurals>
+    <string name="composer_web_search">Web search</string>
+    <string name="composer_web_search_failure">Could not change web search. Try again.</string>
+    <string name="composer_sources">Sources</string>
+    <string name="composer_budget_unknown">This model has no known price, so the spending limit cannot be applied.</string>
+    <string name="composer_budget_continue">Continue</string>
+    <string name="composer_budget_stop">Stop</string>
+    <string name="approval_network_title">Network access</string>
+    <string name="approval_network_allow_project">Allow for this project</string>
+    <string name="approval_network_allow_once">Allow once</string>
+    <string name="approval_network_failure">Could not save the network choice. Try again.</string>
+</resources>

@@ -1,5 +1,8 @@
 package app.tether.files
 
+import app.tether.core.generated.HighlightKindView
+import app.tether.core.generated.HighlightLineView
+import app.tether.core.generated.HighlightSpanView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -18,6 +21,7 @@ import org.junit.Test
 class FileViewViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val gateway = FakeFilesGateway()
+    private val highlighter = FakeHighlightGateway()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -26,7 +30,7 @@ class FileViewViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel(path: String): FileViewViewModel {
-        val vm = FileViewViewModel("blog", path, gateway, io = dispatcher)
+        val vm = FileViewViewModel("blog", path, gateway, highlighter, io = dispatcher)
         dispatcher.scheduler.advanceUntilIdle()
         return vm
     }
@@ -82,5 +86,48 @@ class FileViewViewModelTest {
         assertNull(vm.state.value.problem)
         assertEquals(listOf("x"), vm.state.value.lines)
         assertEquals(listOf("gone.kt", "gone.kt"), gateway.readCalls)
+    }
+
+    @Test
+    fun a_text_file_gets_its_spans_by_line_number() {
+        gateway.previews["a.kt"] = FilePreview("a.kt", 4L, "val x\n", false, false)
+        val keyword = HighlightSpanView(0u, 3u, HighlightKindView.KEYWORD)
+        highlighter.lines =
+            listOf(HighlightLineView(line = 1u, spans = listOf(keyword), truncated = false))
+
+        val vm = viewModel("a.kt")
+
+        assertEquals(1, highlighter.calls)
+        assertEquals(
+            HighlightKindView.KEYWORD,
+            vm.state.value.syntax
+                .getValue(1)
+                .single()
+                .kind,
+        )
+        assertFalse(vm.state.value.syntaxOff)
+    }
+
+    @Test
+    fun the_same_text_is_not_highlighted_twice() {
+        gateway.previews["a.kt"] = FilePreview("a.kt", 4L, "val x\n", false, false)
+        val vm = viewModel("a.kt")
+
+        vm.retry()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(1, highlighter.calls)
+    }
+
+    @Test
+    fun a_large_file_is_not_highlighted_and_says_so() {
+        val big = "x\n".repeat(SYNTAX_MAX_LINES + 1)
+        val size = big.length.toLong()
+        gateway.previews["big.txt"] = FilePreview("big.txt", size, big, false, false)
+
+        val vm = viewModel("big.txt")
+
+        assertEquals(0, highlighter.calls)
+        assertTrue(vm.state.value.syntaxOff)
     }
 }

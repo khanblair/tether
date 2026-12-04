@@ -3,7 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::messages::to_api_messages;
-use crate::{ChatRequest, ProviderError, ReasoningEffort, ToolSpec};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, ReasoningEffort, ToolSpec};
 
 /// Anthropic needs a thinking budget of at least this many tokens.
 const MIN_THINKING_BUDGET: u32 = 1024;
@@ -12,7 +12,16 @@ const MIN_THINKING_BUDGET: u32 = 1024;
 ///
 /// The system block and the last tool carry a cache breakpoint, so the stable prefix of the
 /// request is cached. That is two of the four breakpoints Anthropic allows.
+#[cfg(test)]
 pub(super) fn build_body(request: &ChatRequest) -> Result<Value, ProviderError> {
+    build_body_with(request, &ChatRequestOptions::default(), false)
+}
+
+pub(super) fn build_body_with(
+    request: &ChatRequest,
+    options: &ChatRequestOptions,
+    supports_native_web_search: bool,
+) -> Result<Value, ProviderError> {
     let mut body = Map::new();
     body.insert("model".to_owned(), json!(request.model_id));
     body.insert("max_tokens".to_owned(), json!(request.max_output_tokens));
@@ -21,10 +30,16 @@ pub(super) fn build_body(request: &ChatRequest) -> Result<Value, ProviderError> 
         let block = json!({ "type": "text", "text": request.system, "cache_control": ephemeral() });
         body.insert("system".to_owned(), Value::Array(vec![block]));
     }
-    if !request.tools.is_empty() {
-        body.insert("tools".to_owned(), tools_json(&request.tools)?);
+    let tools = tools_json(
+        &request.tools,
+        options,
+        supports_native_web_search,
+        &request.model_id,
+    )?;
+    if tools.as_array().is_some_and(|tools| !tools.is_empty()) {
+        body.insert("tools".to_owned(), tools);
     }
-    let messages = to_api_messages(&request.messages)?;
+    let messages = to_api_messages(&request.messages, options, &request.model_id)?;
     // Anthropic wants the signed thinking blocks of the last assistant turn back during a tool
     // loop, and Tether does not store the signatures yet. Until it does, a request that answers
     // tool calls runs without thinking, which Anthropic accepts.
@@ -56,13 +71,31 @@ fn ephemeral() -> Value {
 }
 
 /// Maps the tools. Only the last one carries a cache breakpoint, which covers all of them.
-fn tools_json(tools: &[ToolSpec]) -> Result<Value, ProviderError> {
+fn tools_json(
+    tools: &[ToolSpec],
+    options: &ChatRequestOptions,
+    supports_native_web_search: bool,
+    model: &str,
+) -> Result<Value, ProviderError> {
     let mut mapped = Vec::with_capacity(tools.len());
     for tool in tools {
         mapped.push(tool_json(tool)?);
     }
     if let Some(last) = mapped.last_mut() {
         last.insert("cache_control".to_owned(), ephemeral());
+    }
+    if options.native_web_search {
+        if !supports_native_web_search {
+            return Err(ProviderError::NotSupported {
+                model: model.to_owned(),
+                feature: "native web search".to_owned(),
+            });
+        }
+        let mut search = Map::new();
+        search.insert("type".to_owned(), json!("web_search_20250305"));
+        search.insert("name".to_owned(), json!("web_search"));
+        search.insert("max_uses".to_owned(), json!(options.web_search.max_uses));
+        mapped.push(search);
     }
     Ok(Value::Array(
         mapped.into_iter().map(Value::Object).collect(),

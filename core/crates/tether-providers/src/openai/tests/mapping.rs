@@ -37,6 +37,17 @@ const TRUNCATED: &str = include_str!(concat!(
     "/../../fixtures/provider-streams/openai-truncated.sse"
 ));
 
+const SEARCH: &str = r#"
+data: {"type":"response.output_item.added","item":{"type":"web_search_call","id":"ws_1","status":"in_progress"}}
+
+data: {"type":"response.web_search_call.completed","item_id":"ws_1"}
+
+data: {"type":"response.output_text.annotation.added","annotation":{"type":"url_citation","title":"OpenAI","url":"https://openai.com"}}
+
+data: {"type":"response.completed","response":{"usage":{"input_tokens":1,"output_tokens":1,"input_tokens_details":{"cached_tokens":0}}}}
+
+"#;
+
 fn run(fixture: &str) -> (Vec<StreamEvent>, Result<(), ProviderError>) {
     let mut state = StreamState::default();
     let mut events = Vec::new();
@@ -177,6 +188,36 @@ fn failed_response_maps_by_error_code() {
         ProviderError::InvalidRequest {
             message: "bad prompt".to_owned()
         }
+    );
+}
+
+#[test]
+fn web_search_events_emit_citations_not_client_tool_calls() {
+    let (events, outcome) = run(SEARCH);
+    assert_eq!(outcome, Ok(()));
+    assert_eq!(
+        events,
+        vec![
+            StreamEvent::Citations {
+                urls: vec![crate::Citation {
+                    title: "OpenAI".to_owned(),
+                    url: "https://openai.com".to_owned(),
+                }]
+            },
+            StreamEvent::Usage(ResponseUsage {
+                input_tokens: 1,
+                output_tokens: 1,
+                ..ResponseUsage::default()
+            }),
+            StreamEvent::Finished {
+                stop_reason: StopReason::EndTurn
+            }
+        ]
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, StreamEvent::ToolCallStarted { .. }))
     );
 }
 

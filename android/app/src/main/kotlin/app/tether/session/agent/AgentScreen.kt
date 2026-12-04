@@ -7,6 +7,7 @@ import app.tether.session.approval.ApprovalScreenState
 import app.tether.session.cards.CardsViewState
 import app.tether.session.notices.NoticesState
 import app.tether.session.tools.CallRow
+import app.tether.session.tools.FullOutputState
 import app.tether.session.tools.groupCalls
 
 /**
@@ -21,6 +22,7 @@ data class AgentScreenUi(
     val cards: CardsViewState,
     val notices: NoticesState,
     val budgetMicros: Long?,
+    val fullOutputStates: Map<String, FullOutputState> = emptyMap(),
 ) {
     /** True while an approval waits. The user cannot send a message until it is answered. */
     val approvalsWaiting: Boolean
@@ -37,6 +39,7 @@ private fun collectAgentScreen(loop: AgentLoop): AgentScreenUi {
     val approvals by loop.approvals.state.collectAsState()
     val cards by loop.cards.state.collectAsState()
     val notices by loop.notices.state.collectAsState()
+    val fullOutputStates by loop.fullOutput.states.collectAsState()
     return AgentScreenUi(
         loop = loop,
         state = state,
@@ -44,6 +47,7 @@ private fun collectAgentScreen(loop: AgentLoop): AgentScreenUi {
         cards = cards,
         notices = notices,
         budgetMicros = budgetLimitMicros(state.banners),
+        fullOutputStates = fullOutputStates,
     )
 }
 

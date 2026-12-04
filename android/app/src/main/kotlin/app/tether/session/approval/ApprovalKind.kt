@@ -9,6 +9,7 @@ enum class ApprovalKind {
     Delete,
     Move,
     Network,
+    NetworkAccess,
     Push,
     ForcePush,
     GitLogin,
@@ -17,6 +18,9 @@ enum class ApprovalKind {
     GithubApi,
     Other,
 }
+
+internal fun app.tether.session.agent.ApprovalUi.presentationKind(): ApprovalKind =
+    if (kind == ApprovalKind.Other) approvalKind(tool, target) else kind
 
 /** The force push prefix the core puts on the target of a forced `git_push`. */
 private const val FORCE_PUSH_PREFIX = "FORCE "

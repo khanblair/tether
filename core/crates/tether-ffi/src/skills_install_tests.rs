@@ -1,4 +1,7 @@
-use super::{ScanVerdictView, SkillDownloader, SkillScopeView, SkillsRuntime, SkillsRuntimeError};
+use super::{
+    ScanSeverityView, ScanVerdictView, SkillDownloader, SkillScopeView, SkillsRuntime,
+    SkillsRuntimeError,
+};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -69,6 +72,11 @@ fn blocked_preview_cannot_install_until_discarded() {
         .unwrap();
     assert_eq!(view.scan.verdict, ScanVerdictView::Blocked);
     assert!(!view.can_install);
+    assert!(view.scan.findings.iter().any(|finding| {
+        finding.path.ends_with("SKILL.md")
+            && finding.line > 0
+            && matches!(finding.severity, ScanSeverityView::Block)
+    }));
     assert!(matches!(
         runtime.approve_skill_install(view.id.clone(), SkillScopeView::User),
         Err(SkillsRuntimeError::Blocked)
@@ -80,6 +88,48 @@ fn blocked_preview_cannot_install_until_discarded() {
             .exists()
     );
     runtime.discard_quarantine(view.id).unwrap();
+}
+
+#[test]
+fn cancelling_a_preview_removes_the_quarantine_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = archive(dir.path(), "cancelled", "Keep this body.");
+    let runtime = SkillsRuntime::new(dir.path().join("skills").to_str().unwrap()).unwrap();
+    let view = runtime
+        .preview_with(
+            "https://github.com/a/b".into(),
+            Arc::new(FakeDownloader(bytes)),
+            "GitHub".into(),
+        )
+        .unwrap();
+    runtime.cancel_skill_install(view.id.clone()).unwrap();
+    assert!(!dir.path().join("skills/.quarantine").join(view.id).exists());
+}
+
+#[test]
+fn oversized_download_is_rejected_before_quarantine() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = SkillsRuntime::new(dir.path().join("skills").to_str().unwrap()).unwrap();
+    let result = runtime.preview_with(
+        "https://github.com/a/b".into(),
+        Arc::new(FakeDownloader(vec![0; super::BODY_CAP + 1])),
+        "GitHub".into(),
+    );
+    assert!(matches!(result, Err(SkillsRuntimeError::TooLarge)));
+    assert!(!dir.path().join("skills/.quarantine").exists());
+}
+
+#[test]
+fn upkeep_result_is_safe_at_start_and_names_the_archive() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = SkillsRuntime::new(dir.path().join("skills").to_str().unwrap()).unwrap();
+    let result = runtime.run_skill_upkeep(1).unwrap();
+    assert_eq!(result.archived_count, 0);
+    assert_eq!(result.actions.len(), 0);
+    assert_eq!(
+        result.archive_path,
+        dir.path().join("skills/.archive").display().to_string()
+    );
 }
 
 #[test]

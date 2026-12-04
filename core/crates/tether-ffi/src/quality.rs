@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tether_engine::config::{self, ConfigOrigin, ConfigValue};
-use tether_quality::{Severity, Thresholds};
+use tether_quality::{ProseKind, Severity, Thresholds, check_prose};
 use tether_store::{Store, project_dir};
 use tether_types::ProjectId;
 
@@ -44,6 +44,19 @@ pub struct QualityRuleView {
     pub default_severity: String,
     /// Rule family.
     pub family: String,
+}
+
+/// One commit-message prose finding exposed to Kotlin.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CommitMessageFindingView {
+    /// Stable rule id.
+    pub rule_id: String,
+    /// Finding severity as `info`, `warn`, or `block`.
+    pub severity: String,
+    /// The one-based message line.
+    pub line: u32,
+    /// Plain-language explanation.
+    pub message: String,
 }
 
 /// Quality settings runtime.
@@ -141,6 +154,25 @@ impl QualityRuntime {
                 id: id.to_owned(),
                 default_severity: severity.to_owned(),
                 family: family.to_owned(),
+            })
+            .collect()
+    }
+
+    /// Checks a proposed commit message before the edit step displays it.
+    #[must_use]
+    pub fn check_commit_message(
+        &self,
+        project_id: &str,
+        message: &str,
+    ) -> Vec<CommitMessageFindingView> {
+        let _ = project_id;
+        check_prose(message, ProseKind::CommitMessage)
+            .into_iter()
+            .map(|finding| CommitMessageFindingView {
+                rule_id: finding.rule_id,
+                severity: severity_name(finding.severity).to_owned(),
+                line: finding.line,
+                message: finding.message,
             })
             .collect()
     }

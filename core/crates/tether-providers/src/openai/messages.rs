@@ -4,11 +4,16 @@ use serde_json::{Value, json};
 use tether_types::{Message, MessagePart, Role, ToolCallId};
 
 use crate::ProviderError;
+use crate::{ChatRequestOptions, image};
 
 const SUMMARY_HEADER: &str = "[Summary of the earlier conversation]\n";
 
 /// Maps messages without merging adjacent input items.
-pub(super) fn to_api_input(messages: &[Message]) -> Result<Vec<Value>, ProviderError> {
+pub(super) fn to_api_input(
+    messages: &[Message],
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Vec<Value>, ProviderError> {
     messages
         .iter()
         .filter(|message| !message.rewound)
@@ -17,14 +22,19 @@ pub(super) fn to_api_input(messages: &[Message]) -> Result<Vec<Value>, ProviderE
             let items = message
                 .parts
                 .iter()
-                .map(|part| input_item(message.role, part))
+                .map(|part| input_item(message.role, part, options, model))
                 .collect::<Result<Vec<_>, _>>()?;
             input.extend(items.into_iter().flatten());
             Ok(input)
         })
 }
 
-fn input_item(role: Role, part: &MessagePart) -> Result<Option<Value>, ProviderError> {
+fn input_item(
+    role: Role,
+    part: &MessagePart,
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Option<Value>, ProviderError> {
     match (role, part) {
         (Role::User, MessagePart::Text { text }) if text.trim().is_empty() => Ok(None),
         (Role::Assistant, MessagePart::Text { text }) if text.trim().is_empty() => Ok(None),
@@ -57,11 +67,31 @@ fn input_item(role: Role, part: &MessagePart) -> Result<Option<Value>, ProviderE
             "input_text",
             &format!("{SUMMARY_HEADER}{text}"),
         ))),
-        (_, MessagePart::ImageRef { .. }) => Err(ProviderError::InvalidRequest {
-            message: "images are not supported by the OpenAI adapter yet".to_owned(),
-        }),
+        (
+            Role::User,
+            MessagePart::ImageRef {
+                blob_hash,
+                media_type,
+            },
+        ) => image_item(blob_hash, media_type, options, model).map(Some),
         _ => Ok(None),
     }
+}
+
+fn image_item(
+    blob_hash: &str,
+    media_type: &str,
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Value, ProviderError> {
+    let data = image::image(blob_hash, media_type, options, image::OPENAI_LIMIT, model)?;
+    Ok(json!({
+        "role": "user",
+        "content": [{
+            "type": "input_image",
+            "image_url": format!("data:{};base64,{}", media_type, image::base64(&data.bytes))
+        }]
+    }))
 }
 
 fn message_item(role: &str, content_type: &str, text: &str) -> Value {

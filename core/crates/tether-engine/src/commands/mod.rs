@@ -136,6 +136,8 @@ pub enum CommandKind {
     Action(CoreAction),
     /// A prompt sent to the model.
     Prompt(String),
+    /// A second-model review action.
+    Review,
     /// An app screen to open.
     Open(Screen),
     /// A command execution action declared for a later phase.

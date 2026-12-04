@@ -4,6 +4,7 @@ mod fixtures;
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 
 use tempfile::tempdir;
 use tether_linux::{CommandOptions, GuestEnvironment, NetworkPolicy, ProotConfig, SessionKind};
@@ -180,6 +181,12 @@ fn no_workspace_network_run_has_exact_arguments_and_environment() {
 
     assert_eq!(command_args(&command), network_arguments(&linux));
     assert_eq!(environment(&command), on_environment(&linux));
+    assert!(
+        !command_args(&command)
+            .iter()
+            .any(|argument| argument.contains("/run/tether-auth"))
+    );
+    assert!(!environment(&command).contains_key("TETHER_GIT_TOKEN_FILE"));
 }
 
 #[test]
@@ -196,6 +203,42 @@ fn shell_environment_uses_color_terminal() {
         .unwrap();
 
     assert_eq!(environment(&command).get("TERM").unwrap(), "xterm-256color");
+}
+
+#[test]
+fn stdio_command_runs_the_guest_argv_through_proot() {
+    let folder = tempdir().unwrap();
+    let workspace = folder.path().join("workspace");
+    fs::create_dir(&workspace).unwrap();
+    let linux = folder.path().join("linux");
+    let config = fixtures::config(
+        &linux,
+        Some(workspace.clone()),
+        fixtures::fake_proot(folder.path(), &workspace),
+    );
+
+    let command = config
+        .stdio_command(
+            "node",
+            &["server.js".into(), "a value".into()],
+            &[("TOKEN".into(), "secret".into())],
+            "/workspace",
+        )
+        .unwrap();
+
+    let args = command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(args.last().map(String::as_str), Some("a value"));
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["-w".to_owned(), "/workspace".to_owned()])
+    );
+    assert_eq!(
+        environment(&command).get("TOKEN"),
+        Some(&"secret".to_owned())
+    );
 }
 
 #[test]
@@ -350,6 +393,7 @@ fn command_builder_rejects_empty_guest_command() {
 #[test]
 #[expect(
     clippy::too_many_lines,
+    clippy::cognitive_complexity,
     reason = "The askpass contract keeps every prompt and output assertion together."
 )]
 fn git_auth_binds_and_tests_the_github_only_askpass_script() {
@@ -360,14 +404,27 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
         None,
         fixtures::fake_proot(folder.path(), folder.path()),
     );
-    let environment = vec![
+    let auth_dir = folder.path().join("run-scratch/auth-test");
+    fs::create_dir_all(&auth_dir).unwrap();
+    let mut permissions = fs::metadata(&auth_dir).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o700);
+    fs::set_permissions(&auth_dir, permissions).unwrap();
+    let token_file = auth_dir.join("token");
+    fs::write(&token_file, "github-token-12345\n").unwrap();
+    let mut permissions = fs::metadata(&token_file).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o600);
+    fs::set_permissions(&token_file, permissions).unwrap();
+    let extra_environment = vec![
         ("GIT_ASKPASS".into(), "/usr/local/bin/tether-askpass".into()),
-        ("TETHER_GIT_TOKEN".into(), "github-token-12345".into()),
+        (
+            "TETHER_GIT_TOKEN_FILE".into(),
+            token_file.to_string_lossy().into_owned(),
+        ),
     ];
     let command = config
         .command(
             &["git".into(), "push".into()],
-            &environment,
+            &extra_environment,
             "/",
             SessionKind::Command,
         )
@@ -376,7 +433,41 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
         "{}:/usr/local/bin/tether-askpass",
         linux.join("etc/tether-askpass").display()
     )));
+    assert!(command_args(&command).contains(&format!("{}:/run/tether-auth", auth_dir.display())));
+    assert!(
+        command_args(&command)
+            .iter()
+            .all(|argument| !argument.contains("github-token-12345"))
+    );
+    assert_eq!(
+        environment(&command).get("TETHER_GIT_TOKEN_FILE"),
+        Some(&String::from("/run/tether-auth/token"))
+    );
+    assert_eq!(
+        std::fs::metadata(&auth_dir).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(
+        std::fs::metadata(&token_file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     let script = linux.join("etc/tether-askpass");
+    assert!(
+        fs::read_to_string(&script)
+            .unwrap()
+            .contains("cat /run/tether-auth/token")
+    );
+    let cat_dir = folder.path().join("fake-bin");
+    fs::create_dir(&cat_dir).unwrap();
+    let fake_cat = cat_dir.join("cat");
+    fs::write(
+        &fake_cat,
+        "#!/bin/sh\nprintf '%s\\n' \"$TETHER_TEST_TOKEN\"\n",
+    )
+    .unwrap();
+    let mut permissions = fs::metadata(&fake_cat).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
+    fs::set_permissions(&fake_cat, permissions).unwrap();
     for (prompt, expected) in [
         ("Username for 'https://github.com': ", "x-access-token\n"),
         (
@@ -391,7 +482,8 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
         let output = std::process::Command::new("sh")
             .arg(&script)
             .arg(prompt)
-            .env("TETHER_GIT_TOKEN", "github-token-12345")
+            .env("PATH", format!("{}:/bin:/usr/bin", cat_dir.display()))
+            .env("TETHER_TEST_TOKEN", "github-token-12345")
             .output()
             .unwrap();
         assert!(output.status.success());
@@ -408,7 +500,8 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
         let output = std::process::Command::new("sh")
             .arg(&script)
             .arg(prompt)
-            .env("TETHER_GIT_TOKEN", "github-token-12345")
+            .env("PATH", format!("{}:/bin:/usr/bin", cat_dir.display()))
+            .env("TETHER_TEST_TOKEN", "github-token-12345")
             .output()
             .unwrap();
         assert!(!output.status.success());
@@ -417,7 +510,8 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
     let empty = std::process::Command::new("sh")
         .arg(&script)
         .arg("Password for 'https://github.com': ")
-        .env("TETHER_GIT_TOKEN", "")
+        .env("PATH", format!("{}:/bin:/usr/bin", cat_dir.display()))
+        .env("TETHER_TEST_TOKEN", "")
         .output()
         .unwrap();
     assert!(empty.status.success());

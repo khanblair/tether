@@ -38,6 +38,7 @@ private fun persistedCall(
         status = result.toStatus(),
         output = result?.text.orEmpty(),
         outputTruncated = result?.resultRef != null,
+        resultRef = result?.resultRef,
     )
 
 private fun MessagePartView.ToolResult?.toStatus(): ToolStatus =

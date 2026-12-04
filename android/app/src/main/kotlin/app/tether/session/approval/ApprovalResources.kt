@@ -15,6 +15,7 @@ internal fun ApprovalKind.labelRes(): Int =
         ApprovalKind.Delete,
         ApprovalKind.Move,
         ApprovalKind.Network,
+        ApprovalKind.NetworkAccess,
         ApprovalKind.Push,
         ApprovalKind.ForcePush,
         ApprovalKind.GitLogin,
@@ -34,6 +35,7 @@ private fun ApprovalKind.actionApprovalLabelRes(): Int =
         ApprovalKind.Delete -> R.string.approval_kind_delete
         ApprovalKind.Move -> R.string.approval_kind_move
         ApprovalKind.Network -> R.string.approval_kind_network
+        ApprovalKind.NetworkAccess -> R.string.approval_network_title
         ApprovalKind.Push -> R.string.approval_kind_push
         ApprovalKind.ForcePush -> R.string.approval_kind_force_push
         ApprovalKind.GitLogin -> R.string.approval_kind_git_login
@@ -51,18 +53,17 @@ internal fun githubRepoApprovalLabelRes(target: String): Int =
 /** The icon that names the action of an approval kind. */
 internal fun ApprovalKind.icon(): ImageVector =
     when (this) {
-        ApprovalKind.Command -> TetherIcons.Terminal
-        ApprovalKind.Server -> TetherIcons.Terminal
+        ApprovalKind.Command, ApprovalKind.Server -> TetherIcons.Terminal
         ApprovalKind.ProcessStop -> TetherIcons.X
         ApprovalKind.Edit -> TetherIcons.FilePen
         ApprovalKind.Delete -> TetherIcons.Trash2
         ApprovalKind.Move -> TetherIcons.FileText
-        ApprovalKind.Network -> TetherIcons.Globe
-        ApprovalKind.Push, ApprovalKind.ForcePush -> TetherIcons.Upload
-        ApprovalKind.GitLogin -> TetherIcons.Upload
-        ApprovalKind.PullRequest -> TetherIcons.GitBranch
-        ApprovalKind.GithubRepoCreate -> TetherIcons.GitBranch
-        ApprovalKind.GithubApi -> TetherIcons.Globe
+        ApprovalKind.Network,
+        ApprovalKind.NetworkAccess,
+        ApprovalKind.GithubApi,
+        -> TetherIcons.Globe
+        ApprovalKind.Push, ApprovalKind.ForcePush, ApprovalKind.GitLogin -> TetherIcons.Upload
+        ApprovalKind.PullRequest, ApprovalKind.GithubRepoCreate -> TetherIcons.GitBranch
         ApprovalKind.Other -> TetherIcons.Package
     }
 

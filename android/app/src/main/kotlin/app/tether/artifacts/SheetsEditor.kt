@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.ChipTone
@@ -114,6 +115,7 @@ private fun SheetTabs(
             TetherChip(
                 label = item.name,
                 tone = if (position == index) ChipTone.Accent else ChipTone.Neutral,
+                leadingIcon = if (position == index) TetherIcons.CircleCheck else null,
                 onClick = { onSelect(position) },
             )
         }

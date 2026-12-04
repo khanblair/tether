@@ -55,12 +55,15 @@ apk-size file:
 apk-size-baseline full_arm64 full_universal play_aab:
     tools/apk-size.sh --write-baseline tools/apk-size-baseline.json full-arm64={{full_arm64}} full-universal={{full_universal}} play-aab={{play_aab}}
 
-# Build the full-flavor PRoot libraries and copy them into its arm64 source set.
+# Build the full-flavor PRoot libraries and copy them into each ABI source set.
 proot:
     tools/proot/build.sh
     mkdir -p android/app/src/full/jniLibs/arm64-v8a
-    cp build/proot/libproot.so android/app/src/full/jniLibs/arm64-v8a/libproot.so
-    cp build/proot/libproot-loader.so android/app/src/full/jniLibs/arm64-v8a/libproot-loader.so
+    mkdir -p android/app/src/full/jniLibs/x86_64
+    cp build/proot/arm64-v8a/libproot.so android/app/src/full/jniLibs/arm64-v8a/libproot.so
+    cp build/proot/arm64-v8a/libproot-loader.so android/app/src/full/jniLibs/arm64-v8a/libproot-loader.so
+    cp build/proot/x86_64/libproot.so android/app/src/full/jniLibs/x86_64/libproot.so
+    cp build/proot/x86_64/libproot-loader.so android/app/src/full/jniLibs/x86_64/libproot-loader.so
 
 # Instrumented tests on the connected device or emulator.
 test-device:

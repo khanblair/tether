@@ -24,7 +24,7 @@ pub struct NoteLinks {
 /// File backed vault operations. Each read rebuilds from the current files.
 #[derive(Debug, Clone)]
 pub struct VaultStore {
-    root: PathBuf,
+    pub(super) root: PathBuf,
 }
 
 impl VaultStore {
@@ -234,16 +234,13 @@ impl VaultStore {
         }
         Ok(render_map(&index, start, depth, token_budget))
     }
-
-    fn target_path(&self, path: &str) -> Result<PathBuf, VaultError> {
-        checked_target_path(&self.root, path)
-    }
 }
 
 fn render_map(index: &VaultIndex, start: &str, depth: usize, token_budget: usize) -> String {
     let mut visited = BTreeSet::new();
     let mut queue = VecDeque::from([(start.to_owned(), 0)]);
     let mut output = String::new();
+    let mut truncated = false;
     while let Some((path, level)) = queue.pop_front() {
         if !visited.insert(path.clone()) {
             continue;
@@ -251,6 +248,7 @@ fn render_map(index: &VaultIndex, start: &str, depth: usize, token_budget: usize
         let note = &index.notes[&path];
         let line = format!("{}: {}\n", note.path, note.description);
         if output.len() + line.len() > token_budget {
+            truncated = true;
             break;
         }
         output.push_str(&line);
@@ -265,7 +263,28 @@ fn render_map(index: &VaultIndex, start: &str, depth: usize, token_budget: usize
                 .map(|next| (next, next_level)),
         );
     }
+    if truncated {
+        append_truncation(&mut output, token_budget);
+    }
     output
+}
+
+fn append_truncation(output: &mut String, budget: usize) {
+    const MARKER: &str = "[truncated]";
+    if budget == 0 {
+        return;
+    }
+    let marker = if output.is_empty() {
+        MARKER.to_owned()
+    } else {
+        format!("\n{MARKER}")
+    };
+    let keep = budget.saturating_sub(marker.chars().count());
+    let prefix = output.chars().take(keep).collect::<String>();
+    *output = format!("{prefix}{marker}");
+    if output.chars().count() > budget {
+        *output = output.chars().take(budget).collect();
+    }
 }
 
 pub(super) fn checked_target_path(root: &Path, path: &str) -> Result<PathBuf, VaultError> {

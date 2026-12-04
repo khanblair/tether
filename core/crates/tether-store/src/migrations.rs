@@ -89,6 +89,26 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         version: 19,
         sql: include_str!("../migrations/0019_project_archive.sql"),
     },
+    Migration {
+        version: 20,
+        sql: include_str!("../migrations/0020_vault_index.sql"),
+    },
+    Migration {
+        version: 21,
+        sql: include_str!("../migrations/0021_session_web_search.sql"),
+    },
+    Migration {
+        version: 22,
+        sql: include_str!("../migrations/0022_message_part_citations.sql"),
+    },
+    Migration {
+        version: 23,
+        sql: include_str!("../migrations/0023_mcp_stdio.sql"),
+    },
+    Migration {
+        version: 24,
+        sql: include_str!("../migrations/0024_project_network_unset.sql"),
+    },
 ];
 
 /// The schema version kept in `PRAGMA user_version`. A new database reports 0.

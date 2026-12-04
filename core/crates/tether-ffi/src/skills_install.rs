@@ -17,7 +17,8 @@ mod views;
 
 pub use views::{
     InstalledSkillView, QuarantineFileView, QuarantineView, ScanFindingView, ScanReportView,
-    ScanSeverityView, ScanVerdictView, SkillScopeView, SkillStateView, UpkeepActionView,
+    ScanSeverityView, ScanVerdictView, SkillScopeView, SkillStateView, SkillUpkeepView,
+    UpkeepActionView,
 };
 
 const BODY_CAP: usize = 5 * 1024 * 1024;

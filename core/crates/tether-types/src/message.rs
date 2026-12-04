@@ -36,10 +36,15 @@ pub enum MessagePart {
     },
     /// An image held in the blob store.
     ImageRef {
-        /// BLAKE3 hash that names the blob.
+        /// SHA-256 hash that names the attachment.
         blob_hash: String,
         /// Media type, such as `image/png`.
         media_type: String,
+    },
+    /// Sources returned by provider-native web search.
+    Citations {
+        /// Sources in provider order.
+        sources: Vec<Citation>,
     },
     /// A tool call the model proposed.
     ToolCall {
@@ -78,6 +83,7 @@ impl MessagePart {
     pub const KINDS: &'static [&'static str] = &[
         "text",
         "image_ref",
+        "citations",
         "tool_call",
         "tool_result",
         "thinking",
@@ -90,6 +96,7 @@ impl MessagePart {
         match self {
             Self::Text { .. } => "text",
             Self::ImageRef { .. } => "image_ref",
+            Self::Citations { .. } => "citations",
             Self::ToolCall { .. } => "tool_call",
             Self::ToolResult { .. } => "tool_result",
             Self::Thinking { .. } => "thinking",
@@ -115,6 +122,15 @@ pub struct Message {
     pub rewound: bool,
     /// The parts in order.
     pub parts: Vec<MessagePart>,
+}
+
+/// One source returned by provider-native web search.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Citation {
+    /// Source title.
+    pub title: String,
+    /// Source URL.
+    pub url: String,
 }
 
 #[cfg(test)]
@@ -155,6 +171,12 @@ mod tests {
             },
             MessagePart::Thinking { text: "t".into() },
             MessagePart::CompactionSummary { text: "s".into() },
+            MessagePart::Citations {
+                sources: vec![Citation {
+                    title: "t".into(),
+                    url: "https://example.com".into(),
+                }],
+            },
         ];
         assert_eq!(parts.len(), MessagePart::KINDS.len());
         for part in parts {

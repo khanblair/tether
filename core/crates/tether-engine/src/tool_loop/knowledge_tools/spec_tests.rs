@@ -108,3 +108,72 @@ fn vault_errors_are_actionable() {
         "the note was rejected because it looks like a prompt injection or a secret"
     );
 }
+
+/// Knowledge tools whose skill write approval is off, so skill writes are direct.
+fn tools_without_skill_approval(root: &std::path::Path) -> KnowledgeTools {
+    let user_dir = root.join("skills");
+    std::fs::create_dir_all(&user_dir).unwrap();
+    let source_dir = user_dir.clone();
+    let source: super::SkillCatalogSource = Arc::new(move || {
+        Ok(SkillsCatalog::discover(DiscoverInput {
+            project_root: None,
+            project_trusted: false,
+            user_dir: &source_dir,
+            bundled: &[],
+        }))
+    });
+    let store = Store::open_in_memory().unwrap();
+    store
+        .set_write_approval("skill_write_approval", false)
+        .unwrap();
+    KnowledgeTools::new(
+        source,
+        user_dir,
+        root.join("memory"),
+        root.join("vault"),
+        Arc::new(Mutex::new(store)),
+    )
+}
+
+#[test]
+fn memory_vault_and_skill_writes_are_state_writes_that_plan_blocks() {
+    let root = tempfile::tempdir().unwrap();
+    let tools = tools_without_skill_approval(root.path());
+    let guard = PathGuard::new(root.path()).unwrap();
+    let context = PrepareContext { guard: &guard };
+    let calls = [
+        (
+            MEMORY,
+            r#"{"target":"memory","action":"add","entry":"fact"}"#,
+        ),
+        ("vault_write", r#"{"path":"Note.md","content":"text"}"#),
+        ("vault_append", r#"{"path":"Note.md","content":"text"}"#),
+        (
+            "skill_manage",
+            r#"{"action":"create","name":"demo-skill","content":"---\nname: demo-skill\ndescription: Demo.\n---\nBody"}"#,
+        ),
+    ];
+    for (name, arguments) in calls {
+        let call = tools.prepare(name, arguments, &context).unwrap();
+        assert_eq!(
+            call.effect,
+            crate::permissions::Effect::StateWrite,
+            "{name}"
+        );
+        let request = crate::permissions::PermissionRequest {
+            tool: name,
+            target: &call.target,
+            executor: None,
+        };
+        let decision = crate::permissions::decide(
+            tether_types::PermissionMode::Plan,
+            call.effect,
+            &[],
+            request,
+        );
+        assert!(
+            matches!(decision, crate::permissions::Decision::Block { .. }),
+            "{name}"
+        );
+    }
+}

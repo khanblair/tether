@@ -1,8 +1,14 @@
 package app.tether.settings
 
 import app.tether.core.generated.ProviderView
+import app.tether.review.ReviewGateway
+import app.tether.review.ReviewModelChoice
+import app.tether.review.ReviewResult
 import app.tether.session.SessionMode
 import app.tether.session.ThinkingEffort
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Settings kept in memory. Every write is visible to the test. */
 class FakeSettingsStore(
@@ -10,6 +16,7 @@ class FakeSettingsStore(
     var model: DefaultModel? = null,
     var mode: SessionMode = SessionMode.ACCEPT_EDITS,
     var lock: Boolean = false,
+    var hideScreenshots: Boolean = false,
     var finished: Boolean = false,
     var effort: ThinkingEffort? = ThinkingEffort.MEDIUM,
 ) : SettingsStore {
@@ -52,6 +59,17 @@ class FakeSettingsStore(
     override fun saveAppLockEnabled(enabled: Boolean) {
         lock = enabled
     }
+
+    private val hideScreenshotsState = MutableStateFlow(hideScreenshots)
+
+    override fun hideInScreenshots(): Boolean = hideScreenshotsState.value
+
+    override fun saveHideInScreenshots(enabled: Boolean) {
+        hideScreenshots = enabled
+        hideScreenshotsState.value = enabled
+    }
+
+    override val hideInScreenshotsChanges: Flow<Boolean> = hideScreenshotsState.asStateFlow()
 }
 
 /** Project defaults in memory. [failLoad] makes every read throw, to test the failure states. */
@@ -83,6 +101,27 @@ class FakeModelCatalog(
     override fun models(provider: ProviderView): List<CatalogModel> {
         check(!fail) { "catalog failed" }
         return lists[provider].orEmpty()
+    }
+}
+
+/** Review model storage in memory. */
+class FakeReviewGateway(
+    var saved: ReviewModelChoice? = null,
+    var fail: Boolean = false,
+) : ReviewGateway {
+    override fun run(sessionId: String): ReviewResult = error("not used")
+
+    override fun reviewModel(): ReviewModelChoice? {
+        check(!fail) { "review model failed" }
+        return saved
+    }
+
+    override fun setReviewModel(
+        provider: ProviderView,
+        modelId: String,
+    ) {
+        check(!fail) { "review model failed" }
+        saved = ReviewModelChoice(provider, modelId)
     }
 }
 

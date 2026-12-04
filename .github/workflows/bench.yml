@@ -1,0 +1,33 @@
+name: Sandbox benchmark
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox-bench:
+    name: sandbox startup benchmark
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Run the host benchmark
+        run: |
+          mkdir -p "$RUNNER_TEMP/tether-bench"
+          cargo bench -p tether-sandbox --bench cold_start -- --iterations 50 \
+            | tee "$RUNNER_TEMP/tether-bench/cold-start.txt"
+        working-directory: core
+      - name: Upload benchmark output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-benchmark-${{ github.sha }}
+          path: ${{ runner.temp }}/tether-bench/cold-start.txt
+          if-no-files-found: warn
+          retention-days: 14

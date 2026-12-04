@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
+import app.tether.core.generated.HighlightSpanView
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
@@ -59,6 +62,7 @@ private val gutterWidth: Dp
 fun FileViewScreen(
     viewModel: FileViewViewModel,
     path: String,
+    line: Int? = null,
     toasts: AppMessages,
     onBack: () -> Unit,
     onPreview: () -> Unit,
@@ -99,6 +103,7 @@ fun FileViewScreen(
                 preview = preview,
                 format = format,
                 onRetry = viewModel::retry,
+                line = line,
             )
         }
     }
@@ -110,6 +115,7 @@ private fun ViewerContent(
     preview: FilePreview?,
     format: (Long) -> String,
     onRetry: () -> Unit,
+    line: Int?,
 ) {
     when {
         state.problem != null ->
@@ -127,7 +133,15 @@ private fun ViewerContent(
             )
         preview == null -> Unit
         preview.binary -> BinaryNotice(sizeText = format(preview.sizeBytes))
-        else -> TextBody(preview = preview, lines = state.lines, format = format)
+        else ->
+            TextBody(
+                preview = preview,
+                lines = state.lines,
+                syntax = state.syntax,
+                syntaxOff = state.syntaxOff,
+                format = format,
+                line = line,
+            )
     }
 }
 
@@ -166,7 +180,10 @@ private fun BinaryNotice(sizeText: String) {
 private fun TextBody(
     preview: FilePreview,
     lines: List<String>,
+    syntax: Map<Int, List<HighlightSpanView>>,
+    syntaxOff: Boolean,
     format: (Long) -> String,
+    line: Int?,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
@@ -180,7 +197,19 @@ private fun TextBody(
                 color = TetherTheme.colors.text3,
             )
         }
-        CodeLines(lines = lines, modifier = Modifier.fillMaxWidth().weight(1f))
+        if (syntaxOff) {
+            Text(
+                text = stringResource(R.string.files_syntax_off_large),
+                style = MaterialTheme.typography.bodySmall,
+                color = TetherTheme.colors.text3,
+            )
+        }
+        CodeLines(
+            lines = lines,
+            syntax = syntax,
+            line = line,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
     }
 }
 
@@ -191,6 +220,8 @@ private fun TextBody(
 @Composable
 private fun CodeLines(
     lines: List<String>,
+    syntax: Map<Int, List<HighlightSpanView>>,
+    line: Int?,
     modifier: Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -208,6 +239,11 @@ private fun CodeLines(
         }
     // Each row is: pad, gutter, gap, code, pad.
     val listWidth = codeWidth + gutterWidth + TetherSpace.space6
+    val listState = rememberLazyListState()
+    LaunchedEffect(lines, line) {
+        val index = line?.minus(1)?.coerceIn(0, (lines.size - 1).coerceAtLeast(0))
+        if (index != null && lines.isNotEmpty()) listState.scrollToItem(index)
+    }
     Box(
         modifier =
             modifier
@@ -215,9 +251,14 @@ private fun CodeLines(
                 .padding(vertical = TetherSpace.space2)
                 .horizontalScroll(rememberScrollState()),
     ) {
-        LazyColumn(modifier = Modifier.width(listWidth).fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.width(listWidth).fillMaxSize()) {
             itemsIndexed(lines) { index, line ->
-                CodeLine(number = index + 1, text = line, style = codeStyle)
+                CodeLine(
+                    number = index + 1,
+                    text = line,
+                    spans = syntax[index + 1].orEmpty(),
+                    style = codeStyle,
+                )
             }
         }
     }
@@ -227,8 +268,15 @@ private fun CodeLines(
 private fun CodeLine(
     number: Int,
     text: String,
+    spans: List<HighlightSpanView>,
     style: TextStyle,
 ) {
+    val colors = TetherTheme.colors
+    val syntaxColors = TetherTheme.syntax
+    val annotated =
+        remember(text, spans, syntaxColors) {
+            syntaxAnnotatedString(text, spans, syntaxColors)
+        }
     Row(modifier = Modifier.padding(horizontal = TetherSpace.space2)) {
         Text(
             text = number.toString(),
@@ -240,9 +288,9 @@ private fun CodeLine(
         )
         Spacer(Modifier.width(TetherSpace.space2))
         Text(
-            text = text,
+            text = annotated,
             style = style,
-            color = TetherTheme.colors.text,
+            color = colors.text,
             softWrap = false,
             maxLines = 1,
         )

@@ -1,5 +1,6 @@
 package app.tether.session.agent
 
+import app.tether.core.generated.ApprovalKindView
 import app.tether.core.generated.BudgetScopeView
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.PermissionModeView
@@ -7,6 +8,9 @@ import app.tether.core.generated.PlanView
 import app.tether.core.generated.TodoItemView
 import app.tether.core.generated.TodoStatusView
 import app.tether.core.generated.ToolCallStatusView
+import app.tether.session.FullToolOutput
+import app.tether.session.approval.ApprovalKind
+import app.tether.session.tools.FullOutputState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -77,7 +81,13 @@ class AgentLoopTest {
     fun hydrateRestoresApprovalsQuestionTodosAndPlan() =
         check {
             val loop = loop()
-            val approval = ApprovalUi("t1", "run", "npm test")
+            val approval =
+                ApprovalUi(
+                    "t1",
+                    "run",
+                    "npm test",
+                    ApprovalKind.Command,
+                )
             gateway.approvals = listOf(approval)
             gateway.question =
                 QuestionUi(
@@ -128,7 +138,15 @@ class AgentLoopTest {
     fun allowingAnApprovalRemovesIt() =
         check {
             val loop = loop()
-            loop.onEvent(CoreEventView.ApprovalRequired("s1", "t1", "run", "npm test"))
+            loop.onEvent(
+                CoreEventView.ApprovalRequired(
+                    "s1",
+                    "t1",
+                    ApprovalKindView.TOOL,
+                    "run",
+                    "npm test",
+                ),
+            )
             assertEquals(1, loop.state.value.approvals.size)
 
             loop.approvals.allow("t1")
@@ -176,7 +194,7 @@ class AgentLoopTest {
             loop.cards.runPlan(PermissionModeView.AUTO)
             advanceUntilIdle()
 
-            assertTrue(gateway.log.contains("runPlan:s1,AUTO"))
+            assertTrue(gateway.log.contains("approvePlan:s1,AUTO"))
             assertNull(loop.state.value.plan)
         }
 
@@ -211,7 +229,15 @@ class AgentLoopTest {
     fun aFinishedCallKeepsItsStatus() {
         val loop = loop()
         loop.onEvent(CoreEventView.ToolProposed("s1", "t1", "run", "npm test"))
-        loop.onEvent(CoreEventView.ToolFinished("s1", "t1", ToolCallStatusView.SUCCEEDED))
+        loop.onEvent(
+            CoreEventView.ToolFinished(
+                "s1",
+                "t1",
+                ToolCallStatusView.SUCCEEDED,
+                null,
+                null,
+            ),
+        )
 
         assertEquals(
             ToolStatus.Succeeded,
@@ -220,4 +246,48 @@ class AgentLoopTest {
                 .status,
         )
     }
+
+    @Test
+    fun fullOutputHandlerCallsTheGatewayOnceWithTheSessionAndBlobIds() =
+        check {
+            gateway.fullOutput = FullToolOutput("all output", false)
+            val loop = loop()
+
+            loop.fullOutput.load("blob-1")
+            loop.fullOutput.load("blob-1")
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("toolResultFull:s1,blob-1"),
+                gateway.log.filter { it.startsWith("toolResultFull:") },
+            )
+            assertEquals(
+                "all output",
+                (loop.fullOutput.states.value["blob-1"] as FullOutputState.Loaded).text,
+            )
+        }
+
+    @Test
+    fun a_fullOutputFailure_keepsThePreviewAvailable() =
+        check {
+            val loop = loop()
+            loop.onEvent(CoreEventView.ToolProposed("s1", "t1", "read_file", "a.kt"))
+            loop.onEvent(CoreEventView.ToolOutput("s1", "t1", "preview"))
+            advanceUntilIdle()
+            gateway.failNext = AgentLoopException(AgentLoopFailure.Unavailable)
+
+            loop.fullOutput.load("blob-1")
+            advanceUntilIdle()
+
+            assertEquals(
+                FullOutputState.Failed,
+                loop.fullOutput.states.value["blob-1"],
+            )
+            assertEquals(
+                "preview",
+                loop.state.value.calls
+                    .single()
+                    .output,
+            )
+        }
 }

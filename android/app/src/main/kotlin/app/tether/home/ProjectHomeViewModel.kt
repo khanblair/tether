@@ -48,6 +48,13 @@ enum class StartPhase {
     Failed,
 }
 
+/** Keeps a dismissed trust prompt from repeating during this app process. */
+private object ProjectTrustPromptGate {
+    private val shown = mutableSetOf<String>()
+
+    fun claim(projectId: String): Boolean = synchronized(shown) { shown.add(projectId) }
+}
+
 /**
  * What the project home shows. [project] is null when the id is unknown, and then the screen says
  * so. [sessions] are the project's sessions, newest first. [lastSession] is the most recent one.
@@ -61,6 +68,10 @@ data class ProjectHomeUiState(
     val lastSession: SessionSummary? = null,
     val start: StartPhase = StartPhase.Ready,
     val testProblem: ConnectionMessage? = null,
+    val projectTrust: ProjectSkillTrust? = null,
+    val trustPromptVisible: Boolean = false,
+    val trustUpdating: Boolean = false,
+    val trustActionFailed: Boolean = false,
 )
 
 /**
@@ -76,9 +87,11 @@ class ProjectHomeViewModel(
     private val starter: SessionStarter,
     private val providers: ProviderGateway,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val trustSource: ProjectTrustSource? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ProjectHomeUiState())
     private val opened = Channel<String>(Channel.BUFFERED)
+    private var trustPromptShown = false
 
     /** The project home state. */
     val state: StateFlow<ProjectHomeUiState> = mutableState.asStateFlow()
@@ -106,7 +119,67 @@ class ProjectHomeViewModel(
                     lastSession = project?.let { found -> latestSessionForProject(found, all) },
                 )
             }
+            if (project != null) loadProjectTrust()
         }
+    }
+
+    /** Reads project skill presence and opens the prompt once for this project home. */
+    private suspend fun loadProjectTrust() {
+        val source = trustSource ?: return
+        callCore(io) { source.projectSkillTrust(projectId) }
+            .onSuccess { trust ->
+                mutableState.update { current ->
+                    val showPrompt =
+                        !trustPromptShown &&
+                            trust.hasProjectSkills &&
+                            !trust.trusted &&
+                            ProjectTrustPromptGate.claim(projectId)
+                    if (showPrompt) trustPromptShown = true
+                    current.copy(
+                        projectTrust = trust,
+                        trustPromptVisible = current.trustPromptVisible || showPrompt,
+                        trustActionFailed = false,
+                    )
+                }
+            }
+    }
+
+    /** Trusts or revokes project skills from the home switch or prompt. */
+    fun setProjectSkillsTrusted(trusted: Boolean) {
+        if (mutableState.value.trustUpdating) return
+        val source = trustSource ?: return
+        mutableState.update { it.copy(trustUpdating = true, trustActionFailed = false) }
+        viewModelScope.launch(io) {
+            val result =
+                callCore(io) {
+                    if (trusted) {
+                        source.trustProject(
+                            projectId,
+                        )
+                    } else {
+                        source.untrustProject(projectId)
+                    }
+                }
+            result
+                .onSuccess {
+                    mutableState.update { current ->
+                        current.copy(
+                            projectTrust = current.projectTrust?.copy(trusted = trusted),
+                            trustPromptVisible = false,
+                            trustUpdating = false,
+                        )
+                    }
+                }.onFailure {
+                    mutableState.update {
+                        it.copy(trustUpdating = false, trustActionFailed = true)
+                    }
+                }
+        }
+    }
+
+    /** Closes the prompt without persisting a trust decision. */
+    fun dismissTrustPrompt() {
+        mutableState.update { it.copy(trustPromptVisible = false) }
     }
 
     /** Starts a session in this project. A second tap while one starts or tests does nothing. */
@@ -177,9 +250,17 @@ class ProjectHomeViewModel(
             sessions: SessionsSource,
             starter: SessionStarter,
             providers: ProviderGateway,
+            trustSource: ProjectTrustSource? = null,
         ) = viewModelFactory {
             initializer {
-                ProjectHomeViewModel(projectId, projects, sessions, starter, providers)
+                ProjectHomeViewModel(
+                    projectId,
+                    projects,
+                    sessions,
+                    starter,
+                    providers,
+                    trustSource = trustSource,
+                )
             }
         }
     }

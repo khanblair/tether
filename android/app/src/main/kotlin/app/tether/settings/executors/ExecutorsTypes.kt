@@ -89,6 +89,14 @@ data class CiRunSummary(
     val htmlUrl: String,
 )
 
+/** A new or updated workflow file waiting for an explicit write tap. */
+data class WorkflowProposal(
+    val path: String,
+    val content: String,
+    val diff: String,
+    val isNew: Boolean,
+)
+
 /**
  * Where this build gets its executor files. A null manifest URL means this build has none for
  * that part, so its button is shown as not available.

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.ChipTone
@@ -195,6 +196,8 @@ private fun WeekdayChips(
                     } else {
                         ChipTone.Neutral
                     },
+                leadingIcon =
+                    if (form.dayOfWeek == day) TetherIcons.CircleCheck else null,
                 onClick = { model.edit { it.copy(dayOfWeek = day) } },
             )
         }

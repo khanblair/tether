@@ -6,13 +6,20 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::OpenAiConfig;
-use super::request::build_body_with;
+use super::request::build_body_with_options;
 use super::stream::StreamState;
 use super::wire::{ErrorBody, HttpError};
 use crate::transport::{Call, ErrorStyle, run, secret_header};
-use crate::{ChatRequest, ProviderError, StreamEvent};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, StreamEvent};
 
 pub(super) struct OpenAiErrors;
+
+pub(super) struct StreamInput<'a> {
+    pub(super) request: &'a ChatRequest,
+    pub(super) options: &'a ChatRequestOptions,
+    pub(super) events: mpsc::Sender<StreamEvent>,
+    pub(super) cancel: CancellationToken,
+}
 
 /// True when OpenAI refuses the request because of the caller's country or region.
 fn is_region_block(error: &HttpError) -> bool {
@@ -54,7 +61,31 @@ pub(super) async fn stream_chat(
     events: mpsc::Sender<StreamEvent>,
     cancel: CancellationToken,
 ) -> Result<(), ProviderError> {
-    let body = build_body_with(request, config.reasoning_summary)?;
+    let options = ChatRequestOptions::default();
+    stream_chat_with_options(
+        client,
+        config,
+        StreamInput {
+            request,
+            options: &options,
+            events,
+            cancel,
+        },
+    )
+    .await
+}
+
+pub(super) async fn stream_chat_with_options(
+    client: &Client,
+    config: &OpenAiConfig,
+    input: StreamInput<'_>,
+) -> Result<(), ProviderError> {
+    let body = build_body_with_options(
+        input.request,
+        input.options,
+        config.reasoning_summary,
+        super::supports_native_web_search(&input.request.model_id),
+    )?;
     let mut headers = HeaderMap::new();
     let value = format!("Bearer {}", config.api_key);
     headers.insert(AUTHORIZATION, secret_header(&value)?);
@@ -65,5 +96,5 @@ pub(super) async fn stream_chat(
         body: &body,
         errors: &OpenAiErrors,
     };
-    run(call, StreamState::default(), events, cancel).await
+    run(call, StreamState::default(), input.events, input.cancel).await
 }

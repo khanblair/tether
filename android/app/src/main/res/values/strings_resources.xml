@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The "App resource use" card on the Storage screen. -->
+    <string name="resource_section_title">App resource use</string>
+    <string name="resource_memory_now">Memory in use</string>
+    <string name="resource_memory_peak">Peak memory</string>
+    <string name="resource_cpu_time">CPU time</string>
+    <string name="resource_threads">Threads</string>
+    <string name="resource_data_folder">App data folder</string>
+    <string name="resource_cache_folder">Cache folder</string>
+    <string name="resource_database">Database</string>
+    <string name="resource_refresh">Refresh</string>
+    <string name="resource_missing">-</string>
+    <string name="resource_partial">Some folder sizes are partial. The check ran out of time.</string>
+    <string name="resource_read_failed">Tether could not read resource use. Try Refresh.</string>
+    <string name="resource_size_bytes">%1$s B</string>
+    <string name="resource_size_kilobytes">%1$s KB</string>
+    <string name="resource_size_megabytes">%1$s MB</string>
+    <string name="resource_size_gigabytes">%1$s GB</string>
+    <string name="resource_cpu_seconds">%1$d s</string>
+    <string name="resource_cpu_minutes">%1$d min %2$d s</string>
+</resources>

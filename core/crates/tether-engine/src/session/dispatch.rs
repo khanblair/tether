@@ -8,10 +8,14 @@ impl SessionActor {
     /// Runs one command and sends its reply when the caller asked for one.
     pub(super) async fn handle_command(&mut self, command: Command) {
         match command {
-            Command::Send { text, outcome } => {
+            Command::Send {
+                text,
+                images,
+                outcome,
+            } => {
                 let resolution = self.resolve_mentions(&text);
                 drop(outcome.map(|reply| reply.send(resolution.clone())));
-                self.run_turn(text, resolution).await;
+                self.run_turn(text, resolution, images).await;
             }
             Command::Rewind { .. } | Command::RewindToMessage { .. } => self.handle_rewind(command),
             Command::EnableBypass { reply } => {
@@ -43,6 +47,9 @@ impl SessionActor {
                 let result = self.compact(focus).await;
                 drop(reply.send(result));
             }
+            Command::ContextUsage { reply } => {
+                reply.send(self.context_usage()).unwrap_or(());
+            }
         }
     }
 
@@ -62,8 +69,13 @@ impl SessionActor {
     }
 
     /// Runs one turn and ends the session with its error when the turn fails.
-    async fn run_turn(&mut self, text: String, mentions: MentionResolution) {
-        if let Err(error) = self.turn(text, mentions).await {
+    async fn run_turn(
+        &mut self,
+        text: String,
+        mentions: MentionResolution,
+        images: Vec<super::ImageAttachment>,
+    ) {
+        if let Err(error) = self.turn(text, mentions, images).await {
             self.end_with_error(error);
         }
     }
@@ -71,8 +83,12 @@ impl SessionActor {
     /// Starts the plan turn when the working mode was changed.
     async fn run_plan(&mut self, started: bool) {
         if started {
-            self.run_turn("Run the plan.".into(), MentionResolution::default())
-                .await;
+            self.run_turn(
+                "Run the plan.".into(),
+                MentionResolution::default(),
+                Vec::new(),
+            )
+            .await;
         }
     }
 

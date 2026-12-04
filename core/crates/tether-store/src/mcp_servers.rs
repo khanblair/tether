@@ -14,6 +14,12 @@ pub struct McpServerRecord {
     pub name: String,
     /// HTTPS endpoint.
     pub url: String,
+    /// `http` or `stdio`. Stdio rows keep `url` empty.
+    pub transport: String,
+    /// Stdio executable, when this is a stdio server.
+    pub command: Option<String>,
+    /// JSON array of stdio arguments, when this is a stdio server.
+    pub args_json: Option<String>,
     /// Whether new sessions may use the server.
     pub enabled: bool,
     /// Creation time in Unix milliseconds.
@@ -27,6 +33,17 @@ pub struct McpServerHeaderRecord {
     pub server_id: String,
     /// Header name. The value is never stored here.
     pub header_name: String,
+    /// Reference into the secret store.
+    pub secret_ref: String,
+}
+
+/// A saved stdio environment name and its secret-store reference.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct McpServerEnvRecord {
+    /// Owning server id.
+    pub server_id: String,
+    /// Environment variable name.
+    pub env_name: String,
     /// Reference into the secret store.
     pub secret_ref: String,
 }
@@ -65,6 +82,43 @@ impl Store {
             id,
             name: name.to_owned(),
             url: url.to_owned(),
+            transport: "http".to_owned(),
+            command: None,
+            args_json: None,
+            enabled,
+            created_at,
+        })
+    }
+
+    /// Creates an enabled stdio MCP server with a generated id.
+    ///
+    /// # Errors
+    /// Returns an error when SQLite rejects the row.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "matches the existing MCP create API"
+    )]
+    pub fn create_stdio_mcp_server(
+        &self,
+        name: &str,
+        command: &str,
+        args_json: &str,
+        enabled: bool,
+        created_at: i64,
+    ) -> Result<McpServerRecord, StoreError> {
+        let id = Ulid::new().to_string();
+        self.conn.execute(
+            "INSERT INTO mcp_servers (id, name, url, transport, command, args_json, enabled, created_at)
+             VALUES (?1, ?2, '', 'stdio', ?3, ?4, ?5, ?6)",
+            params![id, name, command, args_json, i64::from(enabled), created_at],
+        )?;
+        Ok(McpServerRecord {
+            id,
+            name: name.to_owned(),
+            url: String::new(),
+            transport: "stdio".to_owned(),
+            command: Some(command.to_owned()),
+            args_json: Some(args_json.to_owned()),
             enabled,
             created_at,
         })
@@ -77,7 +131,8 @@ impl Store {
     pub fn load_mcp_server(&self, id: &str) -> Result<Option<McpServerRecord>, StoreError> {
         self.conn
             .query_row(
-                "SELECT id, name, url, enabled, created_at FROM mcp_servers WHERE id = ?1",
+                "SELECT id, name, url, transport, command, args_json, enabled, created_at
+                 FROM mcp_servers WHERE id = ?1",
                 [id],
                 server_row,
             )
@@ -91,7 +146,8 @@ impl Store {
     /// Returns an error when SQLite cannot read the rows.
     pub fn list_mcp_servers(&self) -> Result<Vec<McpServerRecord>, StoreError> {
         let mut statement = self.conn.prepare(
-            "SELECT id, name, url, enabled, created_at FROM mcp_servers ORDER BY created_at, id",
+            "SELECT id, name, url, transport, command, args_json, enabled, created_at
+             FROM mcp_servers ORDER BY created_at, id",
         )?;
         Ok(statement
             .query_map([], server_row)?
@@ -173,6 +229,49 @@ impl Store {
             .collect::<Result<Vec<_>, _>>()?)
     }
 
+    /// Replaces all environment secret references for one server.
+    ///
+    /// # Errors
+    /// Returns an error when SQLite cannot update the rows.
+    pub fn replace_mcp_server_env(
+        &mut self,
+        server_id: &str,
+        env: &[(String, String)],
+    ) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "DELETE FROM mcp_server_env WHERE server_id = ?1",
+            [server_id],
+        )?;
+        for (name, secret_ref) in env {
+            tx.execute(
+                "INSERT INTO mcp_server_env (server_id, env_name, secret_ref) VALUES (?1, ?2, ?3)",
+                params![server_id, name, secret_ref],
+            )?;
+        }
+        Ok(tx.commit()?)
+    }
+
+    /// Lists environment names and secret references for one server.
+    ///
+    /// # Errors
+    /// Returns an error when SQLite cannot read the rows.
+    pub fn mcp_server_env(&self, server_id: &str) -> Result<Vec<McpServerEnvRecord>, StoreError> {
+        let mut statement = self.conn.prepare(
+            "SELECT server_id, env_name, secret_ref FROM mcp_server_env
+             WHERE server_id = ?1 ORDER BY env_name",
+        )?;
+        Ok(statement
+            .query_map([server_id], |row| {
+                Ok(McpServerEnvRecord {
+                    server_id: row.get(0)?,
+                    env_name: row.get(1)?,
+                    secret_ref: row.get(2)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?)
+    }
+
     /// Replaces one tool setting.
     ///
     /// # Errors
@@ -226,8 +325,11 @@ fn server_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<McpServerRecord> {
         id: row.get(0)?,
         name: row.get(1)?,
         url: row.get(2)?,
-        enabled: row.get::<_, i64>(3)? != 0,
-        created_at: row.get(4)?,
+        transport: row.get(3)?,
+        command: row.get(4)?,
+        args_json: row.get(5)?,
+        enabled: row.get::<_, i64>(6)? != 0,
+        created_at: row.get(7)?,
     })
 }
 
@@ -252,9 +354,17 @@ mod tests {
             store.mcp_server_headers(&server.id).unwrap()[0].secret_ref,
             "mcp-ref-0"
         );
+        store
+            .replace_mcp_server_env(&server.id, &[("TOKEN".into(), "mcp-env-0".into())])
+            .unwrap();
+        assert_eq!(
+            store.mcp_server_env(&server.id).unwrap()[0].env_name,
+            "TOKEN"
+        );
         assert!(!store.mcp_tool_settings(&server.id).unwrap()[0].enabled);
         store.delete_mcp_server(&server.id).unwrap();
         assert_eq!(store.mcp_server_headers(&server.id).unwrap().len(), 0);
+        assert_eq!(store.mcp_server_env(&server.id).unwrap().len(), 0);
         assert_eq!(store.mcp_tool_settings(&server.id).unwrap().len(), 0);
     }
 
@@ -268,6 +378,26 @@ mod tests {
             store
                 .create_mcp_server("docs", "https://two.test", true, 2)
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn stdio_rows_round_trip_without_secret_values() {
+        let mut store = Store::open_in_memory().unwrap();
+        let server = store
+            .create_stdio_mcp_server("local", "node", "[\"server.js\"]", true, 1)
+            .unwrap();
+        store
+            .replace_mcp_server_env(&server.id, &[("TOKEN".into(), "secret-ref".into())])
+            .unwrap();
+        let loaded = store.load_mcp_server(&server.id).unwrap().unwrap();
+        assert_eq!(loaded.transport, "stdio");
+        assert_eq!(loaded.url, "");
+        assert_eq!(loaded.command.as_deref(), Some("node"));
+        assert_eq!(loaded.args_json.as_deref(), Some("[\"server.js\"]"));
+        assert_eq!(
+            store.mcp_server_env(&server.id).unwrap()[0].secret_ref,
+            "secret-ref"
         );
     }
 }

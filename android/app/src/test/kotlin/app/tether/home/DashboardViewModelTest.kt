@@ -4,6 +4,11 @@ import app.tether.core.generated.ProviderView
 import app.tether.design.components.SessionState
 import app.tether.providers.FakeProviderGateway
 import app.tether.providers.ProviderGateway
+import app.tether.storage.backup.BackupFailure
+import app.tether.storage.backup.RestoreApplied
+import app.tether.storage.backup.RestoreStartHolder
+import app.tether.storage.backup.RestoreStartOutcome
+import app.tether.storage.backup.restoreBannerFor
 import app.tether.updates.UpdatesUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -131,4 +136,61 @@ class DashboardViewModelTest {
             advanceUntilIdle()
             assertEquals(2, vm.state.value.attention.size)
         }
+
+    @Test
+    fun a_restored_backup_is_read_once_and_dismissed() =
+        runTest(dispatcher) {
+            val holder = RestoreStartHolder()
+            holder.publish(RestoreStartOutcome.Restored(applied = restoreApplied()))
+            val reader = RestoreStartReader { holder.take() }
+            val first = viewModelWithRestore(reader)
+            val second = viewModelWithRestore(reader)
+
+            assertEquals(
+                restoreBannerFor(RestoreStartOutcome.Restored(restoreApplied())),
+                first.state.value.restoreBanner,
+            )
+            first.dismissRestoreBanner()
+            advanceUntilIdle()
+            assertNull(first.state.value.restoreBanner)
+            assertNull(second.state.value.restoreBanner)
+        }
+
+    @Test
+    fun a_failed_restore_keeps_the_backup_failure_for_existing_copy() =
+        runTest(dispatcher) {
+            val reader =
+                RestoreStartReader {
+                    RestoreStartOutcome.Failed(BackupFailure.Corrupt)
+                }
+
+            val vm = viewModelWithRestore(reader)
+
+            assertEquals(
+                restoreBannerFor(RestoreStartOutcome.Failed(BackupFailure.Corrupt)),
+                vm.state.value.restoreBanner,
+            )
+        }
+
+    @Test
+    fun no_pending_restore_shows_no_banner() =
+        runTest(dispatcher) {
+            val vm = viewModelWithRestore(RestoreStartReader { null })
+
+            assertNull(vm.state.value.restoreBanner)
+        }
+
+    private fun viewModelWithRestore(reader: RestoreStartReader): DashboardViewModel =
+        DashboardViewModel(
+            sources = sources,
+            providers = gateway,
+            updates = updates,
+            clock = { now },
+            zone = ZoneId.of("UTC"),
+            locale = Locale.US,
+            io = dispatcher,
+            restoreStartReader = reader,
+        )
+
+    private fun restoreApplied() = RestoreApplied(recovered = false, projectCount = 1L)
 }

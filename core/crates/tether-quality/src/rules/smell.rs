@@ -184,6 +184,8 @@ fn parameter_count(ctx: &RuleContext<'_>) -> Vec<Finding> {
         .collect()
 }
 
+/// Reports a file-length crossing only when this edit takes the file over its
+/// configured limit. An already oversized file is not reported repeatedly.
 fn file_length(ctx: &RuleContext<'_>) -> Vec<Finding> {
     let Some(parsed) = ctx.parsed else {
         return Vec::new();
@@ -197,7 +199,9 @@ fn file_length(ctx: &RuleContext<'_>) -> Vec<Finding> {
         ctx.thresholds.file_lines
     };
     let count = parsed.source.lines().count() as u32;
-    (count > limit && !ctx.changed_lines.is_empty())
+    let old_count = ctx.old_text.map(|source| source.lines().count() as u32);
+    let crossed_limit = old_count.is_none_or(|old| old <= limit);
+    (count > limit && crossed_limit && !ctx.changed_lines.is_empty())
         .then(|| {
             super::util::candidate(
                 ctx,

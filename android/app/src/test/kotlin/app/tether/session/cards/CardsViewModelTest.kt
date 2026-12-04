@@ -150,7 +150,7 @@ class CardsViewModelTest {
                     )
                 vm.runPlan(mode)
                 advanceUntilIdle()
-                assertEquals(listOf("runPlan:s1,$mode"), fake.log)
+                assertEquals(listOf("approvePlan:s1,$mode"), fake.log)
                 assertEquals(samplePlan, vm.state.value.plan)
                 assertTrue(vm.state.value.planStarted)
             }
@@ -164,7 +164,7 @@ class CardsViewModelTest {
             vm.runPlan(PermissionModeView.ASK)
             vm.runPlan(PermissionModeView.AUTO)
             advanceUntilIdle()
-            assertEquals(listOf("runPlan:s1,ASK"), gateway.log)
+            assertEquals(listOf("approvePlan:s1,ASK"), gateway.log)
             assertEquals(1, handledCalls)
             assertFalse(vm.state.value.ui.runChoiceOpen)
         }
@@ -243,7 +243,7 @@ class CardsViewModelTest {
             plan.value = next
             vm.runPlan(PermissionModeView.AUTO)
             advanceUntilIdle()
-            assertEquals(listOf("runPlan:s1,AUTO"), gateway.log)
+            assertEquals(listOf("approvePlan:s1,AUTO"), gateway.log)
             assertEquals(2, handledCalls)
         }
 

@@ -93,3 +93,40 @@ fn migration_test_paths_are_real() {
             .exists()
     );
 }
+
+#[test]
+fn migration_twenty_three_preserves_existing_http_servers() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    apply(&mut connection, &MIGRATIONS[..22]).unwrap();
+    connection
+        .execute(
+            "INSERT INTO mcp_servers (id, name, url, enabled, created_at)
+             VALUES ('legacy', 'docs', 'https://example.test/mcp', 1, 7)",
+            [],
+        )
+        .unwrap();
+
+    assert_eq!(
+        apply(&mut connection, MIGRATIONS).unwrap(),
+        latest(MIGRATIONS)
+    );
+    let row: (String, String, Option<String>, Option<String>) = connection
+        .query_row(
+            "SELECT transport, url, command, args_json FROM mcp_servers WHERE id = 'legacy'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        row,
+        ("http".into(), "https://example.test/mcp".into(), None, None)
+    );
+    let env_table: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'mcp_server_env'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(env_table, 1);
+}

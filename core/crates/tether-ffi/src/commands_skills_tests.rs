@@ -84,7 +84,15 @@ fn command_sheet_lists_skills_after_builtins_in_name_order() {
             .iter()
             .map(|command| command.name.as_str())
             .collect::<Vec<_>>(),
-        ["alpha", "zeta"]
+        [
+            "alpha",
+            "code-review",
+            "commit-message",
+            "debug-failing-test",
+            "git-workflow",
+            "write-tests",
+            "zeta",
+        ]
     );
     assert!(sheet[builtin_count..].iter().all(|command| {
         command.available && command.args_hint.is_none() && command.requires.is_none()

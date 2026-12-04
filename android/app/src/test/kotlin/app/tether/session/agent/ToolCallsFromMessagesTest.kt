@@ -106,6 +106,7 @@ class ToolCallsFromMessagesTest {
             )
 
         assertTrue(calls.getValue("t1").outputTruncated)
+        assertEquals("abc123", calls.getValue("t1").resultRef)
     }
 
     @Test

@@ -100,12 +100,13 @@ fn executor_commands() -> Vec<Command> {
             Some(Feature::Linux),
         ),
         open("ci", "Show recent CI runs", Screen::Ci, Some(Feature::Ci)),
-        prompt(
-            "review",
-            "Second-model review of uncommitted changes",
-            "Review the uncommitted changes with a second model. $ARGUMENTS",
-            Some(Feature::Review),
-        ),
+        Command {
+            name: "review".into(),
+            description: "Second-model review of uncommitted changes".into(),
+            args_hint: None,
+            kind: CommandKind::Review,
+            requires: Some(Feature::Review),
+        },
         open(
             "cost",
             "Show cost for this session and project",

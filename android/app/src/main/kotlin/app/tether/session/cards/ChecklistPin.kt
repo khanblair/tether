@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
@@ -147,8 +146,6 @@ private fun ChecklistSummary(
             text = current.text,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

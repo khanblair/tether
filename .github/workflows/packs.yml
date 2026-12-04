@@ -1,0 +1,76 @@
+name: Runtime packs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/packs/**"
+      - "runtimes/**"
+  tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packs:
+    name: build and verify runtime packs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify pack tooling structure
+        run: |
+          for script in tools/packs/*.sh; do bash -n "$script"; done
+          python3 -c 'import json; json.load(open("tools/packs/pins.json"))'
+          test -s tools/packs/pins.json
+          test -s tools/packs/manifest.sh
+
+      - name: Run the pack self-test
+        run: tools/packs/self-test.sh
+
+      - name: Detect whether all upstream pins are ready
+        id: pins
+        run: |
+          if grep -q 'UNPINNED' tools/packs/pins.json; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Upstream runtime pins are not ready; structure checks still passed."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the pinned packs
+        if: steps.pins.outputs.ready == 'true'
+        run: |
+          tools/packs/build-python.sh
+          tools/packs/build-quickjs.sh
+          tools/packs/build-sqlite.sh
+
+      - name: Detect the optional signing key
+        id: signing
+        env:
+          PACK_SIGNING_KEY: ${{ secrets.PACK_SIGNING_KEY }}
+        run: |
+          if [ -n "$PACK_SIGNING_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sign and self-verify the manifest
+        if: steps.pins.outputs.ready == 'true' && steps.signing.outputs.present == 'true'
+        env:
+          PACK_SIGNING_KEY: ${{ secrets.PACK_SIGNING_KEY }}
+        run: tools/packs/manifest.sh sign
+
+      - name: Upload runtime packs and manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: tether-runtime-packs
+          path: |
+            runtimes/*/*.wasm
+            runtimes/*/metadata.json
+            runtimes/manifest.json
+            runtimes/manifest.sig
+          if-no-files-found: warn
+          retention-days: 14

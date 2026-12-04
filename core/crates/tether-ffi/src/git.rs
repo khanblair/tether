@@ -3,7 +3,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use tether_engine::{GitTools, GitToolsConfig, GithubClientFactory, ToolHandler};
+use tether_engine::{
+    CommitGate, CommitInput, GateFinding, GateSeverity, GitTools, GitToolsConfig,
+    GithubClientFactory, ProcessLinterRunner, QualityCommitGate, ToolHandler, draft_commit_message,
+};
+use tether_quality::{ProseKind, check_prose};
 use tether_secrets::{Secret, SecretRef};
 use tether_store::{GitIdentity, Store, project_dir};
 use tether_types::ProjectId;
@@ -20,38 +24,12 @@ use crate::git_types::{
 };
 use crate::github::{DeviceGrantState, GithubRepoView};
 
-pub(crate) fn current_project_remote(
-    store: &Store,
-    project_root: &Path,
-    project_id: &ProjectId,
-) -> Result<Option<String>, String> {
-    let saved = store
-        .project_remote(project_id)
-        .map_err(|_| "project remote is unavailable".to_owned())?;
-    let origin = tether_vcs::Repo::open(project_root)
-        .ok()
-        .and_then(|repo| repo.github_origin_url().ok().flatten());
-    let Some(origin) = origin else {
-        return Ok(saved.and_then(|remote| remote.remote_url));
-    };
-    let default_branch = saved
-        .as_ref()
-        .and_then(|remote| remote.default_branch.as_deref())
-        .unwrap_or("main");
-    if saved
-        .as_ref()
-        .and_then(|remote| remote.remote_url.as_deref())
-        != Some(origin.as_str())
-    {
-        store
-            .set_project_remote(project_id, &origin, default_branch)
-            .map_err(|_| "project remote could not be saved".to_owned())?;
-    }
-    Ok(Some(origin))
-}
-
 #[path = "git_clone.rs"]
 mod git_clone;
+#[path = "git_remote.rs"]
+mod git_remote;
+
+pub(crate) use git_remote::current_project_remote;
 
 /// Owns GitHub credentials, project metadata, and repository operations.
 #[derive(uniffi::Object)]
@@ -79,6 +57,23 @@ impl GitRuntime {
         default_branch: Option<String>,
         github_owner: Option<String>,
     ) -> Arc<dyn ToolHandler> {
+        let gate_root = runtime
+            .project_root(project_id.as_str())
+            .unwrap_or_else(|_| PathBuf::new());
+        let mode_database = runtime.database_path.clone();
+        let mode_project = project_id.clone();
+        let permission_mode = Arc::new(move || {
+            Store::open(Path::new(&mode_database))
+                .ok()
+                .and_then(|store| store.list_sessions(&mode_project).ok())
+                .and_then(|sessions| sessions.first().map(|session| session.mode))
+                .unwrap_or(tether_types::PermissionMode::Auto)
+        });
+        let quality_gate = Arc::new(QualityCommitGate::new(gate_root).with_linter(
+            Arc::new(ProcessLinterRunner),
+            std::time::Duration::from_secs(10),
+        ));
+        let gates: Vec<Arc<dyn CommitGate>> = vec![quality_gate, Arc::new(CommitProseGate)];
         Arc::new(GitTools::new(GitToolsConfig {
             remote_url,
             default_branch,
@@ -90,8 +85,26 @@ impl GitRuntime {
                 runtime: Arc::clone(runtime),
                 project_id,
             }),
-            gates: Vec::new(),
+            gates,
+            permission_mode: Some(permission_mode),
         }))
+    }
+}
+
+struct CommitProseGate;
+
+impl CommitGate for CommitProseGate {
+    fn check(&self, input: &CommitInput) -> Vec<GateFinding> {
+        check_prose(&input.message, ProseKind::CommitMessage)
+            .into_iter()
+            .map(|finding| GateFinding {
+                severity: GateSeverity::Block,
+                rule_id: finding.rule_id,
+                path: String::new(),
+                line: finding.line,
+                message: finding.message,
+            })
+            .collect()
     }
 }
 
@@ -202,6 +215,23 @@ impl GitRuntime {
         })
     }
 
+    /// Drafts a commit message using the staged diff and recent commit style.
+    ///
+    /// # Errors
+    /// Returns an error when the project or repository cannot be read.
+    pub fn draft_commit_message(&self, project_id: &str) -> Result<String, GitRuntimeError> {
+        self.with_repo(project_id, |repo| {
+            let diff = repo.diff(DiffSpec::Staged)?;
+            let recent = repo
+                .log(5, None)?
+                .into_iter()
+                .map(|commit| commit.subject)
+                .collect::<Vec<_>>();
+            let draft = draft_commit_message(&diff, &recent);
+            Ok(safe_draft(draft))
+        })
+    }
+
     /// Lists local branches for one project.
     ///
     /// # Errors
@@ -282,6 +312,14 @@ impl GitRuntime {
     /// Cancels the clone currently in flight, if any.
     pub fn cancel_clone(&self) {
         git_clone::cancel_clone(self);
+    }
+}
+
+fn safe_draft(draft: String) -> String {
+    if check_prose(&draft, ProseKind::CommitMessage).is_empty() {
+        draft
+    } else {
+        "Change staged files".to_owned()
     }
 }
 

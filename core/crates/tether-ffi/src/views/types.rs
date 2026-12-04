@@ -1,8 +1,9 @@
 //! View types for messages, session settings, and usage.
 
 use tether_types::{
-    BudgetScope, ConnectionStatus, Executor, Message, MessagePart, ModelRef, PermissionMode,
-    PreviewTarget, ProcessStatus, Provider, Role, SessionStatus, ToolCallStatus, UsageSnapshot,
+    BudgetScope, Citation, ConnectionStatus, Executor, Message, MessagePart, ModelRef,
+    PermissionMode, PreviewTarget, ProcessStatus, Provider, Role, SessionStatus, ToolCallStatus,
+    UsageSnapshot,
 };
 
 /// Declares a field-less view enum and its conversion from the engine type.
@@ -190,10 +191,17 @@ pub enum MessagePartView {
     },
     /// An image held in the blob store.
     ImageRef {
-        /// BLAKE3 hash that names the blob.
+        /// SHA-256 hash that names the attachment.
         blob_hash: String,
         /// Media type, such as `image/png`.
         media_type: String,
+        /// Private app path for thumbnail loading.
+        path: String,
+    },
+    /// Sources returned by a provider-native web search.
+    Citations {
+        /// Source title and URL pairs.
+        sources: Vec<CitationView>,
     },
     /// A tool call the model proposed.
     ToolCall {
@@ -227,6 +235,24 @@ pub enum MessagePartView {
     },
 }
 
+/// One provider-native web-search source.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CitationView {
+    /// Source title.
+    pub title: String,
+    /// Source URL.
+    pub url: String,
+}
+
+impl From<Citation> for CitationView {
+    fn from(value: Citation) -> Self {
+        Self {
+            title: value.title,
+            url: value.url,
+        }
+    }
+}
+
 impl From<MessagePart> for MessagePartView {
     fn from(part: MessagePart) -> Self {
         match part {
@@ -237,6 +263,10 @@ impl From<MessagePart> for MessagePartView {
             } => Self::ImageRef {
                 blob_hash,
                 media_type,
+                path: String::new(),
+            },
+            MessagePart::Citations { sources } => Self::Citations {
+                sources: sources.into_iter().map(Into::into).collect(),
             },
             MessagePart::ToolCall {
                 id,
@@ -380,7 +410,8 @@ mod tests {
                 MessagePartView::Text { text: "t".into() },
                 MessagePartView::ImageRef {
                     blob_hash: "h".into(),
-                    media_type: "image/png".into()
+                    media_type: "image/png".into(),
+                    path: String::new(),
                 },
                 MessagePartView::ToolResult {
                     tool_call_id: "c1".into(),

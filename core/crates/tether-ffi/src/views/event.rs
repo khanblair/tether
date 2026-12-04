@@ -1,9 +1,9 @@
 //! The event view the platform layer receives.
 
 use super::{
-    BudgetScopeView, ConnectionStatusView, CoreErrorView, PlanView, PreviewTargetView,
-    ProcessStatusView, ProviderView, QuestionView, SessionStatusView, TodoItemView,
-    ToolCallStatusView, UsageSnapshotView,
+    ApprovalKindView, BudgetScopeView, CitationView, ConnectionStatusView, CoreErrorView, PlanView,
+    PreviewTargetView, ProcessStatusView, ProviderView, QuestionView, SessionStatusView,
+    TodoItemView, ToolCallStatusView, UsageSnapshotView,
 };
 
 #[path = "event_from.rs"]
@@ -35,6 +35,27 @@ pub struct QualityFindingRecordView {
     pub message: String,
     /// Suggested action.
     pub advice: String,
+}
+
+/// FFI view of one CI job in a progress event.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CiJobView {
+    /// Job name.
+    pub name: String,
+    /// Job status.
+    pub status: String,
+    /// Job conclusion when one exists.
+    pub conclusion: Option<String>,
+}
+
+impl From<tether_types::CiJob> for CiJobView {
+    fn from(job: tether_types::CiJob) -> Self {
+        Self {
+            name: job.name,
+            status: job.status,
+            conclusion: job.conclusion,
+        }
+    }
 }
 
 /// FFI view of [`CoreEvent`]. Ids are plain strings.
@@ -80,6 +101,44 @@ pub enum CoreEventView {
         /// The new text.
         text: String,
     },
+    /// A completed review is available in the transcript.
+    ReviewReady {
+        /// The session containing the review.
+        session_id: String,
+        /// The saved review message.
+        message_id: String,
+    },
+    /// A session-level notice for the platform UI.
+    Notice {
+        /// The session that needs the notice.
+        session_id: String,
+        /// Safe notice text.
+        message: String,
+    },
+    /// Sources returned by provider-native web search.
+    Citations {
+        /// The session the sources belong to.
+        session_id: String,
+        /// The assistant message that contains the sources.
+        message_id: String,
+        /// Source title and URL pairs.
+        citations: Vec<CitationView>,
+    },
+    /// A remote CI run changed state while it was being polled.
+    CiRunProgress {
+        /// Numeric provider run id.
+        run_id: u64,
+        /// Provider status.
+        status: String,
+        /// Provider conclusion when one exists.
+        conclusion: Option<String>,
+        /// Elapsed polling time in milliseconds.
+        elapsed_ms: u64,
+        /// Number of polls completed.
+        attempt: u32,
+        /// Jobs from the latest poll.
+        jobs: Vec<CiJobView>,
+    },
     /// The model proposed a tool call.
     ToolProposed {
         /// The session that owns the call.
@@ -97,6 +156,8 @@ pub enum CoreEventView {
         session_id: String,
         /// The call that needs approval.
         tool_call_id: String,
+        /// Approval surface waiting for the user's decision.
+        kind: ApprovalKindView,
         /// Tool name.
         tool: String,
         /// The exact command, path, or URL the tool will touch.
@@ -126,6 +187,10 @@ pub enum CoreEventView {
         tool_call_id: String,
         /// How it ended.
         status: ToolCallStatusView,
+        /// Process exit code for the `run` tool, when one exists.
+        exit_code: Option<i32>,
+        /// Monotonic duration in milliseconds.
+        duration_ms: Option<u64>,
     },
     /// The session checklist changed.
     TodoUpdated {
@@ -222,6 +287,11 @@ pub enum CoreEventView {
         spent_micros: u64,
         /// Configured limit in USD micros.
         limit_micros: u64,
+    },
+    /// A money budget is set but the model has no known price, so the turn is paused.
+    BudgetPriceUnknown {
+        /// Session id.
+        session_id: String,
     },
     /// A context range was replaced by a saved summary.
     ContextCompacted {

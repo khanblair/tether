@@ -76,6 +76,27 @@ class ApprovalViewModelTest {
         }
 
     @Test
+    fun network_project_choice_approves_with_always() =
+        runTest(dispatcher) {
+            waiting.value =
+                listOf(
+                    ApprovalUi(
+                        "network",
+                        "run",
+                        "npm install\nproject\n" +
+                            "This command needs the network. " +
+                            "Allow network access for this project?",
+                        ApprovalKind.NetworkAccess,
+                    ),
+                )
+            val vm = model()
+            vm.allowForProject("network")
+            advanceUntilIdle()
+            assertEquals(listOf("approve:s1,network,true"), gateway.log)
+            assertEquals(listOf("network"), resolved)
+        }
+
+    @Test
     fun a_second_tap_while_a_call_runs_does_nothing() =
         runTest(dispatcher) {
             val vm = model()

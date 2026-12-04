@@ -44,7 +44,7 @@ private fun ComposerPreview(
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             Column(modifier = frame.padding(TetherSpace.space4)) {
                 ComposerFrame {
-                    if (staged) StagedImageRow(onRemove = {})
+                    if (staged) StagedImageRow(images = listOf(""), onRemove = {})
                     ComposerField(
                         value = TextFieldValue(text, TextRange(text.length)),
                         onValueChange = {},

@@ -60,12 +60,15 @@ tether-sandbox = { path = "crates/tether-sandbox" }
 gix = { version = "0.90", default-features = false, features = ["blocking-network-client", "blocking-http-transport-reqwest-rust-tls", "status", "blob-diff", "worktree-mutation", "credentials", "index", "revision", "dirwalk", "sha1", "merge"] }
 tempfile = "3"
 thiserror = "2"
-tokio = { version = "1", features = ["sync", "time", "rt", "macros", "fs", "io-util"] }
+tokio = { version = "1", features = ["sync", "time", "rt", "macros", "fs", "io-util", "process"] }
 tokio-util = "0.7"
 zeroize = "1"
 chacha20poly1305 = { version = "0.10", features = ["stream"] }
 argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
 uniffi = "0.32"
+# Android only: gix pulls rustls-platform-verifier for git over HTTPS, and it needs a JNI init.
+jni = "0.22"
+rustls-platform-verifier = "0.7"
 ulid = "1.2"
 
 [workspace.lints.rust]

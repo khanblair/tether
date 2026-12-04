@@ -83,6 +83,7 @@ fn foreground_events_send_no_background_notifications() {
     state.event(&CoreEvent::ApprovalRequired {
         session_id: session("s1"),
         tool_call_id: ToolCallId::new("call-1"),
+        kind: tether_types::ApprovalKind::Tool,
         tool: "run".into(),
         target: "pytest -q".into(),
     });
@@ -107,6 +108,7 @@ fn background_events_are_sent_once_with_redacted_summary_text() {
     state.event(&CoreEvent::ApprovalRequired {
         session_id: id.clone(),
         tool_call_id: call,
+        kind: tether_types::ApprovalKind::Tool,
         tool: "run".into(),
         target: "pytest -q".into(),
     });
@@ -223,6 +225,8 @@ fn tool_finish_does_not_expose_a_stale_progress_action() {
         session_id: id.clone(),
         tool_call_id: call.clone(),
         status: ToolCallStatus::Succeeded,
+        exit_code: None,
+        duration_ms: Some(1),
     });
     clock.0.store(2_000, Ordering::SeqCst);
     state.event(&CoreEvent::ToolStarted {

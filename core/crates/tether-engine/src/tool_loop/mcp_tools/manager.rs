@@ -4,10 +4,19 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use tether_mcp::{McpServerConfig, McpSession, McpTool, McpTransport, ReqwestMcpTransport, Secret};
+use tether_mcp::{
+    McpServerConfig, McpSession, McpTool, McpTransport, ReqwestMcpTransport, Secret, StdioLauncher,
+    StdioServerConfig, TokioStdioLauncher,
+};
 
 #[path = "manager_impl.rs"]
 mod manager_impl;
+
+#[path = "manager_lifecycle.rs"]
+mod manager_lifecycle;
+
+#[path = "manager_session.rs"]
+mod manager_session;
 
 pub(super) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const CALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -45,6 +54,8 @@ pub struct McpServerDefinition {
     pub enabled: bool,
     /// Sensitive request headers.
     pub headers: Vec<(String, Secret)>,
+    /// Local stdio configuration, when this is not an HTTP server.
+    pub stdio: Option<StdioServerConfig>,
     /// Per-tool settings.
     pub tool_settings: Vec<McpToolSetting>,
 }
@@ -103,6 +114,7 @@ pub(super) struct ServerState {
     pub(super) session: Option<McpSession>,
     pub(super) tools: Vec<McpTool>,
     pub(super) cached_at: Option<u64>,
+    pub(super) stdio_failures: u8,
 }
 
 /// Owns independent, lazily connected MCP sessions for one runtime.
@@ -110,6 +122,8 @@ pub struct McpManager {
     pub(super) servers: RwLock<HashMap<String, Arc<tokio::sync::Mutex<ServerState>>>>,
     pub(super) factory: McpTransportFactory,
     pub(super) clock: Arc<dyn Fn() -> u64 + Send + Sync>,
+    pub(super) stdio_launcher: Arc<dyn StdioLauncher>,
+    pub(super) workspace: Option<std::path::PathBuf>,
 }
 
 pub(super) fn server_config(definition: &McpServerDefinition) -> McpServerConfig {
@@ -122,6 +136,20 @@ pub(super) fn server_config(definition: &McpServerDefinition) -> McpServerConfig
             .map(|(name, secret)| (name.clone(), Secret::new(secret.expose().to_vec())))
             .collect(),
     }
+}
+
+pub(super) fn stdio_config(definition: &McpServerDefinition) -> Option<StdioServerConfig> {
+    definition.stdio.as_ref().map(|config| StdioServerConfig {
+        name: config.name.clone(),
+        command: config.command.clone(),
+        args: config.args.clone(),
+        env: config
+            .env
+            .iter()
+            .map(|(name, value)| (name.clone(), Secret::new(value.expose().to_vec())))
+            .collect(),
+        cwd: config.cwd.clone(),
+    })
 }
 
 pub(super) fn snapshot(definition: &McpServerDefinition) -> McpServerSnapshot {
@@ -147,6 +175,10 @@ pub(super) fn default_factory() -> McpTransportFactory {
             .map(|transport| Arc::new(transport) as Arc<dyn McpTransport>)
             .map_err(|error| error.to_string())
     })
+}
+
+pub(super) fn default_stdio_launcher() -> Arc<dyn StdioLauncher> {
+    Arc::new(TokioStdioLauncher)
 }
 
 pub(super) fn cache_is_fresh(cached_at: Option<u64>, now: u64) -> bool {

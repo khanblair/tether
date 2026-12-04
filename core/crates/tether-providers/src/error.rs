@@ -32,6 +32,30 @@ pub enum ProviderError {
         /// What the provider said.
         message: String,
     },
+    /// The selected model does not provide a requested capability.
+    #[error("model {model} does not support {feature}")]
+    NotSupported {
+        /// The model identifier.
+        model: String,
+        /// The capability name.
+        feature: String,
+    },
+    /// The image data is missing or has an unsupported media type.
+    #[error("invalid image {blob_hash}: {message}")]
+    InvalidImage {
+        /// The image's blob hash.
+        blob_hash: String,
+        /// Why the image cannot be sent.
+        message: String,
+    },
+    /// The image is over the provider's per-image limit.
+    #[error("image {blob_hash} is larger than the provider limit of {limit_bytes} bytes")]
+    ImageTooLarge {
+        /// The image's blob hash.
+        blob_hash: String,
+        /// Maximum accepted image size.
+        limit_bytes: usize,
+    },
     /// The provider failed or is overloaded (HTTP 5xx).
     #[error("provider error {status}: {message}")]
     Server {
@@ -63,7 +87,10 @@ impl From<ProviderError> for CoreError {
         match error {
             ProviderError::Auth { .. } | ProviderError::Blocked { .. } => Self::Auth { message },
             ProviderError::RateLimited { .. } => Self::RateLimited { message },
-            ProviderError::InvalidRequest { .. } => Self::InvalidInput { message },
+            ProviderError::InvalidRequest { .. }
+            | ProviderError::NotSupported { .. }
+            | ProviderError::InvalidImage { .. }
+            | ProviderError::ImageTooLarge { .. } => Self::InvalidInput { message },
             ProviderError::Server { .. } | ProviderError::Network { .. } => {
                 Self::Network { message }
             }

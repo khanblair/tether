@@ -1,6 +1,7 @@
 //! Redacts known key shapes and values held in the secret vault before text leaves the process.
 
 use std::cmp::Reverse;
+use std::io::{self, Write};
 use std::sync::Arc;
 
 use crate::Secret;
@@ -15,6 +16,8 @@ const PREFIXES: &[&str] = &[
     "ghp_",
     "github_pat_",
     "gsk_",
+    "AKIA",
+    "ASIA",
 ];
 const MIN_KEY_CHARS: usize = 8;
 
@@ -79,7 +82,9 @@ impl Redactor {
         for text in values {
             output = output.replace(text, mask);
         }
-        redact_authorization_headers(&redact_shapes(&output, mask), mask)
+        let output = redact_shapes(&output, mask);
+        let output = redact_authorization_headers(&output, mask);
+        redact_url_credentials(&output, mask)
     }
 
     fn max_value_chars(&self) -> usize {
@@ -151,6 +156,69 @@ pub struct StreamingRedactor {
     redactor: Arc<Redactor>,
     pending: String,
     tail_chars: usize,
+}
+
+/// A line-buffered writer that redacts secrets before forwarding bytes.
+pub struct RedactingWriter<W: Write> {
+    inner: W,
+    redactor: Arc<Redactor>,
+    pending: String,
+}
+
+impl<W: Write> RedactingWriter<W> {
+    /// Creates a writer around an output sink and redactor.
+    #[must_use]
+    pub fn new(inner: W, redactor: Arc<Redactor>) -> Self {
+        Self {
+            inner,
+            redactor,
+            pending: String::new(),
+        }
+    }
+
+    /// Flushes pending text and returns the underlying writer.
+    ///
+    /// # Errors
+    /// Returns the first error from the underlying writer.
+    pub fn into_inner(mut self) -> io::Result<W> {
+        self.flush()?;
+        Ok(self.inner)
+    }
+
+    fn write_pending_lines(&mut self) -> io::Result<()> {
+        let Some(last_newline) = self.pending.rfind('\n') else {
+            return Ok(());
+        };
+        let complete = self.pending[..=last_newline].to_owned();
+        self.pending = self.pending[last_newline + 1..].to_owned();
+        self.inner
+            .write_all(self.redactor.redact(&complete).as_bytes())
+    }
+}
+
+impl<W: Write> Write for RedactingWriter<W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let text = std::str::from_utf8(bytes)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "redactor requires UTF-8"))?;
+        self.pending.push_str(text);
+        self.write_pending_lines()?;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if !self.pending.is_empty() {
+            let pending = std::mem::take(&mut self.pending);
+            self.inner
+                .write_all(self.redactor.redact(&pending).as_bytes())?;
+        }
+        self.inner.flush()
+    }
+}
+
+/// Redacts text before it is placed in a session export.
+#[must_use]
+pub fn redact_text_for_export(input: &str, redactor: &Redactor) -> String {
+    redactor.redact(input)
 }
 
 impl StreamingRedactor {
@@ -251,9 +319,38 @@ fn key_shape_length(tail: &str) -> Option<usize> {
         .take_while(|(_, character)| is_key_char(*character))
         .last()
         .map_or(0, |(offset, character)| offset + character.len_utf8());
-    (end >= prefix.len() + MIN_KEY_CHARS).then_some(end)
+    let minimum = if matches!(*prefix, "AKIA" | "ASIA") {
+        prefix.len() + 16
+    } else {
+        prefix.len() + MIN_KEY_CHARS
+    };
+    (end >= minimum).then_some(end)
 }
 
 fn is_key_char(character: char) -> bool {
     character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
+}
+
+fn redact_url_credentials(input: &str, mask: &str) -> String {
+    let mut output = input.to_owned();
+    let mut cursor = 0;
+    while let Some(relative) = output[cursor..].find("://") {
+        let scheme_end = cursor + relative + 3;
+        let end = output[scheme_end..]
+            .find(char::is_whitespace)
+            .map_or(output.len(), |offset| scheme_end + offset);
+        let Some(at_offset) = output[scheme_end..end].rfind('@') else {
+            cursor = end;
+            continue;
+        };
+        let at = scheme_end + at_offset;
+        let Some(colon) = output[scheme_end..at].find(':') else {
+            cursor = end;
+            continue;
+        };
+        let credentials_end = scheme_end + colon;
+        output.replace_range(scheme_end..=at, &format!("{mask}@"));
+        cursor = credentials_end + mask.len() + 1;
+    }
+    output
 }

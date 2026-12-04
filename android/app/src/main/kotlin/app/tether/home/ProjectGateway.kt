@@ -2,6 +2,7 @@ package app.tether.home
 
 import app.tether.core.generated.ProjectRuntime
 import app.tether.core.generated.ProjectRuntimeException
+import app.tether.core.generated.ProjectSkillTrustView
 import app.tether.core.generated.ProjectView
 
 /** A saved project as the app's screens use it. Times are epoch milliseconds. */
@@ -9,6 +10,13 @@ data class ProjectInfo(
     val id: String,
     val name: String,
     val lastActivityMs: Long,
+)
+
+/** Project skill presence and the current trust decision. */
+data class ProjectSkillTrust(
+    val hasProjectSkills: Boolean,
+    val trusted: Boolean,
+    val skillNames: List<String>,
 )
 
 /** The result of creating a project. */
@@ -29,7 +37,19 @@ sealed interface CreateProjectResult {
  * What the project screens need from the Rust core. Every call blocks, so callers run it off the
  * main thread. A fake implements this in unit tests, so no test loads the native library.
  */
-interface ProjectGateway {
+interface ProjectTrustSource {
+    /** Reads whether project skills exist and whether this project is trusted. */
+    fun projectSkillTrust(id: String): ProjectSkillTrust
+
+    /** Trusts the project configuration and its skills. */
+    fun trustProject(id: String)
+
+    /** Revokes project configuration and skill trust. */
+    fun untrustProject(id: String)
+}
+
+/** A source for saved projects and their trust state. */
+interface ProjectGateway : ProjectTrustSource {
     /** Every saved project, in the core's order. */
     fun list(): List<ProjectInfo>
 
@@ -66,7 +86,42 @@ class CoreProjectGateway(
         } catch (_: ProjectRuntimeException.NotFound) {
             null
         }
+
+    override fun projectSkillTrust(id: String): ProjectSkillTrust =
+        try {
+            runtime.projectSkillTrust(id).toProjectSkillTrust()
+        } catch (failure: ProjectRuntimeException) {
+            throw ProjectTrustFailure(failure)
+        }
+
+    override fun trustProject(id: String) {
+        try {
+            runtime.trustProject(id)
+        } catch (failure: ProjectRuntimeException) {
+            throw ProjectTrustFailure(failure)
+        }
+    }
+
+    override fun untrustProject(id: String) {
+        try {
+            runtime.untrustProject(id)
+        } catch (failure: ProjectRuntimeException) {
+            throw ProjectTrustFailure(failure)
+        }
+    }
 }
+
+/** A project trust call failed without exposing core text to the UI or logs. */
+class ProjectTrustFailure(
+    cause: Throwable,
+) : Exception(cause)
+
+private fun ProjectSkillTrustView.toProjectSkillTrust(): ProjectSkillTrust =
+    ProjectSkillTrust(
+        hasProjectSkills = hasProjectSkills,
+        trusted = trusted,
+        skillNames = skillNames,
+    )
 
 private fun ProjectView.toInfo(): ProjectInfo =
     ProjectInfo(id = id, name = name, lastActivityMs = lastActivityMs)

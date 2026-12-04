@@ -4,7 +4,7 @@ use std::fmt::Write as FmtWrite;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct TreeFile {
-    id: ObjectId,
+    pub(super) id: ObjectId,
     mode: u16,
 }
 

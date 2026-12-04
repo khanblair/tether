@@ -41,4 +41,13 @@ interface ExecutorsGateway {
         projectId: String,
         limit: Int,
     ): List<CiRunSummary>
+
+    /** The proposed workflow when the project has no current Tether workflow. */
+    fun workflowProposal(projectId: String): WorkflowProposal?
+
+    /** Writes the exact approved proposal path and content into the project workspace. */
+    fun addWorkflow(
+        projectId: String,
+        proposal: WorkflowProposal,
+    )
 }

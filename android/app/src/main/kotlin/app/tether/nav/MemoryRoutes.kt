@@ -15,6 +15,7 @@ import app.tether.memory.SampleSkillsScreen
 import app.tether.memory.SampleSkillsViewModel
 import app.tether.memory.SkillDetailScreen
 import app.tether.memory.SkillDetailViewModel
+import app.tether.memory.SkillInstallViewModel
 import app.tether.memory.SkillsMemoryHubScreen
 import app.tether.memory.SkillsScreen
 import app.tether.memory.SkillsViewModel
@@ -146,6 +147,13 @@ private fun NavGraphBuilder.skillRoutes(
             onOpen = { nav.open(skillDetailPath(it)) },
             onInstall = { nav.open(SKILL_INSTALL_ROUTE) },
             onBack = nav::back,
+            installViewModel =
+                viewModel(
+                    factory =
+                        viewModelFactory {
+                            initializer { SkillInstallViewModel(gateways.skills) }
+                        },
+                ),
         )
     }
     composable(SKILL_DETAIL_ROUTE) { entry ->

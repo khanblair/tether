@@ -1,6 +1,6 @@
 # Project structure
 
-Status: draft 0.2, 18 Nov 2026. Lists every folder and file. Files marked (gen) are generated.
+Status: draft 0.3, 03 Dec 2026. Lists every folder and file. Files marked (gen) are generated.
 
 Two views: [Present now](#present-now-p0) shows what exists in the repo today and is kept exact. The sections after it show the target layout. A path in the target layout that is not in Present now is planned for the phase named in build-plan.md.
 
@@ -14,7 +14,7 @@ Two views: [Present now](#present-now-p0) shows what exists in the repo today an
 
 ## Present now (P0)
 
-### Artifact and schedule implementation on `feat/artifacts-schedules`
+### Feature folders: artifacts and schedules
 
 - `core/crates/tether-artifacts/`: typed artifact model, private storage, revisions, templates, formulas, filters, and exports. Modules: `model`, `payload`, `validate`, `store` (the saved `artifacts.json` carries a `schema_version`; a missing one reads as 0 and is upgraded in place, a newer one is refused and left untouched), `export` with `export_{image,pdf,sheet}`, `templates`, `query`, `formula`, and `error`; tests sit in `*_tests.rs`.
 - `core/crates/tether-schedules/`: recurrence, task definitions, run records, and disabled starter templates. `store/runs.rs` holds the run lifecycle (start, claim, finish, stop, recovery).
@@ -26,8 +26,6 @@ Two views: [Present now](#present-now-p0) shows what exists in the repo today an
 - The large Compose screens are split by section (`ArtifactEditor{Screen,Export}`, `ArtifactLibrary{Screen,Lists,Sheets}`, `Design{Editor,Canvas,Toolbar,Image}`, `Data{Editor,Table,Chart,Import}`, `Sheets{Editor,Grid}`, `ScheduleEditor{Screen,Sections,Sheets}`, `ScheduleLibrary{Screen,Rows}`, `ScheduleRun{Service,Notices,Checks}`), so each file stays under the 400-line limit.
 - `android/app/src/main/res/values/{artifacts,schedules,schedule_platform}.xml`: localized strings for the new flows.
 
-Crates that show only `Cargo.toml` and `src/lib.rs` are empty libraries that hold a doc comment.
-
 ```
 tether/
 ├── README.md                  Landing page
@@ -38,6 +36,13 @@ tether/
 ├── rust-toolchain.toml        Rust 1.99.1 with Android targets
 ├── package.json  pnpm-lock.yaml   Node tooling: token generator, icon export, docs site
 ├── docs/                      The 14 project docs
+│   ├── specs/                 Feature specs: agent environment, app size and storage, essential flows, feedback, Linux spike, preview, session creation
+│   └── store/                 Google Play listing drafts: README, listing, data safety, privacy policy, and code facts (drafts only; nothing is submitted)
+├── bench/                     Benchmark runner (run.py, compare.py, self_test.py), command adapter, and 12 tasks
+│   ├── README.md              The benchmark suite and its fixtures
+│   ├── adapters/command.py    Runs the adapter command set in TETHER_BENCH_ADAPTER_COMMAND
+│   ├── tasks/                 Task definitions (t01-add.json to t12-chunks.json)
+│   └── fixtures/              Task fixtures (t01-add to t12-chunks)
 ├── images/                    Brand assets
 │   ├── logo.svg               Master logo (vector)
 │   ├── logo.png               (gen) 1024 px render of logo.svg
@@ -52,99 +57,134 @@ tether/
 │   ├── fixtures/model-lists/  Provider list responses for catalog tests
 │   ├── fixtures/provider-streams/  Recorded provider SSE streams for adapter tests
 │   └── crates/
-│       ├── tether-types/      ids, message, model catalog, session, text, usage, error, event (CoreEvent); no UniFFI code
-│       ├── tether-store/      SQLite storage: schema, migrations, sessions, projects, checkpoints, approvals, budgets, MCP servers, skills
-│       │   ├── migrations/{0001_init,0002_message_fts,0003_checkpoints,0004_approvals,0005_prompt_snapshot,0006_session_todos,0007_project_trust,0008_project_network,0009_git_identity,0010_budgets,0011_context,0012_mcp_servers,0013_skills_memory,0014_session_reasoning,0015_session_archive,0016_project_root,0017_github_token_info,0018_checkpoint_pruned,0019_project_archive}.sql
-│       │   └── src/{lib,db,error,migrations,models,projects,sessions,session_rows,session_load,session_search,session_archive,session_fts,session_context,session_plans,checkpoints,approvals,permission_rules,project_trust,project_network,prompt_snapshots,provider_configs,todos,usage,budgets,context,mcp_servers,skill_settings,blob_prune,project_delete,project_metadata,retention,checkpoint_inputs}.rs; test modules (*_tests.rs, tests.rs)
-│       ├── tether-engine/     Sessions, turn loop, permissions, executors, tool loop, checkpoints, prompts, config, quality gate, updates
-│       │   ├── src/{lib,budget,checkpoint_capture,context,network,notify,provider_connection,rewind,session,session_provider,tool_loop,usage}.rs; folders commands/, config/, executors/, permissions/, prompt/, quality/, session/, updates/; test modules (*_tests.rs, tests.rs)
-│       │   └── src/tool_loop/     Folders ci_tools/, git_tools/, knowledge_tools/, mcp_tools/, session_tools/; file_tools.rs, registry.rs, stream.rs
-│       ├── tether-secrets/    SecretStore, SecretRef, Secret, SecretsPlatform trait, errors (src/{lib,error,platform,reference,secret,store,store_tests}.rs)
-│       ├── tether-providers/  lib.rs (ChatProvider, ModelCatalog), catalog.rs, pricing/ and data/prices/, request.rs, event.rs, error.rs, sse.rs (SseParser), client.rs (shared HTTP client), anthropic/ (adapter), openai/ (adapter), gemini/ (adapter), openai_compat/ (adapter), deepseek.rs, openrouter.rs, transport.rs (shared request and stream code)
+│       ├── tether-types/      ids, message, model catalog, plan, session, text, todo, usage, error, event (CoreEvent); no UniFFI code
+│       ├── tether-store/      SQLite storage: schema, migrations, sessions, projects, checkpoints, approvals, budgets, MCP servers, skills, vault index
+│       │   ├── migrations/{0001_init,0002_message_fts,0003_checkpoints,0004_approvals,0005_prompt_snapshot,0006_session_todos,0007_project_trust,0008_project_network,0009_git_identity,0010_budgets,0011_context,0012_mcp_servers,0013_skills_memory,0014_session_reasoning,0015_session_archive,0016_project_root,0017_github_token_info,0018_checkpoint_pruned,0019_project_archive,0020_vault_index,0021_session_web_search,0022_message_part_citations,0023_mcp_stdio,0024_project_network_unset}.sql
+│       │   └── src/{lib,db,error,migrations,models,projects,project_metadata,project_delete,project_network,project_trust,sessions,session_rows,session_load,session_search,session_archive,session_fts,session_context,session_plans,session_title,checkpoints,checkpoint_inputs,approvals,permission_rules,prompt_snapshots,provider_configs,todos,usage,budgets,context,mcp_servers,skill_settings,vault_index,blob_prune,retention,run_history,drawer_preferences}.rs; folders sessions/ (transcript.rs), checkpoints/, session_fts/; test modules (*_tests.rs, tests.rs)
+│       ├── tether-engine/     Sessions, turn loop, permissions, executors, tool loop, checkpoints, prompts, config, quality gate, review, updates
+│       │   ├── src/{lib,budget,checkpoint_capture,context,environment,environment_notice,environment_text,network,notify,path_utils,project_profile,provider_connection,rewind,session_provider,usage}.rs; folders commands/, config/, executors/ (background, hints, process_tools, router, run), permissions/, prompt/, quality/, review/, session/ (compact, dispatch, handle, prompt, reasoning, rewind, stream, turn, turn_attachments), updates/; test modules (*_tests.rs, tests.rs)
+│       │   └── src/tool_loop/     Folders ci_tools/, file_tools/, git_tools/, knowledge_tools/, mcp_tools/, session_tools/; approval.rs, execution.rs, exchange.rs, network.rs, offload.rs (large tool results go to blobs), quality_report.rs, registry.rs (with fence), stream.rs, streak.rs
+│       ├── tether-secrets/    SecretStore, SecretRef, Secret, redaction (RedactingWriter), SecretsPlatform trait, errors (src/{lib,error,platform,reference,redaction,secret,store}.rs; test modules)
+│       ├── tether-providers/  lib.rs (ChatProvider, ModelCatalog), catalog.rs, client.rs (shared HTTP client), error.rs, event.rs, image.rs, pricing/ and data/prices/, request.rs, sse.rs (SseParser), transport.rs (shared request and stream code), deepseek.rs, openrouter.rs; adapters anthropic/, openai/, gemini/, openai_compat/ (each with http, messages, models, request, stream, wire, and tests/)
 │       ├── tether-ffi/        UniFFI surface, builds libtether_core.so
 │       │   ├── uniffi.toml
-│       │   └── src/{lib,approvals,archive,callbacks,ci,ci_service,ci_types,commands,config,context,executors,executors_download,executors_http,files,files_bytes,git,git_clone,git_support,git_types,github,knowledge,mcp,mcp_support,mcp_types,memory,network,notify,project_location,projects,provider_settings,quality,questions,resume,secrets,session_control,sessions,skills,skills_install,updater,storage,storage_archive,storage_archive_verify,storage_delete,storage_machine,storage_reset,storage_retention,storage_views,usage,vault,vault_archive,vault_manifest,vault_sync}.rs; folders sessions/ (open, prompt, provider, recovery, user_runs, ux), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), views/ (approval, checkpoint, context, error, event, event_from, plan, project, question, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
-│       ├── tether-quality/    Quality gate: smell and slop rules, prose checks, review parsing, highlighting
+│       │   └── src/{lib,approvals,archive,artifacts,attachments,backup,backup_support,backup_views,backup_restore_support,callbacks,ci,ci_service,ci_types,commands,commands_skills,config,context,drawer,environment_view,executors,executors_download,executors_http,executors_linux,executors_paths,files,files_bytes,git,git_clone,git_remote,git_support,git_types,github,github_token_info,highlight,knowledge,logging,mcp,mcp_helpers,mcp_ops,mcp_stdio,mcp_support,mcp_types,memory,network,notify,project_location,provider_settings,quality,questions,resources,resume,review,schedules,schedules_views,secrets,session_control,sessions,shell,skills,skills_samples,storage,storage_archive,storage_archive_verify,storage_delete,storage_machine,storage_reset,storage_retention,storage_views,updater,usage,vault,vault_archive,vault_manifest,vault_sync,vault_views,workspace_edit}.rs; folders sessions/ (new_session, open, prompt, provider, recovery, rewind_message, runner_turns, runs, tool_results, types, user_runs, ux), projects/, review/ (models), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), updater/, views/ (approval, checkpoint, context, error, event, new_session, plan, process, project, question, run, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
+│       ├── tether-quality/    Quality gate: smell and slop rules, prose checks, linters, review parsing, highlighting, thresholds
 │       │   ├── data/{generic_names.txt,slop_patterns.toml,slop_words.txt} (shared with slop-lint)
-│       │   └── src/{lib,highlight,language,manifest,model,prose,registry,report,review,thresholds}.rs; rules/{mod,slop,smell,smell_text,tests_rules,util}.rs; tests/ (integration tests, Markdown and Rust fixtures)
-│       ├── tether-workspace/  Project workspace: path guard, file index, ignore rules, ZIP archives
-│       │   └── src/{lib,file_index,ignore_rules,path_guard}.rs; archive/; test modules (*_tests.rs)
+│       │   └── src/{lib,highlight,language,manifest,model,prose,registry,report,review,thresholds}.rs; linters/{command,parse}.rs; rules/{mod,slop,smell,smell_text,tests_rules,util}.rs; tests/ (integration tests, Markdown and Rust fixtures)
+│       ├── tether-workspace/  Project workspace: path guard, file index, ignore rules, workspace edits, ZIP archives
+│       │   └── src/{lib,file_index,ignore_rules,path_guard,workspace_edit}.rs; archive/{create,extract,names}.rs; test modules (*_tests.rs)
 │       ├── tether-tools/      Agent tools: guarded read and atomic edit
 │       │   └── src/{lib,edit,fs}.rs; test modules in fs/ and edit/
 │       ├── tether-skills/     Parse, validate, discover, scan, and prune Agent Skills (SKILL.md)
-│       │   └── src/{lib,discovery,index,scan,scan_rules,upkeep}.rs; discovery/file_ops.rs; test modules (*_tests.rs, tests.rs)
-│       ├── tether-memory/     Capped notes, frozen snapshot, Markdown vault view, vault tools, sync contract
-│       │   └── src/{lib,files,snapshot}.rs; vault/{mod,sync,tools}.rs; test modules in files/, vault/
+│       │   ├── src/{lib,discovery,frontmatter,index,bundled,samples,scan,scan_rules,upkeep}.rs; discovery/file_ops.rs; test modules (*_tests.rs, tests.rs, s7_tests.rs)
+│       │   ├── bundled/           Five starter skills: code-review, commit-message, debug-failing-test, git-workflow, write-tests
+│       │   └── samples/           Sample skills with licenses and NOTICE.md
+│       ├── tether-memory/     Capped notes, frozen snapshot, Markdown vault view with the vault index, vault tools, sync contract, safety checks
+│       │   └── src/{lib,files,safety,snapshot}.rs; vault/{catalog,index,index_ops,index_store,link,mod,prompt,sync,tools}.rs; folders files/ and vault/sync/ (tests.rs); test modules
 │       ├── tether-vcs/        Git and GitHub: clone, local repo operations, smart HTTP push, GitHub API, OAuth, PAT check
-│       │   └── src/{lib,clone,oauth,pat,repo,test_support}.rs; folders repo/ (checkout, diff, helpers, log, ops, stageable), push/ (mod, http, protocol), github/ (client, helpers, mod); test modules (*_tests.rs, tests.rs)
+│       │   └── src/{lib,clone,oauth,pat,repo,push,github,test_support}.rs; folders repo/ (checkout, diff, helpers, log, ops, remote, stageable), push/ (mod, http, pack, protocol), github/ (api, client, helpers, mod), oauth/ and pat/ (tests.rs); test modules (*_tests.rs, tests.rs)
 │       ├── tether-sandbox/    Wasmtime WASI sandbox: module cache, runner, limits, runtime pack install, verify, and remove
-│       │   └── src/{lib,limits,module_cache,output_pipe,pack,pack_catalog,pack_cleanup,pack_install,pack_io,pack_layout,pack_remove,pack_replace,runner,runner_result,runner_support,runner_validation,test_support,wasi_context}.rs; test modules (pack_tests.rs, runner_tests.rs)
-│       ├── tether-linux/      Linux mode: PRoot runs, Alpine root filesystem, apk packages, PTY shell
-│       │   └── src/{lib,error,extract,manifest,packages,proot,rootfs,rootfs_io,rootfs_remove,runner,shell}.rs; tests/ (integration and hardening tests)
+│       │   ├── src/{lib,limits,module_cache,output_pipe,pack,pack_catalog,pack_cleanup,pack_install,pack_io,pack_layout,pack_remove,pack_replace,runner,runner_result,runner_support,runner_validation,test_support,wasi_context}.rs; test modules (pack_tests.rs, pack_remove_tests.rs, runner_tests.rs)
+│       │   └── benches/           cold_start.rs: sandbox cold-start benchmark (harness off)
+│       ├── tether-schedules/  Recurrence, task definitions, run records, and disabled starter templates
+│       │   └── src/{lib,model,templates,time}.rs; store.rs and store/runs.rs (run lifecycle)
+│       ├── tether-artifacts/  Typed artifacts: model, validation, private store, templates, formulas, queries, exports
+│       │   └── src/{lib,model,payload,validate,store,export,export_image,export_pdf,export_sheet,templates,query,formula,error}.rs; test modules (*_tests.rs)
+│       ├── tether-linux/      Linux mode: PRoot runs, Alpine root filesystem, apk packages, git baseline, PTY shell
+│       │   └── src/{lib,error,extract,git_baseline,manifest,packages,proot,rootfs,rootfs_io,rootfs_remove,runner,shell}.rs; tests/ (integration and hardening tests)
 │       ├── tether-backup/     In-app backup file: manifest, zip create, read and extract, optional passphrase encryption (ChaCha20-Poly1305 and Argon2id)
-│       │   └── src/{lib,manifest,create,create_support,read,crypt}.rs; test modules (*_tests.rs)
+│       │   └── src/{lib,manifest,create,create_support,read,crypt}.rs; test modules (backup_tests.rs, crypt_tests.rs, manifest_tests.rs)
 │       ├── tether-linux-tools/ Linux manifest key generation, signing, and verification binary
 │       │   └── src/main.rs; tests/cli.rs
 │       ├── tether-ci/         GitHub Actions client, workflow file, failure log parser, run poller
 │       │   └── src/{lib,client,logs,poll,workflow}.rs; folders client/ and logs/ (support.rs each); tests/ci_tests.rs
 │       ├── tether-connectors/ Web fetch, HTML to text, and public IP checks for SSRF protection
 │       │   └── src/{lib,backend,content,fetch,html,ip}.rs; hardening_tests.rs (test module)
-│       └── tether-mcp/        MCP client for Streamable HTTP servers
-│           └── src/{lib,names,protocol,render,session,transport}.rs; test modules tests.rs, hardening_tests.rs
+│       └── tether-mcp/        MCP client for Streamable HTTP and stdio servers
+│           └── src/{lib,names,protocol,render,session,session_support,session_types,stdio,stdio_process,stdio_session,tool_parsing,transport}.rs; test modules tests.rs, hardening_tests.rs, stdio_tests.rs
 ├── android/
 │   ├── settings.gradle.kts  build.gradle.kts  gradle.properties  gradlew  gradlew.bat
 │   ├── gradle/{libs.versions.toml, wrapper/}
 │   ├── build-logic/           Convention plugins as precompiled script plugins
 │   │   └── src/main/kotlin/{tether.android.application, tether.android.library, tether.compose,
-│   │                        tether.quality, tether.rust-core}.gradle.kts, AndroidCommon.kt, CargoNdkTask.kt
+│   │                        tether.quality, tether.rust-core}.gradle.kts, AndroidCommon.kt, CargoNdkTask.kt, TetherAbis.kt
 │   ├── config/{detekt.yml, lint.xml}
 │   ├── smell-fixtures/        Module with a function over the line limit; detekt must fail on it (built only with -Ptether.smellFixtures)
 │   ├── app/                   build.gradle.kts (flavors play and full; app version read from core/Cargo.toml), proguard-rules.pro
-│   │   └── src/{main, debug, release, full, play, androidTest}   TetherApp, MainActivity, di/AppModule, nav/, home/ (Projects home, project detail, drawer, Needs attention; real sources in every build, usage empty until the core reports it), share/ (text intake and project picker), shell/ (settings and placeholder screens)
+│   │   └── src/{main, full, play, androidTest, test}
+│   │       ├── full/          Flavor code: PRoot jniLibs (arm64), Linux service and setup, PackageInstaller updates, GitHub update policy
+│   │       ├── play/          Flavor code: Play build with no self-update and no GitHub request; Linux off
+│   │       ├── androidTest/   e2e tests: NativeLibraryTest, SecretVaultTest, SessionFlowTest
+│   │       ├── test/          JVM unit tests, mirroring the main packages
 │   │       └── main/kotlin/app/tether/
-│   │           ├── session/loads/                  What a project loads into a session (gateway, model) and the card shown in an empty transcript
-│   │           ├── session/agent/                  Agent loop state and gateway, agent screen, agent tool cards in the transcript
-│   │           ├── session/servers/                Background server state, bar, and server preview wiring
-│   │           ├── session/approval/               Approval bar, always-allow menu, deny reason sheet, approval view model
-│   │           ├── session/cards/                  Ask-user card, plan card, checklist pin
-│   │           ├── session/tools/                  Tool call and group cards, run card, quality report, system notes, tool titles and icons
-│   │           ├── session/notices/                Budget, context, cost, network, and interrupted-turn notices
-│   │           ├── session/compose/                Slash commands and their sheet, @mentions and chips, compose assist panel
-│   │           ├── session/voice/                  The Listening sheet, the speech recognizer wrapper, and its levels
-│   │           ├── git/                            Git screen, changes and branches tabs, diff screen and view, unified diff parser
-│   │           ├── projectarchive/                 Project ZIP import and export screens, export sheet, view models
-│   │           ├── storage/                        Storage gateway over the core, app and free space reads, size bar, typed confirmation sheet
-│   │           ├── storage/projects/               Projects storage screen, project actions and delete sheets, start-up cleanup
-│   │           ├── storage/archive/                Archive to file and Restore from file sheets and view models
-│   │           ├── storage/retention/              History and Rewind data screens and retention choices
-│   │           ├── storage/machine/                Linux mode and runtime pack storage screens
-│   │           ├── storage/reset/                  Delete all app data
-│   │           ├── settings/github/                GitHub account, clone, and Git identity screens, device code panel
-│   │           ├── settings/mcp/                   MCP server list, server detail, add sheet, tool rows, MCP gateway
-│   │           ├── settings/executors/             Executors screen, Linux setup card, runtime packs, CI runs screen
-│   │           ├── linux/                          Pure Kotlin terminal emulator, shell gateway, ViewModel, and screen
-│   │           ├── settings/budgets/               Budgets and cost screens, budget editor, cost chart, money formatting
-│   │           └── workspace/                      ProjectArchive.kt: ZIP project folders
-│   ├── core-bridge/           CoreClient, EventBus, KeystoreSecretsPlatform, consumer-rules.pro, (gen) generated/tether_core.kt
-│   │   └── src/main/kotlin/app/tether/workspace/ProjectArchive.kt  ZIP project folders
-│   └── designsystem/          TetherTheme, TetherIcons, PrimaryButton, TetherTopBar, ListRow, ProviderRow, SecretField, InlineBanner, TestConnectionButton, TetherTextButton, TetherIconButton, NotificationBell, StatusBadge, StatusMark, ProjectRow, SessionRow, SectionTitle, ListGroup, TetherSearchField, TetherSheet, FONTS-LICENSE.txt, (gen) tokens/Tokens.kt and token colors, Plex fonts
+│   │           ├── TetherApp.kt, MainActivity.kt   App entry point, activity, app lock, and biometric key reveal
+│   │           ├── di/        Hand-wired modules: AppModule, Backup, Logging, Review, Schedule, Session changes, Updates wiring, restore at start
+│   │           ├── nav/       Route tables and NavHost for every area, including restore-at-start wiring
+│   │           ├── home/      Projects home, project detail, drawer content, new project, Needs attention, project trust prompt, restore-start reader
+│   │           ├── session/   Transcript screen and content, composer, Markdown, message bubbles, model, mode, rewind, and search sheets, image attachments, transcript citations, export
+│   │           ├── session/loads/       What a project loads into a session (gateway, model) and the card shown in an empty transcript
+│   │           ├── session/agent/       Agent loop state and gateway, agent screen, agent tool cards, full-output gateway, question mapping
+│   │           ├── session/servers/     Background server state, bar, and server preview wiring
+│   │           ├── session/approval/    Approval bar, always-allow menu, deny reason sheet, approval view model
+│   │           ├── session/cards/       Ask-user card, plan card, checklist pin, PR card, CI run card, review card
+│   │           ├── session/tools/       Tool call and group cards, run card, full output, quality report, system notes, tool titles and icons
+│   │           ├── session/notices/     Budget, context, cost, network, and interrupted-turn notices
+│   │           ├── session/compose/     Slash commands and their sheet, @mentions and chips, compose assist panel
+│   │           ├── session/voice/       The Listening sheet, the speech recognizer wrapper, and its levels
+│   │           ├── review/              Review gateway for the /review command (second model over the pending diff)
+│   │           ├── git/                 Git screen, changes and branches tabs, diff screen and view, unified diff parser
+│   │           ├── artifacts/           Artifact library and editors (docs, sheets, slides, data, design), data table, session artifact proposals
+│   │           ├── files/               Files browser, file view with syntax highlighting, file copy
+│   │           ├── memory/              Memory, vault and vault sync screens, skills screens and install sheet, skill upkeep runner, knowledge settings
+│   │           ├── providers/           Provider list, provider detail, connection state
+│   │           ├── runs/                Runs screen and its models
+│   │           ├── linux/               Pure Kotlin terminal emulator, shell gateway, ViewModel, and screen
+│   │           ├── preview/             Preview screen, WebView, file gateway, MIME and path rules
+│   │           ├── share/               Text and file intake, share inbox, project picker
+│   │           ├── projectarchive/      Project ZIP import and export screens, export sheet, view models
+│   │           ├── onboarding/          First-run screens and routes
+│   │           ├── readiness/           Readiness screen and battery guidance (OEM battery pages, then the system list, then app details)
+│   │           ├── platform/            Notifications and channels, agent run service, session registry, network monitor, platform bridge
+│   │           ├── schedules/           Schedule library, editor, detail, and run rows
+│   │           ├── scheduleplatform/    Android alarm and service bridge for schedules
+│   │           ├── settings/            Settings and privacy screens (including the screenshot protection switch), data, permissions, notifications, profile, model defaults, app lock, logs export
+│   │           ├── settings/github/     GitHub account, clone, and Git identity screens, device code panel
+│   │           ├── settings/mcp/        MCP server list, server detail, HTTP and stdio add sheets, command confirmation, tool rows, MCP gateway
+│   │           ├── settings/executors/  Executors screen, Linux setup card, runtime packs, CI runs screen
+│   │           ├── settings/budgets/    Budgets and cost screens, budget editor, cost chart, money formatting
+│   │           ├── storage/             Storage gateway over the core, app and free space reads, size bar, typed confirmation sheet
+│   │           ├── storage/projects/    Projects storage screen, project actions and delete sheets, start-up cleanup
+│   │           ├── storage/archive/     Archive to file and Restore from file sheets and view models
+│   │           ├── storage/backup/      In-app backup create and restore screens, restore-at-start reader
+│   │           ├── storage/resources/   Resource usage screen and formatting
+│   │           ├── storage/retention/   History and Rewind data screens and retention choices
+│   │           ├── storage/machine/     Linux mode and runtime pack storage screens
+│   │           ├── storage/reset/       Delete all app data
+│   │           ├── updates/             Update state, controller, installer, update policy, About screen, Play updates card
+│   │           ├── workspace/           Workspace capabilities, data paths, ProjectArchive.kt (ZIP project folders), workspace screen
+│   │           ├── appearance/, theme/  Appearance settings and the theme store
+│   │           ├── crash/, drawer/, messages/, shell/   Crash log recorder, drawer controls, app messages, placeholder and settings shell screens
+│   ├── core-bridge/           CoreClient, EventBus, KeystoreSecretsPlatform, consumer-rules.pro, (gen) generated/tether_core.kt; tests in src/test
+│   └── designsystem/          TetherTheme, ThemeModes, AccentPalette, OkLch, TetherIcons (chat, menu, session, appearance), ToolIcons, FONTS-LICENSE.txt, (gen) tokens/Tokens.kt, Plex fonts; components/ holds the shared components (buttons, rows, banners, badges, chips, sheets, search field, toasts, data table, usage chart, and similar)
 ├── ios/README.md              Plan for v2
-├── runtimes/README.md  linux/README.md  bench/README.md   Planned folders, one README each
-├── third_party/proot/        PRoot source pins, patch, licenses, and talloc files
-├── third_party/linux/        Alpine rootfs publication pins
+├── runtimes/README.md  linux/README.md   Planned folders, one README each
+├── third_party/proot/        PRoot source pins (pins.sh), patch, licenses, and talloc files
+├── third_party/linux/        Alpine rootfs publication pins (pins.sh)
 ├── tools/
 │   ├── slop-lint/             Rust CLI with its own workspace and tests
 │   ├── site/{build.ts, site.css}   Builds the Pages site from docs/
 │   ├── prototype/             Clickable mobile UI prototype (HTML, CSS, JavaScript; no build step)
+│   ├── packs/                 Runtime pack builds: build-python.sh, build-quickjs.sh, build-sqlite.sh, common.sh, manifest.sh, self-test.sh, and pins.json (versions only; URLs and checksums are still UNPINNED)
 │   ├── proot/{build.sh,check-binaries.sh}  PRoot build and binary checks
 │   ├── apk-size.sh  apk-size-baseline.json  APK size table and the release size gate
 │   └── gen-bindings.sh  gen-icons.ts  check-file-length.sh  check-commit-size.sh  check-smell-fixtures.sh  bump-version.sh  release-version.sh  setup.sh  setup-release-signing.sh
 └── .github/
-    ├── workflows/{ci.yml, pr.yml, release.yml, pages.yml}
+    ├── workflows/{ci.yml, pr.yml, release.yml, pages.yml, bench.yml, packs.yml}
     └── pull_request_template.md  CODEOWNERS  dependabot.yml
 ```
 
-Not present yet: `LICENSE` (no license chosen, see Q5), `nightly.yml` (nothing to run until P1), `core/benches/`, `core/fixtures/repos/`, the `runtimes/` build scripts and manifest (only `runtimes/README.md` exists), the `linux/` rootfs manifest and package list (only `linux/README.md` exists), feature modules (the Gradle build has only `app`, `core-bridge`, and `designsystem`), `service`, and `platform`.
+Not present yet: `LICENSE` (no license chosen, see Q5), `nightly.yml` (nothing to run until P1), `core/fixtures/repos/`, the runtime pack manifest and rootfs package list (the pack build scripts live in `tools/packs/`, and `linux/` has only `linux/README.md`), feature modules (the Gradle build has only `app`, `core-bridge`, and `designsystem`), `service`, and `platform`.
 
 ## Top level
 

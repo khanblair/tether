@@ -204,7 +204,7 @@ fn push(
     };
     Ok(target_tool(
         "git_push",
-        if force {
+        if force || delete {
             PermissionEffect::ForcePush
         } else {
             PermissionEffect::Push

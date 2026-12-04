@@ -15,6 +15,8 @@ mod execute;
 mod support;
 
 #[cfg(test)]
+mod state_write_tests;
+#[cfg(test)]
 mod tests;
 
 use support::{
@@ -142,9 +144,9 @@ impl KnowledgeTools {
             _ => return Err("action must be create, patch, or delete".into()),
         }
         let effect = if self.setting("skill_write_approval")? {
-            Effect::Edit
+            Effect::StateWriteGated
         } else {
-            Effect::Internal
+            Effect::StateWrite
         };
         let lines = if action == "create" {
             count_lines(string(value, "content")?)
@@ -184,9 +186,9 @@ impl KnowledgeTools {
             .and_then(Value::as_str)
             .unwrap_or("");
         let effect = if self.setting("memory_write_approval")? {
-            Effect::Edit
+            Effect::StateWriteGated
         } else {
-            Effect::Internal
+            Effect::StateWrite
         };
         Ok((
             format!("memory: {}", support::cut_chars(preview, 60)),
@@ -221,9 +223,9 @@ impl KnowledgeTools {
         let effect = if !write {
             Effect::Read
         } else if self.setting("vault_write_approval")? {
-            Effect::Edit
+            Effect::StateWriteGated
         } else {
-            Effect::Internal
+            Effect::StateWrite
         };
         Ok((path.into(), effect))
     }
@@ -286,6 +288,8 @@ fn skill_specs() -> Vec<ToolSpec> {
     ]
 }
 
+#[cfg(test)]
+mod plan_tests;
 #[cfg(test)]
 mod spec_tests;
 

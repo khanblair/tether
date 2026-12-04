@@ -18,19 +18,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.SessionState
 import app.tether.design.components.StatusMark
 import app.tether.design.components.TetherIcon
+import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
@@ -120,8 +121,6 @@ internal fun ToolTitleText(
             text = verb,
             style = MaterialTheme.typography.labelLarge,
             color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         if (subject.isNotBlank()) {
             Spacer(Modifier.width(TetherSpace.space1))
@@ -129,8 +128,6 @@ internal fun ToolTitleText(
                 text = subject,
                 style = TetherTheme.monoLabel,
                 color = colors.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -198,6 +195,25 @@ internal fun ToolHeader(
             )
         }
     }
+}
+
+/**
+ * "Show all N lines" while the output is collapsed, or "Show less" while it is expanded.
+ * [lineCount] is the number of lines in the whole output.
+ */
+@Composable
+internal fun OutputCollapseToggle(
+    lineCount: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val label =
+        if (expanded) {
+            stringResource(R.string.tools_show_less)
+        } else {
+            pluralStringResource(R.plurals.tools_show_all_lines, lineCount, lineCount)
+        }
+    TetherTextButton(label = label, onClick = onToggle)
 }
 
 /** The pieces of a body line: the inset that all card bodies share. */

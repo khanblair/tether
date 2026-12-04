@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
@@ -39,7 +41,7 @@ fun ReadinessRows(
         text = readinessSummaryText(report.issues.size),
         style = MaterialTheme.typography.titleSmall,
         color = TetherTheme.colors.text,
-        modifier = Modifier.padding(horizontal = TetherSpace.space4),
+        modifier = Modifier.padding(horizontal = TetherSpace.space4).semantics { heading() },
     )
     ReadinessSection(
         title = stringResource(R.string.readiness_section_run),

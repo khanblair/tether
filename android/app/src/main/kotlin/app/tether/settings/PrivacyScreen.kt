@@ -48,6 +48,19 @@ fun PrivacyScreen(
                 },
             )
         }
+        SectionTitle(text = stringResource(R.string.settings_area_privacy_screen_capture_section))
+        ListGroup {
+            ListRow(
+                title = stringResource(R.string.settings_area_privacy_screen_capture),
+                subtitle = stringResource(R.string.settings_area_privacy_screen_capture_body),
+                trailing = {
+                    Switch(
+                        checked = state.hideInScreenshots,
+                        onCheckedChange = viewModel::setHideInScreenshots,
+                    )
+                },
+            )
+        }
         SectionTitle(text = stringResource(R.string.settings_area_privacy_protects))
         Text(
             text = stringResource(R.string.settings_area_privacy_protects_body),

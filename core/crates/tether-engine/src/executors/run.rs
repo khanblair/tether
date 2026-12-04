@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use super::{BackgroundProcesses, CiExecutor, CiRunRequest, LinuxRunnerLike, RunReport};
 use crate::ToolHandler;
-use crate::executors::hints::{Failure, HintContext, RunErrorKind, run_failure, with_hint};
+use crate::executors::hints::{HintContext, RunErrorKind, run_failure, with_hint};
 use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolOutput};
 use serde_json::{Value, json};
@@ -15,19 +15,22 @@ use tether_types::{Executor, ProjectId, SessionId};
 use tokio_util::sync::CancellationToken;
 const OUTPUT_HEAD: usize = 4_000;
 const OUTPUT_TAIL: usize = 12_000;
+mod args;
 mod background;
 mod dispatch;
 mod environment;
+mod failures;
 mod git_auth;
 mod git_config;
 mod git_config_parse;
 mod linux;
 mod report;
 mod run_support;
+use args::{RunArgs, run_context_for};
 pub use environment::GitIdentityProvider;
 pub use git_auth::GitCredentialProvider;
+use run_support::format_result;
 pub use run_support::{ParsedRun, RunOutcome, parse_run_result};
-use run_support::{format_result, string};
 /// Dependencies used by the `run` tool.
 pub struct RunTools {
     packs_root: PathBuf,
@@ -66,6 +69,7 @@ struct RunContext<'a> {
 pub(super) struct LinuxRunOptions {
     timeout: Option<u64>,
     git_auth: bool,
+    network_override: Option<bool>,
 }
 type PreparedRun = (Value, String, String, Option<u64>, bool, bool, super::Route);
 impl RunTools {
@@ -74,6 +78,7 @@ impl RunTools {
     /// # Errors
     /// Returns an error when the Wasmtime engine cannot start.
     pub fn new(packs_root: PathBuf) -> Result<Self, String> {
+        environment::sweep_auth_scratch_once(&packs_root)?;
         let cache = ModuleCache::new().map_err(|error| {
             let failure = run_failure(RunErrorKind::SandboxCacheFailed);
             with_hint(format!("{error:?}"), &failure, HintContext::default())
@@ -252,6 +257,12 @@ impl ToolHandler for RunTools {
         payload_object.insert("_reason".into(), Value::String(route.reason.clone()));
         payload_object.insert("_background".into(), Value::Bool(background));
         payload_object.insert("_git_auth".into(), Value::Bool(git_auth));
+        payload_object.insert(
+            "_network_required".into(),
+            Value::Bool(
+                route.executor == Executor::Linux && super::router::command_needs_network(&command),
+            ),
+        );
         let target = if git_auth {
             format!("{target_command}{}", git_auth::APPROVAL_SUFFIX)
         } else {
@@ -299,13 +310,7 @@ impl RunTools {
         call: PreparedCall,
         context: ExecuteContext<'a>,
     ) -> Result<ToolOutput, String> {
-        let run_context = RunContext {
-            session_id: context.session_id.clone(),
-            tool_call_id: context.tool_call_id.clone(),
-            cancel: context.cancel.clone(),
-            sink: context.sink,
-            workspace: context.guard.root().to_owned(),
-        };
+        let run_context = run_context_for(&context);
         let executor = call.executor.ok_or_else(|| {
             self.hinted(
                 "run executor was not selected",
@@ -313,36 +318,36 @@ impl RunTools {
                 false,
             )
         })?;
-        let command = string(&call.payload, "command")?;
-        let cwd = string(&call.payload, "_cwd")?;
-        let timeout = call.payload.get("_timeout").and_then(Value::as_u64);
-        let background = call
-            .payload
-            .get("_background")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        let git_auth = call
-            .payload
-            .get("_git_auth")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
+        let args = RunArgs::read(&call.payload)?;
         let output = match executor {
-            Executor::Sandbox => self.run_sandbox(&call, cwd, timeout, &run_context).await?,
-            Executor::Linux if background => {
+            Executor::Sandbox => {
+                self.run_sandbox(&call, args.cwd, args.timeout, &run_context)
+                    .await?
+            }
+            Executor::Linux if args.background => {
                 return self
-                    .run_background(command.to_owned(), cwd.to_owned(), &run_context)
+                    .run_background(
+                        args.command.to_owned(),
+                        args.cwd.to_owned(),
+                        args.network_override,
+                        &run_context,
+                    )
                     .await;
             }
             Executor::Linux => {
                 self.run_linux(
-                    command,
-                    cwd,
-                    LinuxRunOptions { timeout, git_auth },
+                    args.command,
+                    args.cwd,
+                    LinuxRunOptions {
+                        timeout: args.timeout,
+                        git_auth: args.git_auth,
+                        network_override: args.network_override,
+                    },
                     &run_context,
                 )
                 .await?
             }
-            Executor::Ci => self.run_ci(command, &run_context).await?,
+            Executor::Ci => self.run_ci(args.command, &run_context).await?,
         };
         Ok(ToolOutput {
             text: format_result(executor, &call, &output),
@@ -362,34 +367,6 @@ impl RunTools {
             };
             self.hinted(error.to_string(), kind, false)
         })
-    }
-
-    fn hint_context(&self, network_allowed: bool) -> HintContext {
-        let availability = self.availability();
-        HintContext {
-            linux_ready: availability.linux_ready,
-            network_allowed,
-            ci_configured: availability.ci_ready,
-        }
-    }
-
-    fn hinted(
-        &self,
-        message: impl Into<String>,
-        kind: RunErrorKind,
-        network_allowed: bool,
-    ) -> String {
-        let failure = run_failure(kind);
-        self.hinted_failure(message, &failure, network_allowed)
-    }
-
-    fn hinted_failure(
-        &self,
-        message: impl Into<String>,
-        failure: &Failure,
-        network_allowed: bool,
-    ) -> String {
-        with_hint(message, failure, self.hint_context(network_allowed))
     }
 }
 

@@ -15,6 +15,14 @@ data class AddRequest(
     val headers: List<Pair<String, String>>,
 )
 
+/** One stdio add request. Environment values use a redacting entry type. */
+data class AddStdioRequest(
+    val name: String,
+    val command: String,
+    val args: List<String>,
+    val environment: List<McpEnvironmentEntry>,
+)
+
 /** A gateway for unit tests. It keeps servers in memory and records every call. */
 class FakeMcpGateway : McpGateway {
     /** The servers the fake returns. Tests change this to simulate the core saving a change. */
@@ -29,6 +37,9 @@ class FakeMcpGateway : McpGateway {
     /** Every add request, in order. */
     val addRequests = mutableListOf<AddRequest>()
 
+    /** Every stdio server add request. */
+    val addStdioRequests = mutableListOf<AddStdioRequest>()
+
     /** Throws this from the next call of any kind, then clears itself. */
     var failNext: Exception? = null
 
@@ -40,6 +51,9 @@ class FakeMcpGateway : McpGateway {
 
     /** The id [add] returns. */
     var nextId: String = DEFAULT_ID
+
+    /** The count returned by the next stdio or HTTPS test. */
+    var confirmationCommand: String? = null
 
     private fun record(call: String) {
         calls += call
@@ -61,6 +75,17 @@ class FakeMcpGateway : McpGateway {
     ): String {
         record("add")
         addRequests += AddRequest(name, url, headers.map { it.name to it.value })
+        return nextId
+    }
+
+    override fun addStdio(
+        name: String,
+        command: String,
+        args: List<String>,
+        environment: List<McpEnvironmentEntry>,
+    ): String {
+        record("addStdio")
+        addStdioRequests += AddStdioRequest(name, command, args, environment)
         return nextId
     }
 
@@ -105,15 +130,24 @@ class FakeMcpGateway : McpGateway {
         }
     }
 
-    override fun refreshTools(id: String) {
+    override fun refreshTools(
+        id: String,
+        confirmedCommand: String,
+    ) {
         record("refreshTools:$id")
     }
 
-    override fun test(id: String): Int {
+    override fun test(
+        id: String,
+        confirmedCommand: String,
+    ): Int {
         record("test:$id")
         failTest?.let {
             failTest = null
             throw it
+        }
+        this.confirmationCommand?.let { command ->
+            if (confirmedCommand != command) throw McpConfirmationRequired(command)
         }
         return testToolCount
     }

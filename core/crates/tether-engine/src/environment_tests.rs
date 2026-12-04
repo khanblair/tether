@@ -375,6 +375,7 @@ async fn actor_reads_environment_for_each_turn() {
             prompt_sources: super::prompt::PromptSources::default(),
             network: None,
             environment: state.clone(),
+            attachments_root: None,
         },
     )
     .expect("actor");
@@ -427,6 +428,7 @@ async fn actor_puts_changes_only_in_the_request_copy() {
             },
             network: None,
             environment: state.clone(),
+            attachments_root: None,
         },
     )
     .expect("actor");

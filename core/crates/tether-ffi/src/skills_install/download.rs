@@ -52,9 +52,9 @@ async fn fetch_body(client: Client, download_url: String) -> Result<Vec<u8>, Ski
         .get(download_url)
         .send()
         .await
-        .map_err(|_| SkillsRuntimeError::Download)?
+        .map_err(|error| map_request_error(&error))?
         .error_for_status()
-        .map_err(|_| SkillsRuntimeError::Download)?;
+        .map_err(|error| map_request_error(&error))?;
     if response
         .content_length()
         .is_some_and(|size| size > BODY_CAP as u64)
@@ -65,11 +65,19 @@ async fn fetch_body(client: Client, download_url: String) -> Result<Vec<u8>, Ski
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|_| SkillsRuntimeError::Download)?
+        .map_err(|error| map_request_error(&error))?
     {
         append_capped(&mut bytes, &chunk)?;
     }
     Ok(bytes)
+}
+
+fn map_request_error(error: &reqwest::Error) -> SkillsRuntimeError {
+    if error.is_connect() || error.is_timeout() {
+        SkillsRuntimeError::Offline
+    } else {
+        SkillsRuntimeError::Download
+    }
 }
 
 fn append_capped(bytes: &mut Vec<u8>, chunk: &[u8]) -> Result<(), SkillsRuntimeError> {

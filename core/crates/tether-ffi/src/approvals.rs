@@ -92,6 +92,7 @@ impl ApprovalBroker {
             .filter(|pending| pending.request.session_id == *session_id)
             .map(|pending| PendingApprovalView {
                 tool_call_id: pending.request.tool_call_id.to_string(),
+                kind: pending.request.kind.into(),
                 tool: pending.request.tool.clone(),
                 target: pending.request.target.clone(),
             })

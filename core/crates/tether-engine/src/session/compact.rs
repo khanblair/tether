@@ -71,6 +71,7 @@ fn record_summary_usage(
     }
     let priced = crate::usage::price_response(&actor.store, &actor.session.id, model_id, usage)
         .map_err(super::store_error)?;
+    actor.record_context_tokens(priced.snapshot.tokens_in);
     actor
         .store
         .record_response_usage(&tether_store::ResponseUsageRecord {
@@ -193,6 +194,9 @@ fn shrink_message(message: &tether_types::Message) -> tether_types::Message {
                 ),
                 result_ref,
             },
+            tether_types::MessagePart::ImageRef { .. } => tether_types::MessagePart::Text {
+                text: "[image]".into(),
+            },
             part => part,
         })
         .collect();
@@ -283,7 +287,10 @@ pub(super) fn should_auto_compact(
 #[cfg(test)]
 mod tests {
     use tether_store::{SessionRecord, Store};
-    use tether_types::{Message, MessagePart, ModelCaps, ModelInfo, Provider, Role};
+    use tether_types::{
+        Message, MessageId, MessagePart, ModelCaps, ModelInfo, Provider, Role, SessionId,
+        ToolCallId,
+    };
 
     use crate::prompt::{PromptSection, SystemPrompt};
     use crate::session_tests::seeded_store;
@@ -302,6 +309,28 @@ mod tests {
         }
     }
 
+    #[test]
+    fn compaction_represents_images_as_a_marker() {
+        let message = Message {
+            id: MessageId::new("message"),
+            session_id: SessionId::new("session"),
+            role: Role::User,
+            seq: 0,
+            created_at_ms: 0,
+            rewound: false,
+            parts: vec![MessagePart::ImageRef {
+                blob_hash: "hash".into(),
+                media_type: "image/png".into(),
+            }],
+        };
+        assert_eq!(
+            super::shrink_message(&message).parts,
+            vec![MessagePart::Text {
+                text: "[image]".into(),
+            }]
+        );
+    }
+
     fn add_empty_turn(store: &mut Store, session_id: &tether_types::SessionId) {
         for role in [Role::User, Role::Assistant] {
             store
@@ -315,6 +344,89 @@ mod tests {
                 )
                 .unwrap();
         }
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the fixture makes the cut boundary and complete tool pair explicit"
+    )]
+    fn compaction_cut_does_not_split_a_tool_call_pair() {
+        let call = ToolCallId::new("call");
+        let message = |role, parts| Message {
+            id: tether_types::MessageId::new("message"),
+            session_id: tether_types::SessionId::new("session"),
+            role,
+            seq: 0,
+            created_at_ms: 0,
+            rewound: false,
+            parts,
+        };
+        let messages = vec![
+            message(Role::User, vec![MessagePart::Text { text: "one".into() }]),
+            message(
+                Role::Assistant,
+                vec![MessagePart::ToolCall {
+                    id: call.clone(),
+                    tool: "read_file".into(),
+                    args_json: "{}".into(),
+                }],
+            ),
+            message(
+                Role::Tool,
+                vec![MessagePart::ToolResult {
+                    tool_call_id: call,
+                    is_error: false,
+                    text: "ok".into(),
+                    result_ref: None,
+                }],
+            ),
+            message(Role::User, vec![MessagePart::Text { text: "two".into() }]),
+            message(
+                Role::Assistant,
+                vec![MessagePart::Text {
+                    text: "done".into(),
+                }],
+            ),
+            message(
+                Role::User,
+                vec![MessagePart::Text {
+                    text: "three".into(),
+                }],
+            ),
+            message(
+                Role::Assistant,
+                vec![MessagePart::Text {
+                    text: "done".into(),
+                }],
+            ),
+            message(
+                Role::User,
+                vec![MessagePart::Text {
+                    text: "four".into(),
+                }],
+            ),
+            message(
+                Role::Assistant,
+                vec![MessagePart::Text {
+                    text: "done".into(),
+                }],
+            ),
+            message(
+                Role::User,
+                vec![MessagePart::Text {
+                    text: "five".into(),
+                }],
+            ),
+        ];
+        let cut = super::compaction_cut(&messages).unwrap();
+        assert_eq!(cut, 7);
+        assert!(matches!(messages[cut - 1].role, Role::Assistant));
+        assert!(matches!(messages[cut].role, Role::User));
+        assert!(matches!(
+            messages[2].parts[0],
+            MessagePart::ToolResult { .. }
+        ));
     }
 
     fn threshold_fixture() -> (tempfile::TempDir, Store, SessionRecord, Vec<Message>) {

@@ -173,6 +173,10 @@ fn fixture(with_background: bool) -> Fixture {
         runtime: Arc::clone(&runtime.runtime),
         valid: AtomicBool::new(true),
         background,
+        session_id: session.id.clone(),
+        provider: session.provider,
+        image_support: tether_types::Support::Unknown,
+        attachments_root: runtime.files_root.join("attachments"),
     });
     runtime
         .runners

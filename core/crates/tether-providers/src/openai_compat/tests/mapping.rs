@@ -343,6 +343,49 @@ fn refusal_only_delta_is_forwarded() {
 }
 
 #[test]
+fn openrouter_search_annotations_emit_citations_not_client_tool_calls() {
+    let input = concat!(
+        "data: {\"choices\":[{\"delta\":{\"content\":\"Grounded\",\"annotations\":[{\"type\":\"url_citation\",\"url_citation\":{\"title\":\"Rust\",\"url\":\"https://www.rust-lang.org\"}}]}}]}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let events = run_with(input, crate::Dialect::OpenRouter).0;
+    assert!(events.contains(&StreamEvent::Citations {
+        urls: vec![crate::Citation {
+            title: "Rust".to_owned(),
+            url: "https://www.rust-lang.org".to_owned(),
+        }]
+    }));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, StreamEvent::ToolCallStarted { .. }))
+    );
+    assert_eq!(
+        events.last(),
+        Some(&StreamEvent::Finished {
+            stop_reason: StopReason::EndTurn
+        })
+    );
+}
+
+#[test]
+fn flat_and_null_annotations_are_accepted() {
+    let input = concat!(
+        "data: {\"choices\":[{\"delta\":{\"annotations\":[{\"url\":\"https://example.com\",\"title\":\"Example\"}]}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{\"annotations\":null}}]}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let events = run(input).0;
+    assert!(events.contains(&StreamEvent::Citations {
+        urls: vec![crate::Citation {
+            title: "Example".to_owned(),
+            url: "https://example.com".to_owned(),
+        }]
+    }));
+    assert!(matches!(events.last(), Some(StreamEvent::Finished { .. })));
+}
+
+#[test]
 fn null_and_empty_refusal_deltas_are_ignored() {
     let input = concat!(
         "data: {\"choices\":[{\"delta\":{\"refusal\":null}}]}\n\n",

@@ -44,11 +44,16 @@ impl SessionRuntime {
                 skills_index: None,
                 today: "",
             });
-        let usage = store
-            .session_usage(&id)
-            .map_err(|_| SessionRuntimeError::Unavailable)?;
-        let reported =
-            (usage.tokens_in > 0).then(|| u32::try_from(usage.tokens_in).unwrap_or(u32::MAX));
+        let runner = self
+            .runners
+            .lock()
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .get(&id)
+            .cloned();
+        let reported = runner
+            .and_then(|runner| self.runtime.block_on(runner.handle.context_usage()).ok())
+            .map(|usage| usage.context_tokens)
+            .filter(|tokens| *tokens > 0);
         Ok(context::breakdown(window, &prompt.sections, &[], &messages, reported).into())
     }
 

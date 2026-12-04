@@ -24,6 +24,7 @@ class UpdatesControllerTest {
     private fun TestScope.controller(
         installer: FakeUpdateInstaller = FakeUpdateInstaller(),
         fileExists: (String) -> Boolean = { true },
+        policy: UpdatePolicy = FullUpdatePolicy,
     ): UpdatesController =
         UpdatesController(
             gateway = gateway,
@@ -34,6 +35,7 @@ class UpdatesControllerTest {
             io = StandardTestDispatcher(testScheduler),
             clock = { now },
             fileExists = fileExists,
+            policy = policy,
         )
 
     private fun newer() = UpdateCheckView.Available(releaseView())
@@ -56,6 +58,38 @@ class UpdatesControllerTest {
             assertEquals(now, store.last)
             assertEquals("0.0.3", store.available)
             assertEquals(listOf("check:0.0.2"), gateway.calls)
+        }
+
+    @Test
+    fun a_play_policy_never_calls_the_update_gateway_or_exposes_a_banner() =
+        runTest {
+            gateway.failIfCalled = true
+            val playPolicy =
+                object : UpdatePolicy {
+                    override val automaticChecks = false
+                    override val manualChecks = false
+                    override val showUpdateBanner = false
+                    override val playStoreUpdates = true
+                }
+            val c = controller(policy = playPolicy)
+
+            c.restore()
+            c.checkIfDue()
+            c.checkNow()
+            advanceUntilIdle()
+
+            assertTrue(gateway.calls.isEmpty())
+            assertTrue(c.state.value.playStoreUpdates)
+            assertFalse(c.state.value.updateAvailable)
+            assertNull(c.state.value.newerVersion)
+            assertNull(
+                UpdatesUiState(
+                    currentVersion = "0.0.2",
+                    installsInApp = false,
+                    showUpdateBanner = false,
+                    knownNewerVersion = "0.0.3",
+                ).newerVersion,
+            )
         }
 
     @Test

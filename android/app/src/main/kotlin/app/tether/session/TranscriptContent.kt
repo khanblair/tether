@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,6 +67,7 @@ fun TranscriptContent(
     onRegenerate: (() -> Unit)? = null,
     toasts: AppMessages? = null,
     onPreviewFile: ((String) -> Unit)? = null,
+    onOpenFinding: ((String, Int) -> Unit)? = null,
     onPreviewHtml: ((String) -> Unit)? = null,
     composer: (@Composable () -> Unit)? = null,
     agent: AgentScreenUi? = null,
@@ -99,7 +101,17 @@ fun TranscriptContent(
         }
     val previewPaths = remember(messages, liveIds) { savedPreviewPaths(messages) }
     val tools =
-        ToolCardState(persisted, expanded.ids, expanded::toggle, onPreviewFile, previewPaths)
+        ToolCardState(
+            persisted = persisted,
+            expanded = expanded.ids,
+            onToggle = expanded::toggle,
+            onPreview = onPreviewFile,
+            previewPaths = previewPaths,
+            ciProgress = agent?.state?.ciProgress,
+            fullOutputStates = agent?.fullOutputStates.orEmpty(),
+            onLoadFullOutput = agent?.loop?.fullOutput?.let { loader -> loader::load },
+        )
+    LaunchedEffect(agent, messages) { agent?.loop?.onTranscript(messages) }
     Scaffold(
         containerColor = TetherTheme.colors.bg,
         topBar = {
@@ -133,6 +145,7 @@ fun TranscriptContent(
                     onRegenerate = onRegenerate,
                     toasts = toasts,
                     onPreviewHtml = onPreviewHtml,
+                    onOpenFinding = onOpenFinding,
                     emptyState = emptyState,
                 )
                 JumpToLatest(

@@ -4,6 +4,17 @@ use tether_types::Executor;
 
 use super::*;
 
+#[test]
+fn network_classifier_covers_package_fetches_and_git_but_not_ls() {
+    assert!(command_needs_network("apk add ripgrep"));
+    assert!(command_needs_network("npm install"));
+    assert!(command_needs_network("cargo fetch"));
+    assert!(command_needs_network("git pull"));
+    assert!(command_needs_network("curl https://example.test"));
+    assert!(command_needs_network("wget https://example.test/file"));
+    assert!(!command_needs_network("ls -la"));
+}
+
 fn availability(programs: &[&str], linux_ready: bool, ci_ready: bool) -> Availability {
     Availability {
         sandbox_programs: programs.iter().map(|program| (*program).into()).collect(),
@@ -97,6 +108,36 @@ fn router_keeps_toolchains_in_linux_mode_even_when_named_by_a_pack() {
         route.reason,
         "npm requires Linux mode, so Linux mode is used"
     );
+}
+
+#[test]
+fn package_managers_use_linux_when_ready() {
+    for program in ["apk", "pip", "pip3", "apt", "npm"] {
+        let route = Router::route(&input(
+            &format!("{program} install package"),
+            availability(&[program], true, true),
+        ))
+        .unwrap();
+        assert_eq!(route.executor, Executor::Linux, "{program}");
+        assert!(route.reason.contains("Linux mode"), "{program}");
+    }
+}
+
+#[test]
+fn package_managers_explain_ci_fallback_or_refusal_without_linux() {
+    for program in ["apk", "pip", "pip3", "apt", "npm"] {
+        let command = format!("{program} install package");
+        let route = Router::route(&input(&command, availability(&[program], false, true))).unwrap();
+        assert_eq!(route.executor, Executor::Ci, "{program}");
+        assert!(
+            route.reason.contains("Linux mode is not set up"),
+            "{program}"
+        );
+
+        let error =
+            Router::route(&input(&command, availability(&[program], false, false))).unwrap_err();
+        assert!(error.to_string().contains(&command), "{program}");
+    }
 }
 
 #[test]

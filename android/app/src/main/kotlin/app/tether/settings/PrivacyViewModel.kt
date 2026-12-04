@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
 @Immutable
 data class PrivacyUiState(
     val appLock: Boolean = false,
+    val hideInScreenshots: Boolean = false,
 )
 
 /**
@@ -19,7 +20,13 @@ data class PrivacyUiState(
 class PrivacyViewModel(
     private val store: SettingsStore,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(PrivacyUiState(appLock = store.appLockEnabled()))
+    private val mutableState =
+        MutableStateFlow(
+            PrivacyUiState(
+                appLock = store.appLockEnabled(),
+                hideInScreenshots = store.hideInScreenshots(),
+            ),
+        )
 
     /** The screen state. */
     val state: StateFlow<PrivacyUiState> = mutableState.asStateFlow()
@@ -28,5 +35,11 @@ class PrivacyViewModel(
     fun setAppLock(enabled: Boolean) {
         store.saveAppLockEnabled(enabled)
         mutableState.update { it.copy(appLock = enabled) }
+    }
+
+    /** Saves the screen privacy switch. */
+    fun setHideInScreenshots(enabled: Boolean) {
+        store.saveHideInScreenshots(enabled)
+        mutableState.update { it.copy(hideInScreenshots = enabled) }
     }
 }

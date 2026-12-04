@@ -6,18 +6,23 @@ use serde_json::{Value, json};
 use tether_types::{Message, MessagePart, Role, ToolCallId};
 
 use crate::ProviderError;
+use crate::{ChatRequestOptions, image};
 
 const SUMMARY_HEADER: &str = "[Summary of the earlier conversation]\n";
 
 /// Maps live transcript messages and merges adjacent Gemini roles.
-pub(super) fn to_contents(messages: &[Message]) -> Result<Vec<Value>, ProviderError> {
+pub(super) fn to_contents(
+    messages: &[Message],
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Vec<Value>, ProviderError> {
     let mut contents: Vec<Value> = Vec::new();
     let mut calls = HashMap::<ToolCallId, String>::new();
     for message in messages {
         if message.rewound || message.role == Role::SystemNote {
             continue;
         }
-        if let Some(content) = map_message(message, &mut calls)? {
+        if let Some(content) = map_message(message, &mut calls, options, model)? {
             push_content(&mut contents, content);
         }
     }
@@ -27,6 +32,8 @@ pub(super) fn to_contents(messages: &[Message]) -> Result<Vec<Value>, ProviderEr
 fn map_message(
     message: &Message,
     calls: &mut HashMap<ToolCallId, String>,
+    options: &ChatRequestOptions,
+    model: &str,
 ) -> Result<Option<Value>, ProviderError> {
     let role = match message.role {
         Role::Assistant => "model",
@@ -36,7 +43,7 @@ fn map_message(
     let parts = message
         .parts
         .iter()
-        .map(|part| map_part(part, calls))
+        .map(|part| map_part(part, calls, options, model))
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
         .flatten()
@@ -69,6 +76,8 @@ fn push_content(contents: &mut Vec<Value>, content: Value) {
 fn map_part(
     part: &MessagePart,
     calls: &mut HashMap<ToolCallId, String>,
+    options: &ChatRequestOptions,
+    model: &str,
 ) -> Result<Option<Value>, ProviderError> {
     match part {
         MessagePart::Text { text } if text.trim().is_empty() => Ok(None),
@@ -76,10 +85,11 @@ fn map_part(
         MessagePart::CompactionSummary { text } => {
             Ok(Some(json!({"text":format!("{SUMMARY_HEADER}{text}")})))
         }
-        MessagePart::Thinking { .. } => Ok(None),
-        MessagePart::ImageRef { .. } => Err(ProviderError::InvalidRequest {
-            message: "images are not supported by the Gemini adapter yet".to_owned(),
-        }),
+        MessagePart::Thinking { .. } | MessagePart::Citations { .. } => Ok(None),
+        MessagePart::ImageRef {
+            blob_hash,
+            media_type,
+        } => image_part(blob_hash, media_type, options, model).map(Some),
         MessagePart::ToolCall {
             id,
             tool,
@@ -114,6 +124,18 @@ fn map_part(
             ))
         }
     }
+}
+
+fn image_part(
+    blob_hash: &str,
+    media_type: &str,
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Value, ProviderError> {
+    let data = image::image(blob_hash, media_type, options, image::GEMINI_LIMIT, model)?;
+    Ok(json!({
+        "inlineData": {"mimeType": media_type, "data": image::base64(&data.bytes)}
+    }))
 }
 
 fn invalid_args(id: &ToolCallId, tool: &str) -> ProviderError {

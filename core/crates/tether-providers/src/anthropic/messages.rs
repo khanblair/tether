@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use tether_types::{Message, MessagePart, Role, ToolCallId};
 
 use crate::ProviderError;
+use crate::{ChatRequestOptions, image};
 
 /// Text put before a compaction summary so the model knows what it reads.
 const SUMMARY_HEADER: &str = "[Summary of the earlier conversation]\n";
@@ -30,13 +31,17 @@ impl ApiMessage {
 /// Rewound messages, system notes, and messages with no sendable block are dropped. Neighbors with the same role
 /// are merged, because Anthropic expects roles to alternate and tool results travel in a user
 /// message.
-pub(super) fn to_api_messages(messages: &[Message]) -> Result<Vec<Value>, ProviderError> {
+pub(super) fn to_api_messages(
+    messages: &[Message],
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Vec<Value>, ProviderError> {
     let mut merged: Vec<ApiMessage> = Vec::new();
     for message in messages.iter().filter(|m| !m.rewound) {
         let Some(role) = api_role(message.role) else {
             continue;
         };
-        let blocks = blocks_of(&message.parts)?;
+        let blocks = blocks_of(&message.parts, options, model)?;
         if !blocks.is_empty() {
             push_merged(&mut merged, role, blocks);
         }
@@ -62,16 +67,24 @@ fn push_merged(merged: &mut Vec<ApiMessage>, role: &'static str, blocks: Vec<Val
 }
 
 /// Maps the parts of one message, in order, skipping parts that are never sent.
-fn blocks_of(parts: &[MessagePart]) -> Result<Vec<Value>, ProviderError> {
+fn blocks_of(
+    parts: &[MessagePart],
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Vec<Value>, ProviderError> {
     let mut blocks = Vec::new();
     for part in parts {
-        blocks.extend(block_of(part)?);
+        blocks.extend(block_of(part, options, model)?);
     }
     Ok(blocks)
 }
 
 /// Maps one part to a content block, or `None` when the part is not sent.
-fn block_of(part: &MessagePart) -> Result<Option<Value>, ProviderError> {
+fn block_of(
+    part: &MessagePart,
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Option<Value>, ProviderError> {
     match part {
         // Anthropic rejects a text block with no visible text.
         MessagePart::Text { text } if text.trim().is_empty() => Ok(None),
@@ -91,10 +104,27 @@ fn block_of(part: &MessagePart) -> Result<Option<Value>, ProviderError> {
             ..
         } => Ok(Some(tool_result_block(tool_call_id, *is_error, text))),
         // The signature Anthropic needs to accept replayed thinking is not stored.
-        MessagePart::Thinking { .. } => Ok(None),
-        MessagePart::ImageRef { .. } => Err(ProviderError::InvalidRequest {
-            message: "images are not supported by the Anthropic adapter yet".to_owned(),
-        }),
+        MessagePart::Thinking { .. } | MessagePart::Citations { .. } => Ok(None),
+        MessagePart::ImageRef {
+            blob_hash,
+            media_type,
+        } => {
+            let data = image::image(
+                blob_hash,
+                media_type,
+                options,
+                image::ANTHROPIC_LIMIT,
+                model,
+            )?;
+            Ok(Some(json!({
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": media_type,
+                    "data": image::base64(&data.bytes)
+                }
+            })))
+        }
     }
 }
 

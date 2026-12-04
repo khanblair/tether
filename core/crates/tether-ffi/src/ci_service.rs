@@ -1,26 +1,28 @@
 use super::{CiRuntime, CiRuntimeError};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tether_ci::{
-    CiClient, CiRunState, DispatchInputs, PollConfig, Sleeper, parse_failures, poll_run,
-    propose_workflow, trim_log, workflow_is_current,
+    CiClient, CiRunState, DispatchInputs, PollConfig, Sleeper, parse_failures, poll_run, trim_log,
 };
 use tether_engine::executors::{CiExecutor, CiRunRequest, ExecutorError, RunReport, RunStatus};
 use tether_engine::{CiLogResult, CiLogsRequest, CiRunService};
 use tether_secrets::Secret;
-use tether_vcs::{
-    PushRequest, RefUpdate, Repo, ReqwestHttpClient, ReqwestTransport, parse_github_url, push,
-};
+use tether_types::CoreEvent;
+use tether_vcs::{PushRequest, RefUpdate, Repo, ReqwestHttpClient, ReqwestTransport, push};
 use tokio_util::sync::CancellationToken;
+
+#[path = "ci_service_prepare.rs"]
+mod ci_service_prepare;
+use ci_service_prepare::{PreparedRun, prepare_run};
 impl CiRunService for CiRuntime {
     fn run<'a>(
         &'a self,
         request: CiRunRequest,
         setup: Option<String>,
-        _sink: Option<&'a dyn tether_engine::EventSink>,
+        sink: Option<&'a dyn tether_engine::EventSink>,
     ) -> tether_engine::BoxFuture<'a, Result<RunReport, ExecutorError>> {
-        Box::pin(async move { self.run_ci(request, setup).await })
+        Box::pin(async move { self.run_ci(request, setup, sink).await })
     }
     fn logs(
         &self,
@@ -33,9 +35,9 @@ impl CiExecutor for CiRuntime {
     fn run<'a>(
         &'a self,
         request: CiRunRequest,
-        _sink: Option<&'a dyn tether_engine::EventSink>,
+        sink: Option<&'a dyn tether_engine::EventSink>,
     ) -> tether_engine::BoxFuture<'a, Result<RunReport, ExecutorError>> {
-        Box::pin(async move { self.run_ci(request, None).await })
+        Box::pin(async move { self.run_ci(request, None, sink).await })
     }
 }
 
@@ -44,6 +46,7 @@ impl CiRuntime {
         &self,
         request: CiRunRequest,
         setup: Option<String>,
+        sink: Option<&dyn tether_engine::EventSink>,
     ) -> Result<RunReport, ExecutorError> {
         let started = Instant::now();
         let prepared = prepare_run(self, &request)?;
@@ -80,6 +83,7 @@ impl CiRuntime {
             request.command,
             setup,
             request.cancel,
+            sink,
         )
         .await?;
         let (trimmed, failures) = collect_logs(&client, &outcome, &root).await?;
@@ -93,73 +97,6 @@ impl CiRuntime {
             output_truncated: trimmed.truncated,
         })
     }
-}
-struct PreparedRun {
-    root: PathBuf,
-    repo: Repo,
-    branch: String,
-    remote_url: String,
-    owner: String,
-    repo_name: String,
-}
-fn prepare_run(runtime: &CiRuntime, request: &CiRunRequest) -> Result<PreparedRun, ExecutorError> {
-    let project = runtime
-        .project(&request.project_id)
-        .map_err(|error| failed(error.to_string()))?;
-    let root = runtime.root(&project);
-    let (repo, branch) = clean_repo(&root)?;
-    let remote_url = github_remote(runtime, &project)?;
-    let (owner, repo_name) = parse_github_url(&remote_url)
-        .ok_or_else(|| failed("project does not have a GitHub remote"))?;
-    runtime.token().map_err(|error| failed(error.to_string()))?;
-    ensure_workflow(runtime, &project)?;
-    Ok(PreparedRun {
-        root,
-        repo,
-        branch,
-        remote_url,
-        owner,
-        repo_name,
-    })
-}
-fn clean_repo(root: &Path) -> Result<(Repo, String), ExecutorError> {
-    let repo = Repo::open(root).map_err(|error| failed(error.to_string()))?;
-    if !repo
-        .status()
-        .map_err(|error| failed(error.to_string()))?
-        .is_empty()
-    {
-        return Err(failed("Commit your changes first"));
-    }
-    let branch = repo
-        .current_branch()
-        .map_err(|error| failed(error.to_string()))?
-        .ok_or_else(|| failed("current branch is unavailable"))?;
-    Ok((repo, branch))
-}
-fn github_remote(
-    runtime: &CiRuntime,
-    project: &tether_store::ProjectRecord,
-) -> Result<String, ExecutorError> {
-    let store = runtime.store().map_err(|error| failed(error.to_string()))?;
-    crate::git::current_project_remote(&store, &runtime.root(project), &project.id)
-        .map_err(|_| failed("project does not have a GitHub remote"))?
-        .ok_or_else(|| failed("project does not have a GitHub remote"))
-}
-fn ensure_workflow(
-    runtime: &CiRuntime,
-    project: &tether_store::ProjectRecord,
-) -> Result<(), ExecutorError> {
-    let workflow = runtime.workflow_content(project);
-    if workflow_is_current(workflow.as_deref()) {
-        return Ok(());
-    }
-    let proposal = propose_workflow(workflow.as_deref())
-        .ok_or_else(|| failed("workflow proposal unavailable"))?;
-    Err(failed(format!(
-        "Workflow is missing or outdated. Add it with write_file, commit it, and call ci_run again.\n{}",
-        proposal.content
-    )))
 }
 async fn push_branch(
     repo: Repo,
@@ -202,6 +139,7 @@ async fn dispatch_and_poll(
     command: String,
     setup: Option<String>,
     cancel: CancellationToken,
+    sink: Option<&dyn tether_engine::EventSink>,
 ) -> Result<tether_ci::CiOutcome, ExecutorError> {
     let request_id = format!(
         "tether-{}",
@@ -231,10 +169,32 @@ async fn dispatch_and_poll(
         PollConfig::default(),
         &TokioSleeper,
         cancel,
-        |_| {},
+        |progress| {
+            if let Some(sink) = sink {
+                sink.on_event(progress_event(progress));
+            }
+        },
     )
     .await
     .map_err(|error| failed(error.to_string()))
+}
+fn progress_event(progress: tether_ci::PollProgress) -> CoreEvent {
+    CoreEvent::CiRunProgress {
+        run_id: progress.run_id,
+        status: progress.status,
+        conclusion: progress.conclusion,
+        elapsed_ms: u64::try_from(progress.elapsed.as_millis()).unwrap_or(u64::MAX),
+        attempt: progress.attempt,
+        jobs: progress
+            .jobs
+            .into_iter()
+            .map(|job| tether_types::CiJob {
+                name: job.name,
+                status: job.status,
+                conclusion: job.conclusion,
+            })
+            .collect(),
+    }
 }
 async fn find_run_with_retry(
     target: &CiTarget<'_>,

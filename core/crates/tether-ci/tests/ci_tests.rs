@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
 use tether_ci::{
-    CiClient, CiError, CiFailure, CiProgress, CiRunState, DispatchInputs, JobProgress, PollConfig,
-    RunRef, Sleeper, parse_failures, poll_run, trim_log, workflow_template,
+    CiClient, CiError, CiFailure, CiRunState, DispatchInputs, PollConfig, PollProgress, RunRef,
+    Sleeper, parse_failures, poll_run, trim_log, workflow_template,
 };
 use tether_secrets::Secret;
 use tether_vcs::{HttpClient, HttpClientError, HttpRequest, HttpResponse};
@@ -346,7 +346,7 @@ async fn poll_run_records_backoff_reset_progress_and_success() {
     let http = poll_success_http();
     let api = client(Arc::clone(&http));
     let sleeper = RecordingSleeper::default();
-    let progress = Arc::new(Mutex::new(Vec::<CiProgress>::new()));
+    let progress = Arc::new(Mutex::new(Vec::<PollProgress>::new()));
     let captured = Arc::clone(&progress);
 
     let outcome = poll_run(
@@ -373,19 +373,13 @@ async fn poll_run_records_backoff_reset_progress_and_success() {
         ]
     );
     let progress = progress.lock().expect("progress lock");
-    assert_eq!(progress.len(), 3);
-    assert_eq!(progress[0].state, CiRunState::Queued);
-    assert_eq!(progress[1].state, CiRunState::InProgress);
-    assert_eq!(
-        progress[1].jobs[0],
-        JobProgress {
-            name: "build".into(),
-            status: "in_progress".into(),
-            conclusion: None,
-            current_step: Some("Test".into())
-        }
-    );
-    assert_eq!(progress[2].state, CiRunState::Succeeded);
+    assert_eq!(progress.len(), 5);
+    assert_eq!(progress[0].status, "queued");
+    assert_eq!(progress[1].attempt, 2);
+    assert_eq!(progress[2].status, "queued");
+    assert_eq!(progress[3].status, "in_progress");
+    assert_eq!(progress[3].jobs[0].status, "running");
+    assert_eq!(progress[4].conclusion.as_deref(), Some("success"));
 }
 
 fn poll_success_http() -> Arc<FakeHttp> {
@@ -404,13 +398,56 @@ fn poll_success_http() -> Arc<FakeHttp> {
 }
 
 #[tokio::test]
+async fn poll_progress_carries_at_most_fifty_bounded_jobs() {
+    let http = FakeHttp::new([
+        response(200, &run_body("in_progress", None)),
+        response(200, &many_jobs_body()),
+        response(200, &run_body("completed", Some("success"))),
+        response(200, &jobs_body("completed", Some("success"), "completed")),
+    ]);
+    let api = client(http);
+    let progress = Arc::new(Mutex::new(Vec::<PollProgress>::new()));
+    let captured = Arc::clone(&progress);
+
+    poll_run(
+        &api,
+        run_ref(),
+        PollConfig::default(),
+        &RecordingSleeper::default(),
+        CancellationToken::new(),
+        move |event| captured.lock().expect("progress lock").push(event),
+    )
+    .await
+    .expect("poll");
+
+    let progress = progress.lock().expect("progress lock");
+    assert_eq!(progress[0].jobs.len(), 50);
+    assert_eq!(progress[0].jobs[0].name.chars().count(), 200);
+    assert_eq!(progress[0].jobs[0].status, "running");
+}
+
+fn many_jobs_body() -> String {
+    let jobs = (0..55)
+        .map(|index| {
+            let name = if index == 0 {
+                "x".repeat(250)
+            } else {
+                format!("job-{index}")
+            };
+            format!(r#"{{"id":{index},"name":"{name}","status":"in_progress","conclusion":null,"steps":[]}}"#)
+        })
+        .collect::<Vec<_>>();
+    format!(r#"{{"jobs":[{}]}}"#, jobs.join(","))
+}
+
+#[tokio::test]
 async fn poll_run_returns_failed_state_and_job_conclusion() {
     let http = FakeHttp::new([
         response(200, &run_body("completed", Some("failure"))),
         response(200, &jobs_body("completed", Some("failure"), "completed")),
     ]);
     let api = client(http);
-    let progress = Arc::new(Mutex::new(Vec::new()));
+    let progress = Arc::new(Mutex::new(Vec::<PollProgress>::new()));
     let captured = Arc::clone(&progress);
     let outcome = poll_run(
         &api,
@@ -426,8 +463,8 @@ async fn poll_run_returns_failed_state_and_job_conclusion() {
     assert_eq!(outcome.state, CiRunState::Failed);
     assert_eq!(outcome.jobs[0].conclusion.as_deref(), Some("failure"));
     assert_eq!(
-        progress.lock().expect("progress lock")[0].state,
-        CiRunState::Failed
+        progress.lock().expect("progress lock")[0].status,
+        "completed"
     );
 }
 
@@ -440,6 +477,48 @@ async fn poll_run_cancels_on_token_and_on_timeout() {
     assert_eq!(
         poll_cancel_case(false, Duration::ZERO).await,
         CiRunState::TimedOut
+    );
+}
+
+#[tokio::test]
+#[expect(
+    clippy::excessive_nesting,
+    reason = "The cancellation test captures and cancels from one progress callback"
+)]
+async fn cancelled_poll_reports_the_last_run_status() {
+    let http = FakeHttp::new([
+        response(200, &run_body("in_progress", None)),
+        response(200, &jobs_body("in_progress", None, "in_progress")),
+        response(202, ""),
+    ]);
+    let api = client(Arc::clone(&http));
+    let sleeper = RecordingSleeper::default();
+    let cancel = CancellationToken::new();
+    let callback_cancel = cancel.clone();
+    let progress = Arc::new(Mutex::new(Vec::<PollProgress>::new()));
+    let captured = Arc::clone(&progress);
+
+    let outcome = poll_run(
+        &api,
+        run_ref(),
+        PollConfig::default(),
+        &sleeper,
+        cancel.clone(),
+        move |event| {
+            captured.lock().expect("progress lock").push(event.clone());
+            if event.attempt == 1 {
+                callback_cancel.cancel();
+            }
+        },
+    )
+    .await
+    .expect("cancelled outcome");
+
+    assert_eq!(outcome.state, CiRunState::Cancelled);
+    let progress = progress.lock().expect("progress lock");
+    assert_eq!(
+        progress.last().map(|event| event.status.as_str()),
+        Some("in_progress")
     );
 }
 

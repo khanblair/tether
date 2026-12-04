@@ -38,6 +38,44 @@ impl From<CoreEvent> for CoreEventView {
                 message_id: message_id.into(),
                 text,
             },
+            CoreEvent::ReviewReady {
+                session_id,
+                message_id,
+            } => Self::ReviewReady {
+                session_id: session_id.into(),
+                message_id: message_id.into(),
+            },
+            CoreEvent::Notice {
+                session_id,
+                message,
+            } => Self::Notice {
+                session_id: session_id.into(),
+                message,
+            },
+            CoreEvent::Citations {
+                session_id,
+                message_id,
+                citations,
+            } => Self::Citations {
+                session_id: session_id.into(),
+                message_id: message_id.into(),
+                citations: citations.into_iter().map(Into::into).collect(),
+            },
+            CoreEvent::CiRunProgress {
+                run_id,
+                status,
+                conclusion,
+                elapsed_ms,
+                attempt,
+                jobs,
+            } => Self::CiRunProgress {
+                run_id,
+                status,
+                conclusion,
+                elapsed_ms,
+                attempt,
+                jobs: jobs.into_iter().map(Into::into).collect(),
+            },
             CoreEvent::ToolProposed {
                 session_id,
                 tool_call_id,
@@ -52,11 +90,13 @@ impl From<CoreEvent> for CoreEventView {
             CoreEvent::ApprovalRequired {
                 session_id,
                 tool_call_id,
+                kind,
                 tool,
                 target,
             } => Self::ApprovalRequired {
                 session_id: session_id.into(),
                 tool_call_id: tool_call_id.into(),
+                kind: kind.into(),
                 tool,
                 target,
             },
@@ -80,10 +120,14 @@ impl From<CoreEvent> for CoreEventView {
                 session_id,
                 tool_call_id,
                 status,
+                exit_code,
+                duration_ms,
             } => Self::ToolFinished {
                 session_id: session_id.into(),
                 tool_call_id: tool_call_id.into(),
                 status: status.into(),
+                exit_code,
+                duration_ms,
             },
             CoreEvent::TodoUpdated { session_id, items } => Self::TodoUpdated {
                 session_id: session_id.into(),
@@ -160,6 +204,9 @@ impl From<CoreEvent> for CoreEventView {
                 scope: scope.into(),
                 spent_micros,
                 limit_micros,
+            },
+            CoreEvent::BudgetPriceUnknown { session_id } => Self::BudgetPriceUnknown {
+                session_id: session_id.into(),
             },
             CoreEvent::ContextCompacted {
                 session_id,

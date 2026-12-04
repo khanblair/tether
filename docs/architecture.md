@@ -100,6 +100,10 @@ The Gemini adapter (P1-07, `tether-providers/src/gemini/`) posts to `/v1beta/mod
 
 The OpenAI-compatible adapter (P1-08, `tether-providers/src/openai_compat/`) speaks Chat Completions and serves DeepSeek, OpenRouter, and any other compatible server through three settings: `OpenAiCompatConfig::deepseek`, `::openrouter`, and `::custom`, each with a `Dialect`. It posts to `{base_url}/chat/completions` with `Authorization: Bearer`, `stream: true`, and `stream_options.include_usage`. A message with several tool results becomes one `tool` message per result. An extra header cannot replace `Authorization`. The dialect decides the reasoning field (`reasoning_effort` for plain servers and DeepSeek, `reasoning: {effort}` for OpenRouter), which cache field counts (`prompt_cache_hit_tokens` for DeepSeek, `prompt_tokens_details.cached_tokens` otherwise), and whether OpenRouter is asked for usage. The stream ends with `[DONE]`, and a body that ends before it is malformed. Tool calls assemble by `index`; a call without an id gets one built from a per-response prefix. `reasoning_content` (DeepSeek) and `reasoning` (OpenRouter) become thinking deltas. HTTP 402 (no balance or credits) is `Auth`, because it is not retryable. OpenRouter sends mid-stream errors as an `error` object in a chunk. For DeepSeek, an assistant message in history that has thinking text is sent back with `reasoning_content` whenever the request carries tools, because DeepSeek answers HTTP 400 without it (the text is plain, so unlike Anthropic and Gemini signatures it can be replayed). OpenRouter cache writes (`prompt_tokens_details.cache_write_tokens`) are counted apart from ordinary input, and `delta.refusal` is forwarded as text. A `null` where the adapter expects a count, an object, or a list is read as empty, because some servers send `null` for fields that are normally absent.
 
+Images and native web search (P1-16, P9-07) are request options in `tether-providers/src/request.rs`: `ChatRequestOptions` carries the image bytes, the model's image flag, and a `native_web_search` flag. The session actor sends the three newest images in a request and replaces older ones with `[image omitted to save context]` (`session/turn_attachments.rs`). When the selected model cannot read images, every image in the request becomes `[image omitted: this model cannot read images]`. The saved messages keep their image references, so switching back to an image model shows them again. Native search needs the session switch (`sessions.web_search`, migration 0021) and a model that supports it (`supports_native_web_search`). The OpenAI adapter sends a `web_search` tool, the Gemini adapter sends `google_search`, and OpenRouter gets `openrouter:web_search`. Citations arrive as `StreamEvent::Citations` and are saved as a `citations` message part (migration 0022).
+
+Stdio MCP servers (P7-08) run as child processes inside Linux mode. `ProotStdioLauncher` (`tether-ffi/src/mcp_stdio.rs`) builds the PRoot command through `tether-linux` with the project's network policy. `stdio_session.rs` in `tether-mcp` writes requests to the server's stdin and reads lines from its stdout. Migration 0023 stores `transport`, `command`, and `args_json` on `mcp_servers`, and each environment name with a secret reference in `mcp_server_env`.
+
 ### Android (`android/`)
 
 | Module | Owns |
@@ -154,6 +158,8 @@ Command line `git` in Linux mode gets the saved identity, `GIT_TERMINAL_PROMPT=0
 6. Send tool results back to the model; repeat from step 3 until the model ends the turn or the user interrupts.
 7. Store usage; emit `UsageUpdated`, then `TurnFinished`.
 
+A tool result longer than 16 KiB keeps its first 4 KiB and last 1 KiB in the transcript. The full text is saved as a blob (`tool_loop/offload.rs`, `offload_result`), and its hash becomes the `result_ref` of the tool result. `SessionRuntime.tool_result_full(session_id, blob_id)` (`toolResultFull` in Kotlin) returns up to 4 MiB of that text. It answers only for a blob that a tool result in the same session references (`tether-ffi/src/sessions/tool_results.rs`). The tool card shows the preview and a Load full output action.
+
 ### 5.2 Approval while backgrounded
 
 1. Actor emits `ApprovalRequired`.
@@ -175,8 +181,10 @@ Command line `git` in Linux mode gets the saved identity, `GIT_TERMINAL_PROMPT=0
 1. Ensure `.github/workflows/tether.yml` exists on the work branch; if not, propose adding it as an edit.
 2. Commit pending changes to the work branch (with approval per mode) and push.
 3. Dispatch the workflow with the command as input; read the run ID.
-4. Poll every 10 s with backoff up to 60 s; emit `RunProgress` per job step.
+4. Poll every 10 s with backoff up to 60 s; emit `CiRunProgress` on each poll.
 5. On completion, fetch logs, trim to the failing step, parse file and line references, return the result to the model.
+
+Each poll sends one `CiRunProgress` event from `tether-ffi/src/ci_service.rs`, with the run ID, status, conclusion, elapsed time, attempt number, and the jobs of the latest poll. The poller in `tether-ci/src/poll.rs` builds the job list for each update. The event keeps at most 50 jobs, cuts each name to 200 characters, and reports a job status of `in_progress` as `running`. `ToolFinished` carries the process exit code and the duration in milliseconds for the `run` tool, and both are empty for other tools and for a run that timed out or was cut.
 
 ### 5.5 Rewind
 
@@ -197,6 +205,12 @@ P2-08 lists checkpoints newest first. The session actor cancels an active turn b
 5. Marks the environment ready and stores the Alpine version.
 
 Executor configuration is refreshed at app start. When `proot_path` is supplied, the PRoot loader path is required and both paths must be absolute. The saved configuration is replaced on each call, and Linux readiness requires both files and a ready root filesystem.
+
+Each project keeps one network choice in `project_network` (migration 0024, `tether-store/src/project_network.rs`): unset (ask), on, or off. A Linux run that needs the network reads the choice in `tool_loop/network.rs` (`network_access`). When the choice is unset, the run raises a `NetworkAccess` approval, which the user can allow once, allow always (saving on), or deny (saving off). An off project blocks the run with a hint to turn the network on in Settings, Executors. Bypass mode skips both the choice and the question.
+
+### 5.7 Second-model review
+
+`/review` (`CommandKind::Review`) sends the pending diff to a second model that the user picks with `set_review_model`. The choice is saved as `review_model` in `app_settings` (`tether-ffi/src/review.rs`, `ReviewRuntime`). `tether_engine::review::run_review` sends one prompt with no tools and a diff cut to 128 KiB (`tether-engine/src/review/mod.rs`), then parses the answer as review JSON. Each finding carries a file and a line, and the review is saved in the session as a system note. With no saved review model, the review uses the first other provider that has a key, together with a model from that provider's catalog. If no other provider qualifies, it uses the session's own provider and model.
 
 ## 6. State machines
 
@@ -254,6 +268,8 @@ The check, download, and verification live in `tether-engine` (`updates`) and ru
 - **Install.** Kotlin hands the verified file to `PackageInstaller` (`full` build only, which declares `REQUEST_INSTALL_PACKAGES`; the Play build does not). Android shows its own confirmation and refuses an APK signed with a different key, so a swapped file cannot replace the app. The first install asks the user to allow installs from Tether in system settings.
 - **When it runs.** `UpdatesController` checks in the background when the app starts if the last check is older than 12 hours (failures stay silent), and again whenever About opens. A newer version shows as a dot on the bell and an Updates item in Needs attention, and in Settings.
 
+Each flavor has its own `UpdatePolicy` (`android/app/src/full` and `android/app/src/play`). The `full` policy checks in the background and when About opens, and it shows the banner. The `play` policy makes no automatic or manual check, so it sends no GitHub request and shows no banner. About says "Updates come from Google Play" and opens the Play listing instead.
+
 ## 7. Data model
 
 SQLite database at `databases/tether.db` (Android's own database folder, next to `files/`, not inside it), WAL mode, foreign keys on. IDs are ULIDs stored as text. Times are Unix milliseconds.
@@ -264,7 +280,7 @@ SQLite database at `databases/tether.db` (Android's own database folder, next to
 | `app_settings` | key, value | `new_project_root` is the saved root for projects created after the setting changes |
 | `sessions` | id, project_id, title, provider, model_id, mode, status, created_at, updated_at, cost_micros, tokens_in, tokens_out, reasoning_effort, archived | `cost_micros` is USD × 1,000,000. `reasoning_effort` is `low`, `medium`, `high`, or NULL for the model default (migration 0014); the engine sends it only to a model whose catalog entry says it reasons. `archived` is 0 or 1 (migration 0015): archived sessions leave the project lists, the session search, and the transcript search, and stay loadable |
 | `messages` | id, session_id, role, seq, created_at, rewound | role: user, assistant, tool, system_note |
-| `message_parts` | id, message_id, seq, kind, body_json | kind: text, image_ref, tool_call, tool_result, thinking, compaction_summary |
+| `message_parts` | id, message_id, seq, kind, body_json | kind: text, image_ref, citations, tool_call, tool_result, thinking, compaction_summary |
 | `tool_calls` | id, message_id, tool, args_json, status, executor, started_at, finished_at, result_ref | `result_ref` points to a blob for large results |
 | `approvals` | id, tool_call_id, decision, reason, decided_at, via | via: app, notification |
 | `permission_rules` | id, project_id, tool, pattern, executor, created_at | from "Always allow this" |
@@ -276,17 +292,17 @@ SQLite database at `databases/tether.db` (Android's own database folder, next to
 | `github_token_info` | kind, scopes_json, login, can_read_repos, checked_at | persisted GitHub token metadata; token material stays in the vault |
 | `models` | provider, model_id, display_name, context_window, max_output_tokens, input_price_micros, output_price_micros, cache_read_price_micros, cache_write_price_micros, price_source, caps_json, position | catalog rows in provider order; prices are USD × 1,000,000 per million tokens, NULL when unknown |
 | `models_fetch` | provider, fetched_at | last successful catalog fetch, including an empty list; Unix milliseconds |
-| `mcp_servers` | id, name, url, transport, secret_ref, enabled | |
+| `mcp_servers` | id, name, url, transport, command, args_json, secret_ref, enabled | `transport` is `http` or `stdio` (migration 0023); `mcp_server_env` holds each environment name with a secret reference |
 | `usage_daily` | day, provider, model_id, project_id, tokens_in, tokens_out, cost_micros | for charts and budgets; `day` is a UTC date, `YYYY-MM-DD`; no foreign key on `project_id`, so cost history outlives a deleted project |
 | `message_fts` | FTS5 virtual table over text parts: part_id, session_id, message_id, body | migration 0002 backfills rows and triggers track edits and rewinds; bundled SQLite with FTS5 |
-| `vault_notes`, `vault_links` | Planned, not created by any migration | The SQLite vault index is deferred (D48). The core builds the note and link map from the vault files on every read (section 14). When built: `vault_notes` holds path, title, description, type, tags_json, updated_at, hash, and `vault_links` holds src_path, dst_path, heading, kind, resolved (0 means the target note does not exist yet) |
+| `vault_notes`, `vault_links` | Schema 0020 | A rebuildable cache of the vault files, keyed by `vault_id` (no foreign key, so a vault can be indexed before it has a row). `vault_notes` holds path, title, frontmatter and headings as JSON, tags, mtime, size, content hash, and the index time. `vault_links` holds the source path, the raw target, the kind (`wikilink` or `embed`), the resolved path (null when the note does not exist yet), and the line. The folder stays the source of truth: the core can delete and rebuild both tables at any time |
 | `skill_usage`, `skill_disabled`, `skill_settings`, `skill_changes` | Skill state kept in the database | The list of skills is read from the skill folders on every start. There is no `skill_index` table |
 
 P2-07 stores edit snapshots as zstd-compressed files under a private blob folder, named by BLAKE3 hash. The engine captures prior bytes through `PathGuard` before approved tool edits; the store writes blobs and `checkpoints` and `checkpoint_files` rows, including paths that did not exist. Identical content has one file. Cleanup of unreferenced blobs and shared storage for large tool results and run output remain pending.
 
 Migrations are numbered SQL files in `core/crates/tether-store/migrations/`. At core start each one newer than the database runs in its own transaction, and the version is kept in `PRAGMA user_version`, written in the same transaction, so a failed migration leaves the database at the version before it. Foreign keys are off while a migration runs, because rebuilding a parent table to change a `CHECK` list would otherwise delete its children, and `PRAGMA foreign_key_check` must pass before the migration commits. A second opener that waited for the write lock skips migrations already applied. A database newer than the app is refused. Tables use `STRICT`, and enum columns have `CHECK` lists that a store test keeps equal to the text forms in `tether-types`.
 
-Status: schema 0001 (P1-02 and P1-09) creates `projects`, `sessions`, `messages`, `message_parts`, `provider_configs`, `models`, `models_fetch`, and `usage_daily`. The other tables arrive in numbered migrations with the task that first uses them. Until a release opens the database, 0001 may change; after that, only new migrations may.
+Status: schema 0001 (P1-02 and P1-09) creates `projects`, `sessions`, `messages`, `message_parts`, `provider_configs`, `models`, `models_fetch`, and `usage_daily`. The other tables arrive in numbered migrations with the task that first uses them. Until a release opens the database, 0001 may change; after that, only new migrations may. Migrations 0021 to 0024 add `sessions.web_search`, the `citations` part kind, the stdio MCP columns and `mcp_server_env`, and a nullable `project_network.allowed` (null means ask).
 
 ## 8. API
 
@@ -307,6 +323,8 @@ The session tool registry includes these Git actions. `git_init` is available fo
 | `process_stop` | Stop one session-owned process tree | Linux run approval |
 | `preview` | Ask the app to open a guarded HTML file or an owned loopback server | None |
 
+`pr_create` returns a text card. `create_pr` in `tether-engine/src/tool_loop/git_tools/remote.rs` calls `pr_card` (`remote_cards.rs`), which adds the check runs for the head commit and the pull request comments. Before the request goes to GitHub, `reject_pr_prose` runs `check_prose` from `tether-quality` on the title and body.
+
 ### Commands (Kotlin calls Rust)
 
 | Function | Purpose |
@@ -325,7 +343,7 @@ The session tool registry includes these Git actions. `git_init` is available fo
 | `SessionRuntime.archive_session(session_id, archived)` / `list_archived_sessions(project_id)` / `delete_session(session_id)` | Archive or restore a session without changing its activity time, list a project's archived sessions, and delete a session with its messages, checkpoints, and todos; archive and delete are refused while a turn runs |
 | `FilesRuntime.list_dir(project_id, dir, show_ignored)` / `read_file(project_id, path)` / `read_file_bytes(project_id, path, limit_bytes)` / `search_file_names(project_id, pattern, limit)` / `search_file_text(project_id, text, limit)` | Browse, preview (256 KiB, binary detection), and search a project's files, read only, through the path guard; `read_file_bytes` returns the bytes of one file for the Preview, up to 10 MiB, never under `.git`; `.git` and symlinks are never listed, ignored files are hidden unless asked |
 | `ProjectRuntime.set_project_defaults(project_id, provider, model_id, mode)` | A project's default model pair and permission mode; the pair is set or cleared together |
-| `MemoryRuntime` (`read`, `apply`, `frozen_block`), `SkillsRuntime` (`list`, `read`), `VaultRuntime` (`search`, `read`, `write`, `append`, `links`, `orphans`, `map`) | Capped memory files, skill folders (reading only), and the Markdown vault; each takes its directory and rejects escapes and symlinked files. Skill install and approval, vault sync, and import follow |
+| `MemoryRuntime` (`read`, `apply`, `frozen_block`), `SkillsRuntime` (`list`, `read`, install preview, approval, upkeep), `VaultRuntime` (`search`, `read`, `write`, `append`, `links`, `orphans`, `map`) | Capped memory files, skill folders, and the Markdown vault; each takes its directory and rejects escapes and symlinked files. Android exposes quarantine preview, approval, enable/disable, and prune-only upkeep; vault sync and import follow |
 | `list_checkpoints(session_id)` / `rewind(checkpoint_id, what)` | Rewind |
 | `SessionRunner.rewind_to_message(message_id)` | Stop a running turn and hide that message and every later one, for edit and regenerate; files are not restored, it works without a workspace runtime, and an unknown message id is an error that changes nothing |
 | `get_diff(project_id, scope)` / `apply_hunk_action(...)` | Diff review |
@@ -343,13 +361,15 @@ The session tool registry includes these Git actions. `git_init` is available fo
 | `usage(range, group_by)` | Cost data |
 | `export_session(id)` | Markdown export |
 
+`undo_hunk` (`tether-ffi/src/workspace_edit.rs`) reverts one diff hunk with `tether_workspace::revert_hunk`. It records a checkpoint before it edits, so the revert can be rewound. Undoing the hunk of a new file deletes the file only when its contents still equal the lines the hunk added. Otherwise it returns `HunkDoesNotMatch` and leaves the file alone. `highlight_text(path, text)` (`tether-ffi/src/highlight.rs`) returns the per-line spans that the file viewer draws, from `tether_quality::highlight`.
+
 ### Events (Rust calls Kotlin through `EventSink.on_event`)
 
 Every event for one session carries its `session_id`, so ViewModels can filter on it. `SessionUpdated` is the source of truth for session state; the turn and network events add detail the state cannot hold, and the engine emits them from the same transition so they never disagree.
 
-`SessionUpdated`, `TextDelta`, `ThinkingDelta`, `ToolProposed`, `ApprovalRequired`, `ToolStarted`, `ToolOutput` (streaming run output), `ToolFinished`, `DiffReady`, `QualityReport`, `PlanReady`, `TodoUpdated`, `AskUser`, `RunProgress`, `CompactionDone`, `UsageUpdated`, `TurnFinished`, `TurnInterrupted`, `TurnFailed`, `SessionRewound`, `LinuxStatus`, `RuntimeStatus`, `ProviderStatus`, `NetworkPaused`, `NetworkResumed`, `ProcessChanged`, `PreviewRequested`.
+`SessionUpdated`, `TextDelta`, `ThinkingDelta`, `ToolProposed`, `ApprovalRequired`, `ToolStarted`, `ToolOutput` (streaming run output), `ToolFinished`, `DiffReady`, `QualityReport`, `PlanReady`, `TodoUpdated`, `AskUser`, `CiRunProgress`, `CompactionDone`, `UsageUpdated`, `TurnFinished`, `TurnInterrupted`, `TurnFailed`, `SessionRewound`, `LinuxStatus`, `RuntimeStatus`, `ProviderStatus`, `NetworkPaused`, `NetworkResumed`, `ProcessChanged`, `PreviewRequested`, `BudgetPriceUnknown`.
 
-Status: P1-01 defines `Ready` and `Test` (from P0), `SessionUpdated`, `TextDelta`, `ThinkingDelta`, `ToolProposed`, `ApprovalRequired`, `ToolStarted`, `ToolOutput`, `ToolFinished`, `UsageUpdated`, `TurnFinished`, `TurnInterrupted`, `TurnFailed`, `NetworkPaused`, `NetworkResumed`, and `ProviderStatus`. `ProcessChanged` and `PreviewRequested` are now defined for the core Preview flow. `DiffReady`, `QualityReport`, `PlanReady`, `TodoUpdated`, `AskUser`, `RunProgress`, `CompactionDone`, `SessionRewound`, `LinuxStatus`, and `RuntimeStatus` arrive with the task that first emits them.
+Status: P1-01 defines `Ready` and `Test` (from P0), `SessionUpdated`, `TextDelta`, `ThinkingDelta`, `ToolProposed`, `ApprovalRequired`, `ToolStarted`, `ToolOutput`, `ToolFinished`, `UsageUpdated`, `TurnFinished`, `TurnInterrupted`, `TurnFailed`, `NetworkPaused`, `NetworkResumed`, and `ProviderStatus`. `ProcessChanged` and `PreviewRequested` are now defined for the core Preview flow. `DiffReady`, `QualityReport`, `PlanReady`, `TodoUpdated`, `AskUser`, `CiRunProgress`, `CompactionDone`, `SessionRewound`, `LinuxStatus`, and `RuntimeStatus` arrive with the task that first emits them.
 
 ### Shared types
 
@@ -382,10 +402,10 @@ All under the app's private `files/` directory unless noted.
 | `executors/paths.conf` | Executor paths and the public keys that verify packs and the root filesystem; rewritten at app start |
 | `crash/last.txt` | The last crash report (one file, overwritten) |
 | `workspaces/.trash/` | A private project folder waiting to be deleted; finished at the next app start |
-| `logs/core-<date>.log` | Planned. Nothing writes core logs yet (found in the P12 review), so the redaction layer is not wired to a log file (S7) |
+| `logs/tether.log` | Redacted core log, written through `LogGuard::write_line` (`tether-ffi/src/logging.rs`). The file rotates at 1 MiB and keeps three old copies |
 | `cache/updates/`, `cache/exports/`, `cache/imports/`, `cache/vault-export/`, `cache/vault-import/`, `cache/camera/` (Android cache dir) | The downloaded update APK (256 MiB cap, older ones removed), zip staging, and camera photos waiting to attach. Android may clear them. The model catalog is in the database, not in a cache file |
 
-Backups: Android cloud backup and phone-to-phone transfer are off (`allowBackup="false"`, D52), because a cloud restore returned chat history without its projects, checkpoint blobs, or keys, and Android caps cloud backup at 25 MB. The in-app backup is manual and local. Keys never go into it: they are wrapped by this phone's Keystore and cannot move to another phone.
+Backups: Android cloud backup and phone-to-phone transfer are off (`allowBackup="false"`, D52), because a cloud restore returned chat history without its projects, checkpoint blobs, or keys, and Android caps cloud backup at 25 MB. The in-app backup is manual and local. Keys never go into it: they are wrapped by this phone's Keystore and cannot move to another phone. The backup is a zip with a manifest. `tether-backup` reads and writes it, and `BackupRuntime` (`tether-ffi/src/backup.rs`) creates it. An optional passphrase encrypts the file. When `include_history` is off, the copied database drops chat history and keeps the projects. A restore is staged first and applied by `apply_pending_restore` before the app opens its database, and the outcome shows as a banner on Home. Staging rejects a backup whose database holds a project path that is absolute, empty, or has a `..` segment, as a corrupt backup, before it creates any folder. The data the restore replaces is kept as one recovery copy, `restore-previous`. The next applied restore replaces that copy, and a staged restore, not a leftover copy, blocks a new one.
 
 ## 10. Security model
 
@@ -397,18 +417,27 @@ Backups: Android cloud backup and phone-to-phone transfer are off (`allowBackup=
 |---|---|
 | Key theft from storage | Keys encrypted with an AES-GCM key held in Android Keystore (StrongBox when available); never written in plaintext; excluded from backup |
 | A wrapped secret file copied over another reference (for example the GitHub token over a provider key, to send it to a third party) | The reference is passed to the platform as authenticated data when wrapping and unwrapping, so a file moved to another reference fails to unwrap |
-| Keys leaking into logs, transcripts, exports | `tether-secrets::Redactor` masks known key formats and registered values. Logger and exporter integration remains in P1-18; S7 is not met yet |
-| Agent-run code reading keys | Secrets never enter executor environments; sandbox sees only `/workspace`; Linux mode binds only the project folder and a temp folder |
+| Keys leaking into logs, transcripts, exports | `tether-secrets::Redactor` masks known key formats and registered values. Core log lines and log exports use the same redactor (see the logs row below) |
+| Agent-run code reading keys | Provider keys never enter executor environments. A git-auth run gets the GitHub token as a 0600 file in a per-run 0700 folder in app-private storage, bound to `/run/tether-auth` and deleted when the run ends (stale folders are swept at start); the environment holds only the path. The WASI sandbox sees only `/workspace` and `/tmp`. Linux mode binds the project folder, a temp folder, `/dev`, `/proc`, `resolv.conf`, `/etc/hosts`, and for git-auth runs the askpass file and the token folder. Any process of a git-auth run can read the token file while it runs |
 | Path escape | Path guard canonicalizes every path, rejects `..` outside the root, rejects symlinks pointing outside, rejects writes inside `.git/` |
 | Prompt injection via repo files or web content | Network tools, pushes, and non-sandbox runs need approval below Bypass; tool results are marked as data in the prompt; no tool can change permission settings |
-| Destructive remote actions | Push to default branch, force push, and remote branch delete always ask (force push asks even in Bypass) |
+| Destructive remote actions | Force push and remote branch delete ask in every mode except Plan, which blocks them, and they ask even in Bypass. A push to the default branch asks in Ask, AcceptEdits, and Auto, Plan blocks it, and Bypass allows it. Bypass is total by decision: it skips every other prompt |
 | Tampered runtime packs or root filesystem | Signed manifest (Ed25519, key in the app) lists SHA-256 for every download; mismatch aborts |
-| Tampered update APK | The Rust core downloads the APK and checks its SHA-256 against the release `SHA256SUMS`; the Kotlin layer then hands it to `PackageInstaller`, and Android rejects an APK signed with a different key |
+| Tampered update APK | The Rust core downloads the APK and checks its SHA-256 against the release `SHA256SUMS`; the Kotlin layer then hands it to `PackageInstaller`, and Android rejects an APK signed with a different key. `SHA256SUMS` is not signed: the release workflow fails unless the APK carries the key pinned in `TETHER_CERT_SHA256`, so authenticity rests on that key |
 | Runaway cost | Budgets with pause; cost visible at all times |
-| Shoulder surfing and screenshots | Optional `FLAG_SECURE`; key reveal needs biometric |
-| Malicious MCP server | Servers added only by the user; each tool approval-gated by default; server output treated as data |
+| Shoulder surfing and screenshots | Optional `FLAG_SECURE` (off by default); key reveal needs a biometric or the device PIN |
+| Malicious MCP server | Servers added only by the user; each tool approval-gated by default, except in Bypass, which runs MCP tools with no prompt; server output treated as data |
+| Tool output carrying instructions | `tool_loop/registry/fence.rs` wraps file, run, Git, GitHub, and PR results in `<tool_result>` tags marked as data, and escapes tag text inside the result. The fence goes only on the copy sent to the provider; the stored result and the app show the original text |
+| Untrusted vault and skill text | `redact_untrusted` in `tether-memory` (vault prompt) and `tether-skills` (skill prompt block) masks known key prefixes such as `sk-`, `AIza`, and `ghp_` before the text enters the prompt. Skill bodies also sit in `<skill>` tags |
+| Agent edits to its own instructions and config | File edits to `.tether/config.toml`, `tether.md`, `AGENTS.md`, `CLAUDE.md`, and `.tether/skills/` use the `ProtectedEdit` effect (`tool_loop/registry.rs`; names match without case). They ask in every mode except Bypass, and Plan blocks them |
+| Saved writes by the agent | Memory, vault, and skill writes use the `StateWrite` effect, or `StateWriteGated` when the "ask before the agent changes" switch for that kind is on (`permissions/mod.rs`, `persistence_decision`; `tool_loop/knowledge_tools/mod.rs`). `StateWrite`: Plan blocks, Ask and AcceptEdits ask, Auto and Bypass allow. `StateWriteGated`: Plan blocks, Ask, AcceptEdits, and Auto ask, Bypass allows. An Always answer never relaxes either. The approval card shows the target path and a short preview |
+| Stdio MCP server run without consent | `confirm_stdio_command` (`tether-ffi/src/mcp_support.rs`) returns `ConfirmationRequired` with the exact command line until the user confirms that same text. The check runs before any test or tool refresh starts the process, which then runs through the PRoot launcher. Environment values are stored as secret references, and only their names are listed |
+| Spending at an unknown model price | The engine emits `BudgetPriceUnknown` and pauses the turn before the request when the model has no known price (`tether-engine/src/budget.rs`). The turn goes on only when the user continues, and it stops when the user cancels |
+| Secrets or file text in logs and exports | `init_logging` (`tether-ffi/src/logging.rs`) writes `tether.log` through a `RedactingWriter` from `tether-secrets`. Settings, Storage, Export logs writes a redacted copy of the current and rotated logs through `redact_text_for_export`. Each log file is capped at 1 MiB, with three rotated copies |
+| Screen capture of the app | Settings, Privacy has the switch "Hide Tether in screenshots and recent apps". It is off by default, and when on it sets `FLAG_SECURE` on the window at once (`MainActivity.kt`) |
+| Network use without consent | A project's network choice is ask, on, or off (`project_network`, migration 0024). A Linux run that needs the network asks first unless the project is on or the mode is Bypass; Deny turns the project off. Section 5.6 has the details |
 
-Network: all HTTPS through rustls with platform roots. No cleartext traffic allowed in the Android network security config.
+Network: provider, GitHub API, and `web_fetch` calls go through reqwest 0.12 with rustls and the bundled Mozilla root certificates (webpki roots, not the Android trust store), so a certificate authority the user installed on the phone is not trusted for them. Git over HTTPS (clone, fetch, push) goes through `gix`, which pulls reqwest 0.13 with `rustls-platform-verifier`. That verifier reads the Android trust store, so a certificate authority the user installed on the phone is trusted for git. `TetherApp` initializes it at start through `TlsInit` and the `org.rustls:rustls-platform-verifier` Android component; this has not run on a device yet. The Android network security config allows no cleartext traffic except `127.0.0.1` for the local preview. `web_fetch` refuses `http://` URLs and loopback hosts, and the HTTP client is built with `https_only`.
 
 ## 11. Performance budgets
 
@@ -452,6 +481,7 @@ Two separate systems: the in-app quality gate that checks the user's code, and t
 - Slop word lists are data files (`core/crates/tether-quality/data/slop_words.txt`, `slop_patterns.toml`) so they can update without code changes.
 - Budget: under 300 ms for a 20-file batch on the reference device; rules that exceed 50 ms on a file are skipped for that file and noted in the report.
 - Thresholds and severities are overridable in `.tether/config.toml` under `[quality]`.
+- Commit gate (P8-07): the staged changes are checked before a commit is written. `QualityCommitGate` (`tether-engine/src/quality/commit_gate.rs`) runs the rule registry and any configured linters. In Auto mode a blocking finding stops the commit. In other modes the commit goes ahead, and the findings are listed with the result (`tool_loop/git_tools/local.rs`). The gate reads the staged contents from the index and `HEAD`, not the working tree, so a fix made only in the working copy does not hide a staged finding. External linters read the working tree, so they run only for files whose working copy equals the staged copy. For any other file the gate adds an Info finding, `lint.skipped`: "linters skipped: the working copy differs from the staged copy". Linter availability is a lookup on `PATH` in `LinterSuite`, not a spawned probe.
 
 ### Tether repo CI (`.github/workflows/ci.yml`)
 
@@ -484,7 +514,7 @@ A skill is a folder with a `SKILL.md`: YAML frontmatter, then Markdown instructi
 | `license`, `compatibility`, `allowed-tools` | Read and shown; not enforced |
 | `metadata` | String keys to string values. Tether-only settings use a `tether-` key prefix, so a skill stays valid elsewhere |
 
-Locations, in order of precedence: project skills in `<workspace>/.tether/skills/` and `<workspace>/.agents/skills/` (a project skill needs the user's trust approval before it loads), then user skills in `files/skills/`, then bundled skills.
+Locations, in order of precedence: project skills in `<workspace>/.tether/skills/` and `<workspace>/.agents/skills/` (a project skill needs the user's trust approval before it loads), then user skills in `files/skills/`, then bundled skills. Five skills ship in the app (`tether-skills/bundled/`: code-review, commit-message, debug-failing-test, git-workflow, and write-tests). `SkillDocument::prompt_block` applies `redact_untrusted` to a skill body and wraps it in `<skill>` tags before it enters the prompt.
 
 **Progressive disclosure keeps the prompt small.**
 1. The system prompt carries only an index: name, description, and category per skill, under a fixed token budget.
@@ -525,7 +555,7 @@ Long-term notes that outgrow two capped files go into a vault: a folder of plain
 | Map notes | A note with `type: moc` that only groups links for one area, such as a project. It gives the agent a bounded entry point instead of a vault-wide scan |
 | `.obsidian/` | Never written by Tether |
 
-**The map.** The core rebuilds a file-based view of notes and links from the folder on every read, so the folder is the source of truth. A note that cannot be read or has no valid frontmatter is skipped and listed in `invalid` (the lint report shows it) instead of failing the whole view. The SQLite `vault_notes` and `vault_links` tables are deferred; they would be a cache of the same view and add nothing until a vault is large. The vault tools are `vault_search` (full text, tags, and links), `vault_read`, `vault_write` and `vault_append`, `vault_links` (outlinks and backlinks of a note), `vault_orphans`, and `vault_map`, which returns the neighborhood of a note out to a given depth within a token budget. The app shows the same data as a list view of map notes and neighbors. A force-directed graph view is not planned.
+**The map.** The core builds the view of notes and links from the folder, and caches it in the `vault_notes` and `vault_links` tables (schema 0020). The `vault_write`, `vault_append`, and sync paths update the rows for the notes they change, and a rebuild from the folder repairs the cache at any time, so the folder is the source of truth. A note that cannot be read or has no valid frontmatter is skipped and listed in `invalid` (the lint report shows it) instead of failing the whole view. The vault tools are `vault_search` (full text, tags, and links), `vault_read`, `vault_write` and `vault_append`, `vault_links` (outlinks and backlinks of a note), `vault_orphans`, and `vault_map`, which returns the neighborhood of a note out to a given depth within a token budget. The app shows the same data as a list view of map notes and neighbors. A force-directed graph view is not planned.
 
 **Start of session.** A small injector adds a slice to the prompt: the head of `index.md`, the map note of the active project, and the last entries of `log.md`, within a fixed budget. The agent fetches full notes on demand.
 

@@ -1,4 +1,7 @@
-use super::{SkillScope, SkillState, SkillUsage, UpkeepAction, plan_upkeep};
+use std::fs;
+use std::time::SystemTime;
+
+use super::{SkillScope, SkillState, SkillUsage, UpkeepAction, plan_upkeep, trim_archive};
 
 fn usage(name: &str, last_used_at: Option<i64>, state: SkillState) -> SkillUsage {
     SkillUsage {
@@ -58,4 +61,24 @@ fn recent_use_restores_active_and_bundled_skills_are_untouched() {
             to: SkillState::Active,
         }]
     );
+}
+
+#[test]
+fn archive_trim_uses_the_marker_and_falls_back_to_mtime() {
+    let root = tempfile::tempdir().unwrap();
+    let archive = root.path().join(".archive");
+    fs::create_dir_all(archive.join("marked")).unwrap();
+    fs::create_dir_all(archive.join("mtime")).unwrap();
+    fs::write(archive.join("marked/.tether-archived-at"), "0").unwrap();
+    let epoch_ms = SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+    let now_ms = i64::try_from(epoch_ms).unwrap() + 90 * 86_400_000;
+
+    let removed = trim_archive(root.path(), 90, now_ms).unwrap();
+
+    assert_eq!(removed, 2);
+    assert!(!archive.join("marked").exists());
+    assert!(!archive.join("mtime").exists());
 }

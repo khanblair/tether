@@ -4,12 +4,14 @@ use serde_json::{Value, json};
 use tether_types::{Message, MessagePart, Role};
 
 use crate::ProviderError;
+use crate::{ChatRequestOptions, image};
 
 const SUMMARY_HEADER: &str = "[Summary of the earlier conversation]\n";
 
 pub(super) fn to_messages(
     request: &crate::ChatRequest,
     dialect: super::Dialect,
+    options: &ChatRequestOptions,
 ) -> Result<Vec<Value>, ProviderError> {
     let mut messages = Vec::new();
     if !request.system.is_empty() {
@@ -19,7 +21,13 @@ pub(super) fn to_messages(
         if message.role == Role::SystemNote {
             continue;
         }
-        messages.extend(message_values(message, dialect, !request.tools.is_empty())?);
+        messages.extend(message_values(
+            message,
+            dialect,
+            !request.tools.is_empty(),
+            options,
+            &request.model_id,
+        )?);
     }
     Ok(messages)
 }
@@ -28,8 +36,10 @@ fn message_values(
     message: &Message,
     dialect: super::Dialect,
     request_has_tools: bool,
+    options: &ChatRequestOptions,
+    model: &str,
 ) -> Result<Vec<Value>, ProviderError> {
-    let mut parts = collect_parts(&message.parts)?;
+    let mut parts = collect_parts(&message.parts, message.role, options, model)?;
     // Every tool result is its own `tool` message, ahead of any text the message also holds.
     let mut values = std::mem::take(&mut parts.tool_results);
     values.extend(text_and_calls_message(
@@ -56,14 +66,10 @@ fn text_and_calls_message(
             Role::Tool | Role::SystemNote => return None,
         }
     };
-    if parts.text.is_empty() && parts.tool_calls.is_empty() {
+    if parts.text.is_empty() && parts.images.is_empty() && parts.tool_calls.is_empty() {
         return None;
     }
-    let content = if parts.text.is_empty() {
-        Value::Null
-    } else {
-        Value::String(parts.text)
-    };
+    let content = content_value(&parts);
     let mut value = json!({"role": role, "content": content});
     if !parts.tool_calls.is_empty() {
         value["tool_calls"] = Value::Array(parts.tool_calls);
@@ -80,27 +86,40 @@ fn text_and_calls_message(
 
 struct Parts {
     text: String,
+    images: Vec<Value>,
     tool_calls: Vec<Value>,
     tool_results: Vec<Value>,
     has_summary: bool,
     thinking: String,
 }
 
-fn collect_parts(parts: &[MessagePart]) -> Result<Parts, ProviderError> {
+fn collect_parts(
+    parts: &[MessagePart],
+    role: Role,
+    options: &ChatRequestOptions,
+    model: &str,
+) -> Result<Parts, ProviderError> {
     let mut values = Parts {
         text: String::new(),
+        images: Vec::new(),
         tool_calls: Vec::new(),
         tool_results: Vec::new(),
         has_summary: false,
         thinking: String::new(),
     };
     for part in parts {
-        collect_part(part, &mut values)?;
+        collect_part(part, role, options, model, &mut values)?;
     }
     Ok(values)
 }
 
-fn collect_part(part: &MessagePart, values: &mut Parts) -> Result<(), ProviderError> {
+fn collect_part(
+    part: &MessagePart,
+    role: Role,
+    options: &ChatRequestOptions,
+    model: &str,
+    values: &mut Parts,
+) -> Result<(), ProviderError> {
     match part {
         MessagePart::Text { text } if !text.trim().is_empty() => values.text.push_str(text),
         MessagePart::ToolCall {
@@ -128,13 +147,39 @@ fn collect_part(part: &MessagePart, values: &mut Parts) -> Result<(), ProviderEr
             values.text.push_str(SUMMARY_HEADER);
             values.text.push_str(text);
         }
-        MessagePart::ImageRef { .. } => {
-            return Err(ProviderError::InvalidRequest {
-                message: "images are not supported by the OpenAI-compatible adapter yet".to_owned(),
-            });
+        MessagePart::ImageRef {
+            blob_hash,
+            media_type,
+        } if role == Role::User => {
+            let data = image::image(blob_hash, media_type, options, image::OPENAI_LIMIT, model)?;
+            values.images.push(json!({
+                "type": "image_url",
+                "image_url": {"url": format!(
+                    "data:{};base64,{}",
+                    media_type,
+                    image::base64(&data.bytes)
+                )}
+            }));
+        }
+        MessagePart::ImageRef { .. } | MessagePart::Text { .. } | MessagePart::Citations { .. } => {
         }
         MessagePart::Thinking { text } => values.thinking.push_str(text),
-        MessagePart::Text { .. } => {}
     }
     Ok(())
+}
+
+fn content_value(parts: &Parts) -> Value {
+    if parts.images.is_empty() {
+        return if parts.text.is_empty() {
+            Value::Null
+        } else {
+            Value::String(parts.text.clone())
+        };
+    }
+    let mut content = Vec::with_capacity(parts.images.len() + usize::from(!parts.text.is_empty()));
+    if !parts.text.is_empty() {
+        content.push(json!({"type": "text", "text": parts.text}));
+    }
+    content.extend(parts.images.iter().cloned());
+    Value::Array(content)
 }

@@ -3,10 +3,16 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 use tether_vcs::{
-    CheckRun, GithubError, PullRequestComment, PullRequestDraft, PullRequestInfo, PushRequest,
-    RefUpdate, Repo, classify_push, parse_github_url, push,
+    PullRequestDraft, PullRequestInfo, PushRequest, RefUpdate, Repo, classify_push,
+    parse_github_url, push,
 };
 use tokio_util::sync::CancellationToken;
+
+#[cfg(test)]
+use tether_vcs::{CheckRun, GithubError, PullRequestComment};
+
+#[path = "remote_cards.rs"]
+mod remote_cards;
 
 use super::{
     GitRemoteWriter, GithubClientFactory, RemoteState, TransportFactory, no_repository_error,
@@ -152,6 +158,7 @@ async fn create_pr(
         .unwrap_or_default()
         .to_owned();
     let draft = optional_bool(&call.payload, "draft", false)?;
+    remote_cards::reject_pr_prose(&title, &body)?;
     let client = setup.github.client()?;
     let pr = client
         .create_pull_request(
@@ -166,8 +173,8 @@ async fn create_pr(
             },
         )
         .await
-        .map_err(create_error)?;
-    Ok(format!("PR #{}: {}", pr.number, pr.url))
+        .map_err(remote_cards::create_error)?;
+    remote_cards::pr_card(&client, &owner, &repo_name, &pr).await
 }
 
 async fn status_pr(
@@ -200,7 +207,7 @@ async fn status_pr(
         .pull_request_comments(&owner, &repo_name, number)
         .await
         .map_err(|error| error.to_string())?;
-    Ok(status_text(&pr, checks, comments))
+    Ok(remote_cards::pr_card_text(&pr, checks, &comments))
 }
 
 async fn create_repository(call: &PreparedCall, setup: &RemoteSetup<'_>) -> Result<String, String> {
@@ -211,11 +218,11 @@ async fn create_repository(call: &PreparedCall, setup: &RemoteSetup<'_>) -> Resu
     let client = setup
         .github
         .client()
-        .map_err(|error| github_client_error(&error))?;
+        .map_err(|error| remote_cards::github_client_error(&error))?;
     let repository = client
         .create_repository(name, private, description)
         .await
-        .map_err(create_repository_error)?;
+        .map_err(remote_cards::create_repository_error)?;
     Repo::open(setup.root)
         .map_err(|_| no_repository_error())?
         .add_remote("origin", &repository.clone_url)
@@ -243,35 +250,6 @@ pub(super) fn find_pr_number(open: &[PullRequestInfo], branch: &str) -> Result<u
         .find(|pr| pr.head_ref == branch)
         .map(|pr| pr.number)
         .ok_or_else(|| "pull request not found for the current branch".to_owned())
-}
-
-/// Formats the pull request header, its checks, and its first comments.
-fn status_text(
-    pr: &PullRequestInfo,
-    checks: Vec<CheckRun>,
-    comments: Vec<PullRequestComment>,
-) -> String {
-    let mut lines = vec![format!("PR #{}: {}", pr.number, pr.url)];
-    lines.extend(checks.into_iter().map(|check| {
-        format!(
-            "check {}: {} ({})",
-            check.name,
-            check.status,
-            check.conclusion.unwrap_or_else(|| "pending".into())
-        )
-    }));
-    lines.extend(comments.into_iter().take(30).map(|comment| {
-        format!(
-            "comment {}: {}{}",
-            comment.author,
-            comment.body.chars().take(500).collect::<String>(),
-            comment.path.map_or(String::new(), |path| format!(
-                " at {path}:{}",
-                comment.line.unwrap_or_default()
-            ))
-        )
-    }));
-    lines.join("\n")
 }
 
 fn current_branch(repo: &Repo) -> Result<String, String> {
@@ -306,52 +284,18 @@ fn resolve_remote(setup: &RemoteSetup<'_>) -> Result<Option<String>, String> {
     Ok(Some(origin))
 }
 
-fn create_error(error: GithubError) -> String {
-    match error {
-        GithubError::Validation { messages }
-            if messages
-                .iter()
-                .any(|message| message.contains("head") && message.contains("does not exist")) =>
-        {
-            "Push the branch first".into()
-        }
-        other => other.to_string(),
-    }
-}
-
-fn github_client_error(error: &str) -> String {
-    if error.contains("not signed in") {
-        "Sign in to GitHub in Settings first".into()
-    } else {
-        error.to_owned()
-    }
-}
-
-fn create_repository_error(error: GithubError) -> String {
-    match error {
-        GithubError::Validation { messages }
-            if messages
-                .iter()
-                .any(|message| message.to_ascii_lowercase().contains("name already exists")) =>
-        {
-            "GitHub repository name already exists".into()
-        }
-        other => other.to_string(),
-    }
-}
-
 #[cfg(test)]
 pub(super) fn test_status_text(
     pr: &PullRequestInfo,
     checks: Vec<CheckRun>,
-    comments: Vec<PullRequestComment>,
+    comments: &[PullRequestComment],
 ) -> String {
-    status_text(pr, checks, comments)
+    remote_cards::pr_card_text(pr, checks, comments)
 }
 
 #[cfg(test)]
 pub(super) fn test_create_error(error: GithubError) -> String {
-    create_error(error)
+    remote_cards::create_error(error)
 }
 
 struct NoProgress;

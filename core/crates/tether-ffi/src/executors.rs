@@ -98,6 +98,17 @@ pub struct ExecutorAvailabilityView {
     pub ci_ready: bool,
 }
 
+/// The saved first-use network choice for a project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ProjectNetworkStateView {
+    /// The user has not chosen yet.
+    Unset,
+    /// Network access is allowed for the project.
+    Allowed,
+    /// Network access is blocked for the project.
+    Blocked,
+}
+
 /// Errors from executor configuration and project network settings.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum ExecutorRuntimeError {
@@ -215,6 +226,29 @@ impl SessionRuntime {
                 tether_store::StoreError::MissingProject => ExecutorRuntimeError::ProjectNotFound,
                 _ => ExecutorRuntimeError::Unavailable,
             })
+    }
+
+    /// Reads the three-state project network choice.
+    ///
+    /// # Errors
+    /// Returns an error when the project or database is unavailable.
+    pub fn project_network_state(
+        &self,
+        project_id: String,
+    ) -> Result<ProjectNetworkStateView, ExecutorRuntimeError> {
+        let state = self
+            .store()
+            .map_err(|_| ExecutorRuntimeError::Unavailable)?
+            .project_network_state(&ProjectId::new(project_id))
+            .map_err(|error| match error {
+                tether_store::StoreError::MissingProject => ExecutorRuntimeError::ProjectNotFound,
+                _ => ExecutorRuntimeError::Unavailable,
+            })?;
+        Ok(match state {
+            None => ProjectNetworkStateView::Unset,
+            Some(true) => ProjectNetworkStateView::Allowed,
+            Some(false) => ProjectNetworkStateView::Blocked,
+        })
     }
 
     /// Opens one interactive shell in the Alpine guest.

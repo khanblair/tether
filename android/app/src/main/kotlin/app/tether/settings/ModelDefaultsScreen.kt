@@ -26,7 +26,7 @@ import app.tether.providers.providerNameRes
 import app.tether.session.ThinkingEffort
 import app.tether.session.labelRes
 
-/** The app default model, the per-project models, and the two models the app cannot use yet. */
+/** The app default model, the review model, and the per-project models. */
 @Composable
 fun ModelDefaultsScreen(
     viewModel: ModelDefaultsViewModel,
@@ -57,9 +57,14 @@ fun ModelDefaultsScreen(
                 trailing = { ChevronTrailing() },
                 onClick = viewModel::openEffort,
             )
-            NotAvailableRow(
-                title = stringResource(R.string.settings_area_reviewer_model),
-                explanation = stringResource(R.string.settings_area_reviewer_model_na),
+            ListRow(
+                title = stringResource(R.string.settings_review_model),
+                subtitle =
+                    state.reviewModel?.let { model ->
+                        "${stringResource(providerNameRes(model.provider))} · ${model.modelId}"
+                    } ?: stringResource(R.string.settings_review_model_same),
+                trailing = { ChevronTrailing() },
+                onClick = viewModel::openReview,
             )
             NotAvailableRow(
                 title = stringResource(R.string.settings_area_summary_model),
@@ -140,9 +145,17 @@ private fun ModelPickSheet(
         when (target) {
             ModelTarget.App -> state.appDefault
             is ModelTarget.Project -> state.projects.firstOrNull { it.id == target.id }?.model
+            ModelTarget.Review -> state.reviewModel?.let { DefaultModel(it.provider, it.modelId) }
         }
     TetherSheet(
-        title = stringResource(R.string.settings_area_default_model),
+        title =
+            stringResource(
+                if (target == ModelTarget.Review) {
+                    R.string.settings_review_model_picker
+                } else {
+                    R.string.settings_area_default_model
+                },
+            ),
         onDismiss = onDismiss,
     ) {
         Column(

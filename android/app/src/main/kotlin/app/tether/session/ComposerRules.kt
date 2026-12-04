@@ -11,7 +11,7 @@ internal enum class PlusRow { PHOTO, CAMERA, FILE, MENTION, COMMANDS }
 internal enum class PlusBlock(
     @param:StringRes val labelRes: Int,
 ) {
-    NO_VISION(R.string.compose_plus_block_vision),
+    NO_VISION(R.string.composer_image_unsupported),
     NOT_AVAILABLE(R.string.compose_plus_block_file),
     DRAFT_NOT_EMPTY(R.string.compose_plus_block_draft),
 }

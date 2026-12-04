@@ -121,6 +121,19 @@ pub struct UpkeepActionView {
     pub to: SkillStateView,
 }
 
+/// The result of one safe, prune-only upkeep pass.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SkillUpkeepView {
+    /// State transitions applied by this pass.
+    pub actions: Vec<UpkeepActionView>,
+    /// Number of skills moved to the archive.
+    pub archived_count: u32,
+    /// Archive folder used for age-based cleanup.
+    pub archive_path: String,
+    /// Number of archived skills removed by the age limit.
+    pub removed_count: u32,
+}
+
 impl From<ScanFinding> for ScanFindingView {
     fn from(finding: ScanFinding) -> Self {
         Self {

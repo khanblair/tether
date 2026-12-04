@@ -25,8 +25,14 @@ impl SkillsRuntime {
         if action.to == SkillState::Archived {
             let archive = self.root.join(".archive");
             fs::create_dir_all(&archive).map_err(|_| SkillsRuntimeError::Unavailable)?;
-            fs::rename(self.root.join(&action.name), archive.join(&action.name))
+            let target = archive.join(&action.name);
+            fs::rename(self.root.join(&action.name), &target)
                 .map_err(|_| SkillsRuntimeError::Unavailable)?;
+            fs::write(
+                target.join(".tether-archived-at"),
+                (self.clock)().to_string(),
+            )
+            .map_err(|_| SkillsRuntimeError::Unavailable)?;
         }
         Ok(action.into())
     }

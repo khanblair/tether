@@ -34,12 +34,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import app.tether.R
 import app.tether.design.components.TetherSnackbarHost
 import app.tether.design.components.TetherToastHost
@@ -47,12 +44,10 @@ import app.tether.design.tokens.TetherSpace
 import app.tether.di.AppModule
 import app.tether.home.AttentionViewModel
 import app.tether.home.HomeDrawer
-import app.tether.home.ProjectSummary
 import app.tether.home.SessionRenameHost
 import app.tether.home.SessionSummary
 import app.tether.home.sessionRenameViewModel
 import app.tether.session.SessionSettingsException
-import app.tether.share.ShareProjectScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -123,57 +118,7 @@ fun TetherNavHost(module: AppModule) {
                     .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
         ) {
             NavHost(navController = navController, startDestination = start) {
-                onboardingRoutes(module = module, nav = nav)
-                homeRoutes(module = module, nav = nav, attentionItems = attention)
-                settingsRoutes(module = module, nav = nav)
-                projectArchiveRoutes(module = module, nav = nav)
-                gitRoutes(module = module, nav = nav)
-                sessionSheetRoutes(
-                    settings = module.sessionSettings,
-                    onBack = nav::back,
-                    onOpenSession = { nav.open("session/${Uri.encode(it)}") },
-                )
-                placeholderRoutes(nav = nav)
-                memoryRoutes(gateways = module.memoryArea, nav = nav)
-                filesRoutes(gateway = module.filesGateway, messages = module.messages, nav = nav)
-                previewRoutes(module = module, nav = nav)
-                linuxRoutes(module = module, nav = nav)
-                runsRoutes(module = module, nav = nav)
-                artifactRoutes(module = module, nav = nav)
-                scheduleRoutes(module = module, nav = nav)
-                readinessRoutes(module = module, nav = nav)
-                composable("share-project") {
-                    val projects by produceState(emptyList<ProjectSummary>()) {
-                        value = withContext(Dispatchers.IO) { module.home.projects.projects() }
-                    }
-                    ShareProjectScreen(
-                        shared = shared,
-                        projects = projects,
-                        onChoose = module.shareInbox::chooseProject,
-                        onBack = {
-                            module.shareInbox.clear()
-                            nav.back()
-                        },
-                    )
-                }
-                composable(
-                    route = "session/{sessionId}?draft={draft}",
-                    arguments =
-                        listOf(
-                            navArgument("draft") {
-                                type = NavType.StringType
-                                nullable = true
-                                defaultValue = null
-                            },
-                        ),
-                ) { entry ->
-                    SessionRoute(
-                        module = module,
-                        nav = nav,
-                        sessionId = entry.arguments?.getString("sessionId"),
-                        draft = entry.arguments?.getString("draft"),
-                    )
-                }
+                tetherNavRoutes(module, nav, attention, shared)
             }
             TetherSnackbarHost(
                 hostState = snackbars,

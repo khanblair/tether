@@ -148,3 +148,116 @@ async fn a_handler_can_stream_output_and_return_a_result() {
     assert_eq!(output.text, "fake");
     assert_eq!(events.lock().unwrap().as_slice(), ["one", "two"]);
 }
+
+fn assert_protected_in_every_mode(tool: &str, path: &str, call: &PreparedCall) {
+    use crate::permissions::{Decision, PermissionRequest, decide};
+    use tether_types::PermissionMode;
+    let request = PermissionRequest {
+        tool,
+        target: &call.target,
+        executor: None,
+    };
+    let at = |mode| decide(mode, call.effect, &[], request);
+    assert!(matches!(at(PermissionMode::Plan), Decision::Block { .. }));
+    for mode in [
+        PermissionMode::Ask,
+        PermissionMode::AcceptEdits,
+        PermissionMode::Auto,
+    ] {
+        assert_eq!(at(mode), Decision::Ask, "{mode:?} {tool} {path}");
+    }
+    assert_eq!(at(PermissionMode::Bypass), Decision::Allow, "{tool} {path}");
+}
+
+#[test]
+fn protected_project_files_get_their_own_effect_for_every_file_edit_tool() {
+    let root = tempfile::tempdir().unwrap();
+    let loop_runner = ToolLoop::new(tether_workspace::PathGuard::new(root.path()).unwrap());
+    let guard = tether_workspace::PathGuard::new(root.path()).unwrap();
+    for path in [
+        ".tether/config.toml",
+        ".tether/skills/demo/SKILL.md",
+        ".tether/skills/demo/references/guide.md",
+        "TETHER.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+    ] {
+        let writes = [
+            ("write_file", json!({"path":path,"text":"x"})),
+            ("edit_file", json!({"path":path,"old":"x","new":"y"})),
+            (
+                "multi_edit",
+                json!({"path":path,"edits":[{"old":"x","new":"y"}]}),
+            ),
+            ("delete_file", json!({"path":path})),
+            ("move_file", json!({"from":"notes.txt","to":path})),
+            ("move_file", json!({"from":path,"to":"notes.txt"})),
+        ];
+        for (tool, args) in writes {
+            let call = loop_runner
+                .registry
+                .prepare(tool, &args.to_string(), &PrepareContext { guard: &guard })
+                .unwrap();
+            assert_eq!(call.effect, Effect::ProtectedEdit, "{tool} {path}");
+            assert_protected_in_every_mode(tool, path, &call);
+        }
+    }
+}
+
+#[test]
+fn ordinary_project_files_keep_the_edit_effect() {
+    let root = tempfile::tempdir().unwrap();
+    let loop_runner = ToolLoop::new(tether_workspace::PathGuard::new(root.path()).unwrap());
+    let guard = tether_workspace::PathGuard::new(root.path()).unwrap();
+    for path in [
+        "src/AGENTS.md",
+        "docs/CLAUDE.md",
+        "config.toml",
+        ".tether/config.toml.bak",
+        ".tether/notes.md",
+        "skills/demo/SKILL.md",
+    ] {
+        let call = loop_runner
+            .registry
+            .prepare(
+                "write_file",
+                &json!({"path":path,"text":"x"}).to_string(),
+                &PrepareContext { guard: &guard },
+            )
+            .unwrap();
+        assert_eq!(call.effect, Effect::Edit, "{path}");
+    }
+}
+
+#[test]
+fn a_protected_edit_shows_that_it_changes_agent_behavior() {
+    let root = tempfile::tempdir().unwrap();
+    let loop_runner = ToolLoop::new(tether_workspace::PathGuard::new(root.path()).unwrap());
+    let guard = tether_workspace::PathGuard::new(root.path()).unwrap();
+    let call = loop_runner
+        .registry
+        .prepare(
+            "write_file",
+            &json!({"path":".tether/config.toml","text":"x"}).to_string(),
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    let shown = call.display_target();
+    assert!(shown.starts_with(".tether/config.toml"), "{shown}");
+    assert!(shown.contains("changes how the agent behaves"), "{shown}");
+}
+
+#[test]
+fn a_state_write_shows_its_path_preview_and_approval_reason() {
+    let call = PreparedCall {
+        tool: "memory".into(),
+        effect: Effect::StateWrite,
+        target: "memory: durable fact".into(),
+        executor: None,
+        payload: json!({"target":"memory","entry":"durable fact"}),
+    };
+    let shown = call.display_target();
+    assert!(shown.contains("memory/MEMORY.md"), "{shown}");
+    assert!(shown.contains("Preview: durable fact"), "{shown}");
+    assert!(shown.contains("needs your approval"), "{shown}");
+}

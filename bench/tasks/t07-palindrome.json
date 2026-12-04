@@ -1,0 +1,1 @@
+{"id":"t07-palindrome","fixture":"fixtures/t07-palindrome","instruction":"Check palindromes while ignoring case and whitespace.","verification":"python3 -m unittest -q"}

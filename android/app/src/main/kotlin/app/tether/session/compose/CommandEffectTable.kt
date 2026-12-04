@@ -1,12 +1,15 @@
 package app.tether.session.compose
 
 import app.tether.session.compose.CommandEffect.ClearContext
+import app.tether.session.compose.CommandEffect.Compact
 import app.tether.session.compose.CommandEffect.ExportSession
 import app.tether.session.compose.CommandEffect.NewSession
 import app.tether.session.compose.CommandEffect.OpenModeSheet
 import app.tether.session.compose.CommandEffect.OpenModelSheet
 import app.tether.session.compose.CommandEffect.OpenRewindSheet
 import app.tether.session.compose.CommandEffect.OpenScreen
+import app.tether.session.compose.CommandEffect.Review
+import app.tether.session.compose.CommandEffect.RunUserCommand
 import app.tether.session.compose.CommandEffect.SendPrompt
 import app.tether.session.compose.CommandEffect.SetPlanMode
 import app.tether.session.compose.CommandEffect.Unsupported
@@ -16,6 +19,9 @@ private const val KIND_ACTION = "action"
 private const val KIND_OPEN = "open"
 private const val KIND_PROMPT = "prompt"
 private const val KIND_SKILL = "skill"
+private const val KIND_COMPACT = "compact"
+private const val KIND_RUN = "run"
+private const val KIND_REVIEW = "review"
 
 /**
  * One row of the command table. [kind] is the core kind the command must have. [effect] builds
@@ -39,13 +45,14 @@ private val prompt =
     }
 
 /**
- * Every command the app runs itself, keyed by name. `run` and `compact` are left out on purpose:
- * the core declares them for a later phase, so they fall to [Unsupported].
+ * Every command the app runs itself, keyed by name. The names and kinds mirror the core's built-in
+ * registry. Commands that need a model prompt stay in the prompt rows below.
  */
 private val commandTable: Map<String, CommandRow> =
     mapOf(
         "new" to action(NewSession),
         "clear" to action(ClearContext),
+        "compact" to CommandRow(KIND_COMPACT) { resolved -> Compact(resolved.arguments) },
         "plan" to action(SetPlanMode),
         "export" to action(ExportSession),
         "model" to open(OpenModelSheet),
@@ -61,10 +68,11 @@ private val commandTable: Map<String, CommandRow> =
         "vault" to openScreen(CommandScreen.Vault),
         "doctor" to openScreen(CommandScreen.Doctor),
         "help" to openScreen(CommandScreen.Help),
+        "run" to CommandRow(KIND_RUN) { resolved -> RunUserCommand(resolved.arguments) },
         "commit" to prompt,
         "push" to prompt,
         "pr" to prompt,
-        "review" to prompt,
+        "review" to CommandRow(KIND_REVIEW) { Review },
         "init" to prompt,
     )
 

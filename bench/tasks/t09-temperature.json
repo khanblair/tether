@@ -1,0 +1,1 @@
+{"id":"t09-temperature","fixture":"fixtures/t09-temperature","instruction":"Convert Celsius to Fahrenheit using the standard formula.","verification":"python3 -m unittest -q"}

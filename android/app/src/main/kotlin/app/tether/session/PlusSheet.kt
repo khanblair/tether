@@ -1,7 +1,13 @@
 package app.tether.session
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -11,6 +17,7 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.ListRow
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSheet
+import app.tether.design.tokens.TetherSpace
 
 /**
  * The plus sheet "Add to message": four rows for what the composer can take. [onPick] runs the
@@ -23,6 +30,9 @@ internal fun PlusSheet(
     onDismiss: () -> Unit,
     onPick: (PlusRow) -> Unit,
     modifier: Modifier = Modifier,
+    webSearchSupported: Boolean = false,
+    webSearch: Boolean = false,
+    onWebSearchChange: ((Boolean) -> Unit)? = null,
 ) {
     TetherSheet(
         title = stringResource(R.string.compose_plus_title),
@@ -34,6 +44,26 @@ internal fun PlusSheet(
         PlusRowItem(PlusRow.FILE, TetherInputIcons.Paperclip, draft, supportsImages, onPick)
         PlusRowItem(PlusRow.MENTION, TetherInputIcons.AtSign, draft, supportsImages, onPick)
         PlusRowItem(PlusRow.COMMANDS, TetherInputIcons.SquareSlash, draft, supportsImages, onPick)
+        if (webSearchSupported) {
+            WebSearchToggle(webSearch, onWebSearchChange)
+        }
+    }
+}
+
+@Composable
+private fun WebSearchToggle(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = TetherSpace.space4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.composer_web_search),
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

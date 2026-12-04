@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
@@ -101,7 +100,7 @@ private fun ServerSummary(
                 color = TetherTheme.colors.text,
             )
             Text(
-                text = hostOf(server.url),
+                text = server.displayCommand ?: hostOf(server.url),
                 style = TetherTheme.monoSmall,
                 color = TetherTheme.colors.text2,
             )
@@ -157,8 +156,6 @@ private fun TestOutcome(
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = color,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(start = TetherSpace.space1),
     )
 }

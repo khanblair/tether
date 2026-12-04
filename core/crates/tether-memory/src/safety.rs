@@ -40,6 +40,45 @@ pub fn unsafe_reason(text: &str) -> Option<&'static str> {
     None
 }
 
+pub(crate) fn redact_untrusted(text: &str) -> String {
+    let mut output = text.to_owned();
+    for prefix in [
+        "sk-ant-",
+        "sk-proj-",
+        "sk-",
+        "AIza",
+        "ghp_",
+        "github_pat_",
+        "AKIA",
+    ] {
+        redact_prefix(&mut output, prefix);
+    }
+    output
+}
+
+fn redact_prefix(output: &mut String, prefix: &str) {
+    let mut start = 0;
+    while let Some(found) = output[start..].find(prefix) {
+        let begin = start + found;
+        let end = begin + token_length(&output[begin..], prefix.len());
+        if end.saturating_sub(begin) >= prefix.len() + 8 {
+            output.replace_range(begin..end, "[REDACTED]");
+            start = begin + "[REDACTED]".len();
+        } else {
+            start = begin + prefix.len();
+        }
+    }
+}
+
+fn token_length(tail: &str, prefix_length: usize) -> usize {
+    for (offset, character) in tail.char_indices().skip(prefix_length) {
+        if !(character.is_ascii_alphanumeric() || matches!(character, '_' | '-')) {
+            return offset;
+        }
+    }
+    tail.len()
+}
+
 fn is_invisible(character: char) -> bool {
     matches!(
         character,

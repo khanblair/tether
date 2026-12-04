@@ -120,7 +120,10 @@ private fun CiRunsListContent(
                 onRetry = onRetry,
                 modifier = modifier,
             )
-        CiRunsContent.Empty -> EmptyRuns(modifier)
+        // The workflow proposal is reviewed on the CI runs screen, not in this list.
+        CiRunsContent.Empty,
+        is CiRunsContent.Proposal,
+        -> EmptyRuns(modifier)
         is CiRunsContent.Runs ->
             RunRowsList(
                 rows = content.rows.map(CiRunRow::toRunRow),

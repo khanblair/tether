@@ -26,7 +26,7 @@ fun createMemoryAreaGateways(
 ): MemoryAreaGateways =
     MemoryAreaGateways(
         memory = createMemoryGateway(filesDir),
-        skills = createSkillsGateway(filesDir, databasePath),
+        skills = createSkillsGateway(filesDir, databasePath, sessionRuntime),
         vault = createVaultGateway(filesDir),
         knowledge = CoreKnowledgeSettingsGateway(sessionRuntime),
     )
@@ -47,9 +47,10 @@ fun createMemoryGateway(filesDir: File): MemoryGateway {
 fun createSkillsGateway(
     filesDir: File,
     databasePath: String,
+    sessionRuntime: Lazy<SessionRuntime>? = null,
 ): SkillsGateway {
     val dir = filesDir.resolve("skills").apply { mkdirs() }.absolutePath
-    return CoreSkillsGateway(lazy { SkillsRuntime.withDatabase(dir, databasePath) })
+    return CoreSkillsGateway(lazy { SkillsRuntime.withDatabase(dir, databasePath) }, sessionRuntime)
 }
 
 /**

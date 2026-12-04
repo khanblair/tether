@@ -55,13 +55,28 @@ data class DiffContent(
     val truncated: Boolean,
 )
 
+/** A one-line result of a hunk action, shown above the diff. */
+enum class DiffNotice {
+    /** The hunk was reverted and the diff was read again. */
+    HunkUndone,
+
+    /** The file changed since the diff was read, so the hunk did not match. */
+    FileChanged,
+
+    /** The core could not revert the hunk. */
+    UndoFailed,
+}
+
 /**
  * What the diff screen shows. [path] is the one file, or null for all changes. [staged] picks the
- * index side. [wrap] is true when long lines wrap instead of scrolling sideways.
+ * index side. [wrap] is true when long lines wrap instead of scrolling sideways. [reviewed] holds
+ * the hunks marked Keep; it is view state only and is not saved. [notice] is the last hunk result.
  */
 data class DiffUiState(
     val path: String?,
     val staged: Boolean,
     val wrap: Boolean = true,
     val content: Loadable<DiffContent> = Loadable.Idle,
+    val reviewed: Set<HunkKey> = emptySet(),
+    val notice: DiffNotice? = null,
 )

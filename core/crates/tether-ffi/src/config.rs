@@ -56,6 +56,17 @@ pub struct EffectiveConfigView {
     pub model_origin: String,
 }
 
+/// Project skill presence and trust state for the approval prompt.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ProjectSkillTrustView {
+    /// Whether either project skill folder contains skill directories.
+    pub has_project_skills: bool,
+    /// Whether project-controlled skills are trusted.
+    pub trusted: bool,
+    /// Valid project skill names found in either project skill folder.
+    pub skill_names: Vec<String>,
+}
+
 #[uniffi::export]
 impl ProjectRuntime {
     /// Trusts a project so its non-quality configuration can apply.
@@ -78,6 +89,14 @@ impl ProjectRuntime {
             .map_err(|_| ProjectRuntimeError::Unavailable)
     }
 
+    /// Revokes a project's configuration and skill trust.
+    ///
+    /// # Errors
+    /// Returns `Unavailable` when storage cannot update the flag.
+    pub fn untrust_project(&self, project_id: String) -> Result<(), ProjectRuntimeError> {
+        self.revoke_project_trust(project_id)
+    }
+
     /// Returns whether a project is trusted.
     ///
     /// # Errors
@@ -86,6 +105,27 @@ impl ProjectRuntime {
         self.store()?
             .is_project_trusted(&ProjectId::new(project_id))
             .map_err(|_| ProjectRuntimeError::Unavailable)
+    }
+
+    /// Returns the project skill folders that await a trust decision.
+    ///
+    /// # Errors
+    /// Returns `NotFound` for an unknown project or `Unavailable` for storage errors.
+    pub fn project_skill_trust(
+        &self,
+        project_id: String,
+    ) -> Result<ProjectSkillTrustView, ProjectRuntimeError> {
+        let store = self.store()?;
+        let id = ProjectId::new(project_id);
+        let project = store
+            .load_project(&id)
+            .map_err(|_| ProjectRuntimeError::Unavailable)?
+            .ok_or(ProjectRuntimeError::NotFound)?;
+        let trusted = store
+            .is_project_trusted(&id)
+            .map_err(|_| ProjectRuntimeError::Unavailable)?;
+        let root = project_dir(Path::new(&self.workspaces_root), &project);
+        Ok(project_skill_trust(&root, trusted))
     }
 
     /// Reads project configuration issues without failing the project.
@@ -220,10 +260,94 @@ fn map_store_error(error: &tether_store::StoreError) -> ProjectRuntimeError {
     }
 }
 
+/// Returns the folder name of a directory entry, or `None` for non-directories.
+fn skill_dir_name(entry: &fs::DirEntry) -> Option<String> {
+    if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+        return None;
+    }
+    Some(entry.file_name().to_string_lossy().into_owned())
+}
+
+/// Returns true when the skill folder holds a `SKILL.md` that parses.
+fn skill_parses(entry: &fs::DirEntry, name: &str) -> bool {
+    let text = fs::read_to_string(entry.path().join("SKILL.md")).unwrap_or_default();
+    tether_skills::parse_skill(name, &text).is_ok()
+}
+
+/// Adds the valid skill names found in one folder and reports whether any skill folder exists.
+fn collect_skill_folder(folder: &Path, names: &mut Vec<String>) -> bool {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return false;
+    };
+    let mut found = false;
+    for entry in entries.flatten() {
+        let Some(name) = skill_dir_name(&entry) else {
+            continue;
+        };
+        found = true;
+        if skill_parses(&entry, &name) {
+            names.push(name);
+        }
+    }
+    found
+}
+
+fn project_skill_trust(root: &Path, trusted: bool) -> ProjectSkillTrustView {
+    let mut names = Vec::new();
+    let mut has_project_skills = false;
+    for folder in [root.join(".tether/skills"), root.join(".agents/skills")] {
+        has_project_skills |= collect_skill_folder(&folder, &mut names);
+    }
+    names.sort();
+    names.dedup();
+    ProjectSkillTrustView {
+        has_project_skills,
+        trusted,
+        skill_names: names,
+    }
+}
+
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |duration| {
             i64::try_from(duration.as_millis()).unwrap_or(i64::MAX)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use tether_store::Store;
+
+    #[test]
+    fn project_skill_trust_view_lists_skills_before_trust() {
+        let temp = tempfile::tempdir().unwrap();
+        let database = temp.path().join("tether.db");
+        let workspaces = temp.path().join("workspaces");
+        let runtime =
+            ProjectRuntime::new(database.to_str().unwrap(), workspaces.to_str().unwrap()).unwrap();
+        let project = runtime.create_project("Trust me".into()).unwrap();
+        let store = Store::open(&database).unwrap();
+        let record = store
+            .load_project(&ProjectId::new(project.id.clone()))
+            .unwrap()
+            .unwrap();
+        let skill_dir = project_dir(&workspaces, &record).join(".tether/skills/demo");
+        fs::create_dir_all(&skill_dir).unwrap();
+        fs::write(
+            skill_dir.join("SKILL.md"),
+            "---\nname: demo\ndescription: A demo skill.\n---\nUse it.",
+        )
+        .unwrap();
+
+        let view = runtime.project_skill_trust(project.id.clone()).unwrap();
+        assert_eq!(view.skill_names, vec!["demo"]);
+        assert!(view.has_project_skills);
+        assert!(!view.trusted);
+
+        runtime.trust_project(project.id.clone()).unwrap();
+        assert!(runtime.project_skill_trust(project.id).unwrap().trusted);
+    }
 }

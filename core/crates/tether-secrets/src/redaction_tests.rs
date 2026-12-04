@@ -1,6 +1,6 @@
 //! Planted noncredential strings exercise the log and export redaction policy.
 
-use crate::{Redactor, Secret};
+use crate::{RedactingWriter, Redactor, Secret, redact_text_for_export};
 
 #[test]
 fn known_key_shapes_are_hidden_in_prose() {
@@ -37,6 +37,44 @@ fn ordinary_text_is_kept() {
         redactor.redact("sk-short and a normal answer"),
         "sk-short and a normal answer"
     );
+}
+
+#[test]
+fn s7_export_shapes_and_registered_values_are_hidden() {
+    let vault_value = Secret::from_text("vault-private-value-12345");
+    let mut redactor = Redactor::default();
+    redactor.register(&vault_value);
+    let input = concat!(
+        "ghp_example_token_1234567890 ",
+        "sk-ant-example_token_1234567890 ",
+        "sk-proj-example_token_1234567890 ",
+        "AIzaExampleToken1234567890 ",
+        "AKIAIOSFODNN7EXAMPLE ",
+        "Authorization: Bearer bearer-example-token ",
+        "https://user:password@example.invalid/path ",
+        "vault-private-value-12345"
+    );
+    let output = redact_text_for_export(input, &redactor);
+    assert!(!output.contains("ghp_example_token_1234567890"));
+    assert!(!output.contains("sk-ant-example_token_1234567890"));
+    assert!(!output.contains("AKIAIOSFODNN7EXAMPLE"));
+    assert!(!output.contains("password@example.invalid"));
+    assert!(!output.contains("vault-private-value-12345"));
+}
+
+#[test]
+fn s7_redacting_writer_keeps_split_secrets_out_of_sink_chunks() {
+    let mut redactor = Redactor::default();
+    redactor.register(&Secret::from_text("vault-private-value-12345"));
+    let redactor = std::sync::Arc::new(redactor);
+    let sink = Vec::new();
+    let mut writer = RedactingWriter::new(sink, redactor);
+    std::io::Write::write_all(&mut writer, b"prefix vault-private-").unwrap();
+    std::io::Write::write_all(&mut writer, b"value-12345 suffix\n").unwrap();
+    let sink = writer.into_inner().unwrap();
+    let output = String::from_utf8(sink).unwrap();
+    assert_eq!(output, "prefix [REDACTED] suffix\n");
+    assert!(!output.contains("vault-private-value-12345"));
 }
 
 #[test]

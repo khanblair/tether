@@ -159,12 +159,14 @@ fn clone_error(cancel: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> CloneE
     clippy::unnecessary_wraps,
     reason = "gix credentials requires a fallible callback"
 )]
-fn credential_action(
+pub(crate) fn credential_action(
     action: &gix::credentials::helper::Action,
     token: &str,
 ) -> gix::Result<Option<gix::credentials::protocol::Outcome>> {
     match action {
-        gix::credentials::helper::Action::Get(context) => {
+        gix::credentials::helper::Action::Get(context)
+            if context.host.as_deref() == Some("github.com") =>
+        {
             Ok(Some(gix::credentials::protocol::Outcome {
                 identity: gix::sec::identity::Account {
                     username: "x-access-token".to_owned(),

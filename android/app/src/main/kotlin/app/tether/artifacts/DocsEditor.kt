@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
@@ -280,6 +282,7 @@ private fun DocBlockRead(block: DocBlock) {
                 block.text,
                 style = MaterialTheme.typography.headlineSmall,
                 color = TetherTheme.colors.text,
+                modifier = Modifier.semantics { heading() },
             )
         "table" ->
             ListGroup {

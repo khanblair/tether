@@ -44,7 +44,10 @@ fun McpServerDetailScreen(
         onBack = onBack,
         onToggleTool = viewModel::setToolEnabled,
         onApproval = viewModel::setToolApproval,
+        onTest = viewModel::test,
         onRefresh = viewModel::refreshTools,
+        onConfirmCommand = viewModel::confirmCommand,
+        onCancelCommand = viewModel::cancelCommand,
         onAskRemove = viewModel::askRemove,
         onConfirmRemove = viewModel::confirmRemove,
         onCancelRemove = viewModel::cancelRemove,
@@ -59,7 +62,10 @@ internal fun McpServerDetailContent(
     onBack: () -> Unit,
     onToggleTool: (String, Boolean) -> Unit,
     onApproval: (String, McpApproval) -> Unit,
+    onTest: () -> Unit,
     onRefresh: () -> Unit,
+    onConfirmCommand: () -> Unit,
+    onCancelCommand: () -> Unit,
     onAskRemove: () -> Unit,
     onConfirmRemove: () -> Unit,
     onCancelRemove: () -> Unit,
@@ -76,6 +82,7 @@ internal fun McpServerDetailContent(
                     state = state,
                     onToggleTool = onToggleTool,
                     onApproval = onApproval,
+                    onTest = onTest,
                     onRefresh = onRefresh,
                     onAskRemove = onAskRemove,
                     onDismissProblem = onDismissProblem,
@@ -90,6 +97,13 @@ internal fun McpServerDetailContent(
             onCancel = onCancelRemove,
         )
     }
+    state.confirmationCommand?.let { command ->
+        McpCommandConfirmationDialog(
+            command = command,
+            onConfirm = onConfirmCommand,
+            onCancel = onCancelCommand,
+        )
+    }
 }
 
 /** The address, the tools, the approval note, and the actions. */
@@ -99,13 +113,24 @@ private fun ServerBody(
     state: McpServerDetailUiState,
     onToggleTool: (String, Boolean) -> Unit,
     onApproval: (String, McpApproval) -> Unit,
+    onTest: () -> Unit,
     onRefresh: () -> Unit,
     onAskRemove: () -> Unit,
     onDismissProblem: () -> Unit,
 ) {
     SectionTitle(text = stringResource(R.string.mcp_detail_address))
     Text(
-        text = server.url,
+        text =
+            if (server.transport == McpTransport.Stdio) {
+                stringResource(R.string.mcp_stdio_transport)
+            } else {
+                stringResource(R.string.mcp_http_transport)
+            },
+        style = MaterialTheme.typography.bodySmall,
+        color = TetherTheme.colors.text2,
+    )
+    Text(
+        text = server.displayCommand ?: server.url,
         style = TetherTheme.mono,
         color = TetherTheme.colors.text,
         modifier = Modifier.fillMaxWidth(),
@@ -147,6 +172,26 @@ private fun ServerBody(
         text = stringResource(R.string.mcp_approval_note),
         style = MaterialTheme.typography.bodySmall,
         color = TetherTheme.colors.text3,
+    )
+    state.testResult?.let { result ->
+        Text(
+            text =
+                when (result) {
+                    is McpTestResult.Connected -> testPassedText(result.toolCount)
+                    McpTestResult.Failed -> stringResource(R.string.mcp_test_failed)
+                },
+            color =
+                when (result) {
+                    is McpTestResult.Connected -> TetherTheme.colors.success
+                    McpTestResult.Failed -> TetherTheme.colors.danger
+                },
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    TetherTextButton(
+        label = stringResource(R.string.mcp_test),
+        onClick = onTest,
+        enabled = !state.busy,
     )
     TetherTextButton(
         label = stringResource(R.string.mcp_refresh_tools),

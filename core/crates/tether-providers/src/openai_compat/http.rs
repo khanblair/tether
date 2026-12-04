@@ -6,13 +6,20 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::OpenAiCompatConfig;
-use super::request::build_body;
+use super::request::build_body_with;
 use super::stream::StreamState;
 use super::wire::ErrorBody;
 use crate::transport::{Call, ErrorStyle, run, secret_header};
-use crate::{ChatRequest, ProviderError, StreamEvent};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, StreamEvent};
 
 pub(super) struct CompatErrors;
+
+pub(super) struct StreamInput<'a> {
+    pub(super) request: &'a ChatRequest,
+    pub(super) options: &'a ChatRequestOptions,
+    pub(super) events: mpsc::Sender<StreamEvent>,
+    pub(super) cancel: CancellationToken,
+}
 
 impl ErrorStyle for CompatErrors {
     fn message(&self, body: &[u8]) -> Option<String> {
@@ -42,7 +49,31 @@ pub(super) async fn stream_chat(
     events: mpsc::Sender<StreamEvent>,
     cancel: CancellationToken,
 ) -> Result<(), ProviderError> {
-    let body = build_body(request, config.dialect)?;
+    let options = ChatRequestOptions::default();
+    stream_chat_with_options(
+        client,
+        config,
+        StreamInput {
+            request,
+            options: &options,
+            events,
+            cancel,
+        },
+    )
+    .await
+}
+
+pub(super) async fn stream_chat_with_options(
+    client: &Client,
+    config: &OpenAiCompatConfig,
+    input: StreamInput<'_>,
+) -> Result<(), ProviderError> {
+    let body = build_body_with(
+        input.request,
+        config.dialect,
+        input.options,
+        super::supports_native_web_search(config.dialect, &input.request.model_id),
+    )?;
     let headers = build_headers(config)?;
     let call = Call {
         client,
@@ -51,7 +82,13 @@ pub(super) async fn stream_chat(
         body: &body,
         errors: &CompatErrors,
     };
-    run(call, StreamState::new(config.dialect), events, cancel).await
+    run(
+        call,
+        StreamState::new(config.dialect),
+        input.events,
+        input.cancel,
+    )
+    .await
 }
 
 pub(super) fn build_headers(config: &OpenAiCompatConfig) -> Result<HeaderMap, ProviderError> {

@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.Info
 import app.tether.design.TetherIcons
@@ -157,8 +156,6 @@ private fun FindingRow(
                 text = location,
                 style = TetherTheme.monoSmall,
                 color = colors.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = finding.message,

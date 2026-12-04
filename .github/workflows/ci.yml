@@ -79,6 +79,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: The NDK version in the workflows matches gradle.properties
         run: test "$(sed -n 's/^tether.ndkVersion=//p' android/gradle.properties)" = "$NDK_VERSION"
+      - name: The Android TLS verifier component matches Cargo.lock
+        run: |
+          crate="$(sed -n '/^name = "rustls-platform-verifier-android"/{n;s/^version = "\(.*\)"/\1/p;}' core/Cargo.lock)"
+          gradle="$(sed -n 's/^rustlsPlatformVerifier = "\(.*\)"/\1/p' android/gradle/libs.versions.toml)"
+          test -n "$crate" && test "$crate" = "$gradle" || { echo "Cargo.lock has $crate, libs.versions.toml has $gradle"; exit 1; }
       - name: Tokens are current and every contrast pair passes
         run: node tokens/generate.ts --check
       - name: slop-lint tests and lint
@@ -101,6 +106,8 @@ jobs:
         run: tools/release-version.sh --self-test
       - name: APK size script self test
         run: tools/apk-size.sh --self-test
+      - name: Runtime pack tooling self test
+        run: tools/packs/self-test.sh
       - name: No commit touches more than 15 files
         if: github.event_name == 'pull_request'
         env:

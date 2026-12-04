@@ -23,6 +23,8 @@ data class SessionDetails(
     val modelId: String,
     val mode: SessionMode,
     val effort: ThinkingEffort? = null,
+    val webSearch: Boolean = false,
+    val webSearchSupported: Boolean = false,
 )
 
 /** One model of a provider. A null capability or price is unknown, not absent. */
@@ -42,6 +44,8 @@ data class SessionUsage(
     val tokensIn: Long,
     val tokensOut: Long,
     val costMicros: Long,
+    val contextTokens: Long = tokensIn,
+    val contextWindow: Long = 0L,
 )
 
 /** A saved restore point, with the workspace paths it captured. */
@@ -136,6 +140,15 @@ interface SessionSettingsGateway {
     /** The tokens and cost [sessionId] has used. */
     fun usage(sessionId: String): SessionUsage
 
+    /** Whether the selected model accepts image input. */
+    fun modelSupportsImages(sessionId: String): Boolean = false
+
+    /** Enables or disables provider-native web search for future turns. */
+    fun setWebSearch(
+        sessionId: String,
+        enabled: Boolean,
+    ) = Unit
+
     /** The checkpoints of [sessionId], as the core lists them (oldest first). */
     fun checkpoints(sessionId: String): List<CheckpointItem>
 
@@ -184,6 +197,8 @@ class CoreSessionSettingsGateway(
                     modelId = record.modelId,
                     mode = SessionMode.valueOf(record.mode.name),
                     effort = record.reasoningEffort?.toThinking(),
+                    webSearch = record.webSearch,
+                    webSearchSupported = record.webSearchSupported,
                 )
             }
         }
@@ -252,9 +267,19 @@ class CoreSessionSettingsGateway(
                     tokensIn = usage.tokensIn.toLong(),
                     tokensOut = usage.tokensOut.toLong(),
                     costMicros = usage.costMicros.toLong(),
+                    contextTokens = usage.contextTokens.toLong(),
+                    contextWindow = usage.contextWindow.toLong(),
                 )
             }
         }
+
+    override fun modelSupportsImages(sessionId: String): Boolean =
+        coreCall { runtime.value.modelSupportsImages(sessionId) }
+
+    override fun setWebSearch(
+        sessionId: String,
+        enabled: Boolean,
+    ) = coreCall { runtime.value.setSessionWebSearch(sessionId, enabled) }
 
     override fun checkpoints(sessionId: String): List<CheckpointItem> =
         coreCall {
@@ -329,6 +354,11 @@ internal fun SessionRuntimeException.failure(): SessionFailure =
         is SessionRuntimeException.BypassNeedsConfirmation,
         is SessionRuntimeException.InstructionsTooLong,
         is SessionRuntimeException.InvalidWorkingMode,
+        is SessionRuntimeException.TooManyImages,
+        is SessionRuntimeException.ImagesNotSupported,
+        is SessionRuntimeException.UnsupportedImageType,
+        is SessionRuntimeException.ImageTooLarge,
+        is SessionRuntimeException.AttachmentUnavailable,
         -> SessionFailure.OTHER
     }
 

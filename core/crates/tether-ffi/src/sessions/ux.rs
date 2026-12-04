@@ -1,8 +1,9 @@
 //! Saved session settings, model catalog, usage, and search for the platform.
 
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tether_store::StoreError;
+use tether_store::{BlobStore, StoreError};
 use tether_types::{ProjectId, SessionId};
 
 use super::{SessionRuntime, SessionRuntimeError};
@@ -79,6 +80,31 @@ impl SessionRuntime {
         self.forget_runner(session_id)
     }
 
+    /// Enables or disables provider-native web search for future turns.
+    ///
+    /// # Errors
+    /// Returns `NotFound`, `Busy`, or `Unavailable` when the setting cannot be saved.
+    pub fn set_session_web_search(
+        &self,
+        session_id: &str,
+        enabled: bool,
+    ) -> Result<(), SessionRuntimeError> {
+        let store = self.store()?;
+        let session = store
+            .load_session(&SessionId::new(session_id))
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .ok_or(SessionRuntimeError::NotFound)?;
+        let supported =
+            tether_engine::model_supports_native_web_search(session.provider, &session.model_id);
+        if enabled && !supported {
+            return Err(SessionRuntimeError::Unavailable);
+        }
+        store
+            .set_session_web_search(&SessionId::new(session_id), enabled, now_ms())
+            .map_err(|error| settings_error(&error))?;
+        self.forget_runner(session_id)
+    }
+
     /// Sets the saved permission mode. The app checks biometrics before Bypass.
     ///
     /// # Errors
@@ -117,11 +143,33 @@ impl SessionRuntime {
         let price_known = store
             .session_price_known(&id)
             .map_err(|error| settings_error(&error))?;
+        let session = store
+            .load_session(&id)
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .ok_or(SessionRuntimeError::NotFound)?;
+        let context_window = store
+            .models(session.provider)
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .into_iter()
+            .find(|model| model.id == session.model_id)
+            .and_then(|model| model.context_window)
+            .map_or(0, u64::from);
+        let runner = self
+            .runners
+            .lock()
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .get(&id)
+            .cloned();
+        let context_tokens = runner
+            .and_then(|runner| self.runtime.block_on(runner.handle.context_usage()).ok())
+            .map_or(0, |usage| usage.context_tokens);
         Ok(SessionUsageView {
             tokens_in: usage.tokens_in,
             tokens_out: usage.tokens_out,
             cost_micros: usage.cost_micros,
             price_known,
+            context_tokens,
+            context_window,
         })
     }
 
@@ -147,7 +195,8 @@ impl SessionRuntime {
     /// # Errors
     /// Returns an error for an absent or busy session, or store failure.
     pub fn delete_session(&self, session_id: &str) -> Result<(), SessionRuntimeError> {
-        self.store()?
+        let store = self.store()?;
+        store
             .delete_session(&SessionId::new(session_id))
             .map_err(|error| settings_error(&error))?;
         self.forget_runner(session_id)?;
@@ -155,6 +204,17 @@ impl SessionRuntime {
             .lock()
             .map_err(|_| SessionRuntimeError::Unavailable)?
             .remove(&SessionId::new(session_id));
+        drop(std::fs::remove_dir_all(
+            self.files_root.join("attachments").join(session_id),
+        ));
+        let keep = store
+            .referenced_blob_hashes()
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        let blobs = BlobStore::open(self.files_root.join("blobs"))
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        blobs
+            .prune_unreferenced(&keep, Duration::ZERO)
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
         Ok(())
     }
 
@@ -177,7 +237,12 @@ impl SessionRuntime {
         }
         store
             .list_archived_sessions(&id)
-            .map(|sessions| sessions.into_iter().map(Into::into).collect())
+            .map(|sessions| {
+                sessions
+                    .into_iter()
+                    .map(|session| super::SessionRuntime::session_view(&session))
+                    .collect()
+            })
             .map_err(|error| settings_error(&error))
     }
 
@@ -201,7 +266,12 @@ impl SessionRuntime {
         }
         store
             .search_sessions(&id, query)
-            .map(|sessions| sessions.into_iter().map(Into::into).collect())
+            .map(|sessions| {
+                sessions
+                    .into_iter()
+                    .map(|session| super::SessionRuntime::session_view(&session))
+                    .collect()
+            })
             .map_err(|_| SessionRuntimeError::Unavailable)
     }
 

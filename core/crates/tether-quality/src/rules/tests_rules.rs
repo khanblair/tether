@@ -1,6 +1,7 @@
 //! Test quality rules.
 
 use regex::Regex;
+use similar::{ChangeTag, TextDiff};
 
 use super::util::{changed, is_test_file, line_count};
 use crate::{Finding, Rule, RuleContext, Severity};
@@ -195,7 +196,8 @@ fn test_removed_or_skipped(ctx: &RuleContext<'_>) -> Vec<Finding> {
             "Restore the test or explain its removal.",
         ));
     }
-    let old_names: Vec<_> = test_definitions(old)
+    let old_tests = test_definitions(old);
+    let old_names: Vec<_> = old_tests
         .into_iter()
         .map(|(_, body)| first_test_name(&body))
         .collect();
@@ -207,12 +209,19 @@ fn test_removed_or_skipped(ctx: &RuleContext<'_>) -> Vec<Finding> {
         .iter()
         .any(|name| !name.is_empty() && !new_names.contains(name))
     {
+        let line = test_definitions(old)
+            .into_iter()
+            .find(|(_, body)| {
+                let name = first_test_name(body);
+                !name.is_empty() && !new_names.contains(&name)
+            })
+            .map_or(1, |(line, _)| removal_anchor(old, new, line));
         result.push(super::util::candidate(
             ctx,
             "slop.test_removed_or_skipped",
             Severity::Block,
-            1,
-            1,
+            line,
+            line,
             "A test was removed with code changes.",
             "Restore the test or explain its removal.",
         ));
@@ -220,19 +229,49 @@ fn test_removed_or_skipped(ctx: &RuleContext<'_>) -> Vec<Finding> {
     let skip = Regex::new(r"(?m)(#\[ignore\]|@pytest\.mark\.skip|pytest\.skip|it\.skip|\bxit\b|@Ignore|@Disabled|t\.Skip)").ok();
     if let Some(skip) = skip {
         let old_count = skip.find_iter(old).count();
-        if skip.find_iter(new).count() > old_count {
+        if skip.find_iter(new).count() > old_count
+            && let Some(line) = skip
+                .find_iter(new)
+                .map(|matched| line_count(&new[..matched.start()]) + 1)
+                .find(|line| changed(ctx, *line, *line))
+        {
             result.push(super::util::candidate(
                 ctx,
                 "slop.test_removed_or_skipped",
                 Severity::Block,
-                1,
-                1,
+                line,
+                line,
                 "A test was skipped with code changes.",
                 "Run the test or explain the skip.",
             ));
         }
     }
     result
+}
+
+fn removal_anchor(old: &str, new: &str, old_line: u32) -> u32 {
+    let old_lines: Vec<_> = old.lines().collect();
+    let new_lines: Vec<_> = new.lines().collect();
+    let new_count = new_lines.len() as u32;
+    let diff = TextDiff::from_slices(old_lines.as_slice(), new_lines.as_slice());
+    let mut current_old = 1_u32;
+    let mut current_new = 1_u32;
+    for change in diff.iter_all_changes() {
+        match change.tag() {
+            ChangeTag::Equal => {
+                current_old += 1;
+                current_new += 1;
+            }
+            ChangeTag::Insert => current_new += 1,
+            ChangeTag::Delete => {
+                if current_old == old_line {
+                    return current_new.min(new_count).max(1);
+                }
+                current_old += 1;
+            }
+        }
+    }
+    new_count.max(1)
 }
 
 fn first_test_name(body: &str) -> String {

@@ -2,8 +2,10 @@
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use serde_json::{Value, json};
+use tether_engine::executors::{RunOutcome, parse_run_result};
 use tether_engine::{ExecuteContext, PrepareContext, ToolHandler};
 use tether_types::{CoreEvent, Executor, MessagePart, Role, SessionId, ToolCallId, ToolCallStatus};
 use tether_workspace::PathGuard;
@@ -163,6 +165,7 @@ async fn run_command(
         )
         .map_err(|_| RunError::Unavailable)?;
     let sink = runtime.session_sink();
+    let started = Instant::now();
     sink.on_event(CoreEvent::ToolProposed {
         session_id: session_id.clone(),
         tool_call_id: call_id.clone(),
@@ -199,6 +202,15 @@ async fn run_command(
         Ok(output) => (false, output.text, ToolCallStatus::Succeeded),
         Err(error) => (true, error, ToolCallStatus::Failed),
     };
+    let exit_code = if is_error {
+        None
+    } else {
+        match parse_run_result(&text, false).outcome {
+            RunOutcome::Exited(code) => Some(code),
+            _ => None,
+        }
+    };
+    let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     store
         .append_message(
             session_id,
@@ -219,6 +231,8 @@ async fn run_command(
         session_id: session_id.clone(),
         tool_call_id: call_id.clone(),
         status,
+        exit_code,
+        duration_ms: Some(duration_ms),
     });
     Ok(call_id.to_string())
 }

@@ -41,6 +41,12 @@ impl PreparedCall {
     /// `[linux] ls -la`. Never use it for permission rules.
     #[must_use]
     pub fn display_target(&self) -> String {
+        if self.effect == Effect::ProtectedEdit {
+            return format!("{}\nThis changes how the agent behaves.", self.target);
+        }
+        if matches!(self.effect, Effect::StateWrite | Effect::StateWriteGated) {
+            return state_write_display_target(self);
+        }
         let background = self
             .payload
             .get("_background")
@@ -58,6 +64,82 @@ impl PreparedCall {
             _ => self.target.clone(),
         }
     }
+}
+
+const STATE_WRITE_PREVIEW_CHARS: usize = 120;
+
+fn state_write_display_target(call: &PreparedCall) -> String {
+    let path = state_write_path(call);
+    let preview = state_write_preview(call);
+    let target = preview.map_or(path.clone(), |preview| {
+        format!("{path}\nPreview: {preview}")
+    });
+    format!(
+        "{target}\nThis writes memory, vault, or skill state that persists after the session, so it needs your approval."
+    )
+}
+
+fn state_write_path(call: &PreparedCall) -> String {
+    match call.tool.as_str() {
+        "memory" => {
+            let file = if call.payload.get("target").and_then(Value::as_str) == Some("user") {
+                "USER.md"
+            } else {
+                "MEMORY.md"
+            };
+            format!("memory/{file}")
+        }
+        "vault_write" | "vault_append" => call
+            .payload
+            .get("path")
+            .and_then(Value::as_str)
+            .map_or_else(
+                || format!("vault/{}", call.target),
+                |path| format!("vault/{path}"),
+            ),
+        "skill_manage" => {
+            let name = call
+                .payload
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("skill");
+            let file = call
+                .payload
+                .get("file")
+                .and_then(Value::as_str)
+                .unwrap_or("SKILL.md");
+            format!("skills/{name}/{file}")
+        }
+        _ => call.target.clone(),
+    }
+}
+
+fn state_write_preview(call: &PreparedCall) -> Option<String> {
+    let value = match call.tool.as_str() {
+        "memory" => call
+            .payload
+            .get("entry")
+            .or_else(|| call.payload.get("new")),
+        "vault_write" | "vault_append" | "skill_manage" => call
+            .payload
+            .get("content")
+            .or_else(|| call.payload.get("new")),
+        _ => None,
+    }
+    .and_then(Value::as_str)?;
+    Some(short_preview(value))
+}
+
+fn short_preview(value: &str) -> String {
+    let value = value.replace(['\n', '\r'], " ");
+    let mut preview = value
+        .chars()
+        .take(STATE_WRITE_PREVIEW_CHARS)
+        .collect::<String>();
+    if value.chars().count() > STATE_WRITE_PREVIEW_CHARS {
+        preview.push('…');
+    }
+    preview
 }
 
 fn is_git_auth(call: &PreparedCall) -> bool {
@@ -218,7 +300,14 @@ impl ToolRegistry {
                 payload: Value::Null,
             });
         };
-        self.handlers[*index].prepare(name, args_json, context)
+        let mut call = self.handlers[*index].prepare(name, args_json, context)?;
+        if call.effect == Effect::Edit
+            && is_file_edit_tool(name)
+            && is_protected_target(&call.target)
+        {
+            call.effect = Effect::ProtectedEdit;
+        }
+        Ok(call)
     }
 
     /// Executes a prepared call through its owning handler.
@@ -247,6 +336,25 @@ impl ToolRegistry {
             .get(&call.tool)
             .is_some_and(|index| self.handlers[*index].auto_approves(call))
     }
+}
+
+fn is_file_edit_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "write_file" | "edit_file" | "multi_edit" | "delete_file" | "move_file"
+    )
+}
+
+/// Project files that change how the agent behaves or which gates run. The match ignores
+/// case, because a shared folder can sit on a case-insensitive file system.
+fn is_protected_target(target: &str) -> bool {
+    target.split(" -> ").any(|path| {
+        let path = path.to_ascii_lowercase();
+        matches!(
+            path.as_str(),
+            ".tether/config.toml" | "tether.md" | "agents.md" | "claude.md"
+        ) || path.starts_with(".tether/skills/")
+    })
 }
 
 fn insert_specs(
@@ -282,5 +390,10 @@ pub(crate) fn registry_with(
     ToolRegistry::new(handlers)
 }
 
+pub(crate) mod fence;
+#[cfg(test)]
+mod fence_tests;
+#[cfg(test)]
+mod permission_surface_tests;
 #[cfg(test)]
 mod tests;

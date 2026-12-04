@@ -33,6 +33,33 @@ const TRUNCATED: &str = include_str!(concat!(
     "/../../fixtures/provider-streams/anthropic-truncated.sse"
 ));
 
+const SEARCH: &str = r#"
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srv_1","name":"web_search","input":{}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srv_1","content":[{"type":"web_search_result","title":"Rust","url":"https://www.rust-lang.org"}]}}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}
+
+event: message_stop
+data: {"type":"message_stop"}
+
+"#;
+
+const SEARCH_ERROR: &str = r#"
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"web_search_tool_result","tool_use_id":"srv_1","content":{"type":"web_search_tool_result_error","error_code":"unavailable"}}}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}
+
+event: message_stop
+data: {"type":"message_stop"}
+
+"#;
+
 /// Maps a whole fixture. Returns the events sent before the first error, and the outcome.
 fn run(fixture: &str) -> (Vec<StreamEvent>, Result<(), ProviderError>) {
     let mut state = StreamState::default();
@@ -202,6 +229,36 @@ fn a_stream_without_message_stop_is_malformed() {
         outcome,
         Err(ProviderError::MalformedStream { .. })
     ));
+}
+
+#[test]
+fn server_search_blocks_emit_citations_not_client_tool_calls() {
+    let (events, outcome) = run(SEARCH);
+    assert_eq!(outcome, Ok(()));
+    assert_eq!(
+        events,
+        vec![
+            StreamEvent::Citations {
+                urls: vec![crate::Citation {
+                    title: "Rust".to_owned(),
+                    url: "https://www.rust-lang.org".to_owned(),
+                }]
+            },
+            finished(StopReason::EndTurn),
+        ]
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, StreamEvent::ToolCallStarted { .. }))
+    );
+}
+
+#[test]
+fn a_server_search_error_object_does_not_abort_streaming() {
+    let (events, outcome) = run(SEARCH_ERROR);
+    assert_eq!(outcome, Ok(()));
+    assert_eq!(events, vec![finished(StopReason::EndTurn)]);
 }
 
 #[test]

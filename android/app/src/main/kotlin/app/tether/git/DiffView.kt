@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -17,12 +19,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.TetherIcon
+import app.tether.design.components.TetherTextButton
+import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 
 /**
  * The diff as one lazy list of [rows]: a file header, its hunks, and their lines. Wrapping follows
- * [wrap]. [listState] is owned by the caller, so chip taps can scroll to a file.
+ * [wrap]. [listState] is owned by the caller, so chip taps can scroll to a file. When
+ * [hunkActions] is set, each hunk header has Keep and Undo; without it the headers are plain text.
  */
 @Composable
 fun DiffView(
@@ -30,6 +37,7 @@ fun DiffView(
     wrap: Boolean,
     listState: LazyListState,
     modifier: Modifier = Modifier,
+    hunkActions: HunkActions? = null,
 ) {
     LazyColumn(
         state = listState,
@@ -37,7 +45,7 @@ fun DiffView(
         contentPadding = PaddingValues(bottom = TetherSpace.space6),
     ) {
         items(rows) { row ->
-            DiffRowItem(row = row, wrap = wrap)
+            DiffRowItem(row = row, wrap = wrap, hunkActions = hunkActions)
         }
     }
 }
@@ -46,12 +54,13 @@ fun DiffView(
 private fun DiffRowItem(
     row: DiffRow,
     wrap: Boolean,
+    hunkActions: HunkActions?,
 ) {
     when (row) {
         is DiffRow.FileHeader -> FileHeaderRow(row.file)
         is DiffRow.Binary -> MutedRow(stringResource(R.string.git_diff_binary))
         is DiffRow.NoText -> MutedRow(stringResource(R.string.git_diff_no_text))
-        is DiffRow.HunkHeader -> HunkHeaderRow(row.header)
+        is DiffRow.HunkHeader -> HunkHeaderRow(row = row, actions = hunkActions)
         is DiffRow.Line -> DiffLine(line = row.line, wrap = wrap)
     }
 }
@@ -102,19 +111,63 @@ internal fun FileCounts(
     }
 }
 
+/**
+ * The `@@` line of a hunk. A reviewed hunk is dimmed and shows a check icon. Keep and Undo sit at
+ * the end of the row when [actions] is set. Undo is hidden once the hunk is reviewed.
+ */
 @Composable
-private fun HunkHeaderRow(header: String) {
-    Text(
-        text = header,
-        style = TetherTheme.monoSmall,
-        color = TetherTheme.colors.text3,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+private fun HunkHeaderRow(
+    row: DiffRow.HunkHeader,
+    actions: HunkActions?,
+) {
+    val colors = TetherTheme.colors
+    val reviewed = actions?.reviewed?.contains(row.key) == true
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(TetherTheme.colors.codeBg)
+                .background(colors.codeBg)
                 .padding(horizontal = TetherSpace.space4, vertical = TetherSpace.space1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = row.header,
+            style = TetherTheme.monoSmall,
+            color = if (reviewed) colors.textDisabled else colors.text3,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (actions != null) {
+            HunkActionButtons(key = row.key, reviewed = reviewed, actions = actions)
+        }
+    }
+}
+
+/** Keep (or a check when reviewed) and Undo for one hunk. */
+@Composable
+private fun HunkActionButtons(
+    key: HunkKey,
+    reviewed: Boolean,
+    actions: HunkActions,
+) {
+    if (reviewed) {
+        TetherIcon(
+            icon = TetherIcons.CircleCheck,
+            contentDescription = stringResource(R.string.git_hunk_reviewed),
+            tint = TetherTheme.colors.success,
+            size = TetherSize.iconS,
+        )
+    } else {
+        TetherTextButton(
+            label = stringResource(R.string.git_hunk_keep),
+            onClick = { actions.onKeep(key) },
+        )
+    }
+    Spacer(Modifier.width(TetherSpace.space1))
+    TetherTextButton(
+        label = stringResource(R.string.git_hunk_undo),
+        onClick = { actions.onUndo(key) },
     )
 }
 

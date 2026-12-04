@@ -1,8 +1,13 @@
 //! Pure planning for prune-only skill upkeep.
 
+use std::fs;
+use std::io;
+use std::path::Path;
+
 const DAY_MS: i64 = 86_400_000;
 const STALE_AFTER_MS: i64 = 14 * DAY_MS;
 const ARCHIVE_AFTER_MS: i64 = 30 * DAY_MS;
+const ARCHIVE_MARKER: &str = ".tether-archived-at";
 
 /// The location that owns a skill.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +65,66 @@ pub fn plan_upkeep(skills: &[SkillUsage], now_ms: i64) -> Vec<UpkeepAction> {
         .filter(|skill| skill.scope != SkillScope::Bundled)
         .filter_map(|skill| action_for(skill, now_ms))
         .collect()
+}
+
+/// Removes archived skill folders older than the configured limit.
+///
+/// The marker written when a skill is archived is authoritative. Older archives without a
+/// marker use the folder modified time. A zero limit keeps every archive.
+///
+/// # Errors
+/// Returns an I/O error when the archive cannot be inspected or a folder cannot be removed.
+pub fn trim_archive(skills_root: &Path, max_age_days: u32, now_ms: i64) -> io::Result<u64> {
+    if max_age_days == 0 {
+        return Ok(0);
+    }
+    let archive = skills_root.join(".archive");
+    let entries = match fs::read_dir(&archive) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
+    let limit = i64::from(max_age_days).saturating_mul(DAY_MS);
+    let mut removed = 0;
+    for entry in entries {
+        let entry = entry?;
+        let metadata = fs::symlink_metadata(entry.path())?;
+        if !metadata.is_dir() || metadata.file_type().is_symlink() {
+            continue;
+        }
+        let archived_at = archive_time(&entry.path(), &metadata)?;
+        if now_ms.saturating_sub(archived_at) >= limit {
+            fs::remove_dir_all(entry.path())?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
+fn archive_time(path: &Path, metadata: &fs::Metadata) -> io::Result<i64> {
+    let marker = path.join(ARCHIVE_MARKER);
+    match fs::read_to_string(marker) {
+        Ok(value) => match value.trim().parse() {
+            Ok(timestamp) => Ok(timestamp),
+            Err(_) => directory_mtime(metadata),
+        },
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            metadata.modified().and_then(|_| directory_mtime(metadata))
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn directory_mtime(metadata: &fs::Metadata) -> io::Result<i64> {
+    metadata
+        .modified()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "archive time is before epoch"))
+        .and_then(|duration| {
+            i64::try_from(duration.as_millis()).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidData, "archive time is too large")
+            })
+        })
 }
 
 fn action_for(skill: &SkillUsage, now_ms: i64) -> Option<UpkeepAction> {

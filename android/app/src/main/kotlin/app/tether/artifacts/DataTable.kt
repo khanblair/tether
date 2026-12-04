@@ -12,10 +12,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.ChipTone
@@ -59,12 +63,14 @@ internal fun DataTable(
         stringResource(R.string.artifacts_editor_visible_columns),
         style = MaterialTheme.typography.labelMedium,
         color = TetherTheme.colors.text2,
+        modifier = Modifier.semantics { heading() },
     )
     DataColumnChips(content, shownColumns, onChange)
     Text(
         stringResource(R.string.artifacts_editor_sort_by),
         style = MaterialTheme.typography.labelMedium,
         color = TetherTheme.colors.text2,
+        modifier = Modifier.semantics { heading() },
     )
     DataSortControls(content, onChange)
     DataGrid(content, filtered, shownIndexes, indexedRows, onChange)
@@ -87,6 +93,7 @@ private fun DataColumnChips(
             TetherChip(
                 label = name,
                 tone = if (name in shownColumns) ChipTone.Accent else ChipTone.Neutral,
+                leadingIcon = selectedColumnIcon(name in shownColumns),
                 onClick = {
                     val next =
                         if (name in shownColumns) shownColumns - name else shownColumns + name
@@ -100,6 +107,9 @@ private fun DataColumnChips(
         }
     }
 }
+
+private fun selectedColumnIcon(selected: Boolean): ImageVector? =
+    if (selected) TetherIcons.CircleCheck else null
 
 @Composable
 private fun DataSortControls(
@@ -120,6 +130,8 @@ private fun DataSortControls(
             TetherChip(
                 label = name,
                 tone = if (content.table.sortColumn == name) ChipTone.Accent else ChipTone.Neutral,
+                leadingIcon =
+                    if (content.table.sortColumn == name) TetherIcons.CircleCheck else null,
                 onClick = { onChange(content.copy(table = content.table.copy(sortColumn = name))) },
             )
         }

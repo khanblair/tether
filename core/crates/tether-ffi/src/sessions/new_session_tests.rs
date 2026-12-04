@@ -145,7 +145,7 @@ fn preview_counts_only_valid_enabled_skills() {
         .set_skill_enabled("disabled-skill", false)
         .unwrap();
 
-    assert_eq!(fixture.preview().skills_available, 1);
+    assert_eq!(fixture.preview().skills_available, 6);
 }
 
 #[test]

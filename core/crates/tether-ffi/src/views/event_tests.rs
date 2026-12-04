@@ -61,6 +61,30 @@ fn lifecycle_and_status_events_convert() {
 }
 
 #[test]
+fn review_ready_and_notice_events_convert() {
+    assert_eq!(
+        CoreEventView::from(CoreEvent::ReviewReady {
+            session_id: sid(),
+            message_id: MessageId::new("m1"),
+        }),
+        CoreEventView::ReviewReady {
+            session_id: "s1".into(),
+            message_id: "m1".into(),
+        }
+    );
+    assert_eq!(
+        CoreEventView::from(CoreEvent::Notice {
+            session_id: sid(),
+            message: "unsupported".into(),
+        }),
+        CoreEventView::Notice {
+            session_id: "s1".into(),
+            message: "unsupported".into(),
+        }
+    );
+}
+
+#[test]
 fn usage_event_converts_its_totals() {
     let pairs = [(
         CoreEvent::UsageUpdated {
@@ -136,12 +160,14 @@ fn tool_request_events_convert() {
             CoreEvent::ApprovalRequired {
                 session_id: sid(),
                 tool_call_id: cid(),
+                kind: tether_types::ApprovalKind::Tool,
                 tool: "edit_file".into(),
                 target: "src/a.rs".into(),
             },
             CoreEventView::ApprovalRequired {
                 session_id: "s1".into(),
                 tool_call_id: "c1".into(),
+                kind: super::ApprovalKindView::Tool,
                 tool: "edit_file".into(),
                 target: "src/a.rs".into(),
             },
@@ -177,22 +203,78 @@ fn tool_progress_events_convert() {
                 chunk: "ok".into(),
             },
         ),
-        (
-            CoreEvent::ToolFinished {
-                session_id: sid(),
-                tool_call_id: cid(),
-                status: ToolCallStatus::Succeeded,
-            },
-            CoreEventView::ToolFinished {
-                session_id: "s1".into(),
-                tool_call_id: "c1".into(),
-                status: ToolCallStatusView::Succeeded,
-            },
-        ),
     ];
     for (event, view) in pairs {
         assert_eq!(CoreEventView::from(event), view);
     }
+}
+
+#[test]
+fn tool_finished_events_convert_typed_exit_code_and_duration() {
+    assert_eq!(
+        CoreEventView::from(CoreEvent::ToolFinished {
+            session_id: sid(),
+            tool_call_id: cid(),
+            status: ToolCallStatus::Succeeded,
+            exit_code: Some(0),
+            duration_ms: Some(12),
+        }),
+        CoreEventView::ToolFinished {
+            session_id: "s1".into(),
+            tool_call_id: "c1".into(),
+            status: ToolCallStatusView::Succeeded,
+            exit_code: Some(0),
+            duration_ms: Some(12),
+        }
+    );
+    assert_eq!(
+        CoreEventView::from(CoreEvent::ToolFinished {
+            session_id: sid(),
+            tool_call_id: cid(),
+            status: ToolCallStatus::Succeeded,
+            exit_code: None,
+            duration_ms: Some(7),
+        }),
+        CoreEventView::ToolFinished {
+            session_id: "s1".into(),
+            tool_call_id: "c1".into(),
+            status: ToolCallStatusView::Succeeded,
+            exit_code: None,
+            duration_ms: Some(7),
+        }
+    );
+}
+
+#[test]
+fn ci_progress_maps_jobs() {
+    let event = CoreEvent::CiRunProgress {
+        run_id: 7,
+        status: "in_progress".into(),
+        conclusion: None,
+        elapsed_ms: 15,
+        attempt: 2,
+        jobs: vec![tether_types::CiJob {
+            name: "build".into(),
+            status: "running".into(),
+            conclusion: None,
+        }],
+    };
+
+    assert_eq!(
+        CoreEventView::from(event),
+        CoreEventView::CiRunProgress {
+            run_id: 7,
+            status: "in_progress".into(),
+            conclusion: None,
+            elapsed_ms: 15,
+            attempt: 2,
+            jobs: vec![CiJobView {
+                name: "build".into(),
+                status: "running".into(),
+                conclusion: None,
+            }],
+        }
+    );
 }
 
 #[test]

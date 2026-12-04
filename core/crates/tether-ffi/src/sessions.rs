@@ -1,16 +1,17 @@
 //! UniFFI entry point for session creation, transcript reads, and plain chat turns.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use crate::approvals::ApprovalBroker;
 use crate::{
-    CheckpointView, EventSink, MessageView, ProviderView, RewindScopeView, SecretVault,
-    SendOutcomeView, SessionRecordView,
+    CheckpointView, EventSink, MessagePartView, MessageView, ProviderView, SecretVault,
+    SessionRecordView,
 };
 use tether_engine::SessionHandle;
 use tether_engine::prompt::PromptSources;
+use tether_store::SessionRecord;
 use tether_store::Store;
 #[cfg(test)]
 use tether_types::Provider;
@@ -38,51 +39,18 @@ mod prompt;
 #[path = "sessions/recovery.rs"]
 mod recovery;
 mod rewind_message;
+mod runner_turns;
 mod runs;
+#[path = "sessions/tool_results.rs"]
+mod tool_results;
+mod types;
 #[path = "sessions/user_runs.rs"]
 mod user_runs;
 #[path = "sessions/ux.rs"]
 mod ux;
 pub use recovery::recover_interrupted_sessions;
+pub use types::{ImageInput, SessionRuntimeError};
 use ux::now_ms;
-
-/// A session could not be created, opened, or updated.
-#[derive(Debug, thiserror::Error, uniffi::Error)]
-pub enum SessionRuntimeError {
-    /// The requested session does not exist.
-    #[error("session not found")]
-    NotFound,
-    /// The selected provider has no saved key.
-    #[error("provider key is not saved")]
-    MissingKey,
-    /// The model id, message, or title is empty.
-    #[error("input must have text")]
-    EmptyInput,
-    /// The session is in the middle of a turn or approval.
-    #[error("session is busy")]
-    Busy,
-    /// A checkpoint snapshot failed its hash or size check.
-    #[error("checkpoint snapshot is corrupt")]
-    CorruptSnapshot,
-    /// Retention removed the blob needed for a file rewind.
-    #[error("checkpoint snapshot is unavailable")]
-    CheckpointUnavailable,
-    /// A checkpoint path failed the workspace guard.
-    #[error("checkpoint path is invalid")]
-    InvalidPath,
-    /// The session store or provider is unavailable.
-    #[error("session is unavailable")]
-    Unavailable,
-    /// Bypass is only available after the app confirms it in memory.
-    #[error("bypass needs confirmation")]
-    BypassNeedsConfirmation,
-    /// Global instructions exceed the 32 KiB cap.
-    #[error("global instructions exceed their character cap")]
-    InstructionsTooLong,
-    /// Plan execution needs a working mode other than Plan or Bypass.
-    #[error("working mode must not be Plan or Bypass")]
-    InvalidWorkingMode,
-}
 
 /// Owns the process runtime. Building it does not change saved turn status;
 /// call `recover_interrupted_sessions` once at process start instead.
@@ -153,7 +121,7 @@ impl SessionRuntime {
             return Err(SessionRuntimeError::EmptyInput);
         }
         let mut store = self.store()?;
-        store
+        let mut session = store
             .create_session(
                 &ProjectId::new(project_id),
                 &ModelRef {
@@ -163,8 +131,14 @@ impl SessionRuntime {
                 PermissionMode::Ask,
                 now_ms(),
             )
-            .map(Into::into)
-            .map_err(|_| SessionRuntimeError::Unavailable)
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        if !tether_engine::model_supports_native_web_search(session.provider, &session.model_id) {
+            store
+                .set_session_web_search(&session.id, false, now_ms())
+                .map_err(|_| SessionRuntimeError::Unavailable)?;
+            session.web_search = false;
+        }
+        Ok(Self::session_view(&session))
     }
 
     /// Reads saved session settings, including a recovered Interrupted status.
@@ -172,11 +146,31 @@ impl SessionRuntime {
     /// # Errors
     /// Returns an error when the session is absent or unreadable.
     pub fn load_session(&self, session_id: &str) -> Result<SessionRecordView, SessionRuntimeError> {
-        self.store()?
+        let store = self.store()?;
+        store
             .load_session(&SessionId::new(session_id))
             .map_err(|_| SessionRuntimeError::Unavailable)?
-            .map(Into::into)
+            .map(|session| Self::session_view(&session))
             .ok_or(SessionRuntimeError::NotFound)
+    }
+
+    /// Reports whether the selected model accepts image input.
+    ///
+    /// # Errors
+    /// Returns `NotFound` when the session is absent or `Unavailable` when the catalog cannot be read.
+    pub fn model_supports_images(&self, session_id: &str) -> Result<bool, SessionRuntimeError> {
+        let store = self.store()?;
+        let id = SessionId::new(session_id);
+        let session = store
+            .load_session(&id)
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .ok_or(SessionRuntimeError::NotFound)?;
+        Ok(store
+            .models(session.provider)
+            .map_err(|_| SessionRuntimeError::Unavailable)?
+            .into_iter()
+            .find(|model| model.id == session.model_id)
+            .is_some_and(|model| model.caps.images == tether_types::Support::Yes))
     }
 
     /// Lists a project's sessions by newest activity.
@@ -198,7 +192,12 @@ impl SessionRuntime {
         }
         store
             .list_sessions(&id)
-            .map(|sessions| sessions.into_iter().map(Into::into).collect())
+            .map(|sessions| {
+                sessions
+                    .into_iter()
+                    .map(|session| Self::session_view(&session))
+                    .collect()
+            })
             .map_err(|_| SessionRuntimeError::Unavailable)
     }
 
@@ -230,9 +229,15 @@ impl SessionRuntime {
         {
             return Err(SessionRuntimeError::NotFound);
         }
+        let attachments = self.files_root.join("attachments");
         store
             .messages(&id)
-            .map(|messages| messages.into_iter().map(Into::into).collect())
+            .map(|messages| {
+                messages
+                    .into_iter()
+                    .map(|message| with_image_paths(message.into(), &attachments, session_id))
+                    .collect()
+            })
             .map_err(|_| SessionRuntimeError::Unavailable)
     }
 
@@ -284,6 +289,17 @@ impl SessionRuntime {
 }
 
 impl SessionRuntime {
+    pub(crate) fn vault(&self) -> &SecretVault {
+        &self.vault
+    }
+
+    pub(crate) fn session_view(session: &SessionRecord) -> SessionRecordView {
+        let mut view = SessionRecordView::from(session.clone());
+        view.web_search_supported =
+            tether_engine::model_supports_native_web_search(session.provider, &session.model_id);
+        view
+    }
+
     pub(crate) fn session_sink(&self) -> Arc<dyn tether_engine::EventSink> {
         Arc::new(crate::notify::SessionSink {
             sink: Arc::clone(&self.sink),
@@ -324,6 +340,10 @@ pub struct SessionRunner {
     runtime: Arc<tokio::runtime::Runtime>,
     valid: AtomicBool,
     pub(crate) background: Option<Arc<tether_engine::BackgroundProcesses>>,
+    pub(crate) session_id: SessionId,
+    pub(crate) provider: tether_types::Provider,
+    pub(crate) image_support: tether_types::Support,
+    pub(crate) attachments_root: PathBuf,
 }
 
 impl SessionRunner {
@@ -340,80 +360,21 @@ impl Drop for SessionRunner {
     }
 }
 
-#[uniffi::export]
-impl SessionRunner {
-    /// Queues a plain text turn. Events arrive through the runtime's sink.
-    /// Call from a background thread.
-    ///
-    /// # Errors
-    /// Returns an error for empty input or a stopped actor.
-    pub fn send_message(&self, text: String) -> Result<(), SessionRuntimeError> {
-        if !self.valid.load(Ordering::Acquire) {
-            return Err(SessionRuntimeError::Unavailable);
+/// Points each stored image part at its attachment file for this session.
+fn with_image_paths(mut view: MessageView, attachments: &Path, session_id: &str) -> MessageView {
+    for part in &mut view.parts {
+        if let MessagePartView::ImageRef {
+            blob_hash,
+            media_type,
+            path,
+        } = part
+        {
+            *path = crate::attachments::path(attachments, session_id, blob_hash, media_type)
+                .to_string_lossy()
+                .into_owned();
         }
-        self.runtime
-            .block_on(self.handle.send_message(text))
-            .map_err(|error| match error {
-                tether_engine::SessionActorError::EmptyMessage => SessionRuntimeError::EmptyInput,
-                _ => SessionRuntimeError::Unavailable,
-            })
     }
-
-    /// Queues a turn and returns resolved and skipped file mentions.
-    ///
-    /// # Errors
-    /// Returns an error for empty input, a stopped actor, or unavailable storage.
-    pub fn send_message_with_outcome(
-        &self,
-        text: String,
-    ) -> Result<SendOutcomeView, SessionRuntimeError> {
-        if !self.valid.load(Ordering::Acquire) {
-            return Err(SessionRuntimeError::Unavailable);
-        }
-        self.runtime
-            .block_on(self.handle.send_message_with_mentions(text))
-            .map(Into::into)
-            .map_err(|error| match error {
-                tether_engine::SessionActorError::EmptyMessage => SessionRuntimeError::EmptyInput,
-                _ => SessionRuntimeError::Unavailable,
-            })
-    }
-
-    /// Clears future model context while preserving the transcript.
-    ///
-    /// # Errors
-    /// Returns an error when the actor is stopped or storage is unavailable.
-    pub fn clear_context(&self) -> Result<(), SessionRuntimeError> {
-        if !self.valid.load(Ordering::Acquire) {
-            return Err(SessionRuntimeError::Unavailable);
-        }
-        self.runtime
-            .block_on(self.handle.clear_context())
-            .map_err(|_| SessionRuntimeError::Unavailable)
-    }
-
-    /// Cancels the active turn. Saved text remains in the transcript.
-    pub fn interrupt(&self) {
-        self.handle.interrupt();
-    }
-
-    /// Stops a running turn and restores a saved checkpoint in actor order.
-    /// Call from a background thread.
-    ///
-    /// # Errors
-    /// Returns an error when the checkpoint is absent or restoration fails.
-    pub fn rewind(
-        &self,
-        checkpoint_id: String,
-        scope: RewindScopeView,
-    ) -> Result<(), SessionRuntimeError> {
-        if !self.valid.load(Ordering::Acquire) {
-            return Err(SessionRuntimeError::Unavailable);
-        }
-        self.runtime
-            .block_on(self.handle.rewind(checkpoint_id, scope.into()))
-            .map_err(|error| ux::map_rewind_error(&error))
-    }
+    view
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ use tether_types::SessionId;
 
 use crate::SessionRuntime;
 use crate::commands_skills::skill_commands;
+use tether_secrets::redact_text_for_export;
 
 /// A command sheet row.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -115,12 +116,16 @@ impl SessionRuntime {
         let messages = store
             .messages(&id)
             .map_err(|_| crate::SessionRuntimeError::Unavailable)?;
-        Ok(export_session_markdown(&ExportSession {
+        let markdown = export_session_markdown(&ExportSession {
             id,
             title,
             model: session.model_id,
             messages,
-        }))
+        });
+        Ok(redact_text_for_export(
+            &markdown,
+            &crate::logging::vault_redactor(self.vault()),
+        ))
     }
 }
 
@@ -184,6 +189,7 @@ fn command_view(
 ) -> CommandResolutionView {
     let (kind, prompt) = match resolved.command.kind {
         CommandKind::Action(_) => ("action", None),
+        CommandKind::Review => ("review", None),
         CommandKind::Prompt(prompt) if is_skill => ("skill", Some(prompt.trim_end().to_owned())),
         CommandKind::Prompt(prompt) => ("prompt", Some(prompt)),
         CommandKind::Open(_) => ("open", None),

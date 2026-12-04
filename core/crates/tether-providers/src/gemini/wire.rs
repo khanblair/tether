@@ -18,6 +18,25 @@ pub(super) struct Candidate {
     pub(super) content: Option<Content>,
     #[serde(rename = "finishReason")]
     pub(super) finish_reason: Option<String>,
+    #[serde(rename = "groundingMetadata")]
+    pub(super) grounding: Option<GroundingMetadata>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct GroundingMetadata {
+    #[serde(rename = "groundingChunks", default)]
+    pub(super) chunks: Vec<GroundingChunk>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct GroundingChunk {
+    pub(super) web: Option<WebSource>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub(super) struct WebSource {
+    pub(super) uri: Option<String>,
+    pub(super) title: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]

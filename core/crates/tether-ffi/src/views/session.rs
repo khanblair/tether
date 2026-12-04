@@ -3,6 +3,15 @@
 use tether_store::{SessionRecord, SessionSearchHit};
 use tether_types::{ModelInfo, ReasoningEffort, Support, UsageSnapshot};
 
+/// Full text returned for an offloaded tool result.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ToolResultFullView {
+    /// Full output, capped at 4 MiB.
+    pub text: String,
+    /// Whether the stored output exceeded the cap.
+    pub truncated: bool,
+}
+
 use crate::{PermissionModeView, ProviderView, SessionStatusView};
 
 /// Whether the saved catalog reports a model capability.
@@ -76,6 +85,10 @@ pub struct SessionUsageView {
     pub cost_micros: u64,
     /// False when at least one response had no known model price.
     pub price_known: bool,
+    /// Input tokens, including cached input, from the last provider request.
+    pub context_tokens: u32,
+    /// Model context capacity, or zero when the catalog does not report it.
+    pub context_window: u64,
 }
 
 /// One section of the current system prompt.
@@ -96,7 +109,26 @@ impl From<UsageSnapshot> for SessionUsageView {
             tokens_out: usage.tokens_out,
             cost_micros: usage.cost_micros,
             price_known: true,
+            context_tokens: 0,
+            context_window: 0,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tether_types::UsageSnapshot;
+
+    use super::SessionUsageView;
+
+    #[test]
+    fn an_unknown_context_window_is_exposed_as_zero() {
+        let view = SessionUsageView::from(UsageSnapshot {
+            tokens_in: 12,
+            ..UsageSnapshot::default()
+        });
+        assert_eq!(view.context_tokens, 0);
+        assert_eq!(view.context_window, 0);
     }
 }
 
@@ -178,6 +210,10 @@ pub struct SessionRecordView {
     pub updated_at_ms: i64,
     /// Saved reasoning effort. `None` means the model default.
     pub reasoning_effort: Option<ReasoningEffortView>,
+    /// Whether native web search is enabled for this session.
+    pub web_search: bool,
+    /// Whether the selected model supports native web search.
+    pub web_search_supported: bool,
 }
 
 impl From<SessionRecord> for SessionRecordView {
@@ -193,6 +229,8 @@ impl From<SessionRecord> for SessionRecordView {
             created_at_ms: session.created_at,
             updated_at_ms: session.updated_at,
             reasoning_effort: session.reasoning_effort.map(ReasoningEffortView::from),
+            web_search: session.web_search,
+            web_search_supported: false,
         }
     }
 }

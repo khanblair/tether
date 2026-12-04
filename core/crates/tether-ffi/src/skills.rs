@@ -66,6 +66,9 @@ pub enum SkillsRuntimeError {
     /// The install source could not be downloaded.
     #[error("skill download failed")]
     Download,
+    /// The device could not reach the install source.
+    #[error("skill source is offline")]
+    Offline,
     /// The install archive exceeds a configured limit.
     #[error("skill archive is too large")]
     TooLarge,

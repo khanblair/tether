@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="command_compacting">Compacting</string>
+    <string name="command_compacted">Context compacted.</string>
+    <string name="command_run_missing">Enter a command after /run.</string>
+</resources>

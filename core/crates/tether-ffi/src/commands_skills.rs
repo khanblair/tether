@@ -8,11 +8,12 @@ pub(crate) fn skill_commands(runtime: &SessionRuntime) -> Vec<CustomCommand> {
     let Ok(store) = runtime.store() else {
         return Vec::new();
     };
+    let bundled = tether_skills::bundled::discovery_skills(&tether_skills::bundled::package_root());
     let mut catalog = SkillsCatalog::discover(DiscoverInput {
         project_root: None,
         project_trusted: false,
         user_dir: &runtime.files_root.join("skills"),
-        bundled: &[],
+        bundled: &bundled,
     });
     let Ok(disabled) = store.disabled_skills() else {
         return Vec::new();

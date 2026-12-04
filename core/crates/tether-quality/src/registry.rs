@@ -35,6 +35,9 @@ impl Registry {
         thresholds: &Thresholds,
         manifest: &ProjectManifest,
     ) -> Vec<Finding> {
+        if !thresholds.enabled {
+            return Vec::new();
+        }
         let mut unavailable = BTreeMap::new();
         let parsed: Vec<Option<ParsedFile>> = batch
             .files
@@ -71,14 +74,11 @@ impl Registry {
                     thresholds,
                     manifest,
                 };
-                let whole_file = rule.id() == "smell.file_length";
                 for mut finding in rule.check(&context) {
-                    let deleted_test_rule =
-                        file.new_text.is_none() && rule.id() == "slop.test_removed_or_skipped";
-                    if !whole_file && !deleted_test_rule && !intersects(&finding, &changes[index]) {
+                    if !intersects(&finding, &changes[index]) {
                         continue;
                     }
-                    if !whole_file
+                    if rule.id() != "smell.file_length"
                         && parsed[index]
                             .as_ref()
                             .is_some_and(|file| error_at(file, finding.line))

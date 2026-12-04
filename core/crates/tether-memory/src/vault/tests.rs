@@ -151,3 +151,59 @@ fn invalid_utf8_is_skipped_and_recorded() {
     assert_eq!(index.invalid[0].path, "Bad.md");
     assert_eq!(index.invalid[0].reason, "not UTF-8");
 }
+
+#[test]
+fn sqlite_rebuild_matches_the_file_index_and_incremental_updates() {
+    let fixture = VaultFixture::new();
+    fixture.write(
+        "Work.md",
+        "---\ndescription: Work map\ntags: [work]\n---\n[[Plan]]\n",
+    );
+    fixture.write("Plan.md", "---\ndescription: Plan\n---\n# Next\n");
+    let mut store = tether_store::Store::open_in_memory().unwrap();
+    let vault_id = "default";
+    let memory_index = super::VaultStore::new(&fixture.path)
+        .rebuild_index(vault_id, &mut store)
+        .unwrap();
+    assert_eq!(
+        store.vault_notes(vault_id).unwrap().len(),
+        memory_index.notes.len()
+    );
+    assert_eq!(
+        store.vault_links(vault_id).unwrap().len(),
+        memory_index.links.len()
+    );
+    assert_eq!(
+        store.vault_links(vault_id).unwrap()[0]
+            .resolved_path
+            .as_deref(),
+        Some("Plan.md")
+    );
+
+    let vault = super::VaultStore::new(&fixture.path);
+    vault
+        .write_indexed(
+            vault_id,
+            "New.md",
+            "---\ndescription: New\n---\nText",
+            &mut store,
+        )
+        .unwrap();
+    assert_eq!(store.vault_notes(vault_id).unwrap().len(), 3);
+    vault
+        .remove_indexed(vault_id, "New.md", &mut store)
+        .unwrap();
+    assert_eq!(store.vault_notes(vault_id).unwrap().len(), 2);
+}
+
+#[test]
+fn embeds_have_a_kind_and_one_based_line() {
+    let fixture = VaultFixture::new();
+    fixture.write(
+        "Embed.md",
+        "---\ndescription: Embed\n---\nfirst\n![[Other]]\n",
+    );
+    let link = &VaultIndex::rebuild(&fixture.path).unwrap().links[0];
+    assert_eq!(link.kind.as_str(), "embed");
+    assert_eq!(link.line, 5);
+}

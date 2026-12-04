@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,6 +14,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.tether.R
 import app.tether.core.generated.SessionRuntimeException
 import app.tether.di.AppModule
+import app.tether.di.createReviewGateway
 import app.tether.session.SessionConnection
 import app.tether.session.SessionSheetEnv
 import app.tether.session.SessionUnavailableScreen
@@ -34,6 +36,7 @@ internal fun SessionRoute(
     nav: TetherNav,
     sessionId: String?,
     draft: String? = null,
+    image: String? = null,
 ) {
     val onBack: () -> Unit = nav::back
     val scope = rememberCoroutineScope()
@@ -58,6 +61,7 @@ internal fun SessionRoute(
     val open by holder.state.collectAsStateWithLifecycle()
     val connection = (open as? SessionOpen.Opened)?.connection
     val projectId = connection?.projectId
+    val reviewGateway = remember(module) { createReviewGateway(module) }
     val loads by produceState<SessionLoads?>(null, projectId) {
         value = projectId?.let { readLoads(module, it) }
     }
@@ -97,10 +101,15 @@ internal fun SessionRoute(
                     openInlinePreview = nav.previewInline(module.inlinePreviews),
                 ),
             onOpenBudgets = { nav.open(SETTINGS_BUDGETS_ROUTE) },
+            onOpenBattery = { nav.open(SETTINGS_BATTERY_ROUTE) },
             emptyState = loads?.let { found -> { SessionLoadsCard(found) } },
             initialDraft = draft,
+            initialImage = image,
             artifactGateway = module.artifactGateway,
             onOpenArtifact = { id -> nav.open("artifacts/${android.net.Uri.encode(id)}") },
+            reviewGateway = reviewGateway,
+            onOpenFinding =
+                projectId?.let { id -> { path, line -> nav.open(fileViewPath(id, path, line)) } },
         )
     }
 }
@@ -122,6 +131,7 @@ private suspend fun openSession(
                     module.vault,
                     sessionId,
                     workspacesRoot = module.workspacesRoot,
+                    platform = module.platform,
                 ),
             )
         } catch (error: CancellationException) {

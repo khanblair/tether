@@ -69,6 +69,7 @@ internal fun SkillsRuntimeException.problem(): AreaProblem =
         -> AreaProblem.InvalidSkill
         is SkillsRuntimeException.Blocked -> AreaProblem.UnsafeContent
         is SkillsRuntimeException.Download,
+        is SkillsRuntimeException.Offline,
         is SkillsRuntimeException.NotTrusted,
         -> AreaProblem.Unavailable
     }

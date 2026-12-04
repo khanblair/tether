@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skills_install_title">Add skill</string>
+    <string name="skills_install_url_label">GitHub URL</string>
+    <string name="skills_install_url_hint">https://github.com/owner/repository</string>
+    <string name="skills_install_preview">Preview</string>
+    <string name="skills_install_pick_zip">Pick ZIP</string>
+    <string name="skills_install_loading">Downloading and scanning.</string>
+    <string name="skills_install_instruction_note">This skill can instruct the agent.</string>
+    <string name="skills_install_size">Size: %s bytes</string>
+    <string name="skills_install_files">Files</string>
+    <string name="skills_install_scan_info">Information</string>
+    <string name="skills_install_scan_warn">Warnings</string>
+    <string name="skills_install_scan_block">Blocked findings</string>
+    <string name="skills_install_cancel">Cancel</string>
+    <string name="skills_install_approve">Install</string>
+    <string name="skills_install_error_bad_url">Enter a valid HTTPS URL.</string>
+    <string name="skills_install_error_not_github">The skill source must be on GitHub.</string>
+    <string name="skills_install_error_too_large">This skill is too large to install.</string>
+    <string name="skills_install_error_scan_blocked">The static scan blocked this skill.</string>
+    <string name="skills_install_error_name_exists">A skill with this name already exists.</string>
+    <string name="skills_install_error_offline">The skill could not be downloaded. Check your connection.</string>
+    <string name="skills_install_error_invalid_archive">The ZIP does not contain one valid skill.</string>
+    <string name="skills_install_error_several_skills">The source contains more than one skill.</string>
+    <string name="skills_install_error_not_trusted">Trust this project before adding project-scoped skills.</string>
+    <string name="skills_install_error_unavailable">Skill storage is unavailable.</string>
+    <plurals name="skills_upkeep_archived">
+        <item quantity="one">Archived %d stale skill.</item>
+        <item quantity="other">Archived %d stale skills.</item>
+    </plurals>
+</resources>

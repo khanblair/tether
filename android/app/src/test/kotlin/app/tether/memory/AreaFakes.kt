@@ -57,6 +57,10 @@ class FakeSkillsGateway(
 ) : SkillsGateway {
     /** Names passed to a successful [installSample], in order. */
     val installs = mutableListOf<String>()
+    val enabledCalls = mutableListOf<Pair<String, Boolean>>()
+    val cancelled = mutableListOf<String>()
+    var preview: SkillInstallPreview? = null
+    var upkeepArchived = 0
 
     /** Throws this from the next call of any kind, then clears itself. */
     var failure: Exception? = null
@@ -94,6 +98,39 @@ class FakeSkillsGateway(
     override fun samplesNotice(): String {
         failIfSet()
         return notice
+    }
+
+    override fun previewUrl(url: String): SkillInstallPreview {
+        failIfSet()
+        return preview ?: throw SkillInstallFailure(SkillInstallProblem.Unavailable)
+    }
+
+    override fun previewZip(path: String): SkillInstallPreview {
+        failIfSet()
+        return preview ?: throw SkillInstallFailure(SkillInstallProblem.Unavailable)
+    }
+
+    override fun approveInstall(id: String): String {
+        failIfSet()
+        return preview?.name ?: id
+    }
+
+    override fun cancelInstall(id: String) {
+        failIfSet()
+        cancelled += id
+    }
+
+    override fun setEnabled(
+        name: String,
+        enabled: Boolean,
+    ) {
+        failIfSet()
+        enabledCalls += name to enabled
+    }
+
+    override fun runUpkeep(nowMs: Long): Int {
+        failIfSet()
+        return upkeepArchived
     }
 }
 

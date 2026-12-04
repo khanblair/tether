@@ -1,0 +1,53 @@
+def long_function(value):
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    value = value + value
+    if value < 0:
+        return long_function(value)
+    return value

@@ -130,7 +130,7 @@ private class FileDraft(
 }
 
 /** The start numbers and remaining line counts of one hunk. */
-private data class HunkStart(
+internal data class HunkStart(
     val oldStart: Int,
     val oldCount: Int,
     val newStart: Int,
@@ -184,6 +184,9 @@ private class HunkDraft(
 
 /** A missing count in a hunk header means one line. */
 private const val DEFAULT_LINE_COUNT = 1
+
+/** The start and count of both sides of a hunk header line, or null when it is not one. */
+internal fun hunkStartOf(header: String): HunkStart? = parseHunkHeader(header)
 
 /** Reads `@@ -a,b +c,d @@`. A missing count means one line. Returns null for any other text. */
 private fun parseHunkHeader(line: String): HunkStart? {

@@ -237,4 +237,64 @@ class ProjectHomeViewModelTest {
         assertFalse(providers.calls.contains("testConnection"))
         assertTrue(sessions.created.isEmpty())
     }
+
+    @Test
+    fun an_untrusted_project_with_skills_shows_the_prompt_once() {
+        val source = FakeTrustSource(ProjectSkillTrust(true, false, listOf("review")))
+        val vm = viewModelWithTrust(source)
+
+        assertTrue(vm.state.value.trustPromptVisible)
+        vm.dismissTrustPrompt()
+        vm.refresh()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(vm.state.value.trustPromptVisible)
+    }
+
+    @Test
+    fun trusting_and_revoking_project_skills_call_the_gateway() {
+        val source = FakeTrustSource(ProjectSkillTrust(true, false, listOf("review")))
+        val vm = viewModelWithTrust(source)
+
+        vm.setProjectSkillsTrusted(true)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.setProjectSkillsTrusted(false)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("blog"), source.trusted)
+        assertEquals(listOf("blog"), source.untrusted)
+    }
+
+    private fun viewModelWithTrust(source: ProjectTrustSource): ProjectHomeViewModel {
+        val vm =
+            ProjectHomeViewModel(
+                projectId = "blog",
+                projects = fixedProjects(projectList),
+                sessions = fixedSessions(sessionList),
+                starter = SessionStarter(providers, sessions),
+                providers = providers,
+                io = dispatcher,
+                trustSource = source,
+            )
+        dispatcher.scheduler.advanceUntilIdle()
+        return vm
+    }
+
+    private class FakeTrustSource(
+        private var state: ProjectSkillTrust,
+    ) : ProjectTrustSource {
+        val trusted = mutableListOf<String>()
+        val untrusted = mutableListOf<String>()
+
+        override fun projectSkillTrust(id: String): ProjectSkillTrust = state
+
+        override fun trustProject(id: String) {
+            trusted += id
+            state = state.copy(trusted = true)
+        }
+
+        override fun untrustProject(id: String) {
+            untrusted += id
+            state = state.copy(trusted = false)
+        }
+    }
 }

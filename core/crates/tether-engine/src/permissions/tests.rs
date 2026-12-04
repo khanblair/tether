@@ -277,6 +277,44 @@ fn rule_for_returns_only_safe_exact_patterns() {
 }
 
 #[test]
+fn always_allow_reuse_is_limited_to_the_same_tool_and_target() {
+    let rule = rule_for(Effect::Edit, "write_file", "src/main.rs", None).unwrap();
+    let saved = PermissionRule {
+        id: "saved".into(),
+        tool: rule.tool,
+        pattern: rule.pattern,
+        executor: rule.executor,
+    };
+    assert_eq!(
+        decide(
+            PermissionMode::Ask,
+            Effect::Edit,
+            std::slice::from_ref(&saved),
+            request("write_file", "src/main.rs")
+        ),
+        Decision::Allow
+    );
+    assert_eq!(
+        decide(
+            PermissionMode::Ask,
+            Effect::Edit,
+            std::slice::from_ref(&saved),
+            request("write_file", "src/other.rs")
+        ),
+        Decision::Ask
+    );
+    assert_eq!(
+        decide(
+            PermissionMode::Ask,
+            Effect::Edit,
+            std::slice::from_ref(&saved),
+            request("edit_file", "src/main.rs")
+        ),
+        Decision::Ask
+    );
+}
+
+#[test]
 fn network_star_rules_match_only_their_network_tool() {
     let rule = PermissionRule {
         id: "r1".into(),

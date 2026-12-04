@@ -1,11 +1,17 @@
 package app.tether.home
 
+import app.tether.git.GitGateway
 import app.tether.session.SessionGateway
 
 /** The projects the home screen lists. */
 interface ProjectsSource {
     /** Every project, in any order. The view model sorts them. */
     fun projects(): List<ProjectSummary>
+}
+
+/** Reads the executor selected for a project. */
+fun interface ProjectExecutorSource {
+    fun executor(projectId: String): ProjectExecutor?
 }
 
 /** The sessions the drawer and Needs attention list. */
@@ -38,9 +44,11 @@ data class HomeSources(
 fun createHomeSources(
     projects: ProjectGateway,
     sessions: SessionGateway,
+    git: GitGateway? = null,
+    executors: ProjectExecutorSource? = null,
 ): HomeSources =
     HomeSources(
-        projects = CoreProjectsSource(projects, sessions),
+        projects = CoreProjectsSource(projects, sessions, git, executors),
         sessions = CoreSessionsSource(projects, sessions),
         usage =
             object : UsageSource {

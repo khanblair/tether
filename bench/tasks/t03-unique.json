@@ -1,0 +1,1 @@
+{"id":"t03-unique","fixture":"fixtures/t03-unique","instruction":"Remove duplicate values while preserving their first-seen order.","verification":"python3 -m unittest -q"}

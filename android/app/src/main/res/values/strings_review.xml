@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_title">Code review</string>
+    <string name="review_findings">Findings</string>
+    <string name="review_no_findings">No findings</string>
+    <string name="review_severity_error">Error</string>
+    <string name="review_severity_warning">Warning</string>
+    <string name="review_severity_note">Note</string>
+    <string name="review_finding_location">%1$s:%2$d</string>
+    <string name="review_truncated">Review shortened the diff.</string>
+    <string name="review_open_file">Open %1$s at line %2$d</string>
+    <string name="review_reviewing">Reviewing</string>
+    <string name="review_error_no_model">No review model is available.</string>
+    <string name="review_error_no_changes">Nothing to review.</string>
+    <string name="review_error_provider">The review model could not complete the review.</string>
+    <string name="review_error_offline">Review needs an internet connection.</string>
+    <string name="review_error_unavailable">Review is unavailable right now.</string>
+    <string name="settings_review_model">Review model</string>
+    <string name="settings_review_model_same">Same as the session model</string>
+    <string name="settings_review_model_picker">Review model</string>
+    <string name="pr_state_open">Open</string>
+    <string name="pr_state_merged">Merged</string>
+    <string name="pr_state_closed">Closed</string>
+    <string name="pr_state_draft">Draft</string>
+    <string name="pr_branch_base">Base: %1$s</string>
+    <string name="pr_branch_head">Head: %1$s</string>
+    <plurals name="pr_checks_summary">
+        <item quantity="one">Check: %1$d passed, %2$d failed, %3$d pending</item>
+        <item quantity="other">Checks: %1$d passed, %2$d failed, %3$d pending</item>
+    </plurals>
+    <plurals name="pr_comments_count">
+        <item quantity="one">%1$d comment</item>
+        <item quantity="other">%1$d comments</item>
+    </plurals>
+    <string name="pr_open_github">Open on GitHub</string>
+    <string name="ci_status_queued">Queued</string>
+    <string name="ci_status_running">Running %1$s</string>
+    <string name="ci_status_passed">Passed</string>
+    <string name="ci_status_failed">Failed: %1$s</string>
+    <string name="ci_status_unknown">CI status: %1$s</string>
+</resources>

@@ -20,12 +20,16 @@ class FakeExecutorsGateway(
     var readinessFailure: ExecutorsFailure? = null,
     var runs: List<CiRunSummary> = emptyList(),
     var runsFailure: ExecutorsFailure? = null,
+    var proposal: WorkflowProposal? = null,
+    var proposalFailure: ExecutorsFailure? = null,
+    var workflowWriteFailure: ExecutorsFailure? = null,
 ) : ExecutorsGateway {
     /** Every call, in order, as a short label such as "install:python-3.12". */
     val calls = mutableListOf<String>()
 
     /** The limits passed to [ciRuns]. */
     val runLimits = mutableListOf<Int>()
+    val workflowWrites = mutableListOf<Pair<String, WorkflowProposal>>()
 
     /** Runs before each progress report. */
     var beforeReport: (() -> Unit)? = null
@@ -98,6 +102,21 @@ class FakeExecutorsGateway(
         runLimits += limit
         throwIfSet(runsFailure)
         return runs
+    }
+
+    override fun workflowProposal(projectId: String): WorkflowProposal? {
+        calls += "workflowProposal"
+        throwIfSet(proposalFailure)
+        return proposal
+    }
+
+    override fun addWorkflow(
+        projectId: String,
+        proposal: WorkflowProposal,
+    ) {
+        calls += "addWorkflow"
+        throwIfSet(workflowWriteFailure)
+        workflowWrites += projectId to proposal
     }
 
     private fun throwIfSet(failure: ExecutorsFailure?) {

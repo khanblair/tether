@@ -1,6 +1,8 @@
 package app.tether.session.compose
 
 import app.tether.session.compose.CommandEffect.ClearContext
+import app.tether.session.compose.CommandEffect.Compact
+import app.tether.session.compose.CommandEffect.RunUserCommand
 import app.tether.session.compose.CommandEffect.SendPrompt
 import app.tether.session.compose.SendDecision.Notice
 import app.tether.session.compose.SendDecision.Run
@@ -129,14 +131,14 @@ class CommandDispatcherTest {
         assertEquals(Notice("not yet"), dispatcher.decide("/review", words))
     }
 
-    @Test fun runAndCompactAreNotRunYetAndNeverSent() {
+    @Test fun runAndCompactAreResolvedForTheSessionRunner() {
         val (runDispatcher, _) =
             dispatcherAnswering { CommandResolution.Resolved("run", "ls", "run", null) }
         val (compactDispatcher, _) =
             dispatcherAnswering { CommandResolution.Resolved("compact", "", "compact", null) }
 
-        assertEquals(Notice("not yet"), runDispatcher.decide("/run ls", words))
-        assertEquals(Notice("not yet"), compactDispatcher.decide("/compact", words))
+        assertEquals(Run(RunUserCommand("ls")), runDispatcher.decide("/run ls", words))
+        assertEquals(Run(Compact("")), compactDispatcher.decide("/compact", words))
     }
 
     @Test fun gatewayThatThrowsGivesTheFailedNotice() {

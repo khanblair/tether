@@ -3,10 +3,19 @@
 use serde_json::{Map, Value, json};
 
 use super::messages::to_contents;
-use crate::{ChatRequest, ProviderError, ReasoningEffort, ToolSpec};
+use crate::{ChatRequest, ChatRequestOptions, ProviderError, ReasoningEffort, ToolSpec};
 
 /// Builds a streaming Gemini request.
+#[cfg(test)]
 pub(super) fn build_body(request: &ChatRequest) -> Result<Value, ProviderError> {
+    build_body_with(request, &ChatRequestOptions::default(), false)
+}
+
+pub(super) fn build_body_with(
+    request: &ChatRequest,
+    options: &ChatRequestOptions,
+    supports_native_web_search: bool,
+) -> Result<Value, ProviderError> {
     let mut body = Map::new();
     if !request.system.is_empty() {
         body.insert(
@@ -16,14 +25,20 @@ pub(super) fn build_body(request: &ChatRequest) -> Result<Value, ProviderError> 
     }
     body.insert(
         "contents".to_owned(),
-        Value::Array(to_contents(&request.messages)?),
+        Value::Array(to_contents(&request.messages, options, &request.model_id)?),
     );
     body.insert(
         "generationConfig".to_owned(),
         generation_config(request.max_output_tokens, request.reasoning),
     );
-    if !request.tools.is_empty() {
-        body.insert("tools".to_owned(), tools_json(&request.tools)?);
+    let tools = tools_json(
+        &request.tools,
+        options,
+        supports_native_web_search,
+        &request.model_id,
+    )?;
+    if tools.as_array().is_some_and(|tools| !tools.is_empty()) {
+        body.insert("tools".to_owned(), tools);
     }
     Ok(Value::Object(body))
 }
@@ -48,7 +63,12 @@ fn thinking_budget(effort: ReasoningEffort) -> u32 {
     }
 }
 
-fn tools_json(tools: &[ToolSpec]) -> Result<Value, ProviderError> {
+fn tools_json(
+    tools: &[ToolSpec],
+    options: &ChatRequestOptions,
+    supports_native_web_search: bool,
+    model: &str,
+) -> Result<Value, ProviderError> {
     let declarations = tools
         .iter()
         .map(|tool| {
@@ -68,5 +88,18 @@ fn tools_json(tools: &[ToolSpec]) -> Result<Value, ProviderError> {
             }))
         })
         .collect::<Result<Vec<_>, ProviderError>>()?;
-    Ok(json!([{"functionDeclarations": declarations}]))
+    let mut groups = Vec::new();
+    if !declarations.is_empty() {
+        groups.push(json!({"functionDeclarations": declarations}));
+    }
+    if options.native_web_search {
+        if !supports_native_web_search {
+            return Err(ProviderError::NotSupported {
+                model: model.to_owned(),
+                feature: "native web search".to_owned(),
+            });
+        }
+        groups.push(json!({"google_search": {}}));
+    }
+    Ok(Value::Array(groups))
 }

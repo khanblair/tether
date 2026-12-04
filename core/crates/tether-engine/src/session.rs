@@ -28,7 +28,7 @@ mod stream;
 mod turn;
 
 use handle::Command;
-pub use handle::SessionHandle;
+pub use handle::{ImageAttachment, SessionHandle};
 
 const TEXT_BATCH_MS: u64 = 32;
 const TEXT_BATCH_CHARS: usize = 64;
@@ -62,6 +62,15 @@ pub struct SessionActorOptions {
     pub network: Option<Arc<crate::network::NetworkControl>>,
     /// Live environment source used to build each turn prompt.
     pub environment: Arc<dyn EnvironmentSource>,
+    /// App-private attachment folder used to resolve image references.
+    pub attachments_root: Option<std::path::PathBuf>,
+}
+
+/// The last provider request size held by a session actor.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SessionContextUsage {
+    /// Input tokens, including cached input, from the last request.
+    pub context_tokens: u32,
 }
 
 /// A session command could not be accepted or the session could not open.
@@ -110,8 +119,10 @@ pub struct SessionActor {
     prompt_snapshot: Option<tether_store::PromptSnapshot>,
     network: Option<Arc<crate::network::NetworkControl>>,
     environment: Arc<dyn EnvironmentSource>,
+    attachments_root: Option<std::path::PathBuf>,
     previous_environment: Option<crate::environment_notice::EnvironmentSnapshot>,
     announced_skills: HashSet<String>,
+    context_usage: Arc<Mutex<SessionContextUsage>>,
 }
 
 impl SessionActor {
@@ -236,6 +247,20 @@ impl SessionActor {
         Ok(())
     }
 
+    pub(crate) fn context_usage(&self) -> SessionContextUsage {
+        self.context_usage
+            .lock()
+            .map(|usage| *usage)
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn record_context_tokens(&self, tokens: u64) {
+        let tokens = u32::try_from(tokens).unwrap_or(u32::MAX);
+        if let Ok(mut usage) = self.context_usage.lock() {
+            usage.context_tokens = tokens;
+        }
+    }
+
     async fn resume_turn(&mut self) -> Result<(), SessionActorError> {
         let session = self
             .store
@@ -247,7 +272,7 @@ impl SessionActor {
         }
         self.store.repair_interrupted(&self.session.id)?;
         self.session.status = SessionStatus::Idle;
-        self.turn(String::new(), MentionResolution::default())
+        self.turn(String::new(), MentionResolution::default(), Vec::new())
             .await
             .map_err(Into::into)
     }
@@ -272,6 +297,16 @@ impl SessionActor {
         crate::session::compact::compact_session(self, focus)
             .await
             .map_err(|_| SessionActorError::Prompt)
+    }
+}
+
+impl Drop for SessionActor {
+    fn drop(&mut self) {
+        if let Some(tools) = &self.tools
+            && let Ok(mut mode) = tools.mode.lock()
+        {
+            *mode = self.session.mode;
+        }
     }
 }
 

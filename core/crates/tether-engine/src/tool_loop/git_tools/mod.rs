@@ -3,18 +3,25 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Value, json};
 use tether_providers::{BoxFuture, ToolSpec};
+use tether_types::PermissionMode;
 use tether_types::ToolCallId;
 use tether_vcs::{GithubClient, Identity, Transport};
 
 use super::registry::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolOutput};
-use crate::permissions::Effect;
+use tool_specs::specs;
 
+mod args;
 mod github_api;
 mod local;
 mod remote;
+mod tool_specs;
 mod validation;
+
+pub(crate) use args::{
+    cap_diff, no_repository_error, optional_bool, optional_string, optional_usize, require_object,
+    string, target_tool,
+};
 
 #[cfg(test)]
 mod github_api_tests;
@@ -23,7 +30,6 @@ mod local_tests;
 
 const MAX_TEXT: usize = 20_000;
 const MAX_PATH: usize = 400;
-const DIFF_LIMIT: usize = 64 * 1024;
 
 /// The severity of one commit-gate finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +60,10 @@ pub struct GateFinding {
     pub severity: GateSeverity,
     /// Stable rule identifier.
     pub rule_id: String,
+    /// Repository-relative file path, when the finding belongs to a file.
+    pub path: String,
+    /// One-based line, or zero when no line applies.
+    pub line: u32,
     /// Safe message for the model and transcript.
     pub message: String,
 }
@@ -118,6 +128,8 @@ pub struct GitToolsConfig {
     pub remote_writer: Arc<dyn GitRemoteWriter>,
     /// Commit gates owned by later phases.
     pub gates: Vec<Arc<dyn CommitGate>>,
+    /// Reads the active permission mode for commit-gate policy.
+    pub permission_mode: Option<Arc<dyn Fn() -> PermissionMode + Send + Sync>>,
 }
 
 /// Handles local Git and GitHub actions for one project.
@@ -163,13 +175,14 @@ impl ToolHandler for GitTools {
             .map_err(|_| "Git remote state is unavailable".to_owned())?
             .default_branch
             .clone();
-        validation::prepare(
+        let prepared = validation::prepare(
             name,
             args_json,
             default_branch.as_deref(),
             self.config.github_owner.as_deref(),
             context.guard.root(),
-        )
+        )?;
+        Ok(self.add_commit_findings(prepared, context.guard.root()))
     }
 
     fn execute<'a>(
@@ -178,6 +191,77 @@ impl ToolHandler for GitTools {
         context: ExecuteContext<'a>,
     ) -> BoxFuture<'a, Result<ToolOutput, String>> {
         Box::pin(async move { self.execute_call(call, context).await })
+    }
+}
+
+impl GitTools {
+    fn add_commit_findings(&self, mut call: PreparedCall, root: &std::path::Path) -> PreparedCall {
+        if call.tool != "git_commit" || self.config.gates.is_empty() {
+            return call;
+        }
+        let Ok(repo) = tether_vcs::Repo::open(root) else {
+            return call;
+        };
+        let Ok(staged_diff) = repo.diff(tether_vcs::DiffSpec::Head) else {
+            return call;
+        };
+        let changed_paths = repo
+            .status()
+            .ok()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|entry| entry.index_state.is_some() || entry.worktree_state.is_some())
+            .map(|entry| entry.path)
+            .collect::<Vec<_>>();
+        let input = CommitInput {
+            message: call
+                .payload
+                .get("message")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            staged_diff,
+            changed_paths,
+        };
+        let findings = self
+            .config
+            .gates
+            .iter()
+            .flat_map(|gate| gate.check(&input))
+            .collect::<Vec<_>>();
+        if !findings.is_empty() {
+            call.target = format!("{}\n{}", call.target, format_findings(&findings));
+        }
+        call
+    }
+}
+
+fn format_findings(findings: &[GateFinding]) -> String {
+    findings
+        .iter()
+        .map(|finding| {
+            let location = if finding.path.is_empty() {
+                String::new()
+            } else {
+                format!(" {}:{}", finding.path, finding.line)
+            };
+            format!(
+                "{}{} [{}] {}",
+                finding.rule_id,
+                location,
+                severity_name(finding.severity),
+                finding.message
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn severity_name(severity: GateSeverity) -> &'static str {
+    match severity {
+        GateSeverity::Info => "info",
+        GateSeverity::Warn => "warn",
+        GateSeverity::Block => "block",
     }
 }
 
@@ -198,12 +282,7 @@ impl GitTools {
                 Ok(ToolOutput { text: result })
             }
             "git_status" | "git_diff" | "git_log" | "git_branch" | "git_commit" => {
-                let deps = local::LocalDeps {
-                    identity: Arc::clone(&self.config.identity),
-                    gates: self.config.gates.clone(),
-                    cancel,
-                };
-                let result = run_local(root, call, deps).await?;
+                let result = run_local(root, call, self.local_deps(cancel)).await?;
                 Ok(ToolOutput { text: result })
             }
             "github_api" => {
@@ -231,6 +310,20 @@ impl GitTools {
             _ => Err("unknown git tool".to_owned()),
         }
     }
+
+    fn local_deps(&self, cancel: tokio_util::sync::CancellationToken) -> local::LocalDeps {
+        let permission_mode = self
+            .config
+            .permission_mode
+            .as_ref()
+            .map_or(PermissionMode::Auto, |mode| mode());
+        local::LocalDeps {
+            identity: Arc::clone(&self.config.identity),
+            gates: self.config.gates.clone(),
+            cancel,
+            permission_mode,
+        }
+    }
 }
 
 /// Runs a local Git action on a blocking thread.
@@ -242,157 +335,6 @@ async fn run_local(
     tokio::task::spawn_blocking(move || local::execute(&root, &call.tool, &call.payload, &deps))
         .await
         .map_err(|_| "git operation stopped".to_owned())?
-}
-
-fn specs() -> Vec<ToolSpec> {
-    local_specs()
-        .into_iter()
-        .chain(remote_specs())
-        .chain(std::iter::once(github_api::spec()))
-        .map(|(name, description, schema)| ToolSpec {
-            name: name.to_owned(),
-            description: description.to_owned(),
-            input_schema_json: schema.to_string(),
-        })
-        .collect()
-}
-
-fn local_specs() -> Vec<(&'static str, &'static str, Value)> {
-    vec![
-        (
-            "git_status",
-            "Read the current Git status. Use it before deciding what to change.",
-            json!({"type":"object","properties":{},"additionalProperties":false}),
-        ),
-        (
-            "git_init",
-            "Initialize a Git repository in this project.",
-            json!({"type":"object","properties":{"default_branch":{"type":"string","maxLength":100}},"additionalProperties":false}),
-        ),
-        (
-            "git_diff",
-            "Read a compact Git diff. Use staged=true for the proposed commit.",
-            json!({"type":"object","properties":{"staged":{"type":"boolean"},"path":{"type":"string","maxLength":MAX_PATH},"from":{"type":"string","maxLength":200},"to":{"type":"string","maxLength":200}},"additionalProperties":false}),
-        ),
-        (
-            "git_log",
-            "Read recent Git commits, optionally limited to one path.",
-            json!({"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":50},"path":{"type":"string","maxLength":MAX_PATH}},"additionalProperties":false}),
-        ),
-        (
-            "git_branch",
-            "Create and optionally switch to a local branch for the task.",
-            json!({"type":"object","properties":{"name":{"type":"string","maxLength":100},"from":{"type":"string","maxLength":200},"switch":{"type":"boolean"}},"additionalProperties":false}),
-        ),
-        (
-            "git_commit",
-            "Stage selected changes and create a commit with the saved identity.",
-            json!({"type":"object","properties":{"message":{"type":"string","minLength":1,"maxLength":MAX_TEXT},"paths":{"type":"array","maxItems":100,"items":{"type":"string","maxLength":MAX_PATH}}},"required":["message"],"additionalProperties":false}),
-        ),
-    ]
-}
-
-fn remote_specs() -> Vec<(&'static str, &'static str, Value)> {
-    vec![
-        (
-            "git_push",
-            "Push the current branch to origin after the normal remote-action guard. It needs no Linux mode and uses the person's GitHub login.",
-            json!({"type":"object","properties":{"branch":{"type":"string","maxLength":100},"force":{"type":"boolean"},"delete":{"type":"boolean"}},"additionalProperties":false}),
-        ),
-        (
-            "pr_create",
-            "Open a pull request from the pushed current branch.",
-            json!({"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":200},"body":{"type":"string","maxLength":20000},"base":{"type":"string","maxLength":100},"draft":{"type":"boolean"}},"required":["title"],"additionalProperties":false}),
-        ),
-        (
-            "pr_status",
-            "Read pull request checks and review comments for the current branch.",
-            json!({"type":"object","properties":{"number":{"type":"integer","minimum":1}},"additionalProperties":false}),
-        ),
-        (
-            "github_repo_create",
-            "Create a GitHub repository and connect it to this project.",
-            json!({"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":100},"private":{"type":"boolean"},"description":{"type":"string","maxLength":20000}},"required":["name"],"additionalProperties":false}),
-        ),
-    ]
-}
-
-/// Caps a diff while retaining an explicit marker for the model.
-pub(crate) fn cap_diff(mut value: String) -> String {
-    if value.len() <= DIFF_LIMIT {
-        return value;
-    }
-    let mut end = DIFF_LIMIT;
-    while !value.is_char_boundary(end) {
-        end -= 1;
-    }
-    value.truncate(end);
-    value.push_str("\n[diff truncated at 64 KiB]\n");
-    value
-}
-
-pub(crate) fn string<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("{key} must be a string"))
-}
-
-pub(crate) fn optional_string<'a>(value: &'a Value, key: &str) -> Result<Option<&'a str>, String> {
-    value.get(key).map_or(Ok(None), |item| {
-        item.as_str()
-            .map(Some)
-            .ok_or_else(|| format!("{key} must be a string"))
-    })
-}
-
-pub(crate) fn optional_bool(value: &Value, key: &str, default: bool) -> Result<bool, String> {
-    value.get(key).map_or(Ok(default), |item| {
-        item.as_bool()
-            .ok_or_else(|| format!("{key} must be a boolean"))
-    })
-}
-
-pub(crate) fn optional_usize(value: &Value, key: &str, default: usize) -> Result<usize, String> {
-    value.get(key).map_or(Ok(default), |item| {
-        item.as_u64()
-            .and_then(|number| usize::try_from(number).ok())
-            .ok_or_else(|| format!("{key} must be a nonnegative integer"))
-    })
-}
-
-pub(crate) fn no_repository_error() -> String {
-    "this project is not a git repository; run git_init first".into()
-}
-
-pub(crate) fn require_object(name: &str, args_json: &str) -> Result<Value, String> {
-    let value: Value = serde_json::from_str(args_json).map_err(|_| "invalid JSON arguments")?;
-    if !value.is_object() {
-        return Err("tool arguments must be an object".into());
-    }
-    let allowed = validation::allowed_fields(name).ok_or("unknown tool")?;
-    if value
-        .as_object()
-        .is_some_and(|object| object.keys().any(|key| !allowed.contains(&key.as_str())))
-    {
-        return Err("unknown tool argument".into());
-    }
-    Ok(value)
-}
-
-pub(crate) fn target_tool(
-    name: &str,
-    effect: Effect,
-    target: String,
-    payload: Value,
-) -> PreparedCall {
-    PreparedCall {
-        tool: name.to_owned(),
-        effect,
-        target,
-        executor: None,
-        payload,
-    }
 }
 
 pub(crate) fn _tool_call_id(_context: &ExecuteContext<'_>) -> ToolCallId {

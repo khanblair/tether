@@ -5,7 +5,9 @@ import app.tether.core.generated.CiRuntime
 import app.tether.core.generated.CiRuntimeException
 import app.tether.core.generated.ExecutorProgress
 import app.tether.core.generated.ExecutorRuntimeException
+import app.tether.core.generated.ProjectRuntime
 import app.tether.core.generated.SessionRuntime
+import java.io.File
 
 /**
  * The real gateway over the UniFFI [SessionRuntime] (executor calls) and [CiRuntime] (CI calls).
@@ -14,6 +16,7 @@ import app.tether.core.generated.SessionRuntime
 class CoreExecutorsGateway(
     private val sessionRuntime: Lazy<SessionRuntime>,
     private val ciRuntime: Lazy<CiRuntime>,
+    private val workflowWriter: WorkflowWriter? = null,
 ) : ExecutorsGateway {
     override fun linuxReady(): Boolean =
         guardExecutors { sessionRuntime.value.executorAvailability().linuxReady }
@@ -77,6 +80,17 @@ class CoreExecutorsGateway(
             ciRuntime.value.listCiRuns(projectId, limit.toUInt()).map { it.toSummary() }
         }
 
+    override fun workflowProposal(projectId: String): WorkflowProposal? =
+        guardCi { ciRuntime.value.workflowProposal(projectId)?.toProposal() }
+
+    override fun addWorkflow(
+        projectId: String,
+        proposal: WorkflowProposal,
+    ) {
+        workflowWriter?.write(projectId, proposal)
+            ?: throw ExecutorsCallFailed(ExecutorsFailure.NotConfigured)
+    }
+
     /** The core's error message can hold the GitHub detail, so it is never kept or shown. */
     @Suppress("SwallowedException")
     private inline fun <T> guardExecutors(block: () -> T): T =
@@ -94,6 +108,48 @@ class CoreExecutorsGateway(
         } catch (error: CiRuntimeException) {
             throw ExecutorsCallFailed(error.toFailure())
         }
+}
+
+/** The one approval-equivalent write used by the CI setup screen. */
+fun interface WorkflowWriter {
+    fun write(
+        projectId: String,
+        proposal: WorkflowProposal,
+    )
+}
+
+/** Writes only the core-approved workflow path inside the project's guarded workspace. */
+class WorkspaceWorkflowWriter(
+    private val projectRuntime: Lazy<ProjectRuntime>,
+    private val workspacesRoot: String,
+) : WorkflowWriter {
+    override fun write(
+        projectId: String,
+        proposal: WorkflowProposal,
+    ) {
+        if (proposal.path != WORKFLOW_PATH) {
+            throw ExecutorsCallFailed(ExecutorsFailure.Unknown)
+        }
+        val project =
+            runCatching { projectRuntime.value.loadProject(projectId) }
+                .getOrElse { throw ExecutorsCallFailed(ExecutorsFailure.ProjectNotFound) }
+        val workspace = File(project.root ?: workspacesRoot, project.path).canonicalFile
+        val target = File(workspace, proposal.path).canonicalFile
+        if (!target.path.startsWith("${workspace.path}${File.separator}")) {
+            throw ExecutorsCallFailed(ExecutorsFailure.Unknown)
+        }
+        if (target.exists()) {
+            throw ExecutorsCallFailed(ExecutorsFailure.Unknown)
+        }
+        runCatching {
+            target.parentFile?.mkdirs()
+            target.writeText(proposal.content)
+        }.getOrElse { throw ExecutorsCallFailed(ExecutorsFailure.Unavailable) }
+    }
+
+    private companion object {
+        const val WORKFLOW_PATH = ".github/workflows/tether.yml"
+    }
 }
 
 /** Passes byte progress from the core to a plain [ProgressReport], without UniFFI types. */
@@ -120,3 +176,6 @@ private fun CiRunView.toSummary(): CiRunSummary =
         durationSeconds = durationSeconds.toLong(),
         htmlUrl = htmlUrl,
     )
+
+private fun app.tether.core.generated.WorkflowProposalView.toProposal(): WorkflowProposal =
+    WorkflowProposal(path = path, content = content, diff = diff, isNew = isNew)

@@ -12,7 +12,10 @@ use std::fmt;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::{BoxFuture, ChatProvider, ChatRequest, ProviderError, StreamEvent};
+use crate::{
+    BoxFuture, ChatProvider, ChatRequest, ChatRequestOptions, ProviderClient, ProviderError,
+    StreamEvent,
+};
 
 const DEFAULT_BASE_URL: &str = "https://api.openai.com";
 
@@ -88,6 +91,46 @@ impl ChatProvider for OpenAiProvider {
             cancel,
         ))
     }
+
+    fn stream_chat_with_options<'a>(
+        &'a self,
+        request: &'a ChatRequest,
+        options: &'a ChatRequestOptions,
+        events: mpsc::Sender<StreamEvent>,
+        cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        Box::pin(http::stream_chat_with_options(
+            &self.client,
+            &self.config,
+            http::StreamInput {
+                request,
+                options,
+                events,
+                cancel,
+            },
+        ))
+    }
+}
+
+impl ProviderClient for OpenAiProvider {
+    fn supports_native_web_search(&self, model: &str) -> bool {
+        supports_native_web_search(model)
+    }
+
+    fn supports_images(&self, model: &str) -> tether_types::Support {
+        if model.starts_with("gpt-") || model.starts_with('o') {
+            tether_types::Support::Yes
+        } else {
+            tether_types::Support::Unknown
+        }
+    }
+}
+
+fn supports_native_web_search(model: &str) -> bool {
+    model.starts_with("gpt-4.1")
+        || model.starts_with("gpt-5")
+        || model.starts_with("o3")
+        || model.starts_with("o4-mini")
 }
 
 #[cfg(test)]

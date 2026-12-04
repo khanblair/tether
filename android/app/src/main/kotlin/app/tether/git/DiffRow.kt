@@ -21,8 +21,9 @@ sealed interface DiffRow {
         val fileIndex: Int,
     ) : DiffRow
 
-    /** The `@@ ... @@` line that opens a hunk. */
+    /** The `@@ ... @@` line that opens a hunk. [key] names the hunk for Keep and Undo. */
     data class HunkHeader(
+        val key: HunkKey,
         val header: String,
     ) : DiffRow
 
@@ -39,7 +40,10 @@ fun flattenDiff(files: List<DiffFile>): List<DiffRow> =
             when {
                 file.binary -> listOf(DiffRow.Binary(index))
                 file.hunks.isEmpty() -> listOf(DiffRow.NoText(index))
-                else -> file.hunks.flatMap { hunk -> hunkRows(hunk) }
+                else ->
+                    file.hunks.flatMapIndexed { hunkIndex, hunk ->
+                        hunkRows(HunkKey(index, hunkIndex), hunk)
+                    }
             }
         listOf<DiffRow>(DiffRow.FileHeader(index, file)) + body
     }
@@ -50,5 +54,8 @@ fun rowIndexOfFile(
     fileIndex: Int,
 ): Int = rows.indexOfFirst { it is DiffRow.FileHeader && it.fileIndex == fileIndex }
 
-private fun hunkRows(hunk: DiffHunk): List<DiffRow> =
-    listOf<DiffRow>(DiffRow.HunkHeader(hunk.header)) + hunk.lines.map { DiffRow.Line(it) }
+private fun hunkRows(
+    key: HunkKey,
+    hunk: DiffHunk,
+): List<DiffRow> =
+    listOf<DiffRow>(DiffRow.HunkHeader(key, hunk.header)) + hunk.lines.map { DiffRow.Line(it) }

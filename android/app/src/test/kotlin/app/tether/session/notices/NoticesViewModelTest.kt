@@ -123,11 +123,13 @@ class NoticesViewModelTest {
                 AgentBanner.NetworkPaused,
                 AgentBanner.BudgetWarning(BudgetScope.Day, 82, 1_640_000L, 2_000_000L),
                 AgentBanner.BudgetReached(BudgetScope.Session, 2_000_000L, 2_000_000L),
+                AgentBanner.BudgetPriceUnknown,
             )
         settle()
         val state = vm.state.value
         assertEquals(true, state.networkPaused)
         assertEquals(1, state.warnings.size)
         assertEquals(1, state.reached.size)
+        assertEquals(true, state.priceUnknown)
     }
 }

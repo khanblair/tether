@@ -26,6 +26,8 @@ import app.tether.design.components.ListRow
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
+import app.tether.di.LogGateway
+import app.tether.messages.AppMessages
 import app.tether.storage.ConfirmDestructiveSheet
 import app.tether.storage.DeviceSpace
 import app.tether.storage.StorageBadge
@@ -65,6 +67,10 @@ fun DataScreen(
     onOpenUpdates: () -> Unit,
     resetState: ResetUiState,
     onReset: () -> Unit,
+    onOpenBackup: () -> Unit,
+    resourceCard: @Composable () -> Unit,
+    logGateway: LogGateway?,
+    messages: AppMessages,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -77,6 +83,7 @@ fun DataScreen(
     SettingsPage(title = stringResource(R.string.settings_area_data_title), onBack = onBack) {
         if (usage != null) {
             SummaryCard(usage = usage, deviceSpace = state.deviceSpace, sizeOf = sizeOf)
+            LogsExportSection(source = logGateway, messages = messages)
             AppSection(
                 state = state,
                 sizeOf = sizeOf,
@@ -90,6 +97,13 @@ fun DataScreen(
                 onOpenWorkspace = onOpenWorkspace,
                 onClearCaches = { confirming = true },
             )
+            ListGroup {
+                ListRow(
+                    title = stringResource(R.string.backup_entry_title),
+                    onClick = onOpenBackup,
+                )
+            }
+            resourceCard()
             DeleteAllDataSection(
                 state = resetState,
                 sizeBytes = usage.appData + usage.linux + usage.runtimes,

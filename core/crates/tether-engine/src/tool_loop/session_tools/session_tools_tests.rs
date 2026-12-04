@@ -1,12 +1,14 @@
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use tether_store::Store;
-use tether_types::{CoreEvent, ModelRef, PermissionMode, Provider, SessionId};
+use tether_store::{BlobStore, Store};
+use tether_types::{
+    CoreEvent, MessagePart, ModelRef, PermissionMode, Provider, QuestionItem, Role, SessionId,
+};
 
 use super::*;
 use crate::EventSink;
-use crate::{QuestionAnswer, QuestionOption};
+use crate::{Answer, QuestionAnswer, QuestionOption};
 
 struct NoopAsker;
 
@@ -446,6 +448,50 @@ fn validates_plan_paths_and_advertising() {
         .unwrap();
     assert!(plan_spec.advertised_in(PermissionMode::Plan));
     assert!(!plan_spec.advertised_in(PermissionMode::Ask));
+}
+
+#[tokio::test]
+async fn reads_only_a_session_owned_tool_result_on_a_character_boundary() {
+    let root = tempfile::tempdir().unwrap();
+    let guard = tether_workspace::PathGuard::new(root.path()).unwrap();
+    let (store, session_id) = session_store();
+    let blob_root = root.path().join("blobs");
+    let blobs = BlobStore::open(blob_root).unwrap();
+    let full = "alpha🙂omega";
+    let blob_id = blobs.put(full.as_bytes()).unwrap();
+    store
+        .lock()
+        .unwrap()
+        .append_message(
+            &session_id,
+            Role::Tool,
+            &[MessagePart::ToolResult {
+                tool_call_id: tether_types::ToolCallId::new("call"),
+                is_error: false,
+                text: "preview".into(),
+                result_ref: Some(blob_id.clone()),
+            }],
+            1,
+        )
+        .unwrap();
+    let handler = SessionTools::with_blobs(Arc::new(NoopAsker), store, blobs);
+    let call = handler
+        .prepare(
+            "tool_result_read",
+            &format!(r#"{{"blob_id":"{blob_id}","offset":5,"limit":4}}"#),
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    let call_id = tether_types::ToolCallId::new("read");
+    let mut before_edit = |_: &[std::path::PathBuf]| Ok(());
+    let output = handler
+        .execute(
+            call,
+            execute_context(&session_id, &call_id, None, &guard, &mut before_edit),
+        )
+        .await
+        .unwrap();
+    assert_eq!(output.text, "🙂");
 }
 
 #[tokio::test]

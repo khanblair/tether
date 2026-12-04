@@ -23,7 +23,7 @@ internal data class TranscriptSnapshot(
     val details: SessionDetails,
     /** The model's display name, or its raw id when the name is not known. */
     val modelName: String,
-    /** Whether the model reads images. Unknown counts as no. */
+    /** Whether the core says the selected model reads images. */
     val supportsImages: Boolean,
     val usage: SessionUsage,
     /** The background processes present when this snapshot was read. */
@@ -89,10 +89,10 @@ internal suspend fun SessionConnection.snapshot(): TranscriptSnapshot =
         val usage = settings.usage(sessionId)
         TranscriptSnapshot(
             messages = transcript().filterNot(MessageView::rewound).sortedBy(MessageView::seq),
-            status = statusFrom(details, usage, model?.contextWindow),
+            status = statusFrom(details, usage),
             details = details,
             modelName = modelDisplayName(details.modelId, listOfNotNull(model)),
-            supportsImages = model?.images == true,
+            supportsImages = settings.modelSupportsImages(sessionId),
             usage = usage,
             processes = listProcesses(),
             bypass =

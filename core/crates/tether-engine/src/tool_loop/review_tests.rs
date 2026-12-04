@@ -21,6 +21,86 @@ async fn send(events: &mpsc::Sender<StreamEvent>, event: StreamEvent) -> Result<
         .map_err(|_| ProviderError::Cancelled)
 }
 
+struct ReviewReply(&'static str);
+
+impl ChatProvider for ReviewReply {
+    fn stream_chat<'a>(
+        &'a self,
+        _request: &'a ChatRequest,
+        events: mpsc::Sender<StreamEvent>,
+        _cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        Box::pin(async move {
+            send(
+                &events,
+                StreamEvent::TextDelta {
+                    text: self.0.to_owned(),
+                },
+            )
+            .await?;
+            send(
+                &events,
+                StreamEvent::Finished {
+                    stop_reason: StopReason::EndTurn,
+                },
+            )
+            .await
+        })
+    }
+}
+
+#[tokio::test]
+async fn review_returns_file_and_line_from_scripted_json() {
+    let diff = "diff --git a/src/lib.rs b/src/lib.rs\n--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,1 +1,1 @@\n-old\n+new\n";
+    let reply = r#"{"summary":"looks good","findings":[{"path":"src/lib.rs","line":1,"severity":"warn","message":"check this"}]}"#;
+    assert_eq!(
+        tether_quality::parse_review(reply, diff)
+            .unwrap()
+            .findings
+            .len(),
+        1
+    );
+    let result = crate::review::run_review(
+        Arc::new(ReviewReply(reply)),
+        "reviewer",
+        "review the change",
+        diff,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.review.findings[0].path, "src/lib.rs");
+    assert_eq!(result.review.findings[0].line, 1);
+}
+
+#[tokio::test]
+async fn invalid_review_json_is_an_error() {
+    let result = crate::review::run_review(
+        Arc::new(ReviewReply("not json")),
+        "reviewer",
+        "review the change",
+        "diff --git a/a b/a\n@@ -1 +1 @@\n-a\n+b\n",
+    )
+    .await;
+    assert_eq!(result.unwrap_err(), "no JSON object found");
+}
+
+#[tokio::test]
+async fn huge_review_diff_is_capped_with_a_note() {
+    let diff = format!(
+        "diff --git a/a b/a\n@@ -1 +1 @@\n-a\n+{}\n",
+        "x".repeat(crate::review::MAX_REVIEW_DIFF_BYTES)
+    );
+    let result = crate::review::run_review(
+        Arc::new(ReviewReply(r#"{"summary":"capped","findings":[]}"#)),
+        "reviewer",
+        "review the change",
+        &diff,
+    )
+    .await
+    .unwrap();
+    assert!(result.truncated);
+}
+
 struct Malformed;
 
 impl ChatProvider for Malformed {

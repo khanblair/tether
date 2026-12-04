@@ -5,9 +5,31 @@ use std::sync::Arc;
 use tether_providers::{
     AnthropicConfig, AnthropicProvider, ChatProvider, DeepSeekConfig, DeepSeekProvider,
     GeminiConfig, GeminiProvider, OpenAiConfig, OpenAiProvider, OpenRouterConfig,
-    OpenRouterProvider, ProviderError, http_client,
+    OpenRouterProvider, ProviderClient, ProviderError, http_client,
 };
 use tether_types::Provider;
+
+/// Reports whether the selected provider exposes its native web-search option.
+#[must_use]
+pub fn model_supports_native_web_search(provider: Provider, model: &str) -> bool {
+    let Ok(client) = http_client() else {
+        return false;
+    };
+    match provider {
+        Provider::Anthropic => AnthropicProvider::new(client, AnthropicConfig::new(""))
+            .supports_native_web_search(model),
+        Provider::OpenAi => {
+            OpenAiProvider::new(client, OpenAiConfig::new("")).supports_native_web_search(model)
+        }
+        Provider::Gemini => {
+            GeminiProvider::new(client, GeminiConfig::new("")).supports_native_web_search(model)
+        }
+        Provider::DeepSeek => DeepSeekProvider::new(client, DeepSeekConfig::deepseek(""))
+            .supports_native_web_search(model),
+        Provider::OpenRouter => OpenRouterProvider::new(client, OpenRouterConfig::openrouter(""))
+            .supports_native_web_search(model),
+    }
+}
 
 /// Builds the selected provider without exposing its key to Kotlin.
 ///

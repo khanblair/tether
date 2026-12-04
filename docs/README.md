@@ -18,7 +18,9 @@ Tether is an Android app that runs a full AI coding harness on the phone, with n
 | [ui-rules.md](ui-rules.md) | How should each screen look, read, and behave? |
 | [ui-registry.md](ui-registry.md) | Which UI components exist, and what state is each one in? |
 | [mobile.md](mobile.md) | How does the Android app work as a platform, and what changes for iOS? |
+| [security-review.md](security-review.md) | Which threats in architecture section 10 have controls, and which controls are met, partly met, or open? |
 | [progress-tracker.md](progress-tracker.md) | Where is the project right now, and what changed recently? |
+| `store/` (folder, not on the site; start at `store/README.md`) | What do the Google Play listing, privacy policy, and Data safety drafts say, and what must Blair decide? |
 
 ## Reading order
 

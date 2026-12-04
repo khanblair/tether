@@ -22,6 +22,7 @@ data class SkillsUiState(
     val total: Int = 0,
     val loading: Boolean = true,
     val problem: AreaProblem? = null,
+    val archivedCount: Int = 0,
 )
 
 /** Keeps the skills whose folder, name, or description contains [query], ignoring case. */
@@ -44,6 +45,7 @@ fun filterSkills(
 class SkillsViewModel(
     private val gateway: SkillsGateway,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val upkeepNotice: SkillUpkeepNoticeStore? = null,
 ) : ViewModel() {
     private var all: List<SkillItem> = emptyList()
     private val mutableState = MutableStateFlow(SkillsUiState())
@@ -61,7 +63,9 @@ class SkillsViewModel(
             val result = callCore(io) { gateway.list() }
             result.fold(
                 onSuccess = {
-                    all = it
+                    all = sortSkills(it)
+                    val archivedCount = upkeepNotice?.consumeArchivedCount() ?: 0
+                    mutableState.value = mutableState.value.copy(archivedCount = archivedCount)
                     publish(problem = null)
                 },
                 onFailure = { publish(problem = it.areaProblem()) },
@@ -72,6 +76,22 @@ class SkillsViewModel(
     /** Filters the list as the user types. */
     fun onQueryChange(text: String) {
         publish(query = text)
+    }
+
+    /** Optimistically enables or disables a skill, reverting the row when core rejects it. */
+    fun setEnabled(
+        name: String,
+        enabled: Boolean,
+    ) {
+        val before = all.firstOrNull { it.name == name } ?: return
+        all = sortSkills(all.map { if (it.name == name) it.copy(enabled = enabled) else it })
+        publish(problem = null)
+        viewModelScope.launch {
+            callCore(io) { gateway.setEnabled(name, enabled) }.onFailure {
+                all = sortSkills(all.map { if (it.name == name) before else it })
+                publish(problem = AreaProblem.Unavailable)
+            }
+        }
     }
 
     private fun publish(
@@ -85,6 +105,13 @@ class SkillsViewModel(
                 total = all.size,
                 loading = false,
                 problem = problem,
+                archivedCount = mutableState.value.archivedCount,
             )
     }
+
+    private fun sortSkills(skills: List<SkillItem>): List<SkillItem> =
+        skills.sortedWith(
+            compareByDescending<SkillItem> { it.enabled }
+                .thenBy { it.name.ifBlank { it.folder } },
+        )
 }

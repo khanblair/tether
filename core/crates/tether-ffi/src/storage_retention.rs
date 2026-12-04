@@ -77,6 +77,9 @@ impl StorageRuntime {
             report.checkpoints_pruned = store
                 .prune_checkpoint_files_older_than(cutoff)
                 .map_err(map_store_error)?;
+            store
+                .prune_tool_result_refs_older_than(cutoff)
+                .map_err(map_store_error)?;
             add_blobs(&mut report, self.prune_blobs_with_store(&store)?);
         }
         if settings.history_days > 0 {

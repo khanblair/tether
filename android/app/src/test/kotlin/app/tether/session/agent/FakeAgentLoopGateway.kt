@@ -1,6 +1,7 @@
 package app.tether.session.agent
 
 import app.tether.core.generated.PermissionModeView
+import app.tether.session.FullToolOutput
 
 /**
  * An agent-loop gateway for unit tests. Each call appends one entry to [log], such as
@@ -15,6 +16,7 @@ class FakeAgentLoopGateway : AgentLoopGateway {
     var todos: List<TodoUi> = emptyList()
     var plan: PlanUi? = null
     var interruption: InterruptionUi? = null
+    var fullOutput = FullToolOutput(text = "", truncated = false)
 
     /** The exception the next call throws. It clears after one throw. */
     var failNext: Exception? = null
@@ -71,10 +73,10 @@ class FakeAgentLoopGateway : AgentLoopGateway {
         return plan
     }
 
-    override fun runPlan(
+    override fun approvePlan(
         sessionId: String,
         workingMode: PermissionModeView,
-    ) = record("runPlan:$sessionId,$workingMode")
+    ) = record("approvePlan:$sessionId,$workingMode")
 
     override fun continuePastBudget(sessionId: String) = record("continuePastBudget:$sessionId")
 
@@ -90,4 +92,12 @@ class FakeAgentLoopGateway : AgentLoopGateway {
     override fun enableBypass(sessionId: String) = record("enableBypass:$sessionId")
 
     override fun disableBypass(sessionId: String) = record("disableBypass:$sessionId")
+
+    override fun toolResultFull(
+        sessionId: String,
+        blobId: String,
+    ): FullToolOutput {
+        record("toolResultFull:$sessionId,$blobId")
+        return fullOutput
+    }
 }

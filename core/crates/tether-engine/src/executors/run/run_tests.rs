@@ -362,7 +362,7 @@ pub(super) fn run_tools_with_runner(
     (tools, guard)
 }
 
-fn git_auth_tools(
+pub(super) fn git_auth_tools(
     root: &std::path::Path,
     runner: Arc<dyn LinuxRunnerLike>,
     signed_in: bool,

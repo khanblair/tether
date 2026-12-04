@@ -77,6 +77,41 @@ pub enum RouteError {
 #[derive(Debug, Default)]
 pub struct Router;
 
+/// Returns whether a Linux command normally needs remote network access.
+#[must_use]
+pub(crate) fn command_needs_network(command: &str) -> bool {
+    let Ok(tokens) = tokenize(command) else {
+        return false;
+    };
+    let Some(program) = tokens.first().map(String::as_str) else {
+        return false;
+    };
+    let verb = tokens.get(1).map(String::as_str);
+    match program {
+        "curl" | "wget" => true,
+        "git" => matches!(
+            verb,
+            Some("clone" | "fetch" | "pull" | "push" | "ls-remote")
+        ),
+        "apk" | "apt" | "apt-get" => {
+            matches!(
+                verb,
+                Some("add" | "install" | "update" | "upgrade" | "fetch")
+            )
+        }
+        "pip" | "pip3" => matches!(verb, Some("install" | "download")),
+        "npm" | "npx" | "yarn" | "pnpm" => matches!(
+            verb,
+            Some("add" | "ci" | "exec" | "install" | "i" | "update")
+        ),
+        "cargo" => matches!(
+            verb,
+            Some("add" | "build" | "check" | "fetch" | "install" | "run" | "test")
+        ),
+        _ => false,
+    }
+}
+
 impl Router {
     /// Selects an executor and explains the choice.
     ///
@@ -203,7 +238,9 @@ fn is_host_tool(program: &str) -> bool {
             | "clang"
             | "go"
             | "pip"
+            | "pip3"
             | "apk"
+            | "apt"
     )
 }
 

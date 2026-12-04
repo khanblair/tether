@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 use tether_types::{MessagePart, Role, ToolCallId};
 
 use super::{message, request, text};
-use crate::openai_compat::request::build_body;
-use crate::{Dialect, ProviderError, ReasoningEffort, ToolSpec};
+use crate::openai_compat::request::{build_body, build_body_with};
+use crate::{ChatRequestOptions, Dialect, ImageData, ProviderError, ReasoningEffort, ToolSpec};
+use tether_types::Support;
 
 fn tool() -> ToolSpec {
     ToolSpec {
@@ -18,6 +19,21 @@ fn tool() -> ToolSpec {
 
 fn body(request: &crate::ChatRequest, dialect: Dialect) -> Value {
     build_body(request, dialect).unwrap()
+}
+
+fn image_options() -> ChatRequestOptions {
+    let mut options = ChatRequestOptions {
+        supports_images: Support::Yes,
+        ..ChatRequestOptions::default()
+    };
+    options.image_data.insert(
+        "x".to_owned(),
+        ImageData {
+            mime_type: "image/webp".to_owned(),
+            bytes: vec![0, 1, 2],
+        },
+    );
+    options
 }
 
 #[test]
@@ -229,12 +245,10 @@ fn invalid_inputs_and_skips_are_exact() {
             media_type: "image/png".to_owned(),
         }],
     )];
-    assert_eq!(
+    assert!(matches!(
         build_body(&image, Dialect::Plain),
-        Err(ProviderError::InvalidRequest {
-            message: "images are not supported by the OpenAI-compatible adapter yet".to_owned()
-        })
-    );
+        Err(ProviderError::InvalidImage { .. })
+    ));
     let mut bad = tool();
     bad.input_schema_json = "bad".to_owned();
     chat.tools = vec![bad];
@@ -244,6 +258,56 @@ fn invalid_inputs_and_skips_are_exact() {
             message: "the input schema of tool read_file is not valid JSON".to_owned()
         })
     );
+}
+
+#[test]
+fn an_image_part_uses_the_openai_compatible_content_shape() {
+    let mut chat = request();
+    chat.messages[0].parts.push(MessagePart::ImageRef {
+        blob_hash: "x".to_owned(),
+        media_type: "image/webp".to_owned(),
+    });
+    let body = build_body_with(&chat, Dialect::OpenRouter, &image_options(), false).unwrap();
+    assert_eq!(
+        body["messages"][0]["content"],
+        json!([
+            {"type":"text","text":"Hello"},
+            {"type":"image_url","image_url":{"url":"data:image/webp;base64,AAEC"}}
+        ])
+    );
+}
+
+#[test]
+fn images_are_rejected_when_the_catalog_says_no() {
+    let mut chat = request();
+    chat.messages[0].parts.push(MessagePart::ImageRef {
+        blob_hash: "x".to_owned(),
+        media_type: "image/webp".to_owned(),
+    });
+    let mut options = image_options();
+    options.supports_images = Support::No;
+    assert!(matches!(
+        build_body_with(&chat, Dialect::OpenRouter, &options, false),
+        Err(ProviderError::NotSupported { .. })
+    ));
+}
+
+#[test]
+fn openrouter_web_search_is_declared_and_deepseek_rejects_it() {
+    let mut chat = request();
+    chat.model_id = "openai/gpt-5.2".to_owned();
+    let options = ChatRequestOptions {
+        native_web_search: true,
+        ..ChatRequestOptions::default()
+    };
+    assert_eq!(
+        build_body_with(&chat, Dialect::OpenRouter, &options, true).unwrap()["tools"],
+        json!([{"type":"openrouter:web_search"}])
+    );
+    assert!(matches!(
+        build_body_with(&chat, Dialect::DeepSeek, &options, false),
+        Err(ProviderError::NotSupported { .. })
+    ));
 }
 
 fn call(id: &str) -> MessagePart {

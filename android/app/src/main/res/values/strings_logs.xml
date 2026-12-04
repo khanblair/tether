@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_section_title">Logs</string>
+    <string name="logs_export_title">Export logs</string>
+    <string name="logs_export_note">Logs hold no keys and no file contents.</string>
+    <string name="logs_export_done">Logs exported.</string>
+    <string name="logs_export_failed">Could not export logs.</string>
+</resources>

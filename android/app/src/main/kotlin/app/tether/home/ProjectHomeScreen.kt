@@ -14,16 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.tether.R
-import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
-import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SessionRow
 import app.tether.design.components.SessionState
-import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherBorder
@@ -48,6 +45,8 @@ fun ProjectHomeScreen(
     onOpenChanges: () -> Unit,
     onOpenFiles: () -> Unit = {},
     onRenameSession: (SessionSummary) -> Unit = {},
+    onTrustProjectSkills: (Boolean) -> Unit = {},
+    onDismissTrustPrompt: () -> Unit = {},
 ) {
     Scaffold(
         containerColor = TetherTheme.colors.bg,
@@ -87,7 +86,16 @@ fun ProjectHomeScreen(
             onOpenFiles = onOpenFiles,
             onExport = onExport,
             onOpenChanges = onOpenChanges,
+            onTrustProjectSkills = onTrustProjectSkills,
             modifier = Modifier.fillMaxSize().padding(padding).padding(TetherSpace.space4),
+        )
+    }
+    val trust = state.projectTrust
+    if (state.trustPromptVisible && trust != null) {
+        ProjectTrustPrompt(
+            skillNames = trust.skillNames,
+            onTrust = { onTrustProjectSkills(true) },
+            onNotNow = onDismissTrustPrompt,
         )
     }
 }
@@ -100,6 +108,7 @@ private fun ProjectHomeBody(
     onOpenFiles: () -> Unit,
     onExport: () -> Unit,
     onOpenChanges: () -> Unit,
+    onTrustProjectSkills: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val project = state.project
@@ -113,18 +122,21 @@ private fun ProjectHomeBody(
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space4), modifier = modifier) {
-        ProjectFact(
-            label = stringResource(R.string.project_home_branch),
-            value = project.branch.ifBlank { stringResource(R.string.project_home_no_branch) },
-        )
+        if (state.trustActionFailed) {
+            InlineBanner(
+                text = stringResource(R.string.project_trust_failed),
+                tone = BannerTone.Danger,
+            )
+        }
+        if (project.hasRepository) {
+            ProjectFact(
+                label = stringResource(R.string.project_home_branch),
+                value = project.branch.ifBlank { stringResource(R.string.project_home_no_branch) },
+            )
+        }
         ProjectFact(
             label = stringResource(R.string.project_home_changes),
-            value =
-                pluralStringResource(
-                    R.plurals.project_home_change_count,
-                    project.uncommitted,
-                    project.uncommitted,
-                ),
+            value = changesText(project.uncommitted),
         )
         ProjectFact(
             label = stringResource(R.string.project_home_last_session),
@@ -134,74 +146,17 @@ private fun ProjectHomeBody(
             label = stringResource(R.string.project_home_executor),
             value = executorName(project.executor),
         )
-        ProjectLinks(onOpenFiles = onOpenFiles, onOpenChanges = onOpenChanges, onExport = onExport)
+        ProjectLinks(
+            onOpenFiles = onOpenFiles,
+            onOpenChanges = onOpenChanges,
+            onExport = onExport,
+            trust = state.projectTrust,
+            onTrustProjectSkills = onTrustProjectSkills,
+        )
         SessionList(
             sessions = state.sessions,
             onOpenSession = onOpenSession,
             onRenameSession = onRenameSession,
-        )
-    }
-}
-
-/** The rows that open the project's files and export it. The agent reads the same files. */
-@Composable
-private fun ProjectLinks(
-    onOpenFiles: () -> Unit,
-    onOpenChanges: () -> Unit,
-    onExport: () -> Unit,
-) {
-    ListGroup {
-        ListRow(
-            title = stringResource(R.string.files_home_title),
-            subtitle = stringResource(R.string.files_home_body),
-            leading = {
-                TetherIcon(
-                    icon = TetherIcons.Folder,
-                    contentDescription = null,
-                    tint = TetherTheme.colors.text2,
-                )
-            },
-            trailing = {
-                TetherIcon(
-                    icon = TetherIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = TetherTheme.colors.text3,
-                )
-            },
-            onClick = onOpenFiles,
-        )
-        HorizontalDivider(thickness = TetherBorder.hairline, color = TetherTheme.colors.line)
-        ListRow(
-            title = stringResource(R.string.git_home_title),
-            subtitle = stringResource(R.string.git_home_body),
-            leading = {
-                TetherIcon(
-                    icon = TetherIcons.GitBranch,
-                    contentDescription = null,
-                    tint = TetherTheme.colors.text2,
-                )
-            },
-            trailing = {
-                TetherIcon(
-                    icon = TetherIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = TetherTheme.colors.text3,
-                )
-            },
-            onClick = onOpenChanges,
-        )
-        HorizontalDivider(thickness = TetherBorder.hairline, color = TetherTheme.colors.line)
-        ListRow(
-            title = stringResource(R.string.archive_home_export_title),
-            subtitle = stringResource(R.string.archive_home_export_body),
-            leading = {
-                TetherIcon(
-                    icon = TetherIcons.Upload,
-                    contentDescription = null,
-                    tint = TetherTheme.colors.text2,
-                )
-            },
-            onClick = onExport,
         )
     }
 }
@@ -351,9 +306,21 @@ private fun executorName(executor: ProjectExecutor?): String =
             ProjectExecutor.Sandbox -> R.string.project_home_sandbox
             ProjectExecutor.Ci -> R.string.project_home_ci
             ProjectExecutor.Linux -> R.string.project_home_linux
-            null -> R.string.project_home_no_executor
+            null -> R.string.home_project_unknown
         },
     )
+
+@Composable
+private fun changesText(uncommitted: Int): String =
+    if (uncommitted < 0) {
+        stringResource(R.string.home_project_unknown)
+    } else {
+        pluralStringResource(
+            R.plurals.project_home_change_count,
+            uncommitted,
+            uncommitted,
+        )
+    }
 
 /** Picks the newest saved session for this project's stable id. */
 fun latestSessionForProject(

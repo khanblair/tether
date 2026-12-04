@@ -4,13 +4,19 @@ import android.app.Application
 import android.os.SystemClock
 import android.system.Os
 import android.util.Log
+import app.tether.core.TlsInit
 import app.tether.core.generated.recoverInterruptedSessions
 import app.tether.crash.CrashRecorder
 import app.tether.di.AppModule
+import app.tether.di.LogGateway
+import app.tether.di.createProcessLogGateway
+import app.tether.di.restoreAtStart
 import app.tether.di.runQuietly
+import app.tether.platform.createPlatformNotificationChannels
 import app.tether.settings.AppLock
 import app.tether.settings.SettingsDeps
 import app.tether.settings.createTetherChannels
+import app.tether.storage.backup.RestoreStartHolder
 import app.tether.storage.projects.StorageStartup
 
 private const val TEMP_FOLDER_VARIABLE = "TMPDIR"
@@ -18,6 +24,10 @@ private const val TEMP_FOLDER_VARIABLE = "TMPDIR"
 /** Application class. Starts the Rust core once per process. */
 class TetherApp : Application() {
     lateinit var module: AppModule
+        private set
+
+    /** The process logger, held until the core log guard can be released with the process. */
+    var logging: LogGateway? = null
         private set
 
     /** The settings screens' data sources, created once for the process. */
@@ -28,12 +38,22 @@ class TetherApp : Application() {
     lateinit var appLock: AppLock
         private set
 
+    /** The outcome of a restore applied at start. Home reads it once for its banner. */
+    val restoreStart = RestoreStartHolder()
+
     override fun onCreate() {
         super.onCreate()
-        CrashRecorder.install(this)
         configureTempFolder()
-        recoverInterruptedTurns()
         module = AppModule(this)
+        TlsInit.init(this) { error ->
+            val name = error?.javaClass?.simpleName ?: "NativeInit"
+            val message = error?.message ?: "returned false"
+            Log.w("Tether", "TLS verifier init failed: $name: $message")
+        }
+        logging = createProcessLogGateway(this, module.vault)
+        CrashRecorder.install(this) { line -> logging?.writeLine(line) }
+        restoreAtStart(this, restoreStart)
+        recoverInterruptedTurns()
         settings = SettingsDeps(this, module)
         appLock =
             AppLock(
@@ -41,6 +61,8 @@ class TetherApp : Application() {
                 clock = SystemClock::elapsedRealtime,
             )
         createTetherChannels(this)
+        createPlatformNotificationChannels(this)
+        module.platform.start()
         module.launchInBackground { module.scheduleGateway.restore() }
         module.core.start()
         module.launchInBackground {
@@ -51,8 +73,10 @@ class TetherApp : Application() {
                 Log.w("Tether", "Linux setup failed: ${it.javaClass.simpleName}")
             }
         }
-        module.updates.restore()
-        module.updates.checkIfDue()
+        if (module.updates.automaticChecksEnabled) {
+            module.updates.restore()
+            module.updates.checkIfDue()
+        }
         module.launchInBackground {
             StorageStartup.run(module.storageGateway, System.currentTimeMillis()) {
                 Log.w("Tether", "Storage cleanup failed: ${it.javaClass.simpleName}")

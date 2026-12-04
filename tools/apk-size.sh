@@ -3,7 +3,7 @@
 #
 # Usage:
 #   tools/apk-size.sh <file>                      print the size table
-#   tools/apk-size.sh <file> --name <key> --baseline <json> [--max-growth <percent>]
+#   tools/apk-size.sh <file> --name <key> --baseline <json> [--max-growth <percent>] [--max-bytes <bytes>]
 #                                                 also fail when the file grew too much (default 10)
 #   tools/apk-size.sh --write-baseline <json> <key>=<file> ...
 #                                                 record the sizes of the given files
@@ -54,7 +54,13 @@ def table(path):
     return "\n".join(lines), size
 
 
-def check(path, size, key, baseline_path, limit):
+def check(path, size, key, baseline_path, limit, max_bytes):
+    if max_bytes is not None and size > max_bytes:
+        print(
+            f"ERROR: {os.path.basename(path)} is {size} bytes, over the "
+            f"{max_bytes} byte cap."
+        )
+        return 1
     with open(baseline_path) as handle:
         baseline = json.load(handle)
     if key not in baseline:
@@ -85,7 +91,11 @@ def main(argv):
     path, options = argv[0], argv[1:]
     name = baseline = None
     limit = 10.0
+    max_bytes = None
     while options:
+        if len(options) < 2:
+            print(f"missing value for {options[0]}")
+            return 2
         flag, value, options = options[0], options[1], options[2:]
         if flag == "--name":
             name = value
@@ -93,13 +103,20 @@ def main(argv):
             baseline = value
         elif flag == "--max-growth":
             limit = float(value)
+        elif flag == "--max-bytes":
+            max_bytes = int(value)
         else:
             print(f"unknown option {flag}")
             return 2
+    if not os.path.isfile(path):
+        print(f"ERROR: APK or AAB file not found: {path}")
+        return 1
     text, size = table(path)
     print(f"### {os.path.basename(path)}\n\n{text}\n")
     if name and baseline:
-        return check(path, size, name, baseline, limit)
+        return check(path, size, name, baseline, limit, max_bytes)
+    if max_bytes is not None and size > max_bytes:
+        return check(path, size, "file", "/dev/null", limit, max_bytes)
     return 0
 
 
@@ -130,6 +147,13 @@ PY
   "$self" "$dir/smaller.apk" --name k --baseline "$dir/b.json" >/dev/null || { echo "FAIL: smaller should pass"; return 1; }
   if "$self" "$dir/plus5.apk" --name k --baseline "$dir/b.json" >/dev/null; then echo "FAIL: +5 MB should fail"; return 1; fi
   if "$self" "$dir/base.apk" --name missing --baseline "$dir/b.json" >/dev/null; then echo "FAIL: a missing key should fail"; return 1; fi
+  # `wc -c` is the same on macOS and Linux. `stat -f` means file system status on Linux.
+  base_size="$(($(wc -c < "$dir/base.apk")))"
+  smaller_size="$(($(wc -c < "$dir/smaller.apk")))"
+  "$self" "$dir/smaller.apk" --max-bytes "$base_size" >/dev/null || { echo "FAIL: a file under the cap should pass"; return 1; }
+  "$self" "$dir/base.apk" --max-bytes "$base_size" >/dev/null || { echo "FAIL: a file at the cap should pass"; return 1; }
+  if "$self" "$dir/base.apk" --max-bytes "$((smaller_size - 1))" >/dev/null; then echo "FAIL: an over-cap file should fail"; return 1; fi
+  if "$self" "$dir/missing.apk" --max-bytes "$base_size" >/dev/null; then echo "FAIL: a missing file should fail"; return 1; fi
   "$self" "$dir/app.aab" | grep -q "lib/x86_64" || { echo "FAIL: the AAB table should group lib/x86_64"; return 1; }
   "$self" "$dir/app.aab" | grep -q "signing and metadata" || { echo "FAIL: the AAB table should group the metadata"; return 1; }
   echo "apk-size self-test: ok"
@@ -137,6 +161,6 @@ PY
 
 case "${1:-}" in
   --self-test) self_test ;;
-  "") echo "usage: tools/apk-size.sh <file> [--name <key> --baseline <json> [--max-growth <percent>]]" >&2; exit 2 ;;
+  "") echo "usage: tools/apk-size.sh <file> [--name <key> --baseline <json> [--max-growth <percent>] [--max-bytes <bytes>]]" >&2; exit 2 ;;
   *) report "$@" ;;
 esac

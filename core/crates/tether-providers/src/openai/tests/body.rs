@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 use tether_types::{MessagePart, Role, ToolCallId};
 
 use super::{message, request, text};
-use crate::openai::request::{build_body, build_body_with};
-use crate::{ProviderError, ReasoningEffort, ToolSpec};
+use crate::openai::request::{build_body, build_body_with, build_body_with_options};
+use crate::{ChatRequestOptions, ImageData, ProviderError, ReasoningEffort, ToolSpec};
+use tether_types::Support;
 
 fn tool() -> ToolSpec {
     ToolSpec {
@@ -18,6 +19,21 @@ fn tool() -> ToolSpec {
 
 fn body(request: &crate::ChatRequest) -> Value {
     build_body(request).unwrap()
+}
+
+fn image_options() -> ChatRequestOptions {
+    let mut options = ChatRequestOptions {
+        supports_images: Support::Yes,
+        ..ChatRequestOptions::default()
+    };
+    options.image_data.insert(
+        "x".to_owned(),
+        ImageData {
+            mime_type: "image/jpeg".to_owned(),
+            bytes: vec![0, 1, 2],
+        },
+    );
+    options
 }
 
 #[test]
@@ -116,7 +132,7 @@ fn images_and_bad_json_are_rejected() {
     )];
     assert!(matches!(
         build_body(&image),
-        Err(ProviderError::InvalidRequest { .. })
+        Err(ProviderError::InvalidImage { .. })
     ));
     let mut bad_tool = tool();
     bad_tool.input_schema_json = "bad".to_owned();
@@ -125,6 +141,54 @@ fn images_and_bad_json_are_rejected() {
     assert!(matches!(
         build_body(&schema),
         Err(ProviderError::InvalidRequest { .. })
+    ));
+}
+
+#[test]
+fn an_image_part_uses_an_openai_data_url() {
+    let mut chat = request();
+    chat.messages[0].parts.push(MessagePart::ImageRef {
+        blob_hash: "x".to_owned(),
+        media_type: "image/jpeg".to_owned(),
+    });
+    let body = build_body_with_options(&chat, &image_options(), true, false).unwrap();
+    assert_eq!(
+        body["input"][1],
+        json!({"role":"user","content":[{"type":"input_image","image_url":"data:image/jpeg;base64,AAEC"}]})
+    );
+}
+
+#[test]
+fn images_are_rejected_when_the_catalog_says_no() {
+    let mut chat = request();
+    chat.messages[0].parts.push(MessagePart::ImageRef {
+        blob_hash: "x".to_owned(),
+        media_type: "image/jpeg".to_owned(),
+    });
+    let mut options = image_options();
+    options.supports_images = Support::No;
+    assert!(matches!(
+        build_body_with_options(&chat, &options, true, false),
+        Err(ProviderError::NotSupported { .. })
+    ));
+}
+
+#[test]
+fn native_web_search_is_declared_and_rejected_for_unsupported_models() {
+    let mut chat = request();
+    chat.model_id = "gpt-4.1".to_owned();
+    let options = ChatRequestOptions {
+        native_web_search: true,
+        ..ChatRequestOptions::default()
+    };
+    assert_eq!(
+        build_body_with_options(&chat, &options, true, true).unwrap()["tools"],
+        json!([{"type":"web_search"}])
+    );
+    chat.model_id = "gpt-4o-mini".to_owned();
+    assert!(matches!(
+        build_body_with_options(&chat, &options, true, false),
+        Err(ProviderError::NotSupported { .. })
     ));
 }
 

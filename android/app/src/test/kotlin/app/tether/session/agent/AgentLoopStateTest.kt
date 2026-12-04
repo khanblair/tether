@@ -1,16 +1,21 @@
 package app.tether.session.agent
 
+import app.tether.core.generated.ApprovalKindView
 import app.tether.core.generated.BudgetScopeView
 import app.tether.core.generated.CoreErrorView
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.ErrorKindView
+import app.tether.core.generated.MessagePartView
+import app.tether.core.generated.MessageView
 import app.tether.core.generated.PlanView
 import app.tether.core.generated.QualityCountsView
 import app.tether.core.generated.QualityFindingRecordView
+import app.tether.core.generated.RoleView
 import app.tether.core.generated.TodoItemView
 import app.tether.core.generated.TodoStatusView
 import app.tether.core.generated.ToolCallStatusView
 import app.tether.core.generated.UsageSnapshotView
+import app.tether.session.approval.ApprovalKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,7 +28,7 @@ class AgentLoopStateTest {
     private fun proposed(id: String) = CoreEventView.ToolProposed("s1", id, "run", "npm test")
 
     private fun approvalFor(id: String) =
-        CoreEventView.ApprovalRequired("s1", id, "run", "npm test")
+        CoreEventView.ApprovalRequired("s1", id, ApprovalKindView.TOOL, "run", "npm test")
 
     private fun call(
         id: String,
@@ -32,7 +37,7 @@ class AgentLoopStateTest {
         truncated: Boolean = false,
     ) = ToolCallUi(id, "run", "npm test", status, output, truncated)
 
-    private fun approval(id: String) = ApprovalUi(id, "run", "npm test")
+    private fun approval(id: String) = ApprovalUi(id, "run", "npm test", ApprovalKind.Command)
 
     private fun quality(toolCallId: String) =
         QualityUi(toolCallId, info = 0, warn = 0, block = 0, findings = emptyList(), skipped = 0)
@@ -80,11 +85,57 @@ class AgentLoopStateTest {
             AgentLoopState()
                 .onEvent(approvalFor("t1"))
                 .onEvent(
-                    CoreEventView.ToolFinished("s1", "t1", ToolCallStatusView.FAILED),
+                    CoreEventView.ToolFinished(
+                        "s1",
+                        "t1",
+                        ToolCallStatusView.FAILED,
+                        null,
+                        null,
+                    ),
                 )
 
         assertEquals(listOf(call("t1", ToolStatus.Failed)), state.calls)
         assertTrue(state.approvals.isEmpty())
+    }
+
+    @Test
+    fun toolFinishedStoresTypedFooterAndClampsDuration() {
+        val state =
+            AgentLoopState()
+                .onEvent(proposed("t1"))
+                .onEvent(
+                    CoreEventView.ToolFinished(
+                        "s1",
+                        "t1",
+                        ToolCallStatusView.SUCCEEDED,
+                        0,
+                        ULong.MAX_VALUE,
+                    ),
+                )
+
+        val call = state.calls.single()
+        assertEquals(0, call.exitCode)
+        assertEquals(Long.MAX_VALUE, call.durationMs)
+    }
+
+    @Test
+    fun toolFinishedKeepsNullFooterValuesNull() {
+        val state =
+            AgentLoopState()
+                .onEvent(proposed("t1"))
+                .onEvent(
+                    CoreEventView.ToolFinished(
+                        "s1",
+                        "t1",
+                        ToolCallStatusView.SUCCEEDED,
+                        null,
+                        null,
+                    ),
+                )
+
+        val call = state.calls.single()
+        assertNull(call.exitCode)
+        assertNull(call.durationMs)
     }
 
     @Test fun everyCoreToolStatusMapsToItsUiStatus() {
@@ -139,6 +190,35 @@ class AgentLoopStateTest {
                 .onEvent(CoreEventView.ToolOutput("s1", "t1", "a".repeat(MAX_OUTPUT_CHARS)))
 
         assertFalse(state.calls.single().outputTruncated)
+    }
+
+    @Test fun transcriptResultReferenceIsCarriedToTheLiveCall() {
+        val state =
+            AgentLoopState()
+                .onEvent(proposed("t1"))
+                .onTranscript(
+                    listOf(
+                        MessageView(
+                            id = "m1",
+                            sessionId = "s1",
+                            role = RoleView.TOOL,
+                            seq = 1u,
+                            createdAtMs = 0L,
+                            rewound = false,
+                            parts =
+                                listOf(
+                                    MessagePartView.ToolResult(
+                                        "t1",
+                                        false,
+                                        "head",
+                                        "blob-1",
+                                    ),
+                                ),
+                        ),
+                    ),
+                )
+
+        assertEquals("blob-1", state.calls.single().resultRef)
     }
 
     @Test fun aCutNeverSplitsASurrogatePair() {
@@ -363,6 +443,13 @@ class AgentLoopStateTest {
         assertNull(after.question)
         assertNull(after.plan)
         assertTrue(after.banners.none { it is AgentBanner.BudgetReached })
+    }
+
+    @Test fun unknownBudgetPriceShowsAContinueOrStopNotice() {
+        val state = AgentLoopState().onEvent(CoreEventView.BudgetPriceUnknown("s1"))
+
+        assertEquals(listOf(AgentBanner.BudgetPriceUnknown), state.banners)
+        assertTrue(state.onBudgetContinued().banners.isEmpty())
     }
 
     @Test fun hydrateRestoresTheStateAndItsCalls() {

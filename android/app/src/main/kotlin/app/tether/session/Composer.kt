@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,10 +31,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
+import androidx.core.net.toUri
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.tokens.TetherBorder
@@ -50,7 +53,7 @@ import java.io.File
 /**
  * The session input. The field grows with text, capped at 40% of the display height. While
  * [sendBlocked] is true, Send is off: a message cannot go out while an approval waits. The plus
- * sheet holds photo, file, mention and command entries. [supportsImages] turns Photo on.
+ * sheet holds photo, file, mention and command entries. [supportsImages] turns image input on.
  */
 @Composable
 fun Composer(
@@ -58,34 +61,38 @@ fun Composer(
     mode: SessionMode,
     running: Boolean,
     onSend: (String) -> Unit,
+    onSendImages: ((String, List<ImageDraft>) -> Unit)? = null,
     onStop: () -> Unit,
     onOpenModel: (() -> Unit)? = null,
     onOpenMode: (() -> Unit)? = null,
     supportsImages: Boolean = false,
+    webSearchSupported: Boolean = false,
+    webSearch: Boolean = false,
+    onWebSearchChange: ((Boolean) -> Unit)? = null,
     sendBlocked: Boolean = false,
     assist: ComposeAssistDeps? = null,
     initialDraft: String? = null,
+    initialImage: String? = null,
 ) {
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val draft = initialDraft.orEmpty()
         mutableStateOf(TextFieldValue(draft, TextRange(draft.length)))
     }
     val input = field.text
-    var image by rememberSaveable { mutableStateOf<String?>(null) }
+    var images by rememberSaveable {
+        mutableStateOf(initialImage?.let(::listOf).orEmpty())
+    }
+    var selectedWebSearch by rememberSaveable { mutableStateOf(webSearch) }
+    LaunchedEffect(webSearch) { selectedWebSearch = webSearch }
     var stagedCamera by rememberSaveable { mutableStateOf<String?>(null) }
     var cameraUnavailable by rememberSaveable { mutableStateOf(false) }
     var plusOpen by rememberSaveable { mutableStateOf(false) }
-    val picker =
-        rememberImagePicker {
-            discardCamera(stagedCamera)
-            stagedCamera = null
-            image = it
-        }
+    val picker = rememberImagePicker { picked -> images = (images + picked).take(MAX_IMAGES) }
     val takePhoto =
         rememberCameraCapture(
             onCaptured = { file ->
                 stagedCamera = file.path
-                image = Uri.fromFile(file).toString()
+                images = (images + Uri.fromFile(file).toString()).take(MAX_IMAGES)
             },
             onUnavailable = { cameraUnavailable = true },
         )
@@ -97,17 +104,7 @@ fun Composer(
     val maximum = with(LocalDensity.current) { windowHeight.toDp() * TetherRatio.composerMax }
     val onPick: (PlusRow) -> Unit = { row ->
         plusOpen = false
-        when (row) {
-            PlusRow.PHOTO -> picker.launch("image/*")
-            PlusRow.CAMERA -> takePhoto()
-            PlusRow.FILE -> Unit
-            PlusRow.MENTION, PlusRow.COMMANDS -> field = insertPlusText(row, field)
-        }
-    }
-    val removeStaged: () -> Unit = {
-        discardCamera(stagedCamera)
-        stagedCamera = null
-        image = null
+        handlePlusRow(row, field, picker, takePhoto) { field = it }
     }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = TetherSpace.space3)) {
         assist?.let { deps ->
@@ -119,7 +116,13 @@ fun Composer(
             )
         }
         ComposerFrame {
-            StagedImageSlot(staged = image != null, onRemove = removeStaged)
+            StagedImageSlot(images = images, onRemove = { uri ->
+                if (stagedCamera != null && uri == Uri.fromFile(File(stagedCamera!!)).toString()) {
+                    discardCamera(stagedCamera)
+                    stagedCamera = null
+                }
+                images = images - uri
+            })
             ComposerField(
                 value = field,
                 onValueChange = { field = it },
@@ -129,30 +132,84 @@ fun Composer(
                 mode = mode,
                 modelLabel = modelLabel,
                 running = running,
-                canSend = composerCanSend(input, image, sendBlocked),
+                canSend = composerCanSend(input, images.isNotEmpty(), sendBlocked, supportsImages),
                 onPlus = { plusOpen = true },
                 onOpenMode = onOpenMode,
                 onOpenModel = onOpenModel,
                 onVoice = openVoice,
                 onStop = onStop,
                 onSend = {
-                    val text = outgoingText(input)
-                    if (text != null) {
-                        onSend(text)
-                        field = TextFieldValue("")
-                    }
+                    val targets =
+                        ComposerSendTargets(
+                            onSend = onSend,
+                            onSendImages = onSendImages,
+                            onSent = { sentImages ->
+                                field = TextFieldValue("")
+                                if (sentImages) images = emptyList()
+                            },
+                        )
+                    sendComposerDraft(input, images, supportsImages, targets)
                 },
             )
         }
-        ComposerNotices(cameraUnavailable = cameraUnavailable)
+        ComposerNotices(
+            cameraUnavailable = cameraUnavailable,
+            imageUnsupported = images.isNotEmpty() && !supportsImages,
+        )
     }
     if (plusOpen) {
         PlusSheet(
             draft = input,
             supportsImages = supportsImages,
+            webSearchSupported = webSearchSupported,
+            webSearch = selectedWebSearch,
+            onWebSearchChange = { enabled ->
+                selectedWebSearch = enabled
+                onWebSearchChange?.invoke(enabled)
+            },
             onDismiss = { plusOpen = false },
             onPick = onPick,
         )
+    }
+}
+
+private fun handlePlusRow(
+    row: PlusRow,
+    field: TextFieldValue,
+    picker: ManagedActivityResultLauncher<String, List<Uri>>,
+    takePhoto: () -> Unit,
+    onFieldChange: (TextFieldValue) -> Unit,
+) {
+    when (row) {
+        PlusRow.PHOTO -> picker.launch("image/*")
+        PlusRow.CAMERA -> takePhoto()
+        PlusRow.FILE -> Unit
+        PlusRow.MENTION, PlusRow.COMMANDS -> onFieldChange(insertPlusText(row, field))
+    }
+}
+
+/** Where a composer draft goes: plain text, text with images, and the callback after a send. */
+private data class ComposerSendTargets(
+    val onSend: (String) -> Unit,
+    val onSendImages: ((String, List<ImageDraft>) -> Unit)?,
+    val onSent: (Boolean) -> Unit,
+)
+
+private fun sendComposerDraft(
+    input: String,
+    images: List<String>,
+    supportsImages: Boolean,
+    targets: ComposerSendTargets,
+) {
+    val text = outgoingText(input)
+    if (text != null && images.isEmpty()) {
+        targets.onSend(text)
+        targets.onSent(false)
+    }
+    val sendImages = targets.onSendImages
+    if (images.isNotEmpty() && sendImages != null && supportsImages) {
+        sendImages(text.orEmpty(), images.map { uri -> imageDraft(uri.toUri()) })
+        targets.onSent(true)
     }
 }
 
@@ -214,32 +271,47 @@ internal fun ComposerField(
 
 /** A short line under the composer when the camera cannot be used. */
 @Composable
-private fun ComposerNotices(cameraUnavailable: Boolean) {
+private fun ComposerNotices(
+    cameraUnavailable: Boolean,
+    imageUnsupported: Boolean,
+) {
     val modifier = Modifier.padding(horizontal = TetherSpace.space3)
     if (cameraUnavailable) {
         Text(stringResource(R.string.compose_camera_unavailable), modifier = modifier)
+    }
+    if (imageUnsupported) {
+        Text(stringResource(R.string.composer_image_unsupported), modifier = modifier)
     }
 }
 
 /** Shows the staged row only while an image is picked. */
 @Composable
 private fun StagedImageSlot(
-    staged: Boolean,
-    onRemove: () -> Unit,
+    images: List<String>,
+    onRemove: (String) -> Unit,
 ) {
-    if (staged) StagedImageRow(onRemove = onRemove)
+    if (images.isNotEmpty()) StagedImageRow(images = images, onRemove = onRemove)
 }
 
-/** Says an image is picked and offers to remove it. Sending images is not available yet. */
+/** Says an image is picked and offers to remove it. */
 @Composable
-internal fun StagedImageRow(onRemove: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = TetherSpace.space2),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.composer_image_staged))
-        TextButton(onClick = onRemove) {
-            Text(stringResource(R.string.composer_image_remove))
+internal fun StagedImageRow(
+    images: List<String>,
+    onRemove: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = TetherSpace.space2)) {
+        val imageLabel = stringResource(R.string.composer_image_selected)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(imageLabel)
+            Text(pluralStringResource(R.plurals.composer_image_count, images.size, images.size))
+        }
+        images.forEach { uri ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LocalImageThumbnail(uri = uri.toUri(), contentDescription = imageLabel)
+                TextButton(onClick = { onRemove(uri) }) {
+                    Text(stringResource(R.string.composer_image_remove))
+                }
+            }
         }
     }
 }
@@ -266,28 +338,50 @@ private fun discardCamera(path: String?) {
 }
 
 /**
- * True when Send may go out: the field has text, no image is staged, and nothing blocks the send.
- * A staged image is not sent yet, so it keeps Send off.
+ * True when Send may go out: the field has text or an image, and nothing blocks the send.
  */
 internal fun composerCanSend(
     input: String,
     image: String?,
     sendBlocked: Boolean,
-): Boolean = input.isNotBlank() && image == null && !sendBlocked
+    supportsImages: Boolean = true,
+): Boolean = !sendBlocked && supportsImages && (input.isNotBlank() || image != null)
 
-/** Opens the system picker for one image. [onPicked] gets only image URIs. */
+internal fun composerCanSend(
+    input: String,
+    hasImages: Boolean,
+    sendBlocked: Boolean,
+    supportsImages: Boolean,
+): Boolean = !sendBlocked && supportsImages && (input.isNotBlank() || hasImages)
+
+/** Opens the system picker for images. [onPicked] gets only image URIs. */
 @Composable
 private fun rememberImagePicker(
-    onPicked: (String) -> Unit,
-): ManagedActivityResultLauncher<String, Uri?> {
+    onPicked: (List<String>) -> Unit,
+): ManagedActivityResultLauncher<String, List<Uri>> {
     val context = LocalContext.current
-    return rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            val type = context.contentResolver.getType(uri).orEmpty()
-            if (isImageType(type)) onPicked(uri.toString())
-        }
+    return rememberLauncherForActivityResult(
+        ActivityResultContracts.GetMultipleContents(),
+    ) { uris ->
+        val picked =
+            uris
+                .filter { isImageType(context.contentResolver.getType(it).orEmpty()) }
+                .map(Uri::toString)
+        if (picked.isNotEmpty()) onPicked(picked)
     }
 }
+
+private fun imageDraft(uri: Uri): ImageDraft = ImageDraft(uri, imageMediaType(uri))
+
+private fun imageMediaType(uri: Uri): String =
+    when (uri.path?.substringAfterLast('.', "")?.lowercase()) {
+        "jpg", "jpeg" -> "image/jpeg"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        else -> "image/png"
+    }
+
+private const val MAX_IMAGES = 4
 
 /** Blank input never starts a turn. Preserve line breaks inside a message. */
 internal fun outgoingText(input: String): String? = input.trim().takeIf(String::isNotEmpty)

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.ChipTone
 import app.tether.design.components.TetherChip
@@ -92,6 +93,7 @@ private fun GridCell(
         TetherChip(
             label = address,
             tone = if (selected) ChipTone.Accent else ChipTone.Neutral,
+            leadingIcon = if (selected) TetherIcons.CircleCheck else null,
             onClick = onSelect,
         )
         ArtifactTextField(

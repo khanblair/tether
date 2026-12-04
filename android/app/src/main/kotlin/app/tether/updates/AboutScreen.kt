@@ -71,7 +71,9 @@ fun AboutScreen(
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(Unit) { controller.checkNow() }
+    LaunchedEffect(controller, state.playStoreUpdates) {
+        if (!state.playStoreUpdates) controller.checkNow()
+    }
     DisposableEffect(lifecycleOwner, controller) {
         val observer =
             LifecycleEventObserver { _, event ->
@@ -131,6 +133,11 @@ fun AboutContent(
                 AppHeader(version = state.currentVersion, versionLabel = versionLabelFor(state))
                 if (state.developmentBuild) {
                     BodyText(text = stringResource(R.string.dev_build_updates_off))
+                } else if (state.playStoreUpdates) {
+                    PlayUpdatesCard(
+                        state = state,
+                        onOpenStore = { onAction(UpdateAction.OpenStore) },
+                    )
                 } else {
                     UpdateCard(state = state, card = updateCardFor(state), onAction = onAction)
                 }
@@ -184,7 +191,7 @@ private fun AppHeader(
 }
 
 @Composable
-private fun UpdateCard(
+internal fun UpdateCard(
     state: UpdatesUiState,
     card: UpdateCardUi,
     onAction: (UpdateAction) -> Unit,

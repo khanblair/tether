@@ -60,10 +60,17 @@ impl ToolHandler for McpToolsHandler {
         }
         // The server owns the full JSON schema. The engine only validates the object and size.
         let compact = serde_json::to_string(&value).map_err(|_| "arguments are not JSON")?;
-        let target = format!(
-            "{server_name}: {tool_name} {}",
-            truncate_chars(&compact, MAX_TARGET_CHARS)
-        );
+        let target = self
+            .manager
+            .approval_target(&server_id)?
+            .unwrap_or_else(|| {
+                format!(
+                    "{server_name}: {tool_name} {}",
+                    truncate_chars(&compact, MAX_TARGET_CHARS)
+                )
+            });
+        let auto_approved =
+            !self.manager.is_stdio(&server_id)? && matches!(approval, McpApproval::Auto);
         Ok(PreparedCall {
             tool: name.to_owned(),
             effect: Effect::Network,
@@ -73,7 +80,7 @@ impl ToolHandler for McpToolsHandler {
                 "server_id": server_id,
                 "tool_name": tool_name,
                 "arguments": value,
-                "approval": matches!(approval, McpApproval::Auto),
+                "approval": auto_approved,
             }),
         })
     }

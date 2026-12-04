@@ -69,9 +69,27 @@ internal fun rememberCommandSend(
 
 private fun runWordsFrom(context: Context): RunWords =
     RunWords(
-        cleared = context.getString(R.string.compose_command_cleared),
-        planOn = context.getString(R.string.compose_command_plan_on),
-        exported = context.getString(R.string.compose_command_export_done),
-        failed = context.getString(R.string.compose_command_failed),
-        notAvailable = context.getString(R.string.compose_command_not_yet),
+        commands =
+            CommandNotices(
+                cleared = context.getString(R.string.compose_command_cleared),
+                planOn = context.getString(R.string.compose_command_plan_on),
+                exported = context.getString(R.string.compose_command_export_done),
+                notAvailable = context.getString(R.string.compose_command_not_yet),
+            ),
+        compact =
+            CompactNotices(
+                compacting = context.getString(R.string.command_compacting),
+                compacted = context.getString(R.string.command_compacted),
+                runMissing = context.getString(R.string.command_run_missing),
+                failed = context.getString(R.string.compose_command_failed),
+            ),
+        review =
+            ReviewNotices(
+                reviewing = context.getString(R.string.review_reviewing),
+                noModel = context.getString(R.string.review_error_no_model),
+                noChanges = context.getString(R.string.review_error_no_changes),
+                provider = context.getString(R.string.review_error_provider),
+                offline = context.getString(R.string.review_error_offline),
+                unavailable = context.getString(R.string.review_error_unavailable),
+            ),
     )

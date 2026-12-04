@@ -2,6 +2,15 @@
 
 use tether_types::ToolCallId;
 
+/// One source returned by provider-native web search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Citation {
+    /// Source title.
+    pub title: String,
+    /// Source URL.
+    pub url: String,
+}
+
 /// Why the model stopped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StopReason {
@@ -64,6 +73,11 @@ pub enum StreamEvent {
     },
     /// Token totals so far.
     Usage(ResponseUsage),
+    /// Sources returned by provider-native web search.
+    Citations {
+        /// Sources in provider order.
+        urls: Vec<Citation>,
+    },
     /// The response is complete. It is always the last event of a successful stream.
     Finished {
         /// Why the model stopped.

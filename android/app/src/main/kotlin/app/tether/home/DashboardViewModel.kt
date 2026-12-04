@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.tether.core.generated.ProviderView
 import app.tether.providers.ProviderGateway
+import app.tether.storage.backup.restoreBannerFor
 import app.tether.updates.UpdatesUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,18 +41,21 @@ class DashboardViewModel(
     private val zone: ZoneId = ZoneId.systemDefault(),
     private val locale: Locale = Locale.getDefault(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    restoreStartReader: RestoreStartReader? = null,
 ) : ViewModel() {
     private val loaded =
         MutableStateFlow(HomeData(emptyList(), emptyList(), UsageSnapshot.Empty, null))
+    private val restoreBanner =
+        MutableStateFlow(restoreStartReader?.take()?.let(::restoreBannerFor))
 
     /** The dashboard state. Providers are null until [refresh] has read them. */
     val state: StateFlow<DashboardUiState> =
-        combine(updates, loaded) { update, data ->
-            build(data, update)
+        combine(updates, loaded, restoreBanner) { update, data, banner ->
+            build(data, update).copy(restoreBanner = banner)
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            build(loaded.value, updates.value),
+            build(loaded.value, updates.value).copy(restoreBanner = restoreBanner.value),
         )
 
     /**
@@ -68,6 +72,11 @@ class DashboardViewModel(
                     providers = readProviders(),
                 )
         }
+    }
+
+    /** Dismisses the start-time restore notice for this app process. */
+    fun dismissRestoreBanner() {
+        restoreBanner.value = null
     }
 
     /** The saved-key state of every provider, or null when the core cannot read it. */
@@ -107,8 +116,16 @@ class DashboardViewModel(
             sources: HomeSources,
             providers: ProviderGateway,
             updates: StateFlow<UpdatesUiState>,
+            restoreStartReader: RestoreStartReader? = null,
         ) = viewModelFactory {
-            initializer { DashboardViewModel(sources, providers, updates) }
+            initializer {
+                DashboardViewModel(
+                    sources,
+                    providers,
+                    updates,
+                    restoreStartReader = restoreStartReader,
+                )
+            }
         }
     }
 }

@@ -1,0 +1,20 @@
+{
+  "python": {
+    "version": "3.13.0-wasi",
+    "url": "UNPINNED",
+    "sha256": "UNPINNED",
+    "programs": ["python", "python3"]
+  },
+  "quickjs": {
+    "version": "2024-01-13-wasi",
+    "url": "UNPINNED",
+    "sha256": "UNPINNED",
+    "programs": ["qjs", "quickjs"]
+  },
+  "sqlite": {
+    "version": "3.47.0-wasi",
+    "url": "UNPINNED",
+    "sha256": "UNPINNED",
+    "programs": ["sqlite3"]
+  }
+}

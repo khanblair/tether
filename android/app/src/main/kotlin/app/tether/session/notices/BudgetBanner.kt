@@ -2,6 +2,7 @@ package app.tether.session.notices
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,6 +14,7 @@ import app.tether.design.ThemeMode
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.agent.AgentBanner
 import app.tether.session.agent.BudgetScope
@@ -81,6 +83,38 @@ fun BudgetReachedBanner(
             enabled = !busy,
             loading = busy,
         )
+    }
+}
+
+/** The provider has no price, so the configured spending limit cannot be applied. */
+@Composable
+fun BudgetPriceUnknownBanner(
+    busy: Boolean,
+    onContinue: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(horizontal = TetherSpace.space4),
+        verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
+    ) {
+        InlineBanner(
+            text = stringResource(R.string.composer_budget_unknown),
+            tone = BannerTone.Warning,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
+            PrimaryButton(
+                label = stringResource(R.string.composer_budget_continue),
+                onClick = onContinue,
+                enabled = !busy,
+                loading = busy,
+            )
+            TetherTextButton(
+                label = stringResource(R.string.composer_budget_stop),
+                onClick = onStop,
+                enabled = !busy,
+            )
+        }
     }
 }
 

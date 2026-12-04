@@ -102,6 +102,20 @@ class McpValidationTest {
     }
 
     @Test
+    fun stdio_fields_follow_the_core_bounds() {
+        assertTrue(isValidStdioCommand("node"))
+        assertFalse(isValidStdioCommand(""))
+        assertFalse(isValidStdioCommand("node\u0000server.js"))
+        assertEquals(listOf("server.js", "--stdio"), stdioArguments("server.js\n--stdio\n"))
+        assertTrue(isValidStdioArguments("a".repeat(MCP_ARGUMENTS_MAX_BYTES)))
+        assertFalse(isValidStdioArguments("a".repeat(MCP_ARGUMENTS_MAX_BYTES + 1)))
+        assertTrue(isValidEnvironmentName("API_KEY_1"))
+        assertFalse(isValidEnvironmentName("1_API_KEY"))
+        assertTrue(isValidEnvironmentValue("é".repeat(MCP_ENVIRONMENT_VALUE_MAX_BYTES / 2)))
+        assertFalse(isValidEnvironmentValue("a".repeat(MCP_ENVIRONMENT_VALUE_MAX_BYTES + 1)))
+    }
+
+    @Test
     fun a_description_under_the_limit_is_unchanged() {
         assertEquals("Search the docs.", plainDescription("Search the docs."))
         val exact = "a".repeat(MCP_DESCRIPTION_MAX)

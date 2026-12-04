@@ -41,6 +41,11 @@ class IconsTest {
             TetherIcons.ChartColumn,
             TetherIcons.Activity,
             TetherIcons.ChevronDown,
+            TetherIcons.Pin,
+            TetherIcons.PinOff,
+            TetherIcons.SquarePen,
+            TetherIcons.ListFilter,
+            TetherIcons.Check,
         )
 
     @Test

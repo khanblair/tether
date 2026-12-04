@@ -33,4 +33,28 @@ class ComposerSendRuleTest {
             ),
         )
     }
+
+    @Test
+    fun aModelWithoutImageSupportStillSendsText() {
+        assertTrue(
+            composerCanSend(
+                input = "hello",
+                hasImages = false,
+                sendBlocked = false,
+                supportsImages = false,
+            ),
+        )
+    }
+
+    @Test
+    fun aModelWithoutImageSupportBlocksAnImageOnlySend() {
+        assertFalse(
+            composerCanSend(
+                input = "  ",
+                hasImages = true,
+                sendBlocked = false,
+                supportsImages = false,
+            ),
+        )
+    }
 }

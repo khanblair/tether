@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
@@ -32,7 +30,9 @@ private val SEND_DISC = 40.dp
 
 /**
  * The row under the field: plus, mode chip, model chip, a spacer, voice, and send or stop. A null
- * [onOpenMode] or [onOpenModel] draws the chip without a click.
+ * [onOpenMode] or [onOpenModel] draws the chip without a click. With [sessionControls] false, the
+ * plus button and both chips are left out, because each needs a session; Home uses that before a
+ * session exists.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -47,30 +47,22 @@ internal fun ComposerBar(
     onVoice: () -> Unit,
     onStop: () -> Unit,
     onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+    sessionControls: Boolean = true,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = TetherSpace.space0_5),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TetherSpace.space1),
     ) {
-        TetherIconButton(
-            icon = TetherIcons.Plus,
-            contentDescription = stringResource(R.string.compose_plus_title),
-            onClick = onPlus,
-        )
-        TetherChip(
-            label = stringResource(mode.labelRes()),
-            tone = modeChipTone(mode),
-            leadingIcon = modeIcon(mode),
-            onClick = onOpenMode,
-        )
-        // The model chip takes the space the voice and send buttons leave, so a long name is cut
-        // with an ellipsis and the buttons stay on screen.
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            TetherChip(
-                label = modelLabel,
-                trailingChevron = true,
-                onClick = onOpenModel,
+        if (sessionControls) {
+            SessionControls(
+                mode = mode,
+                modelLabel = modelLabel,
+                onPlus = onPlus,
+                onOpenMode = onOpenMode,
+                onOpenModel = onOpenModel,
+                modifier = Modifier.weight(1f),
             )
         }
         TetherIconButton(
@@ -96,6 +88,44 @@ internal fun ComposerBar(
                 tint = if (canSend) colors.onAccent else colors.textDisabled,
                 enabled = canSend,
                 onClick = onSend,
+            )
+        }
+    }
+}
+
+/** The plus button, the mode chip, and the model chip. The model chip takes the free space. */
+@Composable
+private fun SessionControls(
+    mode: SessionMode,
+    modelLabel: String,
+    onPlus: () -> Unit,
+    onOpenMode: (() -> Unit)?,
+    onOpenModel: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TetherSpace.space1),
+    ) {
+        TetherIconButton(
+            icon = TetherIcons.Plus,
+            contentDescription = stringResource(R.string.compose_plus_title),
+            onClick = onPlus,
+        )
+        TetherChip(
+            label = stringResource(mode.labelRes()),
+            tone = modeChipTone(mode),
+            leadingIcon = modeIcon(mode),
+            onClick = onOpenMode,
+        )
+        // The model chip takes the space the voice and send buttons leave, so a long name is cut
+        // with an ellipsis and the buttons stay on screen.
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            TetherChip(
+                label = modelLabel,
+                trailingChevron = true,
+                onClick = onOpenModel,
             )
         }
     }

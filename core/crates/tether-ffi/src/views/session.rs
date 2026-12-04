@@ -212,6 +212,8 @@ pub struct SessionRecordView {
     pub reasoning_effort: Option<ReasoningEffortView>,
     /// Whether native web search is enabled for this session.
     pub web_search: bool,
+    /// Whether the session is pinned.
+    pub pinned: bool,
     /// Whether the selected model supports native web search.
     pub web_search_supported: bool,
 }
@@ -230,6 +232,7 @@ impl From<SessionRecord> for SessionRecordView {
             updated_at_ms: session.updated_at,
             reasoning_effort: session.reasoning_effort.map(ReasoningEffortView::from),
             web_search: session.web_search,
+            pinned: session.pinned,
             web_search_supported: false,
         }
     }

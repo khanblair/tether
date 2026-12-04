@@ -77,6 +77,34 @@ fn project_defaults_are_visible_after_reopening() {
 }
 
 #[test]
+fn pin_project_is_visible_in_project_list() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = temp.path().join("tether.db");
+    let root = temp.path().join("workspaces");
+    let runtime = ProjectRuntime::new(db.to_str().unwrap(), root.to_str().unwrap()).unwrap();
+    let project = runtime.create_project("Saved".into()).unwrap();
+
+    runtime.pin_project(project.id.clone(), true).unwrap();
+
+    let listed = runtime.list_projects().unwrap();
+    assert_eq!(listed.len(), 1);
+    assert!(listed[0].pinned);
+}
+
+#[test]
+fn pin_project_reports_unknown_id() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = temp.path().join("tether.db");
+    let root = temp.path().join("workspaces");
+    let runtime = ProjectRuntime::new(db.to_str().unwrap(), root.to_str().unwrap()).unwrap();
+
+    assert!(matches!(
+        runtime.pin_project("missing".into(), true),
+        Err(ProjectRuntimeError::NotFound)
+    ));
+}
+
+#[test]
 fn project_defaults_reject_incomplete_model_pairs() {
     let temp = tempfile::tempdir().unwrap();
     let db = temp.path().join("tether.db");

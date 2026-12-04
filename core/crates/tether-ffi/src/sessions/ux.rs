@@ -189,6 +189,19 @@ impl SessionRuntime {
         self.forget_runner(session_id)
     }
 
+    /// Sets a session's pin without changing its activity time or interrupting a turn.
+    ///
+    /// # Errors
+    /// Returns `NotFound` for an unknown session, or `Unavailable` for a store error.
+    pub fn pin_session(&self, session_id: String, pinned: bool) -> Result<(), SessionRuntimeError> {
+        self.store()?
+            .set_session_pinned(&SessionId::new(session_id), pinned)
+            .map_err(|error| match error {
+                StoreError::MissingSessionRow => SessionRuntimeError::NotFound,
+                _ => SessionRuntimeError::Unavailable,
+            })
+    }
+
     /// Deletes a session with its messages, checkpoints, and todos. Refused while a
     /// turn runs.
     ///

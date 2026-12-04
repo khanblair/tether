@@ -27,6 +27,8 @@ pub struct ProjectView {
     pub default_model_id: Option<String>,
     /// Default permission mode for new sessions.
     pub default_mode: Option<PermissionModeView>,
+    /// Whether the project is pinned.
+    pub pinned: bool,
 }
 
 impl From<ProjectRecord> for ProjectView {
@@ -42,6 +44,7 @@ impl From<ProjectRecord> for ProjectView {
             default_provider: project.default_provider.map(Into::into),
             default_model_id: project.default_model_id,
             default_mode: project.default_mode.map(Into::into),
+            pinned: project.pinned,
         }
     }
 }

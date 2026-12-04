@@ -162,11 +162,6 @@
     <string name="home_search_action">Search projects</string>
     <string name="home_search_placeholder">Search by project name</string>
     <string name="home_search_clear">Clear search</string>
-    <string name="home_bell_action">Needs attention</string>
-    <plurals name="home_bell_count">
-        <item quantity="one">Needs attention, %1$d item</item>
-        <item quantity="other">Needs attention, %1$d items</item>
-    </plurals>
     <plurals name="home_project_dirty">
         <item quantity="one">%1$d uncommitted · %2$s</item>
         <item quantity="other">%1$d uncommitted · %2$s</item>
@@ -257,7 +252,6 @@
     <!-- Navigation drawer -->
     <string name="drawer_search_placeholder">Search sessions</string>
     <string name="drawer_search_empty">No session matches \"%1$s\"</string>
-    <string name="drawer_home">Home</string>
     <string name="drawer_projects">Projects</string>
     <string name="drawer_attention">Needs attention</string>
     <string name="drawer_usage">Usage and cost</string>
@@ -269,9 +263,6 @@
     <string name="drawer_sessions">Recent sessions</string>
     <string name="drawer_restore_defaults">Restore defaults</string>
     <string name="drawer_save_failed">Could not save drawer choices</string>
-    <string name="drawer_theme_description">Theme: %1$s. Switch to %2$s.</string>
-    <string name="drawer_new_session">New session</string>
-    <string name="drawer_settings">Settings</string>
     <string name="drawer_skills">Skills and memory</string>
     <string name="drawer_state_running">Running</string>
     <string name="drawer_state_waiting">Needs approval</string>
@@ -280,13 +271,9 @@
     <string name="drawer_state_pr">PR #%1$d</string>
 
     <!-- Needs attention -->
-    <string name="attention_group_waiting">Waiting for you</string>
-    <string name="attention_group_failed">Failed</string>
-    <string name="attention_group_updates">Updates</string>
     <string name="attention_approval_sub">%1$s · Needs approval</string>
     <string name="attention_failed_sub">%1$s · %2$s</string>
     <string name="attention_update_sub">You have %1$s</string>
-    <string name="attention_empty">Nothing needs you right now.</string>
 
     <!-- About and updates -->
     <string name="about_title">About</string>

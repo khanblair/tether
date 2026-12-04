@@ -1,10 +1,14 @@
 package app.tether.nav
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -15,9 +19,10 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import app.tether.di.AppModule
 import app.tether.home.AttentionItem
-import app.tether.home.AttentionScreen
-import app.tether.home.DashboardScreen
 import app.tether.home.DashboardViewModel
+import app.tether.home.HomeHandlers
+import app.tether.home.HomeScreen
+import app.tether.home.HomeStartActions
 import app.tether.home.NewProjectChoice
 import app.tether.home.NewProjectScreen
 import app.tether.home.NewProjectViewModel
@@ -26,68 +31,112 @@ import app.tether.home.ProjectHomeViewModel
 import app.tether.home.ProjectsScreen
 import app.tether.home.ProjectsViewModel
 import app.tether.home.SessionRenameHost
+import app.tether.home.SessionsHandlers
+import app.tether.home.SessionsScreen
+import app.tether.home.SessionsViewModel
 import app.tether.home.sessionRenameViewModel
+import app.tether.home.sessionsNeedingYou
+import app.tether.session.loads.SessionLoads
 
-/** The start screens: Home, Projects, and Needs attention. */
+/** The start screens: Home, Projects, and Sessions. */
 internal fun NavGraphBuilder.homeRoutes(
     module: AppModule,
     nav: TetherNav,
-    attentionItems: List<AttentionItem>,
+    attentionItems: State<List<AttentionItem>>,
 ) {
     dashboardRoute(module, nav, attentionItems)
-    projectRoutes(module, nav)
-    attentionRoute(nav, attentionItems)
+    projectRoutes(module, nav, attentionItems)
+    sessionsRoutes(module, nav, attentionItems)
 }
 
-/** Home, the start screen. */
+/** Home, the start screen: the composer first. */
 private fun NavGraphBuilder.dashboardRoute(
     module: AppModule,
     nav: TetherNav,
-    attentionItems: List<AttentionItem>,
+    attentionItems: State<List<AttentionItem>>,
 ) {
-    composable(Route.Home.path) {
-        val context = LocalContext.current
-        val dashboard: DashboardViewModel =
-            viewModel(
-                factory =
-                    DashboardViewModel.factory(
-                        module.home,
-                        module.providerGateway,
-                        module.updates.state,
-                        restoreStartReader(context),
-                    ),
-            )
-        val rename = sessionRenameViewModel(module.sessionGateway)
-        DashboardScreen(
-            viewModel = dashboard,
-            attentionCount = attentionItems.size,
-            onOpenMenu = nav::openDrawer,
-            onOpenAttention = { nav.go(Route.Attention) },
-            onOpenSession = { nav.open("session/${Uri.encode(it)}") },
-            onOpenAbout = { nav.go(Route.About) },
-            onOpenProject = { nav.open(projectHomePath(it)) },
-            onOpenProjects = { nav.goTopLevel(Route.Projects) },
-            onOpenProviders = { nav.go(Route.Providers) },
-            onNewProject = { choice -> nav.go(choice.route()) },
-            onRenameSession = { rename.start(it.id, it.title) },
+    composable(Route.Home.path) { HomeRoute(module, nav, attentionItems) }
+}
+
+@Composable
+private fun HomeRoute(
+    module: AppModule,
+    nav: TetherNav,
+    attentionItems: State<List<AttentionItem>>,
+) {
+    val dashboard: DashboardViewModel =
+        viewModel(
+            factory =
+                DashboardViewModel.factory(
+                    module.home,
+                    module.providerGateway,
+                    module.updates.state,
+                    restoreStartReader(LocalContext.current),
+                ),
         )
-        SessionRenameHost(rename = rename, onRenamed = dashboard::refresh)
-        LaunchedEffect(dashboard) {
-            module.sessionChanges.changes.collect { dashboard.refresh() }
-        }
+    val state by dashboard.state.collectAsStateWithLifecycle()
+    var chosenId by rememberSaveable { mutableStateOf<String?>(null) }
+    val project = state.projects.firstOrNull { it.id == chosenId } ?: state.projects.firstOrNull()
+    val loads by produceState<SessionLoads?>(null, project?.id) {
+        value = project?.let { readLoads(module, it.id) }
     }
+    LifecycleResumeEffect(dashboard) {
+        dashboard.refresh()
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(dashboard) { module.sessionChanges.changes.collect { dashboard.refresh() } }
+    HomeScreen(
+        state = state,
+        attentionCount = sessionsNeedingYou(attentionItems.value),
+        project = project,
+        loads = loads,
+        handlers = homeHandlers(nav),
+        start = homeStartActions(module, nav, project?.id) { chosenId = it },
+        onDismissRestoreBanner = dashboard::dismissRestoreBanner,
+    )
+}
+
+private fun homeHandlers(nav: TetherNav) =
+    HomeHandlers(
+        onOpenMenu = nav::openDrawer,
+        onOpenSearch = { nav.open(searchPath("")) },
+        onOpenSession = { nav.open("session/${Uri.encode(it)}") },
+        onOpenSessions = { nav.go(Route.Sessions) },
+        onOpenAbout = { nav.go(Route.About) },
+    )
+
+@Composable
+private fun homeStartActions(
+    module: AppModule,
+    nav: TetherNav,
+    projectId: String?,
+    onChooseProject: (String) -> Unit,
+): HomeStartActions {
+    val scope = rememberCoroutineScope()
+    val messages = rememberStartMessages()
+    return HomeStartActions(
+        onChooseProject = onChooseProject,
+        onOpenExecutors = { nav.open(executorsPath(projectId)) },
+        onOpenProviders = { nav.go(Route.Providers) },
+        onNewProject = { choice -> nav.go(choice.route()) },
+        onSend = { target, message, onNotStarted ->
+            startNewSession(module, nav, target, scope, messages, message, onNotStarted)
+        },
+    )
 }
 
 /** The project list and a single project's home. */
 private fun NavGraphBuilder.projectRoutes(
     module: AppModule,
     nav: TetherNav,
+    attentionItems: State<List<AttentionItem>>,
 ) {
     composable(Route.Projects.path) {
         val projects: ProjectsViewModel =
             viewModel(factory = ProjectsViewModel.factory(module.home.projects))
         ProjectsScreen(
             viewModel = projects,
+            attentionCount = sessionsNeedingYou(attentionItems.value),
             onOpenMenu = nav::openDrawer,
             onOpenProject = { nav.open(projectHomePath(it)) },
             onNewProject = { choice -> nav.go(choice.route()) },
@@ -184,19 +233,62 @@ private fun NavGraphBuilder.newProjectRoute(
     }
 }
 
-/** Needs attention, the list of sessions that wait on the user. */
-private fun NavGraphBuilder.attentionRoute(
+/**
+ * Sessions, the one list of every session. Needs attention folded into it, so the old route opens
+ * the same screen and a saved link to it still works.
+ */
+private fun NavGraphBuilder.sessionsRoutes(
+    module: AppModule,
     nav: TetherNav,
-    attentionItems: List<AttentionItem>,
+    attentionItems: State<List<AttentionItem>>,
 ) {
-    composable(Route.Attention.path) {
-        AttentionScreen(
-            items = attentionItems,
-            onOpenSession = { nav.open("session/${Uri.encode(it)}") },
-            onOpenAbout = { nav.go(Route.About) },
-            onBack = nav::back,
-        )
+    listOf(Route.Sessions, Route.Attention).forEach { route ->
+        composable(route.path) { SessionsRoute(module, nav, attentionItems) }
     }
+}
+
+@Composable
+private fun SessionsRoute(
+    module: AppModule,
+    nav: TetherNav,
+    attentionItems: State<List<AttentionItem>>,
+) {
+    val model: SessionsViewModel =
+        viewModel(
+            factory =
+                SessionsViewModel.factory(
+                    source = module.home.sessions,
+                    actions = module.sessionGateway,
+                    updates = module.updates.state,
+                    onChanged = module.sessionChanges::notifySessionsChanged,
+                ),
+        )
+    val state by model.state.collectAsStateWithLifecycle()
+    val rename = sessionRenameViewModel(module.sessionGateway)
+    val newSession = rememberNewSessionLauncher(module, nav)
+    LifecycleResumeEffect(model) {
+        model.refresh()
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(model) { module.sessionChanges.changes.collect { model.refresh() } }
+    BackHandler(enabled = state.selecting || state.searching) {
+        if (state.selecting) model.clearSelection() else model.setSearching(false)
+    }
+    SessionsScreen(
+        state = state,
+        attentionCount = sessionsNeedingYou(attentionItems.value),
+        model = model,
+        handlers =
+            SessionsHandlers(
+                onOpenMenu = nav::openDrawer,
+                onOpenSession = { nav.open("session/${Uri.encode(it)}") },
+                onOpenAbout = { nav.go(Route.About) },
+                onNewSession = newSession::start,
+                onRename = { rename.start(it.id, it.title) },
+            ),
+    )
+    SessionRenameHost(rename = rename, onRenamed = model::refresh)
+    NewSessionPicker(newSession)
 }
 
 /** The route for each new-project choice. */

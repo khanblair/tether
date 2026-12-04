@@ -22,32 +22,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import app.tether.R
 import app.tether.design.components.TetherSnackbarHost
 import app.tether.design.components.TetherToastHost
 import app.tether.design.tokens.TetherSpace
 import app.tether.di.AppModule
 import app.tether.home.AttentionViewModel
+import app.tether.home.DrawerLinks
+import app.tether.home.DrawerSessionActions
 import app.tether.home.HomeDrawer
 import app.tether.home.SessionRenameHost
 import app.tether.home.SessionSummary
 import app.tether.home.sessionRenameViewModel
-import app.tether.session.SessionSettingsException
+import app.tether.home.sessionsNeedingYou
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,6 +69,9 @@ fun TetherNavHost(module: AppModule) {
     val attentionModel: AttentionViewModel =
         viewModel(factory = AttentionViewModel.factory(module.home.sessions, module.updates.state))
     val attention by attentionModel.items.collectAsStateWithLifecycle()
+    // The routes read this state, so a screen sees the list change. A plain list would be frozen
+    // in the navigation graph when it was built.
+    val attentionState = rememberUpdatedState(attention)
     val currentRoute =
         navController
             .currentBackStackEntryAsState()
@@ -99,14 +101,15 @@ fun TetherNavHost(module: AppModule) {
         gesturesEnabled =
             drawerState.isOpen ||
                 currentRoute == Route.Home.path ||
-                currentRoute == Route.Projects.path,
+                currentRoute == Route.Projects.path ||
+                currentRoute == Route.Sessions.path,
         drawerContent = {
             DrawerHost(
                 module = module,
                 nav = nav,
                 drawerState = drawerState,
                 currentRoute = currentRoute,
-                attentionCount = attention.size,
+                attentionCount = sessionsNeedingYou(attention),
             )
         },
     ) {
@@ -118,7 +121,7 @@ fun TetherNavHost(module: AppModule) {
                     .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
         ) {
             NavHost(navController = navController, startDestination = start) {
-                tetherNavRoutes(module, nav, attention, shared)
+                tetherNavRoutes(module, nav, attentionState, shared)
             }
             TetherSnackbarHost(
                 hostState = snackbars,
@@ -166,7 +169,7 @@ private fun SnackbarMessages(
     }
 }
 
-/** The drawer's content. Its query and session list live here, and every item closes the drawer. */
+/** The drawer's content. Its session list lives here, and every item closes the drawer. */
 @Composable
 private fun DrawerHost(
     module: AppModule,
@@ -175,87 +178,42 @@ private fun DrawerHost(
     currentRoute: String?,
     attentionCount: Int,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var showArchived by rememberSaveable { mutableStateOf(false) }
     val reloads = remember { mutableIntStateOf(0) }
-    val lists by produceState(
-        DrawerLists.Empty,
+    val sessions by produceState(
+        emptyList<SessionSummary>(),
         drawerState.currentValue,
         reloads.intValue,
     ) {
-        value =
-            withContext(Dispatchers.IO) {
-                DrawerLists(
-                    active = module.home.sessions.sessions(),
-                    archived = module.home.sessions.archivedSessions(),
-                )
-            }
+        value = withContext(Dispatchers.IO) { module.home.sessions.sessions() }
     }
-    val themeMode by module.themeMode.collectAsStateWithLifecycle()
+    LaunchedEffect(module) {
+        module.sessionChanges.changes.collect { reloads.intValue++ }
+    }
     val drawerVisibility by module.drawerPreferences.visibility.collectAsStateWithLifecycle()
     val now = remember(drawerState.currentValue) { System.currentTimeMillis() }
     val rename = sessionRenameViewModel(module.sessionGateway)
     val newSession = rememberNewSessionLauncher(module, nav)
-    val scope = rememberCoroutineScope()
-    val restored = stringResource(R.string.drawer_archived_restored)
-    val restoreFailed = stringResource(R.string.drawer_archived_restore_failed)
     HomeDrawer(
-        sessions = lists.active,
-        archived = lists.archived,
-        showArchived = showArchived,
-        onToggleArchived = { showArchived = !showArchived },
-        onUnarchive = { session ->
-            scope.launch {
-                if (unarchiveSession(module, session.id)) {
-                    reloads.intValue++
-                    module.sessionChanges.notifySessionsChanged()
-                    module.messages.show(restored)
-                } else {
-                    module.messages.show(restoreFailed)
-                }
-            }
-        },
-        query = query,
-        onQueryChange = { query = it },
+        sessions = sessions,
         currentRoute = currentRoute,
         attentionCount = attentionCount,
-        themeMode = themeMode,
-        onToggleTheme = { module.theme.cycle() },
-        onDestination = { route -> nav.closeThen { nav.goTopLevel(route) } },
-        onOpenSession = { nav.closeThen { nav.open("session/${Uri.encode(it)}") } },
-        onRenameSession = { rename.start(it.id, it.title) },
-        onNewSession = { nav.closeThen { newSession.start() } },
-        onOpenSettings = { nav.closeThen { nav.go(Route.Settings) } },
-        onOpenSkills = { nav.closeThen { nav.open(SKILLS_MEMORY_ROUTE) } },
-        onEditDrawer = { nav.closeThen { nav.open(SETTINGS_DRAWER_ROUTE) } },
         visibility = drawerVisibility,
         now = now,
-        onSearchMessages = { query -> nav.closeThen { nav.open(searchPath(query)) } },
+        links =
+            DrawerLinks(
+                onOpenHome = { nav.closeThen { nav.goTopLevel(Route.Home) } },
+                onDestination = { route -> nav.closeThen { nav.goTopLevel(route) } },
+                onOpenSettings = { nav.closeThen { nav.go(Route.Settings) } },
+                onOpenSkills = { nav.closeThen { nav.open(SKILLS_MEMORY_ROUTE) } },
+                onOpenSearch = { nav.closeThen { nav.open(searchPath("")) } },
+            ),
+        actions =
+            DrawerSessionActions(
+                onOpenSession = { nav.closeThen { nav.open("session/${Uri.encode(it)}") } },
+                onRenameSession = { rename.start(it.id, it.title) },
+                onNewSession = { nav.closeThen { newSession.start() } },
+            ),
     )
     SessionRenameHost(rename = rename, onRenamed = { reloads.intValue++ })
     NewSessionPicker(newSession)
 }
-
-/** The drawer's two session lists, loaded together. */
-private data class DrawerLists(
-    val active: List<SessionSummary>,
-    val archived: List<SessionSummary>,
-) {
-    companion object {
-        val Empty = DrawerLists(emptyList(), emptyList())
-    }
-}
-
-/** Restores an archived session. False when the core refuses; the caller shows the failure. */
-private suspend fun unarchiveSession(
-    module: AppModule,
-    sessionId: String,
-): Boolean =
-    withContext(Dispatchers.IO) {
-        try {
-            module.sessionGateway.archive(sessionId, false)
-            true
-        } catch (_: SessionSettingsException) {
-            false
-        }
-    }

@@ -23,7 +23,7 @@ pub use run::{
 use std::time::Duration;
 
 use tether_providers::BoxFuture;
-use tether_types::ProjectId;
+use tether_types::{ProjectId, SessionId, ToolCallId};
 use tokio_util::sync::CancellationToken;
 
 /// A user or model command sent to a CI executor.
@@ -33,6 +33,10 @@ pub struct CiRunRequest {
     pub command: String,
     /// Project whose repository owns the run.
     pub project_id: ProjectId,
+    /// Session that owns the progress events.
+    pub session_id: SessionId,
+    /// Tool call that owns the progress events.
+    pub tool_call_id: ToolCallId,
     /// Cancellation for the remote run and log polling.
     pub cancel: CancellationToken,
 }

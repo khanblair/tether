@@ -23,9 +23,9 @@ pub(super) fn execute<'a>(
             "list_dir" => list(&tools.read, &call.payload),
             "glob" => glob(&tools.read, &call.payload),
             "grep" => grep(&tools.read, &call.payload),
-            "write_file" => write(&tools.edit, &mut context, &call.payload),
-            "edit_file" => edit(&tools.edit, &mut context, &call.payload),
-            "multi_edit" => multi_edit(&tools.edit, &mut context, &call.payload),
+            "write_file" => write(tools, &mut context, &call.payload),
+            "edit_file" => edit(tools, &mut context, &call.payload),
+            "multi_edit" => multi_edit(tools, &mut context, &call.payload),
             "move_file" => move_file(&tools.edit, &mut context, &call.payload),
             "delete_file" => delete(&tools.edit, &mut context, &call.payload),
             _ => Err("unknown tool".into()),
@@ -93,39 +93,44 @@ fn before(context: &mut ExecuteContext<'_>, paths: &[PathBuf]) -> Result<(), Str
 }
 
 fn write(
-    edit: &EditTools,
+    tools: &FileTools,
     context: &mut ExecuteContext<'_>,
     value: &Value,
 ) -> Result<String, String> {
     let path = string(value, "path")?;
+    let text = string(value, "text")?;
     checked_path(context, path)?;
+    check_document(path, text)?;
     before(context, &[PathBuf::from(path)])?;
-    edit.write(path, string(value, "text")?)
+    tools
+        .edit
+        .write(path, text)
         .map_err(|error| format!("{error:?}"))?;
     Ok(format!("wrote {path}"))
 }
 
 fn edit(
-    edit: &EditTools,
+    tools: &FileTools,
     context: &mut ExecuteContext<'_>,
     value: &Value,
 ) -> Result<String, String> {
     let path = string(value, "path")?;
+    let spec = EditSpec {
+        old: string(value, "old")?.into(),
+        new: string(value, "new")?.into(),
+    };
     checked_path(context, path)?;
+    check_replacement(context, path, std::slice::from_ref(&spec))?;
     before(context, &[PathBuf::from(path)])?;
-    edit.edit(
-        path,
-        &EditSpec {
-            old: string(value, "old")?.into(),
-            new: string(value, "new")?.into(),
-        },
-    )
-    .map_err(|error| format!("{error:?}"))?;
+    tools
+        .edit
+        .edit(path, &spec)
+        .map_err(|error| format!("{error:?}"))?;
     Ok(format!("edited {path}"))
 }
 
 fn multi_edit(
-    edit: &EditTools,
+    tools: &FileTools,
     context: &mut ExecuteContext<'_>,
     value: &Value,
 ) -> Result<String, String> {
@@ -144,8 +149,11 @@ fn multi_edit(
         })
         .collect::<Result<Vec<_>, String>>()?;
     checked_path(context, path)?;
+    check_replacement(context, path, &specs)?;
     before(context, &[PathBuf::from(path)])?;
-    edit.multi_edit(path, &specs)
+    tools
+        .edit
+        .multi_edit(path, &specs)
         .map_err(|error| format!("{error:?}"))?;
     Ok(format!("edited {path}"))
 }
@@ -175,4 +183,57 @@ fn delete(
     before(context, &[PathBuf::from(path)])?;
     edit.delete(path).map_err(|error| format!("{error:?}"))?;
     Ok(format!("deleted {path}"))
+}
+
+fn check_document(path: &str, text: &str) -> Result<(), String> {
+    let findings = crate::quality::QualityGate::check_document(std::path::Path::new(path), text);
+    if findings.is_empty() {
+        return Ok(());
+    }
+    let details = findings
+        .iter()
+        .map(|finding| {
+            format!(
+                "{} at line {}: {}",
+                finding.rule_id, finding.line, finding.message
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    Err(format!("Fix these before saving {path}:\n{details}"))
+}
+
+fn check_replacement(
+    context: &ExecuteContext<'_>,
+    path: &str,
+    specs: &[EditSpec],
+) -> Result<(), String> {
+    if !matches!(path, "TETHER.md" | "AGENTS.md") {
+        return Ok(());
+    }
+    let resolved = context
+        .guard
+        .resolve(path)
+        .map_err(|error| error.to_string())?;
+    let mut text = std::fs::read_to_string(resolved).map_err(|error| error.to_string())?;
+    for spec in specs {
+        let Some(replaced) = replace_once(text, spec) else {
+            return Ok(());
+        };
+        text = replaced;
+    }
+    check_document(path, &text)
+}
+
+fn replace_once(mut text: String, spec: &EditSpec) -> Option<String> {
+    if spec.old.is_empty() {
+        return None;
+    }
+    let first = text.find(&spec.old)?;
+    let first_char = spec.old.chars().next()?;
+    if text[first + first_char.len_utf8()..].contains(&spec.old) {
+        return None;
+    }
+    text.replace_range(first..first + spec.old.len(), &spec.new);
+    Some(text)
 }

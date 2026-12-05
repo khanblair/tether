@@ -126,6 +126,10 @@ pub enum CoreEventView {
     },
     /// A remote CI run changed state while it was being polled.
     CiRunProgress {
+        /// The session that owns the run.
+        session_id: String,
+        /// The tool call that started the run.
+        tool_call_id: String,
         /// Numeric provider run id.
         run_id: u64,
         /// Provider status.

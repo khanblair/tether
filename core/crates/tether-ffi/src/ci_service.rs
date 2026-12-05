@@ -8,7 +8,7 @@ use tether_ci::{
 use tether_engine::executors::{CiExecutor, CiRunRequest, ExecutorError, RunReport, RunStatus};
 use tether_engine::{CiLogResult, CiLogsRequest, CiRunService};
 use tether_secrets::Secret;
-use tether_types::CoreEvent;
+use tether_types::{CoreEvent, SessionId, ToolCallId};
 use tether_vcs::{PushRequest, RefUpdate, Repo, ReqwestHttpClient, ReqwestTransport, push};
 use tokio_util::sync::CancellationToken;
 
@@ -65,20 +65,15 @@ impl CiRuntime {
             self.token().map_err(|error| failed(error.to_string()))?,
         )
         .await?;
-        let http =
-            Arc::new(ReqwestHttpClient::new().map_err(|_| failed("GitHub HTTP is unavailable"))?);
-        let client = CiClient::for_repository(
-            http,
-            self.token().map_err(|error| failed(error.to_string()))?,
-            &owner,
-            &repo_name,
-        );
+        let client = self.client_for_repository(&owner, &repo_name)?;
         let outcome = dispatch_and_poll(
             CiTarget {
                 client: &client,
                 owner: &owner,
                 repo: &repo_name,
                 branch: &branch,
+                session_id: &request.session_id,
+                tool_call_id: &request.tool_call_id,
             },
             request.command,
             setup,
@@ -96,6 +91,21 @@ impl CiRuntime {
             duration,
             output_truncated: trimmed.truncated,
         })
+    }
+
+    fn client_for_repository(
+        &self,
+        owner: &str,
+        repo_name: &str,
+    ) -> Result<CiClient, ExecutorError> {
+        let http =
+            Arc::new(ReqwestHttpClient::new().map_err(|_| failed("GitHub HTTP is unavailable"))?);
+        Ok(CiClient::for_repository(
+            http,
+            self.token().map_err(|error| failed(error.to_string()))?,
+            owner,
+            repo_name,
+        ))
     }
 }
 async fn push_branch(
@@ -133,6 +143,8 @@ struct CiTarget<'a> {
     owner: &'a str,
     repo: &'a str,
     branch: &'a str,
+    session_id: &'a SessionId,
+    tool_call_id: &'a ToolCallId,
 }
 async fn dispatch_and_poll(
     target: CiTarget<'_>,
@@ -163,23 +175,36 @@ async fn dispatch_and_poll(
         .await
         .map_err(|error| failed(error.to_string()))?;
     let run = find_run_with_retry(&target, &request_id, not_before).await?;
+    let poll_cancel = cancel.clone();
     poll_run(
         target.client,
         run,
         PollConfig::default(),
         &TokioSleeper,
-        cancel,
+        poll_cancel,
         |progress| {
-            if let Some(sink) = sink {
-                sink.on_event(progress_event(progress));
+            if !cancel.is_cancelled()
+                && let Some(sink) = sink
+            {
+                sink.on_event(progress_event(
+                    progress,
+                    target.session_id,
+                    target.tool_call_id,
+                ));
             }
         },
     )
     .await
     .map_err(|error| failed(error.to_string()))
 }
-fn progress_event(progress: tether_ci::PollProgress) -> CoreEvent {
+fn progress_event(
+    progress: tether_ci::PollProgress,
+    session_id: &SessionId,
+    tool_call_id: &ToolCallId,
+) -> CoreEvent {
     CoreEvent::CiRunProgress {
+        session_id: session_id.clone(),
+        tool_call_id: tool_call_id.clone(),
         run_id: progress.run_id,
         status: progress.status,
         conclusion: progress.conclusion,

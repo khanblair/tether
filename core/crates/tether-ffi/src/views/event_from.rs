@@ -62,6 +62,8 @@ impl From<CoreEvent> for CoreEventView {
                 citations: citations.into_iter().map(Into::into).collect(),
             },
             CoreEvent::CiRunProgress {
+                session_id,
+                tool_call_id,
                 run_id,
                 status,
                 conclusion,
@@ -69,6 +71,8 @@ impl From<CoreEvent> for CoreEventView {
                 attempt,
                 jobs,
             } => Self::CiRunProgress {
+                session_id: session_id.into(),
+                tool_call_id: tool_call_id.into(),
                 run_id,
                 status,
                 conclusion,

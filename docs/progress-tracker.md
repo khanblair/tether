@@ -223,6 +223,8 @@ Issues close when their code is complete (D68). A check that needs a device, a l
 
 | Date | ID | Decision | Why | Docs affected |
 |---|---|---|---|---|
+| 2026-12-05 | D70 | The `play` flavor ships without Linux mode. Linux mode lives in the `full` flavor only, as the `play` code already does (`linuxSupported=false`, no PRoot libraries). The Play listing and the privacy policy draft say so | Blair, 2026-12-05, answering Q1 | product-scope (Q1), store/listing |
+| 2026-12-05 | D69 | A release publishes on every merge to `main` that changes code (D34), not from a tag. The P10-07 done-when now says so. The Play internal track upload runs only when the `PLAY_SERVICE_ACCOUNT_JSON` secret exists, and development.md lists it | Blair, 2026-12-05, answering the P10-07 question | build-plan (P10-07), development |
 | 2026-12-05 | D68 | An issue closes when its code is complete and tested. A check that needs a device, a live account, or a benchmark run moves to the Device and live checks list in this file. 65 issues closed on 2026-12-05 on this rule; the 30 that were not complete stay open until they are built | Blair, 2026-12-05: "complete code we close them off", device checks or not, and the rest gets built with Sol, Luna, and Haiku | progress-tracker |
 | 2026-12-04 | D67 | The UX redesign (`docs/specs/ux-redesign-brief.md`) starts with steps R1 to R3 as phase P13. Blair said "proceed to R1, R2, R3", so the brief's recommended answers 1 to 8 apply: composer-first Home, a flat Recents list, Needs attention folded into Sessions, a back arrow in a session, folded work trail, no theme toggle in the drawer, large titles. Pins are built now (schema 0025) after Blair chose "add the migration now". Codex GPT-6 Sol wrote the pin flag because Blair said "use sol instead of" for that task; Luna stays the default | The redesign targets content flow, organization, and icons, not color. Pins need a core flag, so the Pinned group is not an inert control | ui-rules, ui-registry, build-plan (P13), specs/ux-redesign-brief |
 | 2026-12-04 | D66 | The release size cap for the arm64 `full` APK is 30 MiB (31,457,280 bytes), up from 19 MiB. The 10% growth limit against `tools/apk-size-baseline.json` stays. | PR #275 took the signed arm64 APK from 19,644,222 bytes (v0.0.20) to 20,559,470 bytes, over the 19 MiB cap, and the `Release` run on `main` failed its size gate. Blair chose a 30 MiB cap on 2026-12-04 over shrinking the APK. The universal APK is about 33 MB, so the arm64 APK stays the smaller download. | `.github/workflows/release.yml`, build-plan (P12-03), specs/app-size-and-storage (SZ-02), progress-tracker |
@@ -296,12 +298,12 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | ID | Question | Owner | Due |
 |---|---|---|---|
-| Q1 | Linux mode in the `play` flavor? | Blair | P10 |
+| Q1 | Linux mode in the `play` flavor? Resolved by D70: ship `play` without it | Blair | Resolved 2026-12-05 |
 | Q2 | Agent on the default branch when it is the only branch? | Blair | P4 |
 | Q3 | Opt-in crash reports or local export only? | Blair | P10 |
 | Q4 | Linux mode base packages | Blair | P7 |
 | Q5 | Price model, and the code license (none chosen yet; all rights reserved) | Blair | Before public beta |
-| Q6 | Trademark check for "Tether" | Blair | P10 |
+| Q6 | Trademark check for "Tether". Search on 2026-12-05 (third-party sources, not legal advice) found three overlaps: TP-Link's Tether router app on Google Play and the App Store; TETHER class 9 applications by Tether Operations, S.A. de C.V. (USPTO serials 98661006 and 99719801); and an open-source `tether-ai` project for controlling coding agents from a phone. Blair decides whether to keep the name | Blair | P10 |
 | Q7 | Chat connectors: user bots only, or optional relay? | Blair | v1.1 planning |
 | Q8 | Google scopes for v1.3 | Blair | v1.3 planning |
 | Q9 | Vault in shared storage so Obsidian opens it directly? | Blair | P11 |

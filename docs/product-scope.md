@@ -456,7 +456,7 @@ All connectors use one interface in the core (`Connector`) that can provide tool
 
 | ID | Question | Default until decided |
 |---|---|---|
-| Q1 | Submit the `play` flavor with Linux mode for policy review, or ship it without? | Ship without in `play` |
+| Q1 | Submit the `play` flavor with Linux mode for policy review, or ship it without? | Decided 2026-12-05 (D70): ship without in `play`. Linux mode lives in the `full` flavor only |
 | Q2 | Allow the agent to work on the default branch when the repo has no other branches? | Ask once per project |
 | Q3 | Offer opt-in anonymous crash reports, or local export only? | Local export only |
 | Q4 | Which Alpine packages come preinstalled in Linux mode? | `bash curl git nodejs npm python3 py3-pip build-base` |

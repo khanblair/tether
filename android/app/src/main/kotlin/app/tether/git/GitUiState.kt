@@ -41,12 +41,16 @@ data class HistoryContent(
     val nowMillis: Long,
 )
 
-/** What the Git screen shows: the open tab and the data of each tab. */
+/**
+ * What the Git screen shows: the open tab and the data of each tab. [lastCommitId] is the id of a
+ * commit made from this screen, shown in a notice until the user dismisses it.
+ */
 data class GitUiState(
     val tab: GitTab = GitTab.Changes,
     val changes: Loadable<ChangesContent> = Loadable.Idle,
     val branches: Loadable<BranchesContent> = Loadable.Idle,
     val history: Loadable<HistoryContent> = Loadable.Idle,
+    val lastCommitId: String? = null,
 )
 
 /** The parsed diff of one read. [truncated] is true when the core cut the text at its limit. */

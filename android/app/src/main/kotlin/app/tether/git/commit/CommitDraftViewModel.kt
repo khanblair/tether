@@ -2,7 +2,9 @@ package app.tether.git.commit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.tether.git.GitFailureException
 import app.tether.git.GitGateway
+import app.tether.git.gitFailure
 import app.tether.providers.callCore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +17,8 @@ import kotlinx.coroutines.launch
 
 /**
  * State holder for the commit sheet of one project. It loads a drafted message when it opens,
- * and it checks the text again after every edit. Every core call runs on [io].
+ * checks the text again after every edit, and commits it on [commit]. Every core call runs on
+ * [io].
  */
 class CommitDraftViewModel(
     private val projectId: String,
@@ -35,6 +38,35 @@ class CommitDraftViewModel(
     /** Asks the core for a draft again. Also used by Try again after a failure. */
     fun retryDraft() {
         loadDraft()
+    }
+
+    /**
+     * Commits the message in the field. Nothing happens unless [CommitDraftUiState.canCommit] is
+     * true, so a second tap during the commit does nothing. A failure keeps the sheet open.
+     */
+    fun commit() {
+        val current = mutableState.value
+        if (!current.canCommit) return
+        mutableState.update {
+            it.copy(committing = true, commitFailure = null, commitFindings = emptyList())
+        }
+        viewModelScope.launch {
+            val outcome = callCore(io) { gateway.commit(projectId, current.message) }
+            outcome.fold(
+                onSuccess = { id ->
+                    mutableState.update { it.copy(committing = false, committedId = id) }
+                },
+                onFailure = { error ->
+                    mutableState.update {
+                        it.copy(
+                            committing = false,
+                            commitFailure = error.gitFailure(),
+                            commitFindings = (error as? GitFailureException)?.findings.orEmpty(),
+                        )
+                    }
+                },
+            )
+        }
     }
 
     /** The user changed the text. The text is checked again at once. */

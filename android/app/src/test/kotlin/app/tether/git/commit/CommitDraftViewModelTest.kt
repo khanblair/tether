@@ -2,6 +2,7 @@ package app.tether.git.commit
 
 import app.tether.git.FakeGitGateway
 import app.tether.git.GitFailure
+import app.tether.git.GitFailureException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -139,6 +140,86 @@ class CommitDraftViewModelTest {
 
         assertTrue(vm.state.value.checkFailed)
         assertFalse(vm.state.value.canCommit)
+    }
+
+    @Test
+    fun commit_sends_the_message_and_reports_the_new_commit_id() {
+        gateway.draft = "feat: update a.kt"
+        gateway.commitId = "9a8b7c6d5e4f"
+        createViewModel()
+
+        vm.commit()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf(PROJECT to "feat: update a.kt"), gateway.committed)
+        val state = vm.state.value
+        assertEquals("9a8b7c6d5e4f", state.committedId)
+        assertFalse(state.committing)
+        assertFalse(state.canCommit)
+    }
+
+    @Test
+    fun a_second_commit_while_one_runs_or_after_it_worked_does_nothing() {
+        gateway.draft = "feat: update a.kt"
+        createViewModel()
+
+        vm.commit()
+        vm.commit()
+        dispatcher.scheduler.runCurrent()
+        vm.commit()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(1, gateway.committed.size)
+    }
+
+    @Test
+    fun a_blocked_commit_keeps_the_sheet_open_with_the_findings() {
+        gateway.draft = "feat: update a.kt"
+        val findings = listOf("slop.banned_word: README.md", "smell.function_length: a.rs")
+        gateway.commitFailure =
+            GitFailureException(GitFailure.CommitBlocked, findings = findings)
+        createViewModel()
+
+        vm.commit()
+        dispatcher.scheduler.runCurrent()
+
+        val state = vm.state.value
+        assertEquals(GitFailure.CommitBlocked, state.commitFailure)
+        assertEquals(findings, state.commitFindings)
+        assertEquals(null, state.committedId)
+        assertFalse(state.committing)
+        assertEquals("feat: update a.kt", state.message)
+        assertTrue(state.canCommit)
+    }
+
+    @Test
+    fun a_missing_identity_is_reported_and_the_next_try_clears_it() {
+        gateway.draft = "feat: update a.kt"
+        gateway.commitFailure = GitFailureException(GitFailure.NoIdentity)
+        createViewModel()
+
+        vm.commit()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(GitFailure.NoIdentity, vm.state.value.commitFailure)
+
+        gateway.commitFailure = null
+        vm.commit()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(null, vm.state.value.commitFailure)
+        assertEquals(gateway.commitId, vm.state.value.committedId)
+    }
+
+    @Test
+    fun commit_does_nothing_while_a_finding_blocks_the_message() {
+        gateway.draft = "feat: update a.kt"
+        gateway.findingsFor = { listOf(BANNED) }
+        createViewModel()
+
+        vm.commit()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(gateway.committed.isEmpty())
     }
 
     private companion object {

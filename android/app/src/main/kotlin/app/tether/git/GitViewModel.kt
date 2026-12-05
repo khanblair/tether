@@ -37,6 +37,21 @@ class GitViewModel(
         if (loadableOf(tab) == Loadable.Idle) load(tab)
     }
 
+    /**
+     * A commit was made from the commit sheet. The notice shows its id, the Changes tab reads
+     * again, and the History tab reads again too, now or when it is next opened.
+     */
+    fun onCommitted(commitId: String) {
+        mutableState.update { it.copy(lastCommitId = commitId, history = Loadable.Idle) }
+        load(GitTab.Changes)
+        if (mutableState.value.tab == GitTab.History) load(GitTab.History)
+    }
+
+    /** The user closed the commit notice. */
+    fun dismissCommitNotice() {
+        mutableState.update { it.copy(lastCommitId = null) }
+    }
+
     /** Reads the open tab again. Also used by Try again after a failure. */
     fun refresh() {
         load(mutableState.value.tab)

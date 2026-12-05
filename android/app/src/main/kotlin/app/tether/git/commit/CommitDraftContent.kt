@@ -22,9 +22,12 @@ import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSpace
+import app.tether.git.GitFailure
+import app.tether.git.messageRes
 
 private const val FIELD_MIN_LINES = 4
 private const val FIELD_MAX_LINES = 12
+private const val MAX_SHOWN_FINDINGS = 5
 
 /**
  * The commit sheet body. It holds no state of its own: [state] comes in, and every change goes
@@ -54,6 +57,9 @@ fun CommitDraftContent(
             }
             CommitMessageField(state = state, onMessageChange = onMessageChange)
             state.findings.forEach { finding -> FindingBanner(finding) }
+            state.commitFailure?.let { failure ->
+                CommitFailureBlock(failure = failure, findings = state.commitFindings)
+            }
             if (state.checkFailed) {
                 InlineBanner(
                     text = stringResource(R.string.commit_draft_check_failed),
@@ -73,7 +79,34 @@ fun CommitDraftContent(
             onClick = onCommit,
             modifier = Modifier.fillMaxWidth(),
             enabled = state.canCommit,
+            loading = state.committing,
         )
+    }
+}
+
+/** Why the commit did not happen, then the first quality findings that blocked it. */
+@Composable
+private fun CommitFailureBlock(
+    failure: GitFailure,
+    findings: List<String>,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
+        InlineBanner(text = stringResource(failure.messageRes()), tone = BannerTone.Danger)
+        findings.take(MAX_SHOWN_FINDINGS).forEach { finding ->
+            Text(
+                text = finding,
+                style = MaterialTheme.typography.bodySmall,
+                color = TetherTheme.colors.text2,
+            )
+        }
+        val hidden = findings.size - MAX_SHOWN_FINDINGS
+        if (hidden > 0) {
+            Text(
+                text = stringResource(R.string.commit_draft_more_findings, hidden),
+                style = MaterialTheme.typography.bodySmall,
+                color = TetherTheme.colors.text2,
+            )
+        }
     }
 }
 

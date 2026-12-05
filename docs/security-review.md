@@ -390,7 +390,7 @@ Gap: the reveal gate is UI only and has no test of the prompt.
 
 **Android network security config: Met as documented.**
 - `android/app/src/main/res/xml/network_security_config.xml` sets `cleartextTrafficPermitted="false"` for the base. It allows cleartext for `127.0.0.1` only. The manifest refers to this file (`networkSecurityConfig`).
-- The `127.0.0.1` exception is used by the local preview: `android/app/src/main/kotlin/app/tether/preview/PreviewViewModel.kt`. No test covers the config.
+- The `127.0.0.1` exception is used by the local preview: `android/app/src/main/kotlin/app/tether/preview/PreviewViewModel.kt`. `NetworkSecurityConfigTest.kt` (`android/app/src/test/kotlin/app/tether/app/`) reads the file and fails when cleartext is allowed for anything but `127.0.0.1`.
 
 **Verdict: Partly.** Every client is HTTPS only, and the cleartext rule holds. The git transport does not use the bundled roots, and the verifier initialization has not run on a device. The VCS point above (no `https_only` on the GitHub clients) is a known limit, not a failure.
 

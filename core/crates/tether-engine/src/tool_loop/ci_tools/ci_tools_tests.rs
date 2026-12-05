@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use tether_ci::CiFailure;
 use tether_providers::{ChatProvider, ChatRequest, ProviderError, StopReason, StreamEvent};
 use tether_store::{BlobStore, Store};
 use tether_types::{Executor, PermissionMode, ProjectId, SessionId, ToolCallId};
@@ -216,21 +215,6 @@ fn ci_run_permission_modes_ask_and_block_without_rule_bypass() {
         permissions::decide(PermissionMode::Ask, call.effect, &[rule], request),
         permissions::Decision::Ask
     );
-}
-
-#[test]
-fn ci_result_types_can_render_failure_lines_without_secret_fields() {
-    let failure = CiFailure {
-        framework: "pytest".into(),
-        test_name: Some("test_auth".into()),
-        file: Some("tests/test_api.py".into()),
-        line: Some(14),
-        column: None,
-        message: "expected 200".into(),
-        excerpt: "expected 200".into(),
-    };
-    assert_eq!(failure.file.as_deref(), Some("tests/test_api.py"));
-    assert!(!format!("{failure:?}").contains("authorization"));
 }
 
 #[derive(Default)]

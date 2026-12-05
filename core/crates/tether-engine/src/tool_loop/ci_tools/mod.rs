@@ -198,6 +198,8 @@ impl CiTools {
                 CiRunRequest {
                     command: command.into(),
                     project_id: self.project_id.clone(),
+                    session_id: context.session_id.clone(),
+                    tool_call_id: context.tool_call_id.clone(),
                     cancel: context.cancel,
                 },
                 setup,
@@ -263,3 +265,11 @@ fn setup_value(object: &serde_json::Map<String, Value>) -> Result<Option<String>
 #[cfg(test)]
 #[path = "ci_tools_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "ci_tools_progress_tests.rs"]
+mod progress_tests;
+
+#[cfg(test)]
+#[path = "ci_tools_result_tests.rs"]
+mod result_tests;

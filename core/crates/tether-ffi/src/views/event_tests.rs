@@ -248,6 +248,8 @@ fn tool_finished_events_convert_typed_exit_code_and_duration() {
 #[test]
 fn ci_progress_maps_jobs() {
     let event = CoreEvent::CiRunProgress {
+        session_id: sid(),
+        tool_call_id: tether_types::ToolCallId::new("call-7"),
         run_id: 7,
         status: "in_progress".into(),
         conclusion: None,
@@ -263,6 +265,8 @@ fn ci_progress_maps_jobs() {
     assert_eq!(
         CoreEventView::from(event),
         CoreEventView::CiRunProgress {
+            session_id: "s1".into(),
+            tool_call_id: "call-7".into(),
             run_id: 7,
             status: "in_progress".into(),
             conclusion: None,

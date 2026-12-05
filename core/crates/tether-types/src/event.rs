@@ -183,6 +183,10 @@ pub enum CoreEvent {
     },
     /// A remote CI run changed state while it was being polled.
     CiRunProgress {
+        /// The session that owns the run.
+        session_id: SessionId,
+        /// The tool call that started the run.
+        tool_call_id: ToolCallId,
         /// Numeric provider run id.
         run_id: u64,
         /// Provider status, such as queued or in progress.

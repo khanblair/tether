@@ -295,7 +295,7 @@ Goal: v1.0 meets every success criterion and ships.
 | P10-04 | Benchmark suite run with two models | n/a | S2 met; results committed | P8-07 |
 | P10-05 | Security review against architecture.md section 10 | n/a | Every control has a test or a documented manual check | all |
 | P10-06 | Slop and smell sweep of the codebase and all strings | F12 | `slop-lint` and smell jobs pass with no suppressions added in P10 | all |
-| P10-07 | Release pipeline: signing, both flavors, GitHub Release, Play internal track | n/a | Tagged build publishes both artifacts | P0-09 |
+| P10-07 | Release pipeline: signing, both flavors, GitHub Release, Play internal track | n/a | Every merge to `main` that changes code publishes both signed artifacts and a GitHub Release (D34); with the `PLAY_SERVICE_ACCOUNT_JSON` secret set, the Play bundle also goes to the internal track | P0-09 |
 | P10-08 | Play policy decision for Linux mode (Q1) | F10 | Decision recorded; `play` build matches it | P7-09 |
 | P10-09 | Store listing, privacy policy, data safety form | n/a | Approved by Play review | P10-07 |
 | P10-10 | Name and trademark check (Q6) | n/a | Decision recorded | n/a |

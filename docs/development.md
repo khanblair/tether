@@ -86,6 +86,7 @@ In CI these come from GitHub Actions secrets. The release workflow reads the key
 |---|---|
 | `TETHER_KEYSTORE_BASE64` | The file at `TETHER_KEYSTORE_PATH`, encoded with `base64` |
 | `TETHER_KEYSTORE_PASSWORD`, `TETHER_KEY_ALIAS`, `TETHER_KEY_PASSWORD` | Same names |
+| `PLAY_SERVICE_ACCOUNT_JSON` | The Google Play service account key (JSON) for the internal track upload. Optional: without it the release workflow skips the upload and still publishes the GitHub Release (D69). Create it in the Play Console under API access, give it release access to the app, and add the JSON as this repository secret |
 
 Only the four signing variables are used today. The provider and GitHub test variables are used from P1 and P4.
 

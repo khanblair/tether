@@ -51,7 +51,9 @@ impl SkillDocument {
     }
 }
 
-fn redact_untrusted(text: &str) -> String {
+/// Redacts recognized credential-shaped strings from untrusted skill text.
+#[must_use]
+pub fn redact_untrusted(text: &str) -> String {
     let mut output = text.to_owned();
     for prefix in [
         "sk-ant-",
@@ -60,7 +62,9 @@ fn redact_untrusted(text: &str) -> String {
         "AIza",
         "ghp_",
         "github_pat_",
+        "gsk_",
         "AKIA",
+        "ASIA",
     ] {
         redact_prefix(&mut output, prefix);
     }

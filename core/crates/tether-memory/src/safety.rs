@@ -49,7 +49,9 @@ pub(crate) fn redact_untrusted(text: &str) -> String {
         "AIza",
         "ghp_",
         "github_pat_",
+        "gsk_",
         "AKIA",
+        "ASIA",
     ] {
         redact_prefix(&mut output, prefix);
     }

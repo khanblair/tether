@@ -123,12 +123,31 @@ impl SecretStore {
         reason = "each stored file is independently validated"
     )]
     pub fn all(&self) -> Result<Vec<(SecretRef, Secret)>, SecretsError> {
+        let references = self.references()?;
+        let mut secrets = Vec::new();
+        for reference in references {
+            if let Some(secret) = self.get(&reference)? {
+                secrets.push((reference, secret));
+            }
+        }
+        Ok(secrets)
+    }
+
+    /// Reads the references of stored secret files without unwrapping their values.
+    ///
+    /// # Errors
+    /// Returns an error when the directory or one of its entries cannot be read.
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "each stored file name is independently validated"
+    )]
+    pub fn references(&self) -> Result<Vec<SecretRef>, SecretsError> {
         let entries = match fs::read_dir(&self.dir) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(source) => return Err(io_error("read", source)),
         };
-        let mut secrets = Vec::new();
+        let mut references = Vec::new();
         for entry in entries {
             let path = entry.map_err(|source| io_error("read", source))?.path();
             if path.extension().and_then(|value| value.to_str()) != Some("bin") {
@@ -140,11 +159,9 @@ impl SecretStore {
             let Ok(reference) = SecretRef::new(stem) else {
                 continue;
             };
-            if let Some(secret) = self.get(&reference)? {
-                secrets.push((reference, secret));
-            }
+            references.push(reference);
         }
-        Ok(secrets)
+        Ok(references)
     }
 
     fn path(&self, reference: &SecretRef) -> PathBuf {

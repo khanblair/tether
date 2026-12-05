@@ -167,13 +167,7 @@ class CoreScheduleGateway(
                 runCatching { sessionHistory.listSessions(task.draft.projectId) }
                     .getOrNull()
                     ?.firstOrNull { it.id == sessionId } ?: return@forEach
-            val terminal =
-                when (session.status) {
-                    SessionStatusView.IDLE -> "completed"
-                    SessionStatusView.FAILED -> "failed"
-                    SessionStatusView.INTERRUPTED -> "stopped"
-                    else -> null
-                } ?: return@forEach
+            val terminal = approvalRunOutcome(session.status) ?: return@forEach
             runCatching { runtime.finishRun(runId, terminal, null, sessionId, now()) }
         }
     }
@@ -223,6 +217,18 @@ class CoreScheduleGateway(
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 }
 
+/**
+ * The final run status for a run that waited for approval, once its session has moved on. Null
+ * means the session is still waiting, so the run stays open.
+ */
+internal fun approvalRunOutcome(status: SessionStatusView): String? =
+    when (status) {
+        SessionStatusView.IDLE -> "completed"
+        SessionStatusView.FAILED -> "failed"
+        SessionStatusView.INTERRUPTED -> "stopped"
+        else -> null
+    }
+
 /** The capability a template needs, or an empty string when the task has no template. */
 internal fun requiredCapability(
     runtime: ScheduleRuntime,
@@ -233,7 +239,7 @@ internal fun requiredCapability(
             runtime.templates().firstOrNull { it.id == id }?.requiredCapability
         }.orEmpty()
 
-private fun ScheduleDraft.toView(): ScheduleDraftView =
+internal fun ScheduleDraft.toView(): ScheduleDraftView =
     ScheduleDraftView(
         templateId = templateId,
         title = title,
@@ -251,7 +257,7 @@ private fun ScheduleDraft.toView(): ScheduleDraftView =
         maxSpendMinor = maxSpendMinor?.toULong(),
     )
 
-private fun ScheduleDraftView.toDraft(): ScheduleDraft =
+internal fun ScheduleDraftView.toDraft(): ScheduleDraft =
     ScheduleDraft(
         templateId = templateId,
         title = title,
@@ -307,7 +313,7 @@ private fun ScheduleRunView.toRun(): ScheduleRun =
         sessionId = sessionId,
     )
 
-private fun String.toStatus(): ScheduleRunStatus =
+internal fun String.toStatus(): ScheduleRunStatus =
     when (this) {
         "queued" -> ScheduleRunStatus.Queued
         "running" -> ScheduleRunStatus.Running

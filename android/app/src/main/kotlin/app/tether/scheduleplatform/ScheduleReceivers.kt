@@ -11,7 +11,7 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        val taskId = dueTaskId(intent) ?: return
+        val taskId = dueTaskId(intent.action, intent.getStringExtra(EXTRA_TASK_ID)) ?: return
         if (ScheduleRunService.start(context, taskId)) return
         val pending = goAsync()
         val app = context.applicationContext as TetherApp
@@ -27,10 +27,6 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    /** The task named by a due alarm, or null for any other intent. */
-    private fun dueTaskId(intent: Intent): String? =
-        if (intent.action == ACTION_SCHEDULE_DUE) intent.getStringExtra(EXTRA_TASK_ID) else null
-
     /** Claims the due run and marks it blocked, unless it was missed. */
     private fun markBlocked(
         app: TetherApp,
@@ -38,7 +34,7 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
     ) {
         val runtime = app.module.scheduleGateway.runtime
         val run = runtime.claimDue(taskId, System.currentTimeMillis())
-        if (run.status != "missed") {
+        if (!isMissedRun(run.status)) {
             runtime.finishRun(
                 run.id,
                 "blocked",
@@ -56,7 +52,7 @@ class ScheduleSystemReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action !in SYSTEM_ACTIONS) return
+        if (!isRescheduleAction(intent.action)) return
         val pending = goAsync()
         val app = context.applicationContext as TetherApp
         app.module.launchInBackground {
@@ -69,9 +65,19 @@ class ScheduleSystemReceiver : BroadcastReceiver() {
     }
 }
 
-private val SYSTEM_ACTIONS =
+private val RESCHEDULE_ACTIONS =
     setOf(
         Intent.ACTION_BOOT_COMPLETED,
         Intent.ACTION_TIMEZONE_CHANGED,
         Intent.ACTION_TIME_CHANGED,
     )
+
+/** True for the system broadcasts that require every alarm to be registered again. */
+internal fun isRescheduleAction(action: String?): Boolean =
+    action != null && action in RESCHEDULE_ACTIONS
+
+/** The task named by a due alarm, or null for any other intent. */
+internal fun dueTaskId(
+    action: String?,
+    taskId: String?,
+): String? = if (action == ACTION_SCHEDULE_DUE) taskId else null

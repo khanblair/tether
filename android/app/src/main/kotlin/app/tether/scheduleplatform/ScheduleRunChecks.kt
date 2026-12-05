@@ -3,6 +3,7 @@ package app.tether.scheduleplatform
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import app.tether.core.generated.ProjectUsageView
 import app.tether.core.generated.ProviderView
 import app.tether.core.generated.ScheduleDraftView
 import app.tether.core.generated.UsageRuntime
@@ -22,36 +23,36 @@ internal class ScheduleRunChecks(
         providerFailure(draft) ?: capabilityFailure(draft) ?: networkFailure(draft)
 
     private fun providerFailure(draft: ScheduleDraftView): String? {
-        val provider =
-            ProviderView.entries.firstOrNull { it.name == draft.provider }
-                ?: return "Provider is unavailable"
-        return when {
-            module.projectGateway.load(draft.projectId) == null -> "Project is unavailable"
-            !module.providerGateway.hasKey(provider) -> "Provider key is unavailable"
-            module.sessionSettings
-                .models(provider)
-                .none { it.id == draft.modelId && it.tools != false } ->
-                "Model cannot run this task"
-            else -> null
-        }
+        val provider = ProviderView.entries.firstOrNull { it.name == draft.provider }
+        return providerBlockReason(
+            providerKnown = provider != null,
+            projectFound = { module.projectGateway.load(draft.projectId) != null },
+            hasKey = { provider != null && module.providerGateway.hasKey(provider) },
+            modelRunnable = {
+                provider != null &&
+                    module.sessionSettings.models(provider).any {
+                        it.id == draft.modelId && it.tools != false
+                    }
+            },
+        )
     }
 
     private fun capabilityFailure(draft: ScheduleDraftView): String? {
         val capability = requiredCapability(module.scheduleGateway.runtime, draft.templateId)
-        return when {
-            capability.contains("GitHub") &&
-                !runCatching { module.githubGateway.status().signedIn }.getOrDefault(false) ->
-                "GitHub connection is unavailable"
-            capability.contains("CI") &&
-                runCatching { module.executorsGateway.ciReadiness(draft.projectId) }.getOrNull() !=
-                CiReadiness.Ready ->
-                "CI is unavailable for this project"
-            else -> null
-        }
+        return capabilityBlockReason(
+            capability = capability,
+            githubSignedIn = {
+                runCatching { module.githubGateway.status().signedIn }.getOrDefault(false)
+            },
+            ciReady = {
+                runCatching { module.executorsGateway.ciReadiness(draft.projectId) }
+                    .getOrNull() == CiReadiness.Ready
+            },
+        )
     }
 
     private fun networkFailure(draft: ScheduleDraftView): String? =
-        if (draft.requiresNetwork && !networkAvailable()) "Network is unavailable" else null
+        networkBlockReason(draft.requiresNetwork) { networkAvailable() }
 
     private fun networkAvailable(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java)
@@ -67,6 +68,73 @@ internal class ScheduleRunChecks(
 }
 
 /**
+ * The first failed check, or null when the task may run. A check is read only when the checks
+ * before it pass. A missing charging check is not part of this list: scheduled runs may use
+ * battery power.
+ */
+internal fun providerBlockReason(
+    providerKnown: Boolean,
+    projectFound: () -> Boolean,
+    hasKey: () -> Boolean,
+    modelRunnable: () -> Boolean,
+): String? =
+    when {
+        !providerKnown -> "Provider is unavailable"
+        !projectFound() -> "Project is unavailable"
+        !hasKey() -> "Provider key is unavailable"
+        !modelRunnable() -> "Model cannot run this task"
+        else -> null
+    }
+
+/** The reason a template's GitHub or CI capability blocks the run, or null when it does not. */
+internal fun capabilityBlockReason(
+    capability: String,
+    githubSignedIn: () -> Boolean,
+    ciReady: () -> Boolean,
+): String? =
+    when {
+        capability.contains("GitHub") && !githubSignedIn() -> "GitHub connection is unavailable"
+        capability.contains("CI") && !ciReady() -> "CI is unavailable for this project"
+        else -> null
+    }
+
+/** The reason a run that needs the network is blocked, or null when it may run. */
+internal fun networkBlockReason(
+    requiresNetwork: Boolean,
+    networkAvailable: () -> Boolean,
+): String? = if (requiresNetwork && !networkAvailable()) "Network is unavailable" else null
+
+/** The rule about sources that every scheduled prompt ends with. */
+internal const val SOURCE_INSTRUCTION =
+    "Use only available local or connected sources. Link source files, issues, " +
+        "pull requests, or runs when available. Say when a source is unavailable; " +
+        "do not invent results."
+
+/**
+ * The prompt text. [usageFacts] is set only for the weekly cost template. Every prompt ends with
+ * the source rule.
+ */
+internal fun groundedPromptText(
+    prompt: String,
+    usageFacts: String?,
+): String =
+    if (usageFacts == null) {
+        "$prompt\n\n$SOURCE_INSTRUCTION"
+    } else {
+        "$prompt\n\n$usageFacts\n\n$SOURCE_INSTRUCTION"
+    }
+
+/** The recorded-usage sentence for the weekly cost template. Null usage means none was recorded. */
+internal fun usageFactsText(usage: ProjectUsageView?): String =
+    if (usage == null) {
+        "No recorded usage for this project in the last seven display days."
+    } else {
+        "Recorded local usage for this project in the last seven display days: " +
+            "input tokens ${usage.tokensIn}, output tokens ${usage.tokensOut}, " +
+            "cost ${usage.costMicros} USD micros."
+    }
+
+/**
  * The prompt the session gets. The weekly cost template adds the project's recorded usage, and
  * every prompt ends with the rule about sources.
  */
@@ -74,11 +142,7 @@ internal fun groundedPrompt(
     draft: ScheduleDraftView,
     databasePath: String,
 ): String {
-    val instruction =
-        "Use only available local or connected sources. Link source files, issues, " +
-            "pull requests, or runs when available. Say when a source is unavailable; " +
-            "do not invent results."
-    if (draft.templateId != TEMPLATE_WEEKLY_COST) return "${draft.prompt}\n\n$instruction"
+    if (draft.templateId != TEMPLATE_WEEKLY_COST) return groundedPromptText(draft.prompt, null)
     val offsetMinutes =
         java.util.TimeZone
             .getDefault()
@@ -88,13 +152,5 @@ internal fun groundedPrompt(
             .usageSummary(USAGE_DAYS, offsetMinutes)
             .byProject
             .firstOrNull { it.projectId == draft.projectId }
-    val facts =
-        if (usage == null) {
-            "No recorded usage for this project in the last seven display days."
-        } else {
-            "Recorded local usage for this project in the last seven display days: " +
-                "input tokens ${usage.tokensIn}, output tokens ${usage.tokensOut}, " +
-                "cost ${usage.costMicros} USD micros."
-        }
-    return "${draft.prompt}\n\n$facts\n\n$instruction"
+    return groundedPromptText(draft.prompt, usageFactsText(usage))
 }

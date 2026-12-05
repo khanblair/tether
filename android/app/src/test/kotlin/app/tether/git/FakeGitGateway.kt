@@ -1,6 +1,7 @@
 package app.tether.git
 
 import app.tether.core.generated.HunkInput
+import app.tether.git.commit.CommitFinding
 
 /**
  * A Git gateway for unit tests. Each call returns or throws at once. Set a field to script the
@@ -74,5 +75,28 @@ class FakeGitGateway : GitGateway {
     ) {
         undoRequests += Triple(projectId, path, hunk)
         undoFailure?.let { throw it }
+    }
+
+    var draft: String = ""
+    var draftFailure: GitFailure? = null
+    var draftCalls = 0
+
+    var findingsFor: (String) -> List<CommitFinding> = { emptyList() }
+    var checkFailure: GitFailure? = null
+    val checkedMessages = mutableListOf<String>()
+
+    override fun draftCommitMessage(projectId: String): String {
+        draftCalls++
+        draftFailure?.let { throw GitFailureException(it) }
+        return draft
+    }
+
+    override fun checkCommitMessage(
+        projectId: String,
+        message: String,
+    ): List<CommitFinding> {
+        checkedMessages += message
+        checkFailure?.let { throw GitFailureException(it) }
+        return findingsFor(message)
     }
 }

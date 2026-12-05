@@ -5,8 +5,10 @@ import app.tether.core.generated.GitDiffSpecView
 import app.tether.core.generated.GitRuntime
 import app.tether.core.generated.GitRuntimeException
 import app.tether.core.generated.HunkInput
+import app.tether.core.generated.QualityRuntime
 import app.tether.core.generated.SecretVault
 import app.tether.core.generated.WorkspaceEditRuntimeException
+import app.tether.git.commit.CommitFinding
 
 /** How many commits the History tab asks for. The core accepts 1 to 50. */
 const val GIT_HISTORY_LIMIT = 50
@@ -46,6 +48,18 @@ interface GitGateway {
         path: String,
         hunk: HunkInput,
     )
+
+    /** A commit message drafted from the staged changes of [projectId]. The core checks it too. */
+    fun draftCommitMessage(projectId: String): String
+
+    /**
+     * Prose findings for [message], such as banned words. A finding with [CommitFinding.blocking]
+     * set means the message must not be committed as it is.
+     */
+    fun checkCommitMessage(
+        projectId: String,
+        message: String,
+    ): List<CommitFinding>
 }
 
 /**
@@ -55,6 +69,7 @@ interface GitGateway {
 class CoreGitGateway(
     private val runtime: Lazy<GitRuntime>,
     private val files: Lazy<FilesRuntime>,
+    private val quality: Lazy<QualityRuntime>,
 ) : GitGateway {
     private val git: GitRuntime by runtime
 
@@ -133,6 +148,22 @@ class CoreGitGateway(
         }
     }
 
+    override fun draftCommitMessage(projectId: String): String =
+        guard { git.draftCommitMessage(projectId) }
+
+    override fun checkCommitMessage(
+        projectId: String,
+        message: String,
+    ): List<CommitFinding> =
+        quality.value.checkCommitMessage(projectId, message).map { view ->
+            CommitFinding(
+                ruleId = view.ruleId,
+                line = view.line.toInt(),
+                message = view.message,
+                blocking = view.severity == BLOCK_SEVERITY,
+            )
+        }
+
     private inline fun <T> guard(block: () -> T): T =
         try {
             block()
@@ -153,4 +184,8 @@ fun createGitGateway(
     CoreGitGateway(
         runtime = lazy { GitRuntime(databasePath, workspacesRoot, vault) },
         files = lazy { FilesRuntime(databasePath, workspacesRoot) },
+        quality = lazy { QualityRuntime(databasePath, workspacesRoot) },
     )
+
+/** The severity the core uses for a finding that blocks a commit. */
+private const val BLOCK_SEVERITY = "block"

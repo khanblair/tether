@@ -10,6 +10,7 @@ import app.tether.git.GitCommit
 import app.tether.git.GitFailure
 import app.tether.git.GitFailureException
 import app.tether.git.GitGateway
+import app.tether.git.commit.CommitFinding
 import app.tether.session.FakeSessionGateway
 import app.tether.session.sessionInfo
 import org.junit.Assert.assertEquals
@@ -230,6 +231,13 @@ class CoreHomeSourcesTest {
             path: String,
             hunk: HunkInput,
         ) = failOr { }
+
+        override fun draftCommitMessage(projectId: String): String = failOr { "" }
+
+        override fun checkCommitMessage(
+            projectId: String,
+            message: String,
+        ): List<CommitFinding> = failOr { emptyList() }
 
         private fun <T> failOr(block: () -> T): T =
             failure?.let { throw GitFailureException(it) } ?: block()

@@ -56,6 +56,25 @@ class AgentLoopTest {
     }
 
     @Test
+    fun ciProgressOfAnotherSessionIsDropped() {
+        val loop = loop()
+
+        loop.onEvent(
+            CoreEventView.CiRunProgress("other", "t9", 7uL, "queued", null, 0uL, 1u, emptyList()),
+        )
+        assertNull(loop.state.value.ciProgress)
+
+        loop.onEvent(
+            CoreEventView.CiRunProgress("s1", "t1", 8uL, "queued", null, 0uL, 1u, emptyList()),
+        )
+        assertEquals(
+            "t1",
+            loop.state.value.ciProgress
+                ?.toolCallId,
+        )
+    }
+
+    @Test
     fun aNewTurnClearsCallsButKeepsTodosAndPlan() {
         val loop = loop()
         loop.onEvent(CoreEventView.ToolProposed("s1", "t1", "run", "npm test"))

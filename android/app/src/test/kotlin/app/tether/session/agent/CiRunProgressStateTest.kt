@@ -11,6 +11,8 @@ class CiRunProgressStateTest {
     fun progress_event_reaches_the_agent_state_and_clears_on_new_turn() {
         val event =
             CoreEventView.CiRunProgress(
+                "s1",
+                "call-1",
                 42uL,
                 "in_progress",
                 null,
@@ -22,12 +24,13 @@ class CiRunProgressStateTest {
 
         assertEquals(
             CiRunProgressUi(
-                42uL,
-                "in_progress",
-                null,
-                72_000uL,
-                3u,
-                listOf(CiJobUi("Build", "completed", "success")),
+                runId = 42uL,
+                status = "in_progress",
+                conclusion = null,
+                elapsedMs = 72_000uL,
+                attempt = 3u,
+                jobs = listOf(CiJobUi("Build", "completed", "success")),
+                toolCallId = "call-1",
             ),
             state.ciProgress,
         )

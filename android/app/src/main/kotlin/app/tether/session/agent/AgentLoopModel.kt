@@ -169,7 +169,10 @@ data class CiJobUi(
     val conclusion: String?,
 )
 
-/** Live state reported while a CI run is being polled. */
+/**
+ * Live state reported while a CI run is being polled. [toolCallId] names the `ci_run` call that
+ * started the run, so only that card shows it.
+ */
 data class CiRunProgressUi(
     val runId: ULong,
     val status: String,
@@ -177,6 +180,7 @@ data class CiRunProgressUi(
     val elapsedMs: ULong,
     val attempt: UInt,
     val jobs: List<CiJobUi> = emptyList(),
+    val toolCallId: String = "",
 )
 
 /** The budget a warning or a stop applies to. */

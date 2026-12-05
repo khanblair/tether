@@ -117,6 +117,7 @@ internal fun CoreEventView.CiRunProgress.toCiRunProgressUi(): CiRunProgressUi =
         elapsedMs = elapsedMs,
         attempt = attempt,
         jobs = jobs.map { it.toCiJobUi() },
+        toolCallId = toolCallId,
     )
 
 internal fun CiJobView.toCiJobUi(): CiJobUi = CiJobUi(name, status, conclusion)

@@ -106,7 +106,10 @@ private fun GenericToolCallCard(
         ) {
             ToolTitleText(title = title)
             ToolStatusLine(status = call.status, animateRunning = animateRunning)
-            if (call.tool == CI_RUN_TOOL && ciProgress != null) {
+            if (call.tool == CI_RUN_TOOL &&
+                ciProgress != null &&
+                ciProgress.toolCallId == call.id
+            ) {
                 CiRunProgressLine(ciProgress)
             }
         }

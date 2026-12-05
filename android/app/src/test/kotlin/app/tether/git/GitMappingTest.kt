@@ -51,6 +51,32 @@ class GitMappingTest {
     }
 
     @Test
+    fun commit_errors_map_to_their_own_failures() {
+        assertEquals(GitFailure.NoIdentity, GitRuntimeException.NoIdentity().toGitFailure())
+        assertEquals(GitFailure.InvalidInput, GitRuntimeException.EmptyMessage().toGitFailure())
+        assertEquals(
+            GitFailure.CommitBlocked,
+            GitRuntimeException.Blocked(listOf("slop.banned_word: README.md")).toGitFailure(),
+        )
+    }
+
+    @Test
+    fun a_blocked_commit_keeps_its_findings_and_other_errors_have_none() {
+        val findings = listOf("slop.banned_word: README.md", "smell.function_length: a.rs")
+        val blocked = GitRuntimeException.Blocked(findings).toFailureException()
+
+        assertEquals(GitFailure.CommitBlocked, blocked.failure)
+        assertEquals(findings, blocked.findings)
+        assertTrue(
+            GitRuntimeException
+                .NoIdentity()
+                .toFailureException()
+                .findings
+                .isEmpty(),
+        )
+    }
+
+    @Test
     fun an_unborn_head_is_recognised_on_the_failure_cause() {
         val unborn = GitRuntimeException.Repository(UNBORN_HEAD_DETAIL)
         val failure = GitFailureException(GitFailure.RepositoryFailed, unborn)

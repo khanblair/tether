@@ -12,6 +12,8 @@ internal fun GitFailure.messageRes(): Int =
         GitFailure.InvalidInput -> R.string.git_failure_invalid_input
         GitFailure.Unavailable -> R.string.git_failure_unavailable
         GitFailure.RepositoryFailed -> R.string.git_failure_repository
+        GitFailure.NoIdentity -> R.string.git_failure_no_identity
+        GitFailure.CommitBlocked -> R.string.git_failure_commit_blocked
     }
 
 /** The tab label. */

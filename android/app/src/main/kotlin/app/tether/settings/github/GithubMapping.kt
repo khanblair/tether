@@ -6,7 +6,11 @@ import app.tether.core.generated.GithubTokenKindView
 import app.tether.core.generated.ShallowChoiceView
 import app.tether.core.generated.SignInStateView
 
-/** The screen failure for one core error. Every variant maps, so the `when` has no fallback. */
+/**
+ * The screen failure for one core error. Every variant maps, so the `when` has no fallback. The
+ * commit variants cannot come from the account screens; they map like an unusable request.
+ */
+@Suppress("CyclomaticComplexMethod")
 internal fun GitRuntimeException.toGithubFailure(): GithubFailure =
     when (this) {
         is GitRuntimeException.NotFound -> GithubFailure.NotFound
@@ -20,6 +24,9 @@ internal fun GitRuntimeException.toGithubFailure(): GithubFailure =
         is GitRuntimeException.GithubNetwork -> GithubFailure.Network
         is GitRuntimeException.MissingScope -> GithubFailure.MissingScope
         is GitRuntimeException.Repository -> GithubFailure.RepositoryFailed
+        is GitRuntimeException.EmptyMessage -> GithubFailure.InvalidInput
+        is GitRuntimeException.NoIdentity -> GithubFailure.InvalidInput
+        is GitRuntimeException.Blocked -> GithubFailure.InvalidInput
     }
 
 /** The failure a caught error stands for. Any other error counts as unavailable. */

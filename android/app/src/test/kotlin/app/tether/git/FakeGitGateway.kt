@@ -99,4 +99,17 @@ class FakeGitGateway : GitGateway {
         checkFailure?.let { throw GitFailureException(it) }
         return findingsFor(message)
     }
+
+    var commitId: String = "9a8b7c6d5e4f"
+    var commitFailure: GitFailureException? = null
+    val committed = mutableListOf<Pair<String, String>>()
+
+    override fun commit(
+        projectId: String,
+        message: String,
+    ): String {
+        committed += projectId to message
+        commitFailure?.let { throw it }
+        return commitId
+    }
 }

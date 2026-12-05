@@ -1,4 +1,4 @@
-//! Marks tool results that carry file, run, or Git text as data for the model.
+//! Marks tool results that carry external text as data for the model.
 //!
 //! The fence is added to the copy of a result that goes to the provider. The stored result and
 //! the app see the original text.
@@ -14,7 +14,14 @@ const CLOSE: &str = "</tool_result>";
 pub(crate) fn is_fenced_tool(name: &str) -> bool {
     matches!(
         name,
-        "read_file"
+        "skill_view"
+            | "skills_list"
+            | "vault_search"
+            | "vault_read"
+            | "vault_links"
+            | "vault_map"
+            | "vault_orphans"
+            | "read_file"
             | "list_dir"
             | "glob"
             | "grep"
@@ -25,7 +32,9 @@ pub(crate) fn is_fenced_tool(name: &str) -> bool {
             | "github_repo_create"
             | "pr_create"
             | "pr_status"
+            | "web_fetch"
     ) || name.starts_with("git_")
+        || name.starts_with("mcp__")
 }
 
 /// Wraps a result in the data fence. Fence tags inside the text are escaped so

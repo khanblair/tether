@@ -29,6 +29,8 @@ mod network;
 mod offload;
 mod quality_report;
 mod registry;
+#[cfg(test)]
+pub(crate) use registry::fence::fence_tool_result;
 pub(crate) use registry::fence::{fence_history, fence_last_result};
 pub(crate) mod session_tools;
 mod streak;
@@ -144,9 +146,25 @@ impl ToolLoop {
         guard: PathGuard,
         extra: Vec<std::sync::Arc<dyn registry::ToolHandler>>,
     ) -> Result<Self, registry::RegistryError> {
+        Self::with_handlers_and_linter(guard, extra, None)
+    }
+
+    /// Binds handlers and an optional sandbox linter to one workspace.
+    ///
+    /// # Errors
+    /// Returns [`registry::RegistryError`] when two handlers claim one tool name.
+    pub fn with_handlers_and_linter(
+        guard: PathGuard,
+        extra: Vec<std::sync::Arc<dyn registry::ToolHandler>>,
+        linter: Option<Arc<dyn tether_quality::LinterRunner>>,
+    ) -> Result<Self, registry::RegistryError> {
         Ok(Self {
             registry: registry::registry_with(guard.clone(), extra)?,
-            quality: Arc::new(QualityGate::new(guard.clone())),
+            quality: Arc::new(match linter {
+                Some(linter) => QualityGate::new(guard.clone())
+                    .with_linter(linter, std::time::Duration::from_secs(10)),
+                None => QualityGate::new(guard.clone()),
+            }),
             guard,
         })
     }

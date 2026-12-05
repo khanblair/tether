@@ -66,6 +66,19 @@ pub(crate) fn vault_redactor(vault: &SecretVault) -> Redactor {
         };
         register_secret(&mut redactor, reference.as_str() == "github-oauth", &secret);
     }
+    let Ok(references) = vault.store.references() else {
+        return redactor;
+    };
+    for reference in references {
+        let Ok(Some(secret)) = vault.store.get(&reference) else {
+            continue;
+        };
+        register_secret(
+            &mut redactor,
+            reference.as_str().contains("github"),
+            &secret,
+        );
+    }
     redactor
 }
 
@@ -212,5 +225,62 @@ mod tests {
         let export = std::fs::read_to_string(destination).unwrap();
         assert!(!log.contains(secret));
         assert!(!export.contains(secret));
+    }
+
+    #[test]
+    fn mcp_secrets_and_key_shapes_are_redacted_from_logs_and_session_exports() {
+        let root = tempfile::tempdir().unwrap();
+        let vault = SecretVault::new(
+            root.path().join("secrets").to_string_lossy().into_owned(),
+            Arc::new(Scramble),
+        );
+        let mcp_secret = "mcp-header-value-12345";
+        vault.put("mcp-server-env-0", mcp_secret).unwrap();
+        let guard = init_logging(
+            root.path().join("logs").to_string_lossy().into_owned(),
+            Arc::clone(&vault),
+        )
+        .unwrap();
+        let key_shape = "ghp_example_token_1234567890";
+        guard
+            .write_line(format!("MCP {mcp_secret}; provider {key_shape}"))
+            .unwrap();
+
+        let messages = vec![tether_types::Message {
+            id: tether_types::MessageId::new("message"),
+            session_id: tether_types::SessionId::new("session"),
+            role: tether_types::Role::User,
+            seq: 0,
+            created_at_ms: 0,
+            rewound: false,
+            parts: vec![tether_types::MessagePart::Text {
+                text: format!("MCP {mcp_secret}; provider {key_shape}"),
+            }],
+        }];
+        let markdown =
+            tether_engine::commands::export_session_messages_markdown("Title", "model", &messages);
+        let export = tether_secrets::redact_text_for_export(&markdown, &vault_redactor(&vault));
+        let log = std::fs::read_to_string(root.path().join("logs/tether.log")).unwrap();
+        for output in [log, export] {
+            assert!(!output.contains(mcp_secret));
+            assert!(!output.contains(key_shape));
+        }
+    }
+
+    #[test]
+    fn fallback_redaction_includes_mcp_secrets_when_one_file_is_corrupt() {
+        let root = tempfile::tempdir().unwrap();
+        let secrets_dir = root.path().join("secrets");
+        let vault = SecretVault::new(
+            secrets_dir.to_string_lossy().into_owned(),
+            Arc::new(Scramble),
+        );
+        let mcp_secret = "mcp-fallback-value-12345";
+        vault.put("mcp-server-env-0", mcp_secret).unwrap();
+        std::fs::write(secrets_dir.join("broken.bin"), b"not-a-secret-file").unwrap();
+
+        // The fallback must still find dynamic MCP references when one file is corrupt.
+        let redacted = vault_redactor(&vault).redact(mcp_secret);
+        assert!(!redacted.contains(mcp_secret));
     }
 }

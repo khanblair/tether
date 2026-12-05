@@ -67,5 +67,8 @@ impl SkillsRuntime {
 }
 
 #[cfg(test)]
+#[path = "skills_install_security_tests.rs"]
+mod security_tests;
+#[cfg(test)]
 #[path = "skills_install_tests.rs"]
 mod tests;

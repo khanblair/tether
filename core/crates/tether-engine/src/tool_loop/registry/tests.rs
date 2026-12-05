@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
@@ -260,4 +260,98 @@ fn a_state_write_shows_its_path_preview_and_approval_reason() {
     assert!(shown.contains("memory/MEMORY.md"), "{shown}");
     assert!(shown.contains("Preview: durable fact"), "{shown}");
     assert!(shown.contains("needs your approval"), "{shown}");
+}
+
+#[tokio::test]
+async fn clean_tether_document_is_written() {
+    let root = tempfile::tempdir().unwrap();
+    write_file(root.path(), "TETHER.md", "# Project\n\nRun cargo test.\n")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("TETHER.md")).unwrap(),
+        "# Project\n\nRun cargo test.\n"
+    );
+}
+
+#[tokio::test]
+async fn banned_tether_document_is_refused_with_quality_findings() {
+    let root = tempfile::tempdir().unwrap();
+    let error = write_file(root.path(), "TETHER.md", "Use a robust plan.\n")
+        .await
+        .unwrap_err();
+
+    assert!(error.contains("Fix these before saving TETHER.md"));
+    assert!(error.contains("banned-word:robust"));
+    assert!(!root.path().join("TETHER.md").exists());
+}
+
+#[tokio::test]
+async fn quality_gate_leaves_other_file_writes_untouched() {
+    let root = tempfile::tempdir().unwrap();
+    write_file(root.path(), "notes.md", "Use a robust plan.\n")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("notes.md")).unwrap(),
+        "Use a robust plan.\n"
+    );
+}
+
+#[test]
+fn plan_mode_blocks_tether_write_before_quality_gate() {
+    let call = PreparedCall {
+        tool: "write_file".into(),
+        effect: Effect::ProtectedEdit,
+        target: "TETHER.md".into(),
+        executor: None,
+        payload: json!({"path":"TETHER.md","text":"Use a robust plan."}),
+    };
+    let request = crate::permissions::PermissionRequest {
+        tool: &call.tool,
+        target: &call.target,
+        executor: call.executor,
+    };
+
+    assert!(matches!(
+        crate::permissions::decide(
+            tether_types::PermissionMode::Plan,
+            call.effect,
+            &[],
+            request,
+        ),
+        crate::permissions::Decision::Block { .. }
+    ));
+}
+
+async fn write_file(root: &Path, path: &str, text: &str) -> Result<ToolOutput, String> {
+    let guard = tether_workspace::PathGuard::new(root).unwrap();
+    let loop_runner = ToolLoop::new(guard.clone());
+    let call = loop_runner
+        .registry
+        .prepare(
+            "write_file",
+            &json!({"path":path,"text":text}).to_string(),
+            &PrepareContext { guard: &guard },
+        )
+        .unwrap();
+    let session = SessionId::new("session");
+    let tool_call = ToolCallId::new("call");
+    let mut before_edit = |_: &[PathBuf]| Ok(());
+    loop_runner
+        .registry
+        .execute(
+            call,
+            ExecuteContext {
+                session_id: &session,
+                tool_call_id: &tool_call,
+                cancel: CancellationToken::new(),
+                sink: None,
+                guard: &guard,
+                before_edit: &mut before_edit,
+            },
+        )
+        .await
 }

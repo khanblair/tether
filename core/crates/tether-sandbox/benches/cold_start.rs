@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde_json::json;
 use tempfile::tempdir;
 use tokio_util::sync::CancellationToken;
 
@@ -12,6 +13,7 @@ use tether_sandbox::{
 };
 
 const TRIVIAL_WAT: &str = "(module (func (export \"_start\")))";
+const ENDLESS_WAT: &str = "(module (func (export \"_start\") (loop br 0)))";
 const COLD_BUDGET_MS: f64 = 100.0;
 const CACHED_BUDGET_MS: f64 = 20.0;
 
@@ -35,8 +37,19 @@ fn run() -> Result<(), String> {
     let (iterations, assert_limits) = parse_args(std::env::args().skip(1))?;
     let cold = measure_cold(iterations)?;
     let cached = measure_cached(iterations)?;
+    let kill = measure_kill(iterations)?;
     let cold_passed = print_budget("sandbox_cold_start", &cold, COLD_BUDGET_MS);
     let cached_passed = print_budget("sandbox_cached_start", &cached, CACHED_BUDGET_MS);
+    print_stats("kill_latency", &kill);
+    println!(
+        "{}",
+        json!({
+            "iterations": iterations,
+            "cold_start": stats_json(&cold),
+            "cached_start": stats_json(&cached),
+            "kill_latency": stats_json(&kill),
+        })
+    );
     if assert_limits && (!cold_passed || !cached_passed) {
         return Err("one or more sandbox budgets failed".into());
     }
@@ -94,6 +107,28 @@ fn measure_cached(iterations: usize) -> Result<Vec<f64>, String> {
             .load(&bytes)
             .map_err(|error| format!("cached module: {error:?}"))?;
         run_module(Arc::clone(&cache), module, RunLimits::default())?;
+        samples.push(milliseconds(started.elapsed()));
+    }
+    Ok(samples)
+}
+
+fn measure_kill(iterations: usize) -> Result<Vec<f64>, String> {
+    let cache = Arc::new(ModuleCache::new().map_err(|error| format!("cache: {error:?}"))?);
+    let bytes = wat::parse_str(ENDLESS_WAT).map_err(|error| format!("wat: {error}"))?;
+    let module = cache
+        .load(&bytes)
+        .map_err(|error| format!("module: {error:?}"))?;
+    let limits = RunLimits {
+        timeout: Duration::from_millis(20),
+        ..RunLimits::default()
+    };
+    let mut samples = Vec::with_capacity(iterations);
+    for _ in 0..iterations {
+        let started = Instant::now();
+        let report = run_module_report(Arc::clone(&cache), Arc::clone(&module), limits)?;
+        if report.outcome != RunOutcome::TimedOut {
+            return Err(format!("infinite loop returned {:?}", report.outcome));
+        }
         samples.push(milliseconds(started.elapsed()));
     }
     Ok(samples)
@@ -171,4 +206,21 @@ fn print_budget(name: &str, samples: &[f64], budget_ms: f64) -> bool {
         if passed { "PASS" } else { "FAIL" }
     );
     passed
+}
+
+fn print_stats(name: &str, samples: &[f64]) {
+    println!(
+        "bench {name} p50={:.2}ms p95={:.2}ms max={:.2}ms",
+        percentile(samples, 50, 100),
+        percentile(samples, 95, 100),
+        samples.iter().copied().fold(0.0, f64::max)
+    );
+}
+
+fn stats_json(samples: &[f64]) -> serde_json::Value {
+    json!({
+        "p50_ms": percentile(samples, 50, 100),
+        "p95_ms": percentile(samples, 95, 100),
+        "max_ms": samples.iter().copied().fold(0.0, f64::max),
+    })
 }

@@ -20,11 +20,7 @@ pub(super) async fn compact_session(
         .into_iter()
         .filter(|message| !message.rewound)
         .collect::<Vec<_>>();
-    let cut = compaction_cut_with_tail(&messages, preserve_latest_user).or_else(|| {
-        preserve_latest_user
-            .then(|| compaction_cut(&messages))
-            .flatten()
-    });
+    let cut = compaction_cut(&messages, preserve_latest_user);
     let Some(cut) = cut else {
         return Ok(());
     };
@@ -103,30 +99,30 @@ fn record_summary_usage(
 }
 
 /// Returns how many leading messages to compact, or `None` when the history is too short.
-fn compaction_cut(messages: &[tether_types::Message]) -> Option<usize> {
-    compaction_cut_with_tail(messages, false)
-}
-
-fn compaction_cut_with_tail(
-    messages: &[tether_types::Message],
-    preserve_latest_user: bool,
-) -> Option<usize> {
+fn compaction_cut(messages: &[tether_types::Message], preserve_latest_user: bool) -> Option<usize> {
     let users = messages
         .iter()
         .enumerate()
         .filter(|(_, message)| message.role == Role::User)
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    let mut users = users;
+    let cut = |tail| {
+        users
+            .len()
+            .checked_sub(tail)
+            .and_then(|index| users.get(index))
+            .copied()
+            .filter(|index| *index >= 6)
+    };
     if preserve_latest_user
         && messages
             .last()
             .is_some_and(|message| message.role == Role::User)
     {
-        users.pop();
+        cut(3).or_else(|| cut(2))
+    } else {
+        cut(2)
     }
-    let cut = *users.get(users.len().saturating_sub(2))?;
-    (cut >= 6).then_some(cut)
 }
 
 /// Builds the provider and summary request for the messages being compacted.
@@ -302,7 +298,7 @@ pub(super) fn should_auto_compact(
         .saturating_add(crate::context::estimate_messages(messages));
     let over_threshold = u64::from(estimate).saturating_mul(100)
         >= u64::from(window).saturating_mul(u64::from(threshold));
-    Ok(over_threshold && compaction_cut(messages).is_some())
+    Ok(over_threshold && compaction_cut(messages, false).is_some())
 }
 
 #[cfg(test)]
@@ -440,7 +436,7 @@ mod tests {
                 }],
             ),
         ];
-        let cut = super::compaction_cut(&messages).unwrap();
+        let cut = super::compaction_cut(&messages, false).unwrap();
         assert_eq!(cut, 7);
         assert!(matches!(messages[cut - 1].role, Role::Assistant));
         assert!(matches!(messages[cut].role, Role::User));
@@ -448,6 +444,26 @@ mod tests {
             messages[2].parts[0],
             MessagePart::ToolResult { .. }
         ));
+    }
+
+    #[test]
+    fn compaction_uses_an_older_cut_when_the_latest_user_cannot_be_kept() {
+        let messages = (0..9)
+            .map(|index| Message {
+                id: MessageId::new(format!("message-{index}")),
+                session_id: SessionId::new("session"),
+                role: if index % 2 == 0 {
+                    Role::User
+                } else {
+                    Role::Assistant
+                },
+                seq: index,
+                created_at_ms: 0,
+                rewound: false,
+                parts: Vec::new(),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(super::compaction_cut(&messages, true), Some(6));
     }
 
     fn threshold_fixture() -> (tempfile::TempDir, Store, SessionRecord, Vec<Message>) {

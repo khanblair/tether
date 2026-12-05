@@ -767,21 +767,29 @@ async fn compaction_failure_reports_error_without_adding_history() {
         .send_message("new message that must be retained".into())
         .await
         .unwrap();
-    loop {
-        if matches!(next_event(&mut rx).await, CoreEvent::TurnFailed { .. }) {
-            break;
+    let error = loop {
+        if let CoreEvent::TurnFailed { error, .. } = next_event(&mut rx).await {
+            break error;
         }
-    }
-    let after = Store::open(&path).unwrap().messages(&id).unwrap();
+    };
+    assert_eq!(
+        error,
+        tether_types::CoreError::Network {
+            message: "network error: summary provider failed".into()
+        }
+    );
+    let saved = Store::open(&path).unwrap();
+    assert_eq!(
+        saved.load_session(&id).unwrap().unwrap().status,
+        tether_types::SessionStatus::Failed
+    );
+    let after = saved.messages(&id).unwrap();
     assert_eq!(&after[..before.len()], before.as_slice());
     assert!(matches!(
         after.last().and_then(|message| message.parts.first()),
         Some(MessagePart::Text { text }) if text == "new message that must be retained"
     ));
-    assert_eq!(
-        Store::open(&path).unwrap().compactions(&id).unwrap().len(),
-        0
-    );
+    assert_eq!(saved.compactions(&id).unwrap().len(), 0);
     drop(handle);
     task.await.unwrap();
 }

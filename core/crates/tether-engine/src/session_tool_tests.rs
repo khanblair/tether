@@ -160,6 +160,7 @@ async fn session_actor_runs_read_tool_and_reopens_saved_exchange() {
             approver: Arc::new(|_: &str, _: &str| false),
             mode: Arc::new(std::sync::Mutex::new(tether_types::PermissionMode::Ask)),
             handlers: Vec::new(),
+            linter: None,
         },
     )
     .unwrap();
@@ -223,6 +224,7 @@ async fn bypass_active_follows_enable_and_disable_for_tool_sessions() {
             approver: Arc::new(|_: &str, _: &str| false),
             mode: Arc::new(std::sync::Mutex::new(PermissionMode::Ask)),
             handlers: Vec::new(),
+            linter: None,
         },
     )
     .unwrap();
@@ -257,6 +259,7 @@ async fn bypass_resets_to_the_saved_mode_when_the_actor_ends() {
             approver: Arc::new(|_: &str, _: &str| false),
             mode: Arc::clone(&mode),
             handlers: Vec::new(),
+            linter: None,
         },
     )
     .unwrap();
@@ -296,6 +299,7 @@ async fn running_a_plan_switches_to_the_selected_mode_before_the_turn() {
             approver: Arc::new(|_: &str, _: &str| false),
             mode: Arc::clone(&mode),
             handlers: Vec::new(),
+            linter: None,
         },
     )
     .unwrap();
@@ -364,6 +368,7 @@ async fn bypass_active_does_not_wait_for_a_running_turn() {
             approver: Arc::new(|_: &str, _: &str| false),
             mode: Arc::clone(&mode),
             handlers: Vec::new(),
+            linter: None,
         },
     )
     .unwrap();

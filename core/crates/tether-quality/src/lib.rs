@@ -35,7 +35,7 @@ pub use language::{
 };
 pub use linters::{
     LinterCommand, LinterOutput, LinterReport, LinterRunner, LinterSpec, LinterSuite, LinterTool,
-    MAX_LINTER_OUTPUT_BYTES,
+    MAX_LINTER_FINDINGS, MAX_LINTER_OUTPUT_BYTES, SandboxExecutor, SandboxLinterRunner,
 };
 pub use manifest::manifest_from_files;
 pub use model::{

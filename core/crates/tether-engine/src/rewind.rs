@@ -496,6 +496,7 @@ mod tests {
                 approver: Arc::new(|_: &str, _: &str| false),
                 mode: Arc::new(std::sync::Mutex::new(tether_types::PermissionMode::Ask)),
                 handlers: Vec::new(),
+                linter: None,
             },
         )
         .unwrap();

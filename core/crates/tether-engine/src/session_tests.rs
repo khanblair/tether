@@ -255,6 +255,7 @@ async fn a_file_mention_reaches_the_provider_request() {
             approver: Arc::new(|_: &str, _: &str| false),
             mode,
             handlers: Vec::new(),
+            linter: None,
         },
     )
     .unwrap();

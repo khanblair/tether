@@ -74,35 +74,35 @@ fn parses_machine_output_for_each_supported_linter() {
             LinterTool::Ruff,
             vec![PathBuf::from("main.py")],
             r#"[{"filename":"/workspace/main.py","code":"F401","message":"unused","location":{"row":3},"end_location":{"row":3}}]"#,
-            "lint.ruff.F401",
+            "lint.host.ruff.F401",
             Severity::Block,
         ),
         (
             LinterTool::Eslint,
             vec![PathBuf::from("main.ts")],
             r#"[{"filePath":"/workspace/main.ts","messages":[{"ruleId":"no-any","severity":1,"line":4,"endLine":5,"message":"avoid any"}]}]"#,
-            "lint.eslint.no-any",
+            "lint.host.eslint.no-any",
             Severity::Warn,
         ),
         (
             LinterTool::Shellcheck,
             vec![PathBuf::from("run.sh")],
             r#"{"comments":[{"file":"/workspace/run.sh","line":2,"endLine":2,"level":"error","code":2086,"message":"quote this"}]}"#,
-            "lint.shellcheck.2086",
+            "lint.host.shellcheck.2086",
             Severity::Block,
         ),
         (
             LinterTool::Clippy,
             vec![PathBuf::from("src/lib.rs")],
             r#"{"reason":"compiler-message","message":{"level":"warning","message":"needless borrow","code":{"code":"clippy::needless_borrow"},"spans":[{"file_name":"/workspace/src/lib.rs","line_start":6,"line_end":6,"is_primary":true}]}}"#,
-            "lint.clippy.clippy::needless_borrow",
+            "lint.host.clippy.clippy::needless_borrow",
             Severity::Warn,
         ),
         (
             LinterTool::Ktlint,
             vec![PathBuf::from("Main.kt")],
             "/workspace/Main.kt:8:4: Missing spacing (standard:spacing)",
-            "lint.ktlint.spacing",
+            "lint.host.ktlint.spacing",
             Severity::Block,
         ),
     ];
@@ -128,7 +128,7 @@ fn all_matching_linter_findings_are_combined() {
         &runner,
     );
     assert_eq!(report.findings.len(), 1);
-    assert_eq!(report.findings[0].rule_id, "lint.ruff.F401");
+    assert_eq!(report.findings[0].rule_id, "lint.host.ruff.F401");
     assert_eq!(report.skipped, None);
 }
 
@@ -221,7 +221,7 @@ fn clippy_skips_a_bad_line_but_keeps_other_findings() {
     assert_eq!(report.findings.len(), 2);
     assert_eq!(
         report.skipped.as_deref(),
-        Some("cargo: skipped 1 malformed clippy line(s)")
+        Some("host cargo: skipped 1 malformed clippy line(s)")
     );
 }
 
@@ -277,5 +277,5 @@ fn missing_eslint_rule_id_maps_to_unknown() {
         Path::new("/workspace"),
         &runner,
     );
-    assert_eq!(report.findings[0].rule_id, "lint.eslint.unknown");
+    assert_eq!(report.findings[0].rule_id, "lint.host.eslint.unknown");
 }

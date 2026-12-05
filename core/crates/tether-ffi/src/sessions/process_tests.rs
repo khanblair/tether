@@ -158,6 +158,7 @@ fn fixture(with_background: bool) -> Fixture {
             approver: Arc::new(|_: &str, _: &str| false),
             mode: Arc::new(Mutex::new(PermissionMode::Ask)),
             handlers: Vec::new(),
+            linter: None,
         },
     )
     .unwrap();

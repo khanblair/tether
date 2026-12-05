@@ -12,10 +12,14 @@ internal const val NOT_A_REPOSITORY_DETAIL = "path is not a git repository"
  * The screen failure for one core error. Every variant maps, so the `when` has no fallback. The
  * account and GitHub variants cannot come from these screens; they map to [GitFailure.Unavailable].
  */
+@Suppress("CyclomaticComplexMethod")
 internal fun GitRuntimeException.toGitFailure(): GitFailure =
     when (this) {
         is GitRuntimeException.NotFound -> GitFailure.NotFound
         is GitRuntimeException.InvalidInput -> GitFailure.InvalidInput
+        is GitRuntimeException.EmptyMessage -> GitFailure.InvalidInput
+        is GitRuntimeException.NoIdentity -> GitFailure.NoIdentity
+        is GitRuntimeException.Blocked -> GitFailure.CommitBlocked
         is GitRuntimeException.Unavailable -> GitFailure.Unavailable
         is GitRuntimeException.GithubNotConfigured -> GitFailure.Unavailable
         is GitRuntimeException.NotSignedIn -> GitFailure.Unavailable
@@ -26,6 +30,14 @@ internal fun GitRuntimeException.toGitFailure(): GitFailure =
         is GitRuntimeException.MissingScope -> GitFailure.Unavailable
         is GitRuntimeException.Repository -> repositoryFailure(detail)
     }
+
+/** The screen exception for one core error, with the findings when a commit was blocked. */
+internal fun GitRuntimeException.toFailureException(): GitFailureException =
+    GitFailureException(
+        failure = toGitFailure(),
+        cause = this,
+        findings = (this as? GitRuntimeException.Blocked)?.findings.orEmpty(),
+    )
 
 /** A repository error is "not a repository" when the core says so, and a failure otherwise. */
 internal fun repositoryFailure(detail: String): GitFailure =

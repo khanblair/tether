@@ -239,6 +239,11 @@ class CoreHomeSourcesTest {
             message: String,
         ): List<CommitFinding> = failOr { emptyList() }
 
+        override fun commit(
+            projectId: String,
+            message: String,
+        ): String = failOr { "" }
+
         private fun <T> failOr(block: () -> T): T =
             failure?.let { throw GitFailureException(it) } ?: block()
     }

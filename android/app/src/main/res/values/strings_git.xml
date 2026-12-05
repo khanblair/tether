@@ -44,7 +44,13 @@
     <string name="git_failure_not_found">This project was not found.</string>
     <string name="git_failure_invalid_input">The request was not valid.</string>
     <string name="git_failure_unavailable">Git is not available right now.</string>
+    <string name="git_commit_staged">Commit staged changes</string>
+    <string name="git_commit_all">Commit all changes</string>
+    <string name="git_commit_done">Committed %1$s.</string>
+    <string name="git_commit_done_dismiss">Dismiss</string>
     <string name="git_failure_repository">Git could not read this repository.</string>
+    <string name="git_failure_no_identity">Add your author name and email first. Open Settings, then GitHub, then Git identity.</string>
+    <string name="git_failure_commit_blocked">Quality checks found problems, so nothing was committed. Fix them and commit again.</string>
 
     <!-- Diff screen -->
     <string name="git_diff_title_all">All changes</string>

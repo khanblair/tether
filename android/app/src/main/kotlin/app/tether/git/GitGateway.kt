@@ -60,6 +60,17 @@ interface GitGateway {
         projectId: String,
         message: String,
     ): List<CommitFinding>
+
+    /**
+     * Commits the staged changes with [message], or every change when nothing is staged, and
+     * returns the new commit id. Throws [GitFailureException]: [GitFailure.CommitBlocked] with the
+     * findings when a quality gate blocks the commit, and [GitFailure.NoIdentity] when no author
+     * is set. No commit exists after a failure.
+     */
+    fun commit(
+        projectId: String,
+        message: String,
+    ): String
 }
 
 /**
@@ -164,11 +175,16 @@ class CoreGitGateway(
             )
         }
 
+    override fun commit(
+        projectId: String,
+        message: String,
+    ): String = guard { git.commitChanges(projectId, message) }
+
     private inline fun <T> guard(block: () -> T): T =
         try {
             block()
         } catch (failure: GitRuntimeException) {
-            throw GitFailureException(failure.toGitFailure(), failure)
+            throw failure.toFailureException()
         }
 }
 

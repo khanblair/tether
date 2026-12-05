@@ -73,10 +73,20 @@ enum class GitFailure {
 
     /** Git could not read the repository. */
     RepositoryFailed,
+
+    /** No author name and email are set, so a commit cannot be made yet. */
+    NoIdentity,
+
+    /** Quality findings block the commit. [GitFailureException.findings] lists them. */
+    CommitBlocked,
 }
 
-/** A Git call failed with [failure]. The cause stays out of the message. */
+/**
+ * A Git call failed with [failure]. The cause stays out of the message. [findings] holds the
+ * quality findings that blocked a commit, and is empty for every other failure.
+ */
 class GitFailureException(
     val failure: GitFailure,
     cause: Throwable? = null,
+    val findings: List<String> = emptyList(),
 ) : Exception(cause)

@@ -4,6 +4,7 @@
 //! Keystore today) to wrap each secret, and keeps only the wrapped bytes in
 //! `secrets/<reference>.bin`.
 
+mod credential_prefixes;
 mod error;
 mod platform;
 mod redaction;

@@ -22,3 +22,12 @@ fn s7_memory_rejects_secrets_and_fences_a_closing_tag() {
     assert!(!block.contains("permission: allow"));
     fs::remove_dir_all(directory.path()).ok();
 }
+
+#[test]
+fn memory_text_redacts_each_supported_key_shape() {
+    let input = "sk-ant-abcdefgh1234 sk-proj-abcdefgh1234 sk-abcdefgh1234 AIzaabcdefgh1234 ghp_abcdefgh1234 github_pat_abcdefgh1234 gsk_abcdefgh1234 AKIAabcdefgh1234 ASIAabcdefgh1234";
+    assert_eq!(
+        crate::safety::redact_untrusted(input),
+        "[REDACTED] ".repeat(8) + "[REDACTED]"
+    );
+}

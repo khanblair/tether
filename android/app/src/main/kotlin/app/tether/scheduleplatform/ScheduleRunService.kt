@@ -44,10 +44,10 @@ class ScheduleRunService : Service() {
     ): Int {
         val taskId = intent?.getStringExtra(EXTRA_TASK_ID)
         if (intent != null && taskId != null) {
-            when {
-                intent.action == ACTION_STOP -> stopTask(taskId)
-                intent.action == ACTION_RUN && !jobs.containsKey(taskId) ->
-                    startTask(taskId, intent.getStringExtra(EXTRA_RUN_ID))
+            when (runCommand(intent.action, jobs.containsKey(taskId))) {
+                RunCommand.Stop -> stopTask(taskId)
+                RunCommand.Start -> startTask(taskId, intent.getStringExtra(EXTRA_RUN_ID))
+                RunCommand.Ignore -> Unit
             }
         }
         return START_NOT_STICKY
@@ -101,7 +101,7 @@ class ScheduleRunService : Service() {
         val run = claimRun(taskId, suppliedRunId) ?: return
         val module = module()
         module.launchInBackground { module.scheduleGateway.rescheduleAll() }
-        if (run.status == "missed") {
+        if (isMissedRun(run.status)) {
             notices.finished(taskId, success = false)
             return
         }
@@ -233,7 +233,7 @@ class ScheduleRunService : Service() {
             }
             val status = connection.status()
             if (status !in TERMINAL_STATUSES) observedActive = true
-            if (observedActive && status in TERMINAL_STATUSES) return status
+            if (turnEnded(observedActive, status)) return status
             delay(STATUS_POLL_MILLIS)
         }
     }
@@ -259,18 +259,10 @@ class ScheduleRunService : Service() {
 
     companion object {
         internal const val ACTION_STOP = "app.tether.schedule.STOP"
-        private const val ACTION_RUN = "app.tether.schedule.RUN"
+        internal const val ACTION_RUN = "app.tether.schedule.RUN"
         private const val EXTRA_RUN_ID = "run_id"
         private const val MICROS_PER_MINOR = 10_000L
         private const val STATUS_POLL_MILLIS = 500L
-        private val TERMINAL_STATUSES =
-            setOf(
-                SessionStatusView.IDLE,
-                SessionStatusView.AWAITING_APPROVAL,
-                SessionStatusView.PAUSED,
-                SessionStatusView.FAILED,
-                SessionStatusView.INTERRUPTED,
-            )
 
         /** An event that ends a turn. Idle is not an end: the turn may still be starting. */
         private fun CoreEventView.endsRun(): Boolean =
@@ -279,8 +271,7 @@ class ScheduleRunService : Service() {
                 is CoreEventView.TurnFailed,
                 is CoreEventView.TurnInterrupted,
                 -> true
-                is CoreEventView.SessionUpdated ->
-                    status in TERMINAL_STATUSES && status != SessionStatusView.IDLE
+                is CoreEventView.SessionUpdated -> sessionEndsRun(status)
                 else -> false
             }
 
@@ -316,8 +307,48 @@ class ScheduleRunService : Service() {
     }
 }
 
+/** The session statuses that stop a turn from running. Idle is one of them. */
+internal val TERMINAL_STATUSES =
+    setOf(
+        SessionStatusView.IDLE,
+        SessionStatusView.AWAITING_APPROVAL,
+        SessionStatusView.PAUSED,
+        SessionStatusView.FAILED,
+        SessionStatusView.INTERRUPTED,
+    )
+
+/** What the service does with a start or stop command. */
+internal enum class RunCommand { Stop, Start, Ignore }
+
+/**
+ * Stop always stops. Run starts a task only when it is not already running, so a duplicate
+ * trigger never starts a second copy of the same work.
+ */
+internal fun runCommand(
+    action: String?,
+    alreadyRunning: Boolean,
+): RunCommand =
+    when {
+        action == ScheduleRunService.ACTION_STOP -> RunCommand.Stop
+        action == ScheduleRunService.ACTION_RUN && !alreadyRunning -> RunCommand.Start
+        else -> RunCommand.Ignore
+    }
+
+/** A run the store marked missed. It does no work; it only reports a failure. */
+internal fun isMissedRun(status: String): Boolean = status == "missed"
+
+/** True once a turn has been seen active and the session then reports a terminal status. */
+internal fun turnEnded(
+    observedActive: Boolean,
+    status: SessionStatusView,
+): Boolean = observedActive && status in TERMINAL_STATUSES
+
+/** A session status update that ends the run. Idle alone does not end it. */
+internal fun sessionEndsRun(status: SessionStatusView): Boolean =
+    status in TERMINAL_STATUSES && status != SessionStatusView.IDLE
+
 /** Maps the session status at the end of a turn to the durable run status. */
-private fun SessionStatusView.toRunStatus(): String =
+internal fun SessionStatusView.toRunStatus(): String =
     when (this) {
         SessionStatusView.AWAITING_APPROVAL -> "waiting_approval"
         SessionStatusView.PAUSED -> "blocked"
@@ -327,7 +358,7 @@ private fun SessionStatusView.toRunStatus(): String =
         else -> "failed"
     }
 
-private fun String.toCoreMode(): PermissionModeView =
+internal fun String.toCoreMode(): PermissionModeView =
     when (this) {
         "plan" -> PermissionModeView.PLAN
         "accept_edits" -> PermissionModeView.ACCEPT_EDITS

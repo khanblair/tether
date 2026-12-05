@@ -20,10 +20,12 @@ class ScheduleAlarms(
 
     fun update(task: ScheduleTask) {
         cancel(task.id)
-        if (!task.enabled || task.nextRunAtMillis == null) return
+        val triggerAt =
+            alarmTriggerMillis(task.enabled, task.nextRunAtMillis, System.currentTimeMillis())
+                ?: return
         manager.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
-            task.nextRunAtMillis.coerceAtLeast(System.currentTimeMillis() + MIN_DELAY_MS),
+            triggerAt,
             pendingIntent(task.id),
         )
     }
@@ -43,6 +45,19 @@ class ScheduleAlarms(
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+}
+
+/**
+ * The time an alarm should fire, or null when no alarm should exist. A disabled task and a task
+ * with no next run get no alarm. A next run in the past fires after a short minimum delay.
+ */
+internal fun alarmTriggerMillis(
+    enabled: Boolean,
+    nextRunAtMillis: Long?,
+    nowMillis: Long,
+): Long? {
+    if (!enabled || nextRunAtMillis == null) return null
+    return nextRunAtMillis.coerceAtLeast(nowMillis + MIN_DELAY_MS)
 }
 
 internal const val ACTION_SCHEDULE_DUE = "app.tether.action.SCHEDULE_DUE"

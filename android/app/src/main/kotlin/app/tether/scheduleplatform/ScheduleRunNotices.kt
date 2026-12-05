@@ -29,11 +29,7 @@ internal class ScheduleRunNotices(
     ) {
         val title =
             context.getString(
-                when {
-                    approvalSessionId != null -> R.string.scheduled_approval_title
-                    success -> R.string.scheduled_finished_title
-                    else -> R.string.scheduled_failed_title
-                },
+                finishedTitleRes(success, awaitingApproval = approvalSessionId != null),
             )
         val notice =
             NotificationCompat
@@ -100,7 +96,21 @@ internal class ScheduleRunNotices(
         fun notificationId(taskId: String): Int =
             NOTIFICATION_BASE + (taskId.hashCode() and ID_MASK)
 
-        private fun resultNotificationId(taskId: String): Int =
+        internal fun resultNotificationId(taskId: String): Int =
             RESULT_NOTIFICATION_BASE + (taskId.hashCode() and ID_MASK)
     }
 }
+
+/**
+ * The title for a finished run. An approval wait wins over success, and anything that did not
+ * succeed, including a paused run, uses the attention title.
+ */
+internal fun finishedTitleRes(
+    success: Boolean,
+    awaitingApproval: Boolean,
+): Int =
+    when {
+        awaitingApproval -> R.string.scheduled_approval_title
+        success -> R.string.scheduled_finished_title
+        else -> R.string.scheduled_failed_title
+    }

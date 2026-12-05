@@ -104,8 +104,9 @@ class AgentLoop(
             ),
         )
 
-    /** Applies one core event to the state. */
+    /** Applies one core event to the state. CI progress of another session is dropped. */
     fun onEvent(event: CoreEventView) {
+        if (event is CoreEventView.CiRunProgress && event.sessionId != sessionId) return
         update { it.onEvent(event) }
     }
 

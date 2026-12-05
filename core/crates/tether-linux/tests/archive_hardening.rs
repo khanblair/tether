@@ -324,6 +324,39 @@ fn rejects_hard_link_to_file_outside_archive_without_leaving_extracted_files() {
 }
 
 #[test]
+fn rejects_hard_link_parent_escape_without_leaving_extracted_files() {
+    let bytes = archive(vec![Entry::HardLink("copy".into(), "../outside".into())]);
+    assert_rejected_archive(bytes, 1024);
+}
+
+#[test]
+fn keeps_an_outside_symlink_as_a_link_without_writing_outside_the_root() {
+    let bytes = archive(vec![Entry::Symlink("link".into(), "../../outside".into())]);
+    let folder = tempdir().unwrap();
+    let manager = RootfsManager::new(folder.path().join("linux"));
+    let image = image(&bytes, 1024);
+    let fetcher = BytesFetcher {
+        bytes: Arc::new(bytes),
+    };
+
+    manager
+        .install(
+            &image,
+            &fetcher,
+            &mut NoopProgress,
+            &CancellationToken::new(),
+        )
+        .unwrap();
+
+    let root = folder.path().join("linux/rootfs/alpine");
+    assert_eq!(
+        fs::read_link(root.join("link")).unwrap(),
+        PathBuf::from("../../outside")
+    );
+    assert!(!folder.path().join("outside").exists());
+}
+
+#[test]
 fn rejects_duplicate_archive_entries_without_leaving_extracted_files() {
     let bytes = archive(vec![
         Entry::File("same".into(), b"one".to_vec(), 0o644),

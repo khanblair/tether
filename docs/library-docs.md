@@ -171,8 +171,8 @@ Icons: Lucide (ISC), converted to Compose `ImageVector`s in `designsystem/` (for
 | kotlinx-coroutines-test (1.11.0) | Test dispatchers |
 | `org.json:json` (20250517, test only) | Real JSON parsing in JVM unit tests; the Android stub throws "not mocked". Never in the app, which uses the platform `org.json` |
 | Turbine | Not used yet. Testing `Flow`s |
-| Compose UI Test | Not used yet. UI tests |
-| Robolectric and Roborazzi | Not used yet. Screenshot tests on the JVM |
+| Compose UI Test (`ui-test-junit4`, `ui-test-manifest`, versions from the Compose BOM) | `designsystem` screenshot tests only. Other UI tests: not used yet |
+| Robolectric (4.18.1) and Roborazzi (1.81.0) | `designsystem` screenshot tests on the JVM (P1-19). Reference images live in `android/designsystem/src/test/screenshots/`. `just screenshots-record` rewrites them, and `verifyRoborazziDebug` (CI and `just test-android`) compares against them. Robolectric needs `@GraphicsMode(GraphicsMode.Mode.NATIVE)` and `@Config(sdk = [36])` on a test class. A look change that is intended needs a record run and a PR line that says so |
 | AndroidX Macrobenchmark | Not used yet. Startup and scroll benchmarks |
 | MockK | Not used yet. Only for platform classes that cannot be faked otherwise |
 

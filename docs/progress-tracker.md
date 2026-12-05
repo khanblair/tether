@@ -166,10 +166,64 @@ Current phase in full; later phases are tracked here once their phase starts. Ta
 | P2-02 | Path guard | Codex | In progress | #166 | Canonical root, traversal and symlink checks; tool integration remains |
 | P2-01 | Projects: create empty, import zip, export zip | Codex | In progress | #165, #183, #208 | Merged. The archive layer, the core import and export calls, the Kotlin gateway (`ProjectArchiveGateway`), the export sheet, and the import screen are wired. Open per the closure audit: the round trip test checks one restored file, not every byte of every file |
 
+## Device and live checks
+
+Issues close when their code is complete (D68). A check that needs a device, a live account, or a benchmark run is listed here, so closing the issue does not lose it. Tick a row in the pull request that records the run.
+
+| Task | Issue (closed) | Check still to run |
+|---|---|---|
+| P1-12 | #16 | 500-message scroll, frame timing on a device |
+| P1-13 | #17 | Send, stop, and the 40% wrap on a device |
+| P1-14 | #18 | Values update after a turn, on a device |
+| P1-16 | #20 | An image reaches a provider, live check |
+| P1-17 | #21 | Speech recognition on a device |
+| P1-18 | #22 | Log file and Export logs on a device |
+| P2-03 | #26 | 10,000-file grep p95 under 500 ms, benchmark on the reference device |
+| P2-11 | #34 | A 5,000-line file opens under 300 ms on a device |
+| P2-13 | #36 | The Home fields on a device |
+| P3-03 | #39 | The biometric prompt on a device |
+| P4-01 | #48 | Live GitHub sign-in, and the token survives a restart (the client ID comes from TETHER_GITHUB_CLIENT_ID at build) |
+| P4-03 | #50 | A 200 MB shallow clone on mobile data without a crash |
+| P5-01 | #56 | Cached module load under 20 ms, timed on a device |
+| P5-05 | #60 | The app stays responsive during an infinite loop, on a device |
+| P5-07 | #62 | Live output streaming on a device |
+| P5-08 | #63 | P95 under 100 ms, run on the reference device |
+| P6-01 | #64 | A live dispatch of the template with a command input, on GitHub |
+| P6-02 | #65 | Run status updates in the transcript, on a device |
+| P6-06 | #69 | The phone milestone: fix a failing test in a real repo, push, CI green, PR opened |
+| P7-01 | #70 | PRoot runs from nativeLibraryDir on Android 10 through the latest release |
+| P7-02 | #71 | Root filesystem setup under 2 minutes on Wi-Fi, timed on a device |
+| P7-04 | #73 | Npm install and npm test on a device with a real root filesystem |
+| P7-05 | #74 | Network off blocks apk add and npm install with a clear error, on a device |
+| P7-07 | #76 | The shell takes input from the key row, on a device |
+| P7-08 | #77 | A live sample stdio server whose tools appear and run, on a device |
+| P8-07 | #85 | The quality report on the diff card, on a device |
+| P8-09 | #87 | The review card, and opening a file at its line, on a device |
+| P9-01 | #89 | A 30-minute run with the screen off, on a device |
+| P9-02 | #90 | Approve from the lock screen continues the turn, on a device |
+| P9-03 | #91 | Kill the process mid-tool, then resume, on a device |
+| P9-04 | #92 | The 2-minute airplane-mode check, on a device |
+| P9-06 | #94 | A live public test server with approvals, on a device |
+| P9-07 | #95 | A live provider web_search check |
+| P9-10 | #98 | The share sheet on a device |
+| P11-05 | #103 | An install from a URL or a zip, on a device |
+| P11-06 | #104 | The list, view, disable, and approve flows, on a device |
+| P11-07 | #105 | The upkeep job on a device |
+| P11-10 | #108 | Search under 100 ms, timed on the reference device |
+| P11-15 | #113 | A real Obsidian and shared-folder round trip, on a device |
+| P10-01 | #115 | The five-person usability test (a human check) |
+| P10-04 | #118 | A live run with two models and real credentials, then commit the results |
+| P1-22 | #189 | A release build with a real provider key: streamed reply, Stop, and the project survives a restart |
+| N2-03 | #229 | A Pixel 9 check of the five editors, the exports, the session save, and the 10 templates |
+| N2-02 | #230 | A Pixel 9 run: enable, leave the app, run on battery, inspect, disable |
+| P12-03 | #245 | The first real release run produces signed arm64 and universal APKs under the cap (the cap is now 30 MiB, see D66 in docs/progress-tracker.md; the 19 MB in the issue body is out of date) |
+| P12-16 | #258 | Restore into a real clean install, on a device |
+
 ## Decisions log
 
 | Date | ID | Decision | Why | Docs affected |
 |---|---|---|---|---|
+| 2026-12-05 | D68 | An issue closes when its code is complete and tested. A check that needs a device, a live account, or a benchmark run moves to the Device and live checks list in this file. 65 issues closed on 2026-12-05 on this rule; the 30 that were not complete stay open until they are built | Blair, 2026-12-05: "complete code we close them off", device checks or not, and the rest gets built with Sol, Luna, and Haiku | progress-tracker |
 | 2026-12-04 | D67 | The UX redesign (`docs/specs/ux-redesign-brief.md`) starts with steps R1 to R3 as phase P13. Blair said "proceed to R1, R2, R3", so the brief's recommended answers 1 to 8 apply: composer-first Home, a flat Recents list, Needs attention folded into Sessions, a back arrow in a session, folded work trail, no theme toggle in the drawer, large titles. Pins are built now (schema 0025) after Blair chose "add the migration now". Codex GPT-6 Sol wrote the pin flag because Blair said "use sol instead of" for that task; Luna stays the default | The redesign targets content flow, organization, and icons, not color. Pins need a core flag, so the Pinned group is not an inert control | ui-rules, ui-registry, build-plan (P13), specs/ux-redesign-brief |
 | 2026-12-04 | D66 | The release size cap for the arm64 `full` APK is 30 MiB (31,457,280 bytes), up from 19 MiB. The 10% growth limit against `tools/apk-size-baseline.json` stays. | PR #275 took the signed arm64 APK from 19,644,222 bytes (v0.0.20) to 20,559,470 bytes, over the 19 MiB cap, and the `Release` run on `main` failed its size gate. Blair chose a 30 MiB cap on 2026-12-04 over shrinking the APK. The universal APK is about 33 MB, so the arm64 APK stays the smaller download. | `.github/workflows/release.yml`, build-plan (P12-03), specs/app-size-and-storage (SZ-02), progress-tracker |
 | 2026-12-03 | D65 | The core sends typed CI jobs (`CiRunProgress.jobs`, at most 50, names at most 200 characters) and a typed exit code and duration on `ToolFinished`. The app uses them for the CI card job list and the run footer, and keeps the text parse as a fallback | Blair, 2026-12-03: fix both known gaps in the core instead of parsing text | architecture (section 5.4) |
@@ -514,6 +568,7 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 | Date | Doc | Change |
 |---|---|---|
 | 2026-12-04 | specs/ux-redesign-brief (new), progress-tracker | UX redesign brief from 26 reference screenshots: screen map, flows, icon and placement rules, build order R1 to R7, 8 decisions for Blair. No code changed |
+| 2026-12-05 | progress-tracker | Device and live checks list for the 46 issues that closed with a check left (D68) |
 | 2026-12-04 | ui-rules, ui-registry, build-plan, architecture, project-structure, specs/ux-redesign-brief, progress-tracker | Drawer, Sessions, Home, and input rules; registry rows for the new parts; phase P13; pins in the schema and API tables; build notes for R1 to R3 |
 | 2026-12-04 | progress-tracker | Rows for the stdio process test race that failed `CI` on `main` |
 | 2026-12-04 | build-plan, progress-tracker | The arm64 APK size target is 30 MB (P12-03, D66), and the rows for the `Runtime packs` trigger fix and the `Release` size gate |

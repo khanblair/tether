@@ -13,6 +13,7 @@ import app.tether.core.generated.CiRuntime
 import app.tether.core.generated.ExecutorPathsView
 import app.tether.core.generated.ProjectRuntime
 import app.tether.core.generated.ProviderSettings
+import app.tether.core.generated.QualityRuntime
 import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.StorageRuntime
 import app.tether.core.keystoreSecretVault
@@ -62,6 +63,10 @@ import app.tether.session.SessionGateway
 import app.tether.session.SessionSettingsGateway
 import app.tether.session.SessionStarter
 import app.tether.session.StartDrafts
+import app.tether.session.compose.CommandsGateway
+import app.tether.session.compose.CoreCommandsGateway
+import app.tether.session.context.ContextGateway
+import app.tether.session.context.CoreContextGateway
 import app.tether.session.createSessionSettingsGateway
 import app.tether.session.loads.CoreSessionLoadsGateway
 import app.tether.session.loads.SessionLoadsGateway
@@ -77,6 +82,8 @@ import app.tether.settings.github.GithubGateway
 import app.tether.settings.github.createGithubGateway
 import app.tether.settings.mcp.McpGateway
 import app.tether.settings.mcp.createMcpGateway
+import app.tether.settings.quality.CoreQualityGateway
+import app.tether.settings.quality.QualityGateway
 import app.tether.share.CoreShareFileStore
 import app.tether.share.ShareInbox
 import app.tether.share.ShareIntake
@@ -361,6 +368,17 @@ class AppModule(
             messages.show(context.getString(R.string.drawer_save_failed))
         }
     }
+
+    /** The quality gate limits. The runtime opens on the first read. */
+    val qualityGateway: QualityGateway by lazy {
+        CoreQualityGateway(lazy { QualityRuntime(databasePath, workspacesRoot) })
+    }
+
+    /** The command list behind the Help screen. The runtime opens on the first read. */
+    val commandsGateway: CommandsGateway by lazy { CoreCommandsGateway(executorSessionRuntime) }
+
+    /** The context breakdown behind the Context screen. The runtime opens on the first read. */
+    val contextGateway: ContextGateway by lazy { CoreContextGateway(executorSessionRuntime) }
 
     private val executorSessionRuntime: Lazy<SessionRuntime> =
         lazy { SessionRuntime(databasePath, vault, QuietEvents) }

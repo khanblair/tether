@@ -5,7 +5,6 @@ import android.content.Intent
 import android.provider.Settings
 import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,7 +38,6 @@ import app.tether.settings.PrivacyViewModel
 import app.tether.settings.ProfileScreen
 import app.tether.settings.ProfileViewModel
 import app.tether.settings.SettingsDeps
-import app.tether.shell.PlaceholderScreen
 import app.tether.storage.reset.ResetViewModel
 import app.tether.storage.reset.appDataResetFor
 import app.tether.storage.resources.ResourceUsageCard
@@ -77,7 +75,6 @@ internal fun NavGraphBuilder.settingsAreaRoutes(
 ) {
     profileAndModelRoutes(module, nav)
     permissionRoutes(module, nav)
-    notAvailableRoutes(nav)
     systemRoutes(module, nav)
 }
 
@@ -145,17 +142,6 @@ private fun NavGraphBuilder.permissionRoutes(
                         },
                 ),
             onBack = nav::back,
-        )
-    }
-}
-
-/** The screens the app cannot show yet, each with one sentence on what it needs. */
-private fun NavGraphBuilder.notAvailableRoutes(nav: TetherNav) {
-    composable(SETTINGS_QUALITY_ROUTE) {
-        NotAvailable(
-            nav,
-            R.string.settings_area_quality_title,
-            R.string.settings_area_quality_na_body,
         )
     }
 }
@@ -346,19 +332,6 @@ private fun NavGraphBuilder.dataRoutes(
 /** The settings of the running app, created once by [TetherApp]. */
 internal fun settingsDepsOf(context: Context): SettingsDeps =
     (context.applicationContext as TetherApp).settings
-
-@Composable
-private fun NotAvailable(
-    nav: TetherNav,
-    titleRes: Int,
-    explanationRes: Int,
-) {
-    PlaceholderScreen(
-        title = stringResource(titleRes),
-        explanation = stringResource(explanationRes),
-        onBack = nav::back,
-    )
-}
 
 /** The system screen for one notification channel of this app. */
 private fun channelSettingsIntent(

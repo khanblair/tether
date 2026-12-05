@@ -100,7 +100,7 @@ private data class ActiveProject(
  * no project. Nothing shows while the read runs.
  */
 @Composable
-private fun WithActiveProject(
+internal fun WithActiveProject(
     module: AppModule,
     chosenId: String? = null,
     content: @Composable (String?) -> Unit,

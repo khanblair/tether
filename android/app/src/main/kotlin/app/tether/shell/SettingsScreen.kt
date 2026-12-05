@@ -279,7 +279,6 @@ private fun MainGroups(
         )
         ListRow(
             title = stringResource(R.string.settings_area_list_quality),
-            subtitle = stringResource(R.string.settings_area_not_available),
             trailing = { ChevronIcon() },
             onClick = { onOpen(SETTINGS_QUALITY_ROUTE) },
         )

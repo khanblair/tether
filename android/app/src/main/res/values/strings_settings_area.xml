@@ -16,7 +16,6 @@
     <string name="settings_area_list_skills">Skills and memory</string>
     <string name="settings_area_list_quality">Quality gate</string>
     <string name="settings_area_list_budgets">Budgets</string>
-    <string name="settings_area_not_available">Unavailable</string>
     <string name="settings_area_list_notifications">Notifications</string>
     <string name="settings_area_list_notifications_on">Allowed</string>
     <string name="settings_area_list_notifications_off">Off in system settings</string>
@@ -98,6 +97,4 @@
 
     <!-- Screens the app cannot show yet. -->
     <string name="settings_area_skills_title">Skills and memory</string>
-    <string name="settings_area_quality_title">Quality gate</string>
-    <string name="settings_area_quality_na_body">The quality gate is unavailable in this build.</string>
 </resources>

@@ -14,6 +14,38 @@ import os
 import sys
 
 output, root = sys.argv[1:]
+
+
+def file_entry(relative, full):
+    with open(full, "rb") as stream:
+        data = stream.read()
+    return {
+        "path": relative,
+        "size_bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def mount_files(directory, mount):
+    path = mount["path"]
+    if (path.startswith("/") or "\\" in path or "\0" in path
+            or ".." in path.split("/")):
+        raise SystemExit(f"mount path rejected: {path}")
+    base = os.path.join(directory, path)
+    if os.path.islink(base) or not os.path.isdir(base):
+        raise SystemExit(f"missing mount folder: {base}")
+    entries = []
+    for current, dirnames, filenames in os.walk(base):
+        for name in dirnames + filenames:
+            full = os.path.join(current, name)
+            if os.path.islink(full):
+                raise SystemExit(f"symlink in mount folder rejected: {full}")
+            if name in filenames:
+                relative = os.path.relpath(full, directory).replace(os.sep, "/")
+                entries.append(file_entry(relative, full))
+    return entries
+
+
 packs = []
 for name in sorted(os.listdir(root)):
     directory = os.path.join(root, name)
@@ -25,19 +57,24 @@ for name in sorted(os.listdir(root)):
         raise SystemExit(f"missing runtime module: {wasm_path}")
     with open(metadata_path, encoding="utf-8") as stream:
         metadata = json.load(stream)
-    with open(wasm_path, "rb") as stream:
-        data = stream.read()
-    packs.append({
+    files = [file_entry(f"{name}.wasm", wasm_path)]
+    mounts = metadata.get("mounts", [])
+    for mount in mounts:
+        files.extend(mount_files(directory, mount))
+    files.sort(key=lambda entry: entry["path"])
+    pack = {
         "id": name,
         "version": metadata["version"],
         "programs": metadata["programs"],
         "entry": f"{name}.wasm",
-        "files": [{
-            "path": f"{name}.wasm",
-            "size_bytes": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(),
-        }],
-    })
+        "files": files,
+    }
+    if mounts:
+        pack["mounts"] = [{"guest": mount["guest"], "path": mount["path"]}
+                          for mount in mounts]
+    if metadata.get("env"):
+        pack["env"] = metadata["env"]
+    packs.append(pack)
 if not packs:
     raise SystemExit("no runtime packs found")
 manifest = {"format": 1, "packs": packs}

@@ -252,7 +252,7 @@ Gaps: (1) the system rule text has no test (the fence is tested for file, run, g
 - `rejects_archive_hash_mismatch_without_leaving_extracted_files` (`core/crates/tether-linux/tests/archive_hardening.rs`).
 - `missing_rootfs_key_is_invalid_configuration` (`core/crates/tether-ffi/src/executors_http_tests.rs`).
 
-**Gap:** the runtime pack key is empty in source. With an empty key, `key_from_hex` returns `InvalidConfiguration`, so pack installs fail closed. This is safe, but packs cannot install until a release sets the key. No build-time substitution for this value was found in the Gradle files. The packs tooling also has `UNPINNED` values (`tools/packs/common.sh` stops on them).
+**Gap:** the runtime pack key is empty in source. With an empty key, `key_from_hex` returns `InvalidConfiguration`, so pack installs fail closed. This is safe, but packs cannot install until a release sets the key. No build-time substitution for this value was found in the Gradle files. The Python and QuickJS packs are pinned in `tools/packs/pins.json`. SQLite is still `UNPINNED`, and `tools/packs/common.sh` stops on it.
 
 **Verdict: Met.**
 
@@ -414,7 +414,7 @@ Only a device, a release build, a live provider, or Blair can close these. Each 
 
 **Release build:**
 10. After `assembleFullRelease`, confirm `runtime_pack_key_hex` is not empty in the merged resources. Row 8.
-11. `tools/packs` has `UNPINNED` values. Pin the upstream URLs and SHA-256 values before packs can install. Row 8.
+11. `tools/packs/pins.json` still has the SQLite pin `UNPINNED`. No maintained prebuilt WASI SQLite exists, so pin a build-from-source result before the SQLite pack can install. Python and QuickJS are pinned. Row 8.
 12. Signing and the release key are not part of this review.
 
 **Code not confirmed:**

@@ -1,14 +1,18 @@
 {
   "python": {
-    "version": "3.13.0-wasi",
-    "url": "UNPINNED",
-    "sha256": "UNPINNED",
+    "version": "3.13.17-wasi",
+    "url": "https://github.com/brettcannon/cpython-wasi-build/releases/download/v3.13.17/python-3.13.17-wasi_sdk-24.zip",
+    "sha256": "ceec2512d4bf2d2377a4791603e9879329c9b6aa0e7514a19ef827cdefe3b274",
+    "kind": "zip",
+    "entry": "python.wasm",
+    "mounts": [{"path": "lib", "guest": "/usr/local/lib"}],
+    "env": {"PYTHONHOME": "/usr/local"},
     "programs": ["python", "python3"]
   },
   "quickjs": {
-    "version": "2024-01-13-wasi",
-    "url": "UNPINNED",
-    "sha256": "UNPINNED",
+    "version": "0.18.0-wasi",
+    "url": "https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-wasi.wasm",
+    "sha256": "2c218412cb8b17e46ee91bea7556ec38f5b9b6bd6312fddd3ceeed14aa71eaaa",
     "programs": ["qjs", "quickjs"]
   },
   "sqlite": {

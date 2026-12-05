@@ -23,6 +23,7 @@ mod failures;
 mod git_auth;
 mod git_config;
 mod git_config_parse;
+mod linter;
 mod linux;
 mod report;
 mod run_support;
@@ -358,6 +359,8 @@ impl RunTools {
         let request = CiRunRequest {
             command: command.into(),
             project_id: (self.project_id)(&context.session_id),
+            session_id: context.session_id.clone(),
+            tool_call_id: context.tool_call_id.clone(),
             cancel: context.cancel.clone(),
         };
         self.ci.run(request, context.sink).await.map_err(|error| {

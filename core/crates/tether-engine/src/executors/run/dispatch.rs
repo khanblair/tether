@@ -300,7 +300,7 @@ impl RunTools {
         })
     }
 
-    fn sandbox_spec(
+    pub(super) fn sandbox_spec(
         &self,
         argv: &[String],
         cwd: &str,

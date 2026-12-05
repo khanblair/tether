@@ -220,16 +220,19 @@ pub(super) fn session_tool_runtime(
         Arc::clone(&wiring.sink),
     ));
     let git_handler = git_tool_handler(store, session, &project_root, &wiring)?;
+    let run_tools = Arc::new(
+        crate::executors::session_run_tools(
+            wiring.database_path,
+            &project_root,
+            &session.project_id,
+        )
+        .map_err(|_| SessionRuntimeError::Unavailable)?
+        .with_background_manager(Arc::clone(&background)),
+    );
+    let run_linter: Arc<dyn tether_quality::LinterRunner> =
+        Arc::new(tether_quality::SandboxLinterRunner::new(run_tools.clone()));
     let mut handlers: Vec<Arc<dyn tether_engine::ToolHandler>> = vec![
-        Arc::new(
-            crate::executors::session_run_tools(
-                wiring.database_path,
-                &project_root,
-                &session.project_id,
-            )
-            .map_err(|_| SessionRuntimeError::Unavailable)?
-            .with_background_manager(Arc::clone(&background)),
-        ),
+        run_tools,
         Arc::new(tether_engine::SessionTools::with_blobs(
             wiring.approver.questions(),
             Arc::new(Mutex::new(session_store)),
@@ -265,6 +268,7 @@ pub(super) fn session_tool_runtime(
             approver: approver_dyn,
             mode,
             handlers,
+            linter: Some(run_linter),
         },
         background,
         environment,

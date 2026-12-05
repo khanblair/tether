@@ -168,4 +168,15 @@ pub trait LinterRunner: Send + Sync {
     ///
     /// Returns a reason when the executor cannot start or complete the command.
     fn run(&self, command: &LinterCommand, working_dir: &Path) -> Result<LinterOutput, String>;
+
+    /// Returns whether this runner can provide the requested linter.
+    fn is_available(&self, tool: LinterTool, working_dir: &Path, search_path: &str) -> bool {
+        let _ = working_dir;
+        super::find_on_path(tool.program(), search_path).is_some()
+    }
+
+    /// Names the executor in quality findings.
+    fn runner_name(&self) -> &'static str {
+        "host"
+    }
 }

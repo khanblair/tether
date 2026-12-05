@@ -11,8 +11,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use tether_quality::{
-    Batch, FileChange, Finding, LinterCommand, LinterOutput, LinterRunner, ProjectManifest,
-    QualityReport, Registry, Severity,
+    Batch, FileChange, Finding, LinterCommand, LinterOutput, LinterRunner, LinterSuite,
+    ProjectManifest, QualityReport, Registry, Severity,
 };
 use tether_workspace::PathGuard;
 
@@ -46,6 +46,19 @@ impl LinterRunner for TimedLinterRunner {
         receiver
             .recv_timeout(self.timeout)
             .map_err(|_| "timed out".to_owned())?
+    }
+
+    fn is_available(
+        &self,
+        tool: tether_quality::LinterTool,
+        working_dir: &Path,
+        search_path: &str,
+    ) -> bool {
+        self.runner.is_available(tool, working_dir, search_path)
+    }
+
+    fn runner_name(&self) -> &'static str {
+        self.runner.runner_name()
     }
 }
 
@@ -102,6 +115,8 @@ pub(crate) struct QualityGate {
     registry: Registry,
     guard: PathGuard,
     global_config_path: PathBuf,
+    linter: Option<Arc<dyn LinterRunner>>,
+    linter_timeout: Duration,
 }
 
 impl QualityGate {
@@ -111,7 +126,28 @@ impl QualityGate {
             global_config_path: default_global_config_path(guard.root()),
             registry: Registry::default(),
             guard,
+            linter: None,
+            linter_timeout: Duration::from_secs(10),
         }
+    }
+
+    /// Adds a linter runner for changed files in the edit-batch gate.
+    pub(crate) fn with_linter(mut self, runner: Arc<dyn LinterRunner>, timeout: Duration) -> Self {
+        self.linter = Some(runner);
+        self.linter_timeout = timeout;
+        self
+    }
+
+    /// Checks the root instruction documents before a file edit is applied.
+    pub(crate) fn check_document(path: &Path, text: &str) -> Vec<Finding> {
+        if !matches!(path.to_str(), Some("TETHER.md" | "AGENTS.md")) {
+            return Vec::new();
+        }
+        let mut findings = tether_quality::check_prose(text, tether_quality::ProseKind::Markdown);
+        for finding in &mut findings {
+            path.clone_into(&mut finding.path);
+        }
+        findings
     }
 
     /// Runs the gate in a blocking worker.
@@ -128,9 +164,32 @@ impl QualityGate {
         let (files, skipped) = self.read_changes(changes)?;
         let manifest = self.read_manifest();
         let thresholds = self.read_thresholds();
-        let report =
-            QualityReport::new(self.registry.run(&Batch { files }, &thresholds, &manifest));
+        let batch = Batch { files };
+        let mut findings = self.registry.run(&batch, &thresholds, &manifest);
+        findings.extend(self.run_linter(&batch));
+        let report = QualityReport::new(findings);
         Ok(GateReport { report, skipped })
+    }
+
+    fn run_linter(&self, batch: &Batch) -> Vec<Finding> {
+        let Some(runner) = &self.linter else {
+            return Vec::new();
+        };
+        let runner = TimedLinterRunner::new(Arc::clone(runner), self.linter_timeout);
+        let lint_report = LinterSuite::new().run_all_for_batch(batch, self.guard.root(), &runner);
+        let mut findings = lint_report.findings;
+        if let Some(reason) = lint_report.skipped {
+            findings.push(Finding {
+                rule_id: "lint.skipped".to_owned(),
+                severity: Severity::Info,
+                path: PathBuf::new(),
+                line: 0,
+                end_line: 0,
+                message: reason,
+                advice: "Install the matching runtime pack or fix the linter setup.".to_owned(),
+            });
+        }
+        findings
     }
 
     fn read_changes(

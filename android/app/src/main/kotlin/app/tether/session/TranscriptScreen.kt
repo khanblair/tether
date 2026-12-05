@@ -22,6 +22,8 @@ import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TextButtonTone
 import app.tether.messages.AppMessages
 import app.tether.readiness.BatteryGuidanceOfferStore
+import app.tether.readiness.offerBatteryGuidanceIfDue
+import app.tether.readiness.runningForMs
 import app.tether.review.ReviewGateway
 import app.tether.session.agent.rememberAgentLoop
 import app.tether.session.agent.rememberAgentScreen
@@ -82,9 +84,15 @@ fun TranscriptScreen(
 
     /** A turn starts: the last turn's cards clear, and the send shows as running. */
     fun startTurn() {
-        turnStartedAt = android.os.SystemClock.elapsedRealtime()
+        val now = android.os.SystemClock.elapsedRealtime()
+        turnStartedAt = now
         agent?.onNewTurn()
         turn = turn.onSendStarted()
+        offerBatteryGuidanceIfDue(
+            store = batteryOfferStore,
+            turnStarting = true,
+            runningForMs = 0L,
+        ) { showBatteryOffer = true }
     }
 
     fun retryLast() {
@@ -149,10 +157,15 @@ fun TranscriptScreen(
         onEvent = { event ->
             agent?.onEvent(event)
             turn = turn.onEvent(event, System.currentTimeMillis())
-            maybeShowBatteryOffer(
-                event,
-                turnStartedAt,
-                batteryOfferStore,
+            offerBatteryGuidanceIfDue(
+                store = batteryOfferStore,
+                turnStarting = false,
+                runningForMs =
+                    runningForMs(
+                        turn.running,
+                        turnStartedAt,
+                        android.os.SystemClock.elapsedRealtime(),
+                    ),
             ) { showBatteryOffer = true }
             handleServerEvent(event, serverState, sheets, stoppedFormat) { target ->
                 serverPreview = target
@@ -286,21 +299,6 @@ fun TranscriptScreen(
                 )
             },
         )
-    }
-}
-
-private fun maybeShowBatteryOffer(
-    event: CoreEventView,
-    turnStartedAt: Long,
-    store: BatteryGuidanceOfferStore,
-    onOffer: () -> Unit,
-) {
-    if (event is CoreEventView.TurnFinished &&
-        turnStartedAt > 0L &&
-        store.shouldOffer(turnStartedAt, android.os.SystemClock.elapsedRealtime())
-    ) {
-        store.markShown()
-        onOffer()
     }
 }
 

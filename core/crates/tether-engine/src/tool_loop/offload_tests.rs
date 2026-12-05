@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -112,4 +113,141 @@ fn fifty_large_tool_results_keep_the_database_small_and_the_blobs_full() {
     assert!(text.contains("bytes elided, full output stored:"));
     assert_eq!(blobs.get(hash).unwrap(), expected_first.as_bytes());
     assert!(matches!(message.role, Role::Tool));
+}
+
+const SESSION_RESULT_SIZES: [usize; 25] = [
+    2 * 1024,
+    2 * 1024,
+    2 * 1024,
+    2 * 1024,
+    20 * 1024,
+    40 * 1024,
+    80 * 1024,
+    120 * 1024,
+    200 * 1024,
+    20 * 1024,
+    40 * 1024,
+    80 * 1024,
+    120 * 1024,
+    200 * 1024,
+    20 * 1024,
+    40 * 1024,
+    80 * 1024,
+    120 * 1024,
+    200 * 1024,
+    20 * 1024,
+    40 * 1024,
+    80 * 1024,
+    120 * 1024,
+    200 * 1024,
+    3 * 1024 * 1024,
+];
+
+fn session_result(number: usize, size: usize) -> String {
+    let mut result = String::with_capacity(size);
+    while result.len() < size {
+        write!(result, "tool result {number}: ").unwrap();
+    }
+    result.truncate(size);
+    result
+}
+
+fn append_user_messages(store: &mut Store, session: &SessionId) {
+    for number in 0..15 {
+        store
+            .begin_turn(
+                session,
+                &format!("user message {number}"),
+                i64::from(number) + 2,
+            )
+            .unwrap();
+    }
+}
+
+fn append_offloaded_results(store: &mut Store, blobs: &BlobStore, session: &SessionId) {
+    let approver = |_: &str, _: &str| true;
+    let mode = || tether_types::PermissionMode::Ask;
+    let mut context = ToolLoopContext {
+        session_id: session,
+        store,
+        blobs,
+        cancel: CancellationToken::new(),
+        approver: &approver,
+        mode: &mode,
+        sink: None,
+    };
+    for (number, size) in SESSION_RESULT_SIZES.iter().copied().enumerate() {
+        append_tool_result(
+            &mut context,
+            &mut tether_providers::ChatRequest {
+                model_id: "m".into(),
+                system: String::new(),
+                messages: Vec::new(),
+                tools: Vec::new(),
+                max_output_tokens: 1,
+                reasoning: None,
+            },
+            &ToolCallId::new(format!("session-call-{number}")),
+            false,
+            &session_result(number, size),
+        )
+        .unwrap();
+    }
+}
+
+fn append_inline_results(store: &mut Store, session: &SessionId) {
+    for (number, size) in SESSION_RESULT_SIZES.iter().copied().enumerate() {
+        store
+            .append_message(
+                session,
+                Role::Tool,
+                &[MessagePart::ToolResult {
+                    tool_call_id: ToolCallId::new(format!("session-call-{number}")),
+                    is_error: false,
+                    text: session_result(number, size),
+                    result_ref: None,
+                }],
+                i64::try_from(number).unwrap() + 20,
+            )
+            .unwrap();
+    }
+}
+
+fn measured_database_bytes(offload: bool) -> u64 {
+    let root = tempfile::tempdir().unwrap();
+    let database = root.path().join("tether.db");
+    seed_database(&database);
+    let mut store = Store::open(&database).unwrap();
+    let blobs = BlobStore::open(root.path().join("blobs")).unwrap();
+    let session = SessionId::new("s");
+    append_user_messages(&mut store, &session);
+    if offload {
+        append_offloaded_results(&mut store, &blobs, &session);
+    } else {
+        append_inline_results(&mut store, &session);
+    }
+    assert_eq!(store.messages(&session).unwrap().len(), 40);
+    drop(store);
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM;")
+        .unwrap();
+    drop(connection);
+    fs::metadata(database).unwrap().len()
+}
+
+#[test]
+#[ignore = "prints the database-growth fixture numbers for the tracker"]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "the fixture sizes are far below f64 precision limits"
+)]
+fn database_growth_measurement_prints_offloaded_and_inline_sizes() {
+    let offloaded = measured_database_bytes(true);
+    let inline = measured_database_bytes(false);
+    let saved = (inline.saturating_sub(offloaded) as f64 / inline as f64) * 100.0;
+    println!(
+        "database growth fixture: offloaded={offloaded} bytes, inline={inline} bytes, saved={saved:.2}%"
+    );
+    assert!(offloaded < inline / 2);
 }

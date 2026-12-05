@@ -19,5 +19,9 @@ ulid.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
+[[bench]]
+name = "budgets"
+harness = false
+
 [lints]
 workspace = true

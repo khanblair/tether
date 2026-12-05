@@ -1,14 +1,28 @@
 package app.tether.storage.resources
 
-/** A resource gateway in memory. Set [result] to null to make the read fail. Counts the reads. */
+/**
+ * A resource gateway in memory. Set [result] to null to make the read fail. Counts the reads.
+ * [onRead] runs inside each read, with the read number, so a test can act mid-read.
+ * [maxInFlight] records the most reads that ran at the same time.
+ */
 class FakeResourceGateway(
     var result: AppResources? = sampleResources(),
 ) : ResourceGateway {
     var reads = 0
+    var maxInFlight = 0
+    var onRead: ((Int) -> Unit)? = null
+    private var inFlight = 0
 
     override fun usage(): AppResources {
         reads++
-        return result ?: throw ResourceReadException(IllegalStateException("no sample"))
+        inFlight++
+        maxInFlight = maxOf(maxInFlight, inFlight)
+        try {
+            onRead?.invoke(reads)
+            return result ?: throw ResourceReadException(IllegalStateException("no sample"))
+        } finally {
+            inFlight--
+        }
     }
 }
 

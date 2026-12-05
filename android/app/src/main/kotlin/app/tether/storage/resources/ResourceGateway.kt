@@ -21,7 +21,7 @@ data class AppResources(
     val truncated: Boolean,
 )
 
-/** The read failed. The screen shows a dash for every number. */
+/** The read failed. The screen shows "Unavailable" for every number. */
 class ResourceReadException(
     cause: Throwable,
 ) : Exception("The resource readout failed.", cause)

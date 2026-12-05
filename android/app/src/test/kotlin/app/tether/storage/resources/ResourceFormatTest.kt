@@ -1,6 +1,7 @@
 package app.tether.storage.resources
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ResourceFormatTest {
@@ -26,5 +27,23 @@ class ResourceFormatTest {
         assertEquals(CpuTime(minutes = 2L, seconds = 5L), cpuTimeOf(125_999L))
         assertEquals(CpuTime(minutes = 0L, seconds = 59L), cpuTimeOf(59_000L))
         assertEquals(CpuTime(minutes = 0L, seconds = 0L), cpuTimeOf(0L))
+    }
+
+    @Test
+    fun cpu_use_is_the_cpu_time_used_over_the_time_that_passed() {
+        assertEquals(25, cpuPercentBetween(1_000L, 1_500L, 2_000L))
+    }
+
+    @Test
+    fun cpu_use_can_pass_100_percent_when_several_cores_work() {
+        assertEquals(300, cpuPercentBetween(0L, 6_000L, 2_000L))
+    }
+
+    @Test
+    fun cpu_use_is_unknown_without_two_readings_or_a_time_gap() {
+        assertNull(cpuPercentBetween(null, 500L, 2_000L))
+        assertNull(cpuPercentBetween(500L, null, 2_000L))
+        assertNull(cpuPercentBetween(500L, 900L, 0L))
+        assertNull(cpuPercentBetween(900L, 500L, 2_000L))
     }
 }

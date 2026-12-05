@@ -1,5 +1,8 @@
 //! Checks for content that should not be persisted as memory or vault text.
 
+#[path = "../../tether-secrets/src/credential_prefixes.rs"]
+mod credential_prefixes;
+
 /// Returns the reason a text value is unsafe to persist, when it matches a known pattern.
 pub fn unsafe_reason(text: &str) -> Option<&'static str> {
     if text.chars().any(is_invisible) {
@@ -42,17 +45,7 @@ pub fn unsafe_reason(text: &str) -> Option<&'static str> {
 
 pub(crate) fn redact_untrusted(text: &str) -> String {
     let mut output = text.to_owned();
-    for prefix in [
-        "sk-ant-",
-        "sk-proj-",
-        "sk-",
-        "AIza",
-        "ghp_",
-        "github_pat_",
-        "gsk_",
-        "AKIA",
-        "ASIA",
-    ] {
+    for &prefix in credential_prefixes::PREFIXES {
         redact_prefix(&mut output, prefix);
     }
     output

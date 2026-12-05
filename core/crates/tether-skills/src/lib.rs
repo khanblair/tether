@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 
 pub mod bundled;
+#[path = "../../tether-secrets/src/credential_prefixes.rs"]
+mod credential_prefixes;
 mod discovery;
 mod frontmatter;
 mod index;
@@ -55,17 +57,7 @@ impl SkillDocument {
 #[must_use]
 pub fn redact_untrusted(text: &str) -> String {
     let mut output = text.to_owned();
-    for prefix in [
-        "sk-ant-",
-        "sk-proj-",
-        "sk-",
-        "AIza",
-        "ghp_",
-        "github_pat_",
-        "gsk_",
-        "AKIA",
-        "ASIA",
-    ] {
+    for &prefix in credential_prefixes::PREFIXES {
         redact_prefix(&mut output, prefix);
     }
     output

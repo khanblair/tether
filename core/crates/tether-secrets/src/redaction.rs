@@ -5,20 +5,10 @@ use std::io::{self, Write};
 use std::sync::Arc;
 
 use crate::Secret;
+use crate::credential_prefixes::PREFIXES;
 
 const MASK: &str = "[REDACTED]";
 const GITHUB_MASK: &str = "***";
-const PREFIXES: &[&str] = &[
-    "sk-ant-",
-    "sk-proj-",
-    "sk-",
-    "AIza",
-    "ghp_",
-    "github_pat_",
-    "gsk_",
-    "AKIA",
-    "ASIA",
-];
 const MIN_KEY_CHARS: usize = 8;
 
 /// Holds copies of active secret values; copies are zeroized on drop.

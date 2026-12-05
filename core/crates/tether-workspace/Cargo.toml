@@ -14,5 +14,9 @@ thiserror.workspace = true
 [dev-dependencies]
 ulid.workspace = true
 
+[[bench]]
+name = "budgets"
+harness = false
+
 [lints]
 workspace = true

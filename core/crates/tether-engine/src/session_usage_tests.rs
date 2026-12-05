@@ -11,12 +11,14 @@ use tether_providers::{
 };
 use tether_store::Store;
 use tether_types::{
-    CoreEvent, MessagePart, ModelCaps, ModelInfo, ModelPrice, PriceSource, Provider,
+    CoreEvent, MessagePart, ModelCaps, ModelInfo, ModelPrice, PriceSource, Provider, Role,
+    SessionId, ToolCallId,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::SessionActor;
+use crate::session::SessionHandle;
 use crate::session_tests::{Recorder, next_event, seeded_store};
 
 struct UsageThenErrorProvider {
@@ -29,6 +31,19 @@ struct NamedProvider(&'static str);
 struct ContextProvider(Arc<AtomicUsize>);
 
 struct CompactionContextProvider(Arc<AtomicUsize>);
+
+struct CompactionContinuationProvider {
+    requests: Arc<Mutex<Vec<ChatRequest>>>,
+    fail_summary: bool,
+}
+
+type CompactionSession = (
+    SessionId,
+    SessionHandle,
+    mpsc::UnboundedReceiver<CoreEvent>,
+    tokio::task::JoinHandle<()>,
+    Arc<Mutex<Vec<ChatRequest>>>,
+);
 
 impl ChatProvider for ContextProvider {
     fn stream_chat<'a>(
@@ -78,6 +93,43 @@ impl ChatProvider for CompactionContextProvider {
                     output_tokens: 1,
                     ..ResponseUsage::default()
                 }))
+                .await
+                .unwrap();
+            events
+                .send(StreamEvent::Finished {
+                    stop_reason: StopReason::EndTurn,
+                })
+                .await
+                .unwrap();
+            Ok(())
+        })
+    }
+}
+
+impl ChatProvider for CompactionContinuationProvider {
+    fn stream_chat<'a>(
+        &'a self,
+        request: &'a ChatRequest,
+        events: mpsc::Sender<StreamEvent>,
+        _cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        Box::pin(async move {
+            self.requests.lock().unwrap().push(request.clone());
+            let summary = request
+                .system
+                .starts_with("Write a faithful working summary");
+            if summary && self.fail_summary {
+                return Err(ProviderError::Network {
+                    message: "summary provider failed".into(),
+                });
+            }
+            let text = if summary {
+                "Summary names the original migration task. Original task: migrate the billing records without losing the audit trail."
+            } else {
+                "final answer"
+            };
+            events
+                .send(StreamEvent::TextDelta { text: text.into() })
                 .await
                 .unwrap();
             events
@@ -429,6 +481,383 @@ async fn automatic_compaction_keeps_the_task_in_the_same_turn() {
     }));
     drop(handle);
     task.await.unwrap();
+}
+
+fn seed_compaction_history(store: &mut Store, id: &SessionId) {
+    seed_compaction_model(store);
+    store.set_compaction_threshold(50).unwrap();
+    store
+        .begin_turn(
+            id,
+            "Original task: migrate the billing records without losing the audit trail.",
+            2,
+        )
+        .unwrap();
+    append_middle_tool_exchange(store, id);
+    append_assistant_text(
+        store,
+        id,
+        "Old exchange finished after checking the audit trail.",
+        5,
+    );
+    append_recent_exchange(store, id, "earlier exchange", "earlier reply");
+    for (user, answer) in [
+        ("first recent exchange", "first recent reply"),
+        ("second recent exchange", "second recent reply"),
+    ] {
+        append_recent_exchange(store, id, user, answer);
+    }
+}
+
+fn seed_compaction_model(store: &mut Store) {
+    store
+        .replace_models(
+            Provider::Anthropic,
+            &[ModelInfo {
+                provider: Provider::Anthropic,
+                id: "test-model".into(),
+                display_name: "Test".into(),
+                context_window: Some(1_000),
+                max_output_tokens: None,
+                price: None,
+                caps: ModelCaps::UNKNOWN,
+            }],
+            1,
+        )
+        .unwrap();
+}
+
+fn append_middle_tool_exchange(store: &mut Store, id: &SessionId) {
+    store
+        .append_message(
+            id,
+            Role::Assistant,
+            &[MessagePart::ToolCall {
+                id: ToolCallId::new("middle-call"),
+                tool: "read_file".into(),
+                args_json: r#"{"path":"audit.md"}"#.into(),
+            }],
+            3,
+        )
+        .unwrap();
+    store
+        .append_message(
+            id,
+            Role::Tool,
+            &[MessagePart::ToolResult {
+                tool_call_id: ToolCallId::new("middle-call"),
+                is_error: false,
+                text: "middle tool result with audit details and migration notes".into(),
+                result_ref: None,
+            }],
+            4,
+        )
+        .unwrap();
+}
+
+fn append_assistant_text(store: &mut Store, id: &SessionId, text: &str, seq: i64) {
+    store
+        .append_message(
+            id,
+            Role::Assistant,
+            &[MessagePart::Text { text: text.into() }],
+            seq,
+        )
+        .unwrap();
+}
+
+fn append_recent_exchange(store: &mut Store, id: &SessionId, user: &str, answer: &str) {
+    store.begin_turn(id, user, 6).unwrap();
+    append_assistant_text(store, id, answer, 7);
+}
+
+fn request_text(request: &ChatRequest) -> String {
+    context_text(&request.messages)
+}
+
+fn context_text(messages: &[tether_types::Message]) -> String {
+    messages
+        .iter()
+        .flat_map(|message| message.parts.iter())
+        .filter_map(|part| match part {
+            MessagePart::Text { text } | MessagePart::CompactionSummary { text } => {
+                Some(text.as_str())
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn has_orphan_tool_result(messages: &[tether_types::Message]) -> bool {
+    let calls = messages
+        .iter()
+        .flat_map(|message| message.parts.iter())
+        .filter_map(|part| match part {
+            MessagePart::ToolCall { id, .. } => Some(id),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    messages
+        .iter()
+        .flat_map(|message| message.parts.iter())
+        .filter_map(|part| match part {
+            MessagePart::ToolResult { tool_call_id, .. } => Some(tool_call_id),
+            _ => None,
+        })
+        .any(|id| !calls.contains(&id))
+}
+
+fn assert_compaction_before_finish(events: &[CoreEvent]) {
+    let summary_index = events
+        .iter()
+        .position(|event| matches!(event, CoreEvent::ContextCompacted { .. }))
+        .unwrap();
+    let finished_index = events
+        .iter()
+        .position(|event| matches!(event, CoreEvent::TurnFinished { .. }))
+        .unwrap();
+    assert!(summary_index < finished_index);
+}
+
+fn assert_continuation_context(text: &str) {
+    for expected in [
+        "Summary names the original migration task",
+        "Original task: migrate the billing records",
+        "first recent exchange",
+        "first recent reply",
+        "second recent exchange",
+        "second recent reply",
+        "new message after compaction",
+    ] {
+        assert!(
+            text.contains(expected),
+            "request text missing {expected:?}: {text}"
+        );
+    }
+}
+
+fn assert_no_tool_results(messages: &[tether_types::Message]) {
+    assert!(!has_orphan_tool_result(messages));
+    assert!(!messages.iter().any(|message| {
+        message
+            .parts
+            .iter()
+            .any(|part| matches!(part, MessagePart::ToolResult { .. }))
+    }));
+}
+
+async fn send_and_wait_for_finish(
+    handle: &SessionHandle,
+    rx: &mut mpsc::UnboundedReceiver<CoreEvent>,
+    text: &str,
+) {
+    handle.send_message(text.into()).await.unwrap();
+    while !matches!(next_event(rx).await, CoreEvent::TurnFinished { .. }) {}
+}
+
+async fn collect_turn_events(
+    handle: &SessionHandle,
+    rx: &mut mpsc::UnboundedReceiver<CoreEvent>,
+    text: &str,
+) -> Vec<CoreEvent> {
+    handle.send_message(text.into()).await.unwrap();
+    let mut events = Vec::new();
+    loop {
+        let event = next_event(rx).await;
+        let finished = matches!(event, CoreEvent::TurnFinished { .. });
+        events.push(event);
+        if finished {
+            return events;
+        }
+    }
+}
+
+fn start_compaction_session(path: &std::path::Path, fail_summary: bool) -> CompactionSession {
+    let (mut store, id) = seeded_store(path);
+    seed_compaction_history(&mut store, &id);
+    let request_log = Arc::new(Mutex::new(Vec::new()));
+    let (tx, rx) = mpsc::unbounded_channel();
+    let (actor, handle) = SessionActor::new(
+        store,
+        &id,
+        Arc::new(CompactionContinuationProvider {
+            requests: Arc::clone(&request_log),
+            fail_summary,
+        }),
+        Arc::new(Recorder(tx)),
+    )
+    .unwrap();
+    (id, handle, rx, tokio::spawn(actor.run()), request_log)
+}
+
+#[tokio::test]
+async fn automatic_compaction_continues_with_the_summary_and_recent_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sessions.db");
+    let (id, handle, mut rx, task, request_log) = start_compaction_session(&path, false);
+    let events = collect_turn_events(&handle, &mut rx, "new message after compaction").await;
+
+    assert!(matches!(
+        events
+            .iter()
+            .find(|event| matches!(event, CoreEvent::ContextCompacted { .. })),
+        Some(CoreEvent::ContextCompacted { .. })
+    ));
+    assert_compaction_before_finish(&events);
+    let (summary_count, final_text, final_messages, request_count) = {
+        let requests = request_log.lock().unwrap();
+        let final_request = requests.last().unwrap();
+        (
+            requests
+                .iter()
+                .filter(|request| {
+                    request
+                        .system
+                        .starts_with("Write a faithful working summary")
+                })
+                .count(),
+            request_text(final_request),
+            final_request.messages.clone(),
+            requests.len(),
+        )
+    };
+    assert_eq!(summary_count, 1);
+    assert_continuation_context(&final_text);
+    assert_no_tool_results(&final_messages);
+
+    let saved = Store::open(&path).unwrap().messages(&id).unwrap();
+    assert!(saved.iter().any(|message| {
+        message
+            .parts
+            .iter()
+            .any(|part| matches!(part, MessagePart::Text { text } if text == "final answer"))
+    }));
+    send_and_wait_for_finish(&handle, &mut rx, "second turn after compaction").await;
+    assert_eq!(
+        Store::open(&path).unwrap().compactions(&id).unwrap().len(),
+        1
+    );
+    assert_eq!(request_count + 1, 3);
+    drop(handle);
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn compaction_failure_reports_error_without_adding_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sessions.db");
+    let (mut store, id) = seeded_store(&path);
+    seed_compaction_history(&mut store, &id);
+    let before = store.messages(&id).unwrap();
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (actor, handle) = SessionActor::new(
+        store,
+        &id,
+        Arc::new(CompactionContinuationProvider {
+            requests: Arc::new(Mutex::new(Vec::new())),
+            fail_summary: true,
+        }),
+        Arc::new(Recorder(tx)),
+    )
+    .unwrap();
+    let task = tokio::spawn(actor.run());
+
+    handle
+        .send_message("new message that must be retained".into())
+        .await
+        .unwrap();
+    loop {
+        if matches!(next_event(&mut rx).await, CoreEvent::TurnFailed { .. }) {
+            break;
+        }
+    }
+    let after = Store::open(&path).unwrap().messages(&id).unwrap();
+    assert_eq!(&after[..before.len()], before.as_slice());
+    assert!(matches!(
+        after.last().and_then(|message| message.parts.first()),
+        Some(MessagePart::Text { text }) if text == "new message that must be retained"
+    ));
+    assert_eq!(
+        Store::open(&path).unwrap().compactions(&id).unwrap().len(),
+        0
+    );
+    drop(handle);
+    task.await.unwrap();
+}
+
+async fn manual_compaction_context() -> Vec<tether_types::Message> {
+    let manual_dir = tempfile::tempdir().unwrap();
+    let manual_path = manual_dir.path().join("sessions.db");
+    let (mut manual_store, manual_id) = seeded_store(&manual_path);
+    seed_compaction_history(&mut manual_store, &manual_id);
+    let (manual_tx, _manual_rx) = mpsc::unbounded_channel();
+    let (manual_actor, manual_handle) = SessionActor::new(
+        manual_store,
+        &manual_id,
+        Arc::new(CompactionContinuationProvider {
+            requests: Arc::new(Mutex::new(Vec::new())),
+            fail_summary: false,
+        }),
+        Arc::new(Recorder(manual_tx)),
+    )
+    .unwrap();
+    let manual_task = tokio::spawn(manual_actor.run());
+    manual_handle.compact(None).await.unwrap();
+    let manual_context = Store::open(&manual_path)
+        .unwrap()
+        .context_messages(&manual_id)
+        .unwrap();
+    assert_no_tool_results(&manual_context);
+    assert!(manual_context.iter().any(|message| {
+        message
+            .parts
+            .iter()
+            .any(|part| matches!(part, MessagePart::CompactionSummary { .. }))
+    }));
+
+    drop(manual_handle);
+    manual_task.await.unwrap();
+    manual_context
+}
+
+async fn automatic_compaction_context() -> Vec<tether_types::Message> {
+    let auto_dir = tempfile::tempdir().unwrap();
+    let auto_path = auto_dir.path().join("sessions.db");
+    let (mut auto_store, auto_id) = seeded_store(&auto_path);
+    seed_compaction_history(&mut auto_store, &auto_id);
+    let (auto_tx, mut auto_rx) = mpsc::unbounded_channel();
+    let (auto_actor, auto_handle) = SessionActor::new(
+        auto_store,
+        &auto_id,
+        Arc::new(CompactionContinuationProvider {
+            requests: Arc::new(Mutex::new(Vec::new())),
+            fail_summary: false,
+        }),
+        Arc::new(Recorder(auto_tx)),
+    )
+    .unwrap();
+    let auto_task = tokio::spawn(auto_actor.run());
+    send_and_wait_for_finish(&auto_handle, &mut auto_rx, "new message").await;
+    let auto_context = Store::open(&auto_path)
+        .unwrap()
+        .context_messages(&auto_id)
+        .unwrap();
+    drop(auto_handle);
+    auto_task.await.unwrap();
+    auto_context
+}
+
+#[tokio::test]
+async fn manual_compaction_has_the_same_replaced_range_shape_as_auto_compaction() {
+    let manual_context = manual_compaction_context().await;
+    let auto_context = automatic_compaction_context().await;
+    assert_no_tool_results(&auto_context);
+    assert!(auto_context.len() > manual_context.len());
+    assert_eq!(
+        context_text(&auto_context[..manual_context.len()]),
+        context_text(&manual_context)
+    );
 }
 
 /// Gives the test model a known price so the budget gate does not pause for it.

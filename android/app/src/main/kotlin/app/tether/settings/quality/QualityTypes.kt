@@ -8,8 +8,8 @@ enum class QualityFailure {
     /** The core could not read or write the settings. */
     Unavailable,
 
-    /** This build has no core call that saves a project's quality limits. */
-    SaveUnsupported,
+    /** The core refused the limit, for example because it is out of range. */
+    InvalidValue,
 
     /** Any other failure. */
     Unknown,
@@ -29,10 +29,12 @@ data class QualityRuleInfo(
 /**
  * The effective quality settings for one project. [thresholds] holds the numeric limits by their
  * core key, such as `function_lines`. [disabledRules] holds the rule ids that are off.
+ * [gateEnabled] is false when the project turned the whole quality gate off.
  */
 data class QualitySettings(
     val thresholds: Map<String, Int>,
     val disabledRules: Set<String>,
+    val gateEnabled: Boolean = true,
 )
 
 /** The two rule families on the screen. */
@@ -64,10 +66,14 @@ data class QualityRow(
     val limit: Int?,
 )
 
-/** The loaded screen content: the rows of each family, in the core's order. */
+/**
+ * The loaded screen content: the rows of each family, in the core's order. [gateEnabled] is false
+ * when the project turned the whole quality gate off, so no rule or limit is checked.
+ */
 data class QualityContent(
     val smell: List<QualityRow>,
     val slop: List<QualityRow>,
+    val gateEnabled: Boolean = true,
 ) {
     /** The row for [ruleId], or null when the core did not list it. */
     fun rowFor(ruleId: String): QualityRow? = (smell + slop).firstOrNull { it.ruleId == ruleId }

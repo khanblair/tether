@@ -23,5 +23,6 @@ fun buildQualityContent(
     return QualityContent(
         smell = rows.filter { it.family == QualityFamily.Smell },
         slop = rows.filter { it.family == QualityFamily.Slop },
+        gateEnabled = settings.gateEnabled,
     )
 }

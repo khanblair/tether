@@ -144,7 +144,7 @@ class QualityViewModelTest {
     @Test
     fun a_failed_save_keeps_the_old_value_and_shows_the_failure() {
         val gateway =
-            FakeQualityGateway().apply { writeFailure = QualityFailure.SaveUnsupported }
+            FakeQualityGateway().apply { writeFailure = QualityFailure.InvalidValue }
         val vm = viewModel(gateway)
         vm.openEditor("smell.function_length")
         vm.editText("80")
@@ -153,7 +153,7 @@ class QualityViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         val editor = vm.state.value.editor
-        assertEquals(QualityFailure.SaveUnsupported, editor?.failure)
+        assertEquals(QualityFailure.InvalidValue, editor?.failure)
         assertEquals(false, editor?.saving)
         assertEquals("80", editor?.text)
         assertEquals(50, vm.limitOf("smell.function_length"))

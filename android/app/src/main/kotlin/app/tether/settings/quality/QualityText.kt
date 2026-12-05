@@ -9,7 +9,7 @@ internal fun QualityFailure.messageRes(): Int =
     when (this) {
         QualityFailure.NotFound -> R.string.quality_error_not_found
         QualityFailure.Unavailable -> R.string.quality_error_unavailable
-        QualityFailure.SaveUnsupported -> R.string.quality_error_save_unsupported
+        QualityFailure.InvalidValue -> R.string.quality_error_invalid_value
         QualityFailure.Unknown -> R.string.quality_error_unknown
     }
 

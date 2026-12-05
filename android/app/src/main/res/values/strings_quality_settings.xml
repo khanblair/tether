@@ -39,7 +39,8 @@
     <string name="quality_error_range">Use a number from 1 to 10000.</string>
     <string name="quality_error_not_found">This project no longer exists.</string>
     <string name="quality_error_unavailable">Quality settings are unavailable right now. Try again.</string>
-    <string name="quality_error_save_unsupported">This build cannot save quality limits yet.</string>
+    <string name="quality_gate_off">The quality gate is off for this project. Your rules and limits are saved, but nothing is checked until you turn it on in the project config.</string>
+    <string name="quality_error_invalid_value">That limit is not allowed. Try another number.</string>
     <string name="quality_error_unknown">Something went wrong. Try again.</string>
 
     <!-- Smell rules: name and one line on what the rule checks. -->

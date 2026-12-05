@@ -4,11 +4,8 @@ import app.tether.core.generated.QualityRuntime
 import app.tether.core.generated.QualityRuntimeException
 
 /**
- * The real gateway over the UniFFI [QualityRuntime]. It reads the rules and the effective settings.
- *
- * The core has no call that saves or resets a project's `[quality]` limit yet. [saveThreshold]
- * and [resetThreshold] therefore fail with [QualityFailure.SaveUnsupported] until the core adds
- * that setter. See the report that added this file for the signature needed.
+ * The real gateway over the UniFFI [QualityRuntime]. It reads the rules and the effective
+ * settings, and saves or clears one project limit through `setProjectThreshold`.
  */
 class CoreQualityGateway(
     private val runtime: Lazy<QualityRuntime>,
@@ -30,21 +27,25 @@ class CoreQualityGateway(
                             threshold.value.toIntOrNull()?.let { threshold.key to it }
                         }.toMap(),
                 disabledRules = view.disabledRules.toSet(),
+                gateEnabled = view.enabled,
             )
         }
 
-    @Suppress("UnusedParameter")
     override fun saveThreshold(
         projectId: String,
         key: String,
         value: Int,
-    ): Unit = throw QualityCallFailed(QualityFailure.SaveUnsupported)
+    ) {
+        if (value < 0) throw QualityCallFailed(QualityFailure.InvalidValue)
+        guardQuality { runtime.value.setProjectThreshold(projectId, key, value.toUInt()) }
+    }
 
-    @Suppress("UnusedParameter")
     override fun resetThreshold(
         projectId: String,
         key: String,
-    ): Unit = throw QualityCallFailed(QualityFailure.SaveUnsupported)
+    ) {
+        guardQuality { runtime.value.setProjectThreshold(projectId, key, null) }
+    }
 }
 
 /**
@@ -59,4 +60,6 @@ private inline fun <T> guardQuality(block: () -> T): T =
         throw QualityCallFailed(QualityFailure.NotFound)
     } catch (_: QualityRuntimeException.Unavailable) {
         throw QualityCallFailed(QualityFailure.Unavailable)
+    } catch (_: QualityRuntimeException.InvalidValue) {
+        throw QualityCallFailed(QualityFailure.InvalidValue)
     }

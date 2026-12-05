@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.BannerTone
+import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.SectionTitle
@@ -36,6 +38,14 @@ internal fun QualityContentList(
     content: QualityContent,
     onOpen: (String) -> Unit,
 ) {
+    if (!content.gateEnabled) {
+        InlineBanner(
+            text = stringResource(R.string.quality_gate_off),
+            tone = BannerTone.Warning,
+            modifier =
+                Modifier.padding(horizontal = TetherSpace.space4, vertical = TetherSpace.space2),
+        )
+    }
     Text(
         text = qualitySummary(content),
         style = MaterialTheme.typography.bodyMedium,

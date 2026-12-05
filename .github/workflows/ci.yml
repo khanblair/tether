@@ -157,7 +157,7 @@ jobs:
         run: >
           ./gradlew --no-daemon
           qualityCheck lintFullDebug lintPlayDebug
-          :core-bridge:testDebugUnitTest :designsystem:testDebugUnitTest
+          :core-bridge:testDebugUnitTest :designsystem:verifyRoborazziDebug
           testFullDebugUnitTest testPlayDebugUnitTest
           assembleFullDebug assemblePlayDebug
         working-directory: android

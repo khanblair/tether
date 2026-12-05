@@ -38,7 +38,11 @@ test-core:
     cd core && cargo test --workspace
 
 test-android:
-    cd android && ./gradlew testFullDebugUnitTest testPlayDebugUnitTest :core-bridge:testDebugUnitTest :designsystem:testDebugUnitTest
+    cd android && ./gradlew testFullDebugUnitTest testPlayDebugUnitTest :core-bridge:testDebugUnitTest :designsystem:verifyRoborazziDebug
+
+# Rewrites the screenshot reference images. Run it only when a look change is intended, and say so in the PR.
+screenshots-record:
+    cd android && ./gradlew :designsystem:recordRoborazziDebug
 
 # Tests for slop-lint, the version scripts, and the APK size script.
 test-tools:

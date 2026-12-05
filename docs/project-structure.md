@@ -777,7 +777,7 @@ tools/
 | Cross-crate engine flows | `core/crates/tether-engine/tests/` with fixtures from `core/fixtures/` |
 | Kotlin ViewModels and logic | `src/test/kotlin/` in the same module |
 | Compose UI | `src/androidTest/kotlin/` in the same module |
-| Screenshot tests | `src/test/kotlin/.../screenshots/` with Roborazzi |
+| Screenshot tests | `src/test/kotlin/.../screenshots/` with Roborazzi; reference images in `src/test/screenshots/` |
 | End-to-end on device | `android/app/src/androidTest/kotlin/app/tether/e2e/` |
 
 ## Naming rules

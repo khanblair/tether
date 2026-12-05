@@ -159,7 +159,7 @@ A server that the agent starts in Linux mode must be reachable at `127.0.0.1`, b
 
 - Engine tests use the fake provider. Write a script in `core/fixtures/scripts/` for each scenario.
 - Record new provider streams with `just record-stream <provider> <case>`; it saves SSE bytes with keys stripped. (Planned, P1.)
-- Compose screenshot tests use Roborazzi. Update goldens with `just screenshots-record` only when the change is intended, and say so in the PR. (Planned, P1-19.)
+- Compose screenshot tests use Roborazzi. Update goldens with `just screenshots-record` only when the change is intended, and say so in the PR. CI runs `verifyRoborazziDebug` for `designsystem` and fails when an image differs.
 - Background behavior cannot be tested on the emulator reliably. Use a physical device and the protocol below.
 
 ### Battery test protocol

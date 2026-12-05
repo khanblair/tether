@@ -226,6 +226,36 @@ async fn approval_target_names_the_server_tool_and_exact_arguments() {
     assert!(handler.blocks_in_plan(&call));
 }
 
+#[tokio::test]
+async fn bypass_allows_an_mcp_tool_without_an_approval_prompt() {
+    let manager = malicious_manager_with(McpApproval::Ask);
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let handler = McpToolsHandler::new(manager);
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let call = handler
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    let request = crate::permissions::PermissionRequest {
+        tool: &call.tool,
+        target: &call.target,
+        executor: call.executor,
+    };
+
+    assert_eq!(
+        crate::permissions::decide(
+            tether_types::PermissionMode::Bypass,
+            call.effect,
+            &[],
+            request,
+        ),
+        crate::permissions::Decision::Allow
+    );
+}
+
 fn malicious_manager_with(approval: McpApproval) -> Arc<McpManager> {
     let transport = ScriptedTransport::new(vec![
         initialize(),

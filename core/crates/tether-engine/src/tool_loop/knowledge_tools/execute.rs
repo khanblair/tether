@@ -5,6 +5,7 @@ use std::fs;
 use serde_json::Value;
 use tether_memory::vault::VaultStore;
 use tether_memory::{MemoryAction, MemoryStore, MemoryTarget};
+use tether_skills::redact_untrusted;
 use tether_types::SessionId;
 
 use super::super::registry::{ExecuteContext, PreparedCall, ToolOutput};
@@ -46,12 +47,13 @@ impl KnowledgeTools {
                 || {
                     catalog
                         .view(name)
-                        .map(|view| view.document.body)
+                        .map(|view| redact_untrusted(&view.document.body))
                         .map_err(|error| skill_error(&error))
                 },
                 |file| {
                     catalog
                         .read_file(name, file)
+                        .map(|text| redact_untrusted(&text))
                         .map_err(|error| skill_error(&error))
                 },
             )?;
@@ -175,13 +177,11 @@ impl KnowledgeTools {
         let store = VaultStore::new(&self.vault_root);
         let text = match name {
             "vault_search" => Self::execute_vault_search(&store, call)?,
-            "vault_read" => {
-                store
-                    .read(string(&call.payload, "path")?)
-                    .map_err(|error| vault_error(&error))?
-                    .ok_or("vault note not found")?
-                    .source
-            }
+            "vault_read" => store
+                .read(string(&call.payload, "path")?)
+                .map_err(|error| vault_error(&error))?
+                .ok_or("vault note not found")?
+                .prompt_block(),
             "vault_links" => format!(
                 "{:?}",
                 store

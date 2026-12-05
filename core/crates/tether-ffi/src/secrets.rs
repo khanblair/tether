@@ -160,6 +160,8 @@ impl SecretVault {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
 
     /// Scrambles bytes and tags them with the context. It is not encryption.
@@ -207,6 +209,53 @@ mod tests {
         }
     }
 
+    struct RecordingPlatform {
+        wrap_contexts: Mutex<Vec<Vec<u8>>>,
+        unwrap_contexts: Mutex<Vec<Vec<u8>>>,
+    }
+
+    impl RecordingPlatform {
+        fn new() -> Self {
+            Self {
+                wrap_contexts: Mutex::new(Vec::new()),
+                unwrap_contexts: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl SecretsPlatform for RecordingPlatform {
+        fn wrap(
+            &self,
+            plaintext: Vec<u8>,
+            context: Vec<u8>,
+        ) -> Result<Vec<u8>, SecretsPlatformFailure> {
+            self.wrap_contexts.lock().unwrap().push(context.clone());
+            let mut wrapped = context;
+            wrapped.push(0);
+            wrapped.extend(plaintext);
+            Ok(wrapped)
+        }
+
+        #[expect(
+            clippy::excessive_nesting,
+            reason = "the fake validates the recorded authenticated context in place"
+        )]
+        fn unwrap(
+            &self,
+            wrapped: Vec<u8>,
+            context: Vec<u8>,
+        ) -> Result<Vec<u8>, SecretsPlatformFailure> {
+            self.unwrap_contexts.lock().unwrap().push(context.clone());
+            let separator = context.len();
+            if wrapped.get(..separator) != Some(context.as_slice())
+                || wrapped.get(separator) != Some(&0)
+            {
+                return Err(authentication_failed());
+            }
+            Ok(wrapped[separator + 1..].to_vec())
+        }
+    }
+
     fn vault(dir: &tempfile::TempDir) -> Arc<SecretVault> {
         let folder = dir.path().join("secrets").to_string_lossy().into_owned();
         SecretVault::new(folder, Arc::new(Scramble))
@@ -242,5 +291,36 @@ mod tests {
         std::fs::copy(folder.join("a.bin"), folder.join("b.bin")).unwrap();
         let err = vault.reveal("b").unwrap_err();
         assert!(matches!(err, SecretVaultError::Failed { .. }));
+    }
+
+    #[test]
+    fn ffi_secret_adapter_forwards_reference_as_authenticated_context() {
+        let dir = tempfile::tempdir().unwrap();
+        let platform = Arc::new(RecordingPlatform::new());
+        let vault = SecretVault::new(
+            dir.path().join("secrets").to_string_lossy().into_owned(),
+            Arc::clone(&platform) as Arc<dyn SecretsPlatform>,
+        );
+        vault.put("provider-anthropic", "sample-value").unwrap();
+        assert_eq!(
+            vault.reveal("provider-anthropic").unwrap().as_deref(),
+            Some("sample-value")
+        );
+        assert_eq!(
+            platform.wrap_contexts.lock().unwrap().as_slice(),
+            &[b"provider-anthropic".to_vec()]
+        );
+        assert_eq!(
+            platform.unwrap_contexts.lock().unwrap().as_slice(),
+            &[b"provider-anthropic".to_vec()]
+        );
+
+        let folder = dir.path().join("secrets");
+        std::fs::copy(
+            folder.join("provider-anthropic.bin"),
+            folder.join("provider-openai.bin"),
+        )
+        .unwrap();
+        assert!(vault.reveal("provider-openai").is_err());
     }
 }

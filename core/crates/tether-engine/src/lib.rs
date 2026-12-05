@@ -14,6 +14,8 @@ mod environment_notice_tests;
 #[cfg(test)]
 mod environment_tests;
 pub mod executors;
+#[cfg(test)]
+mod hand_edit_tests;
 pub mod network;
 pub mod notify;
 mod path_utils;
@@ -26,6 +28,8 @@ mod provider_connection;
 pub mod quality;
 pub mod review;
 mod rewind;
+#[cfg(test)]
+mod s7_cross_area_tests;
 mod session;
 mod session_provider;
 #[cfg(test)]
@@ -62,9 +66,12 @@ pub use session::{
 pub use session_provider::{model_supports_native_web_search, provider_for};
 pub use tether_providers::ChatProvider;
 pub use tool_loop::ci_tools::{CiLogResult, CiLogsRequest, CiRunService, CiTools};
+#[cfg(test)]
+pub(crate) use tool_loop::fence_tool_result;
 pub use tool_loop::git_tools::{
-    CommitGate, CommitInput, GateFinding, GateSeverity, GitIdentityReader, GitRemoteWriter,
-    GitTools, GitToolsConfig, GithubClientFactory, TransportFactory,
+    CommitError, CommitGate, CommitInput, CommitOptions, CommitResult, GateFinding, GateSeverity,
+    GitIdentityReader, GitRemoteWriter, GitTools, GitToolsConfig, GithubClientFactory,
+    TransportFactory, commit_with_gates,
 };
 pub use tool_loop::knowledge_tools::{KnowledgeTools, SkillCatalogSource, staged_skill_change};
 pub use tool_loop::mcp_tools::{

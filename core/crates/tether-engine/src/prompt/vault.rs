@@ -22,7 +22,7 @@ pub fn load_vault_slice(root: &Path, project_name: &str) -> String {
     if let Some(index) = parsed.as_ref()
         && let Some(note) = find_map(index, project_name)
     {
-        parts.push(format!("Active project map note:\n{}", note.source));
+        parts.push(format!("Active project map note:\n{}", note.prompt_block()));
     }
     if let Some(source) = read_vault_file(root, "log.md") {
         parts.push(format!(

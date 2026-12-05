@@ -40,7 +40,14 @@ fn result_text(message: &Message) -> &str {
 
 #[test]
 fn file_run_and_git_results_are_fenced_as_data() {
-    for name in ["read_file", "run", "git_status", "tool_result_read"] {
+    for name in [
+        "read_file",
+        "run",
+        "git_status",
+        "web_fetch",
+        "mcp__docs__read",
+        "tool_result_read",
+    ] {
         let mut messages = vec![message(
             Role::Tool,
             vec![result("c1", "src/lib.rs:1\nfn main() {}", false)],

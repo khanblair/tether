@@ -59,6 +59,7 @@ private fun NavGraphBuilder.registerPrimaryRoutes(
     artifactRoutes(module = module, nav = nav)
     scheduleRoutes(module = module, nav = nav)
     readinessRoutes(module = module, nav = nav)
+    commandInfoRoutes(module = module, nav = nav)
 }
 
 private fun NavGraphBuilder.shareProjectRoute(

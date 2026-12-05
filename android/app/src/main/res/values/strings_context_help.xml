@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_help_context_title">Context</string>
+    <string name="context_help_loading_context">Loading the context</string>
+    <string name="context_help_headline">%1$d%% of the context window used, %2$s of %3$s tokens.</string>
+    <string name="context_help_used_no_window">%1$s tokens in use. The model does not report its context window.</string>
+    <string name="context_help_context_empty">Nothing is in the context yet. Send a message to see what fills it.</string>
+    <string name="context_help_context_failed">Could not read the context of this session. Try again.</string>
+    <string name="context_help_retry">Retry</string>
+    <string name="context_help_estimate_note">Token counts are estimates.</string>
+    <string name="context_help_sections_title">What fills the context</string>
+    <string name="context_help_part_tokens">About %1$s tokens</string>
+    <string name="context_help_section_tools">Tool definitions</string>
+    <string name="context_help_section_attached">Attached files</string>
+    <string name="context_help_section_user">Your messages</string>
+    <string name="context_help_section_assistant">Agent replies</string>
+    <string name="context_help_section_tool">Tool results</string>
+    <string name="context_help_help_title">Commands</string>
+    <string name="context_help_loading_help">Loading the commands</string>
+    <string name="context_help_help_failed">Could not list the commands. Try again.</string>
+    <string name="context_help_group_session">Session</string>
+    <string name="context_help_group_project">Project</string>
+    <string name="context_help_group_tools">Tools</string>
+    <string name="context_help_group_skills">Skills</string>
+    <string name="context_help_unavailable">Off. Needs %1$s.</string>
+</resources>

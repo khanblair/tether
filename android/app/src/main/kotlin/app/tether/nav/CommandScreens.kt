@@ -15,17 +15,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The project and the session a slash command runs for. Either can be missing. */
+internal data class CommandScope(
+    val projectId: String?,
+    val sessionId: String?,
+)
+
 /**
- * Opens the screen a slash command names, for the session in the project with [projectId]. A
- * screen the app does not have yet calls [missing] instead.
+ * Opens the screen a slash command names, for [scope]. A screen the app does not have yet calls
+ * [missing] instead.
  */
 internal fun openCommandScreen(
     nav: TetherNav,
-    projectId: String?,
+    scope: CommandScope,
     target: CommandScreen,
     arguments: String,
     missing: () -> Unit,
 ) {
+    val projectId = scope.projectId
+    val sessionId = scope.sessionId
     val path =
         when (target) {
             CommandScreen.Diff -> projectId?.let { gitDiffPath(it, null, false) }
@@ -36,7 +44,8 @@ internal fun openCommandScreen(
             CommandScreen.Vault -> if (arguments == "lint") VAULT_LINT_ROUTE else VAULT_ROUTE
             CommandScreen.Linux -> linuxPath(projectId)
             CommandScreen.Doctor -> readinessPath(projectId)
-            CommandScreen.Context, CommandScreen.Help -> null
+            CommandScreen.Context -> sessionId?.let(::contextPath)
+            CommandScreen.Help -> HELP_ROUTE
         }
     if (path == null) missing() else nav.open(path)
 }

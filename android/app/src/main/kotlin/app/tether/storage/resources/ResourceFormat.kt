@@ -7,6 +7,7 @@ private const val MIB = KIB * 1024L
 private const val GIB = MIB * 1024L
 private const val SECONDS_PER_MINUTE = 60L
 private const val MS_PER_SECOND = 1000L
+private const val PERCENT = 100L
 
 /** The unit a byte count is shown in. The screen maps each unit to its text. */
 enum class ByteUnit {
@@ -50,3 +51,17 @@ private fun oneDecimal(
     bytes: Long,
     unit: Long,
 ): String = String.format(Locale.ROOT, "%.1f", bytes.toDouble() / unit.toDouble())
+
+/**
+ * CPU use between two readouts, as a percent of one core (more than 100 when several cores work).
+ * It is null when either reading is missing, no time passed, or the counter went backward.
+ */
+fun cpuPercentBetween(
+    previousCpuMs: Long?,
+    cpuMs: Long?,
+    elapsedMs: Long,
+): Int? {
+    val usable =
+        previousCpuMs != null && cpuMs != null && elapsedMs > 0L && cpuMs >= previousCpuMs
+    return if (usable) ((cpuMs - previousCpuMs) * PERCENT / elapsedMs).toInt() else null
+}

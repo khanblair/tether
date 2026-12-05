@@ -75,6 +75,15 @@ pub enum GitRuntimeError {
     /// The input was invalid.
     #[error("invalid Git input")]
     InvalidInput,
+    /// The commit message is empty.
+    #[error("commit message is empty")]
+    EmptyMessage,
+    /// No saved Git identity exists.
+    #[error("no Git identity is saved")]
+    NoIdentity,
+    /// Quality findings prevent the commit.
+    #[error("commit blocked by quality findings: {findings:?}")]
+    Blocked { findings: Vec<String> },
     /// Storage or local runtime setup failed.
     #[error("Git runtime unavailable")]
     Unavailable,

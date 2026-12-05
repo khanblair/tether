@@ -7,6 +7,13 @@ use std::path::{Path, PathBuf};
 use crate::PathGuard;
 use crate::ignore_rules::IgnoreRules;
 
+/// Smallest index that `grep` searches on several threads. Smaller indexes
+/// are searched on the calling thread, where thread start-up would cost more.
+pub(crate) const PARALLEL_MIN_FILES: usize = 256;
+
+/// Upper bound on the threads one `grep` call starts.
+const MAX_GREP_THREADS: usize = 4;
+
 /// One indexed regular file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexedFile {
@@ -87,10 +94,18 @@ impl FileIndex {
     /// # Errors
     /// Returns an error if an indexed file changed to a disallowed path or cannot be read.
     pub fn grep(&self, needle: &str, limit: usize) -> io::Result<Vec<SearchHit>> {
-        let mut hits = Vec::new();
         if needle.is_empty() || limit == 0 {
-            return Ok(hits);
+            return Ok(Vec::new());
         }
+        if self.files.len() < PARALLEL_MIN_FILES {
+            return self.grep_sequential(needle, limit);
+        }
+        self.grep_parallel(needle, limit, grep_worker_count())
+    }
+
+    /// Searches files one after another in index order.
+    pub(crate) fn grep_sequential(&self, needle: &str, limit: usize) -> io::Result<Vec<SearchHit>> {
+        let mut hits = Vec::new();
         let mut files = self.files.iter();
         while let Some(file) = files.next().filter(|_| hits.len() < limit) {
             let path = self.guard.resolve(&file.path)?;
@@ -98,9 +113,129 @@ impl FileIndex {
         }
         Ok(hits)
     }
+
+    /// Splits the index into contiguous chunks, searches each on its own
+    /// thread, and merges the results in index order.
+    fn grep_parallel(
+        &self,
+        needle: &str,
+        limit: usize,
+        worker_count: usize,
+    ) -> io::Result<Vec<SearchHit>> {
+        let chunk_size = self.files.len().div_ceil(worker_count);
+        let chunk_results = std::thread::scope(|scope| {
+            let handles: Vec<_> = self
+                .files
+                .chunks(chunk_size)
+                .map(|chunk| scope.spawn(move || self.grep_chunk(chunk, needle, limit)))
+                .collect();
+            handles.into_iter().map(join_worker).collect::<Vec<_>>()
+        });
+        merge_results(chunk_results, limit)
+    }
+
+    /// Searches one chunk in order. Stops after the first error, and once the
+    /// chunk alone has `limit` hits, because no later result can be needed.
+    fn grep_chunk(
+        &self,
+        chunk: &[IndexedFile],
+        needle: &str,
+        limit: usize,
+    ) -> Vec<io::Result<Vec<SearchHit>>> {
+        let mut walk = ChunkWalk::new(limit);
+        chunk
+            .iter()
+            .map_while(|file| walk.search(|| self.search_file(file, needle, limit)))
+            .collect()
+    }
+
+    /// Resolves one indexed file through the guard and searches it into a fresh vec.
+    fn search_file(
+        &self,
+        file: &IndexedFile,
+        needle: &str,
+        limit: usize,
+    ) -> io::Result<Vec<SearchHit>> {
+        let path = self.guard.resolve(&file.path)?;
+        let mut file_hits = Vec::new();
+        grep_file(&path, &file.path, needle, limit, &mut file_hits)?;
+        Ok(file_hits)
+    }
 }
 
-/// Appends matching lines from one file until `hits` reaches `limit`.
+/// Waits for one worker. A panicked worker becomes a single error entry,
+/// so the error is returned only if the merge reaches it.
+fn join_worker(
+    handle: std::thread::ScopedJoinHandle<'_, Vec<io::Result<Vec<SearchHit>>>>,
+) -> Vec<io::Result<Vec<SearchHit>>> {
+    handle
+        .join()
+        .unwrap_or_else(|_| vec![Err(io::Error::other("search worker panicked"))])
+}
+
+/// Tracks one worker's progress through its chunk.
+struct ChunkWalk {
+    limit: usize,
+    hits: usize,
+    done: bool,
+}
+
+impl ChunkWalk {
+    fn new(limit: usize) -> Self {
+        Self {
+            limit,
+            hits: 0,
+            done: false,
+        }
+    }
+
+    /// Runs one file search and returns its result. Returns `None` once the
+    /// chunk must stop: after an error, or once its hits reach `limit`.
+    fn search(
+        &mut self,
+        search_one: impl FnOnce() -> io::Result<Vec<SearchHit>>,
+    ) -> Option<io::Result<Vec<SearchHit>>> {
+        if self.done {
+            return None;
+        }
+        let result = search_one();
+        self.done = match &result {
+            Ok(file_hits) => {
+                self.hits = self.hits.saturating_add(file_hits.len());
+                self.hits >= self.limit
+            }
+            Err(_) => true,
+        };
+        Some(result)
+    }
+}
+
+/// Number of worker threads for a parallel search: the available cores,
+/// capped at `MAX_GREP_THREADS`.
+fn grep_worker_count() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, std::num::NonZero::get)
+        .min(MAX_GREP_THREADS)
+}
+
+/// Joins per-chunk results in index order into the result a sequential search
+/// would return. Stops at `limit` hits, and returns the first error reached
+/// before that.
+pub(crate) fn merge_results(
+    chunks: Vec<Vec<io::Result<Vec<SearchHit>>>>,
+    limit: usize,
+) -> io::Result<Vec<SearchHit>> {
+    let mut hits = Vec::new();
+    for result in chunks.into_iter().flatten() {
+        if hits.len() >= limit {
+            break;
+        }
+        let file_hits = result?;
+        hits.extend(file_hits.into_iter().take(limit - hits.len()));
+    }
+    Ok(hits)
+}
+
 /// Appends matching lines from one file until `hits` reaches `limit`.
 fn grep_file(
     path: &Path,

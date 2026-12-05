@@ -194,5 +194,11 @@ pub(super) fn now_ms() -> u64 {
 }
 
 #[cfg(test)]
+#[path = "approval_tests.rs"]
+mod approval_tests;
+#[cfg(test)]
+#[path = "manager_tests.rs"]
+mod manager_tests;
+#[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

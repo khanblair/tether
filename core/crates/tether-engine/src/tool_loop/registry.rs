@@ -170,7 +170,6 @@ fn git_auth_display_target(call: &PreparedCall) -> String {
         .unwrap_or_default();
     format!("[linux] {}\nin {cwd}\nremote: {remotes}", call.target)
 }
-
 fn background_suffix(background: bool) -> &'static str {
     if background {
         " (keeps running until stopped)"

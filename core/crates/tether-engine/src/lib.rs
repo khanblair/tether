@@ -31,6 +31,8 @@ mod rewind;
 #[cfg(test)]
 mod s7_cross_area_tests;
 mod session;
+#[cfg(test)]
+mod session_compaction_tests;
 mod session_provider;
 #[cfg(test)]
 mod session_reasoning_tests;

@@ -83,7 +83,7 @@ lint:
 
 # Banned words and AI slop patterns in docs, README, and UI strings. Extra paths are checked too.
 slop *extra:
-    cargo run -q --manifest-path tools/slop-lint/Cargo.toml -- docs README.md android/app/src/main/res/values/strings.xml {{extra}}
+    cargo run -q --manifest-path tools/slop-lint/Cargo.toml -- docs README.md android/app/src/main/res/values/strings*.xml {{extra}}
 
 # File length, plus a self test that proves the check fails on a long file.
 smells:

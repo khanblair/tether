@@ -40,7 +40,7 @@ Tether is an Android coding-agent harness: a Rust core in `core/` and a Kotlin a
 
 ## Conventions no tool enforces
 
-- Write docs, UI strings, comments, commit messages, and pull request text by the writing rules in `docs/project-overview.md`: short sentences, sentence case, numbers with units. CI runs `slop-lint` on docs, `README.md`, and `strings.xml` only; run `just slop <path>` on other files you write.
+- Write docs, UI strings, comments, commit messages, and pull request text by the writing rules in `docs/project-overview.md`: short sentences, sentence case, numbers with units. CI runs `slop-lint` on docs, `README.md`, and every `strings*.xml` only; run `just slop <path>` on other files you write.
 - Take every color, size, and duration from `tokens/tokens.json` through the generated values. User-facing text lives in `strings.xml`.
 - The accent color means "your move": primary actions, the approval bar, focus, and selection only.
 - Each tool the app runs that changes files, runs code, or touches the network shows its exact target before it acts.

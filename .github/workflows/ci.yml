@@ -93,7 +93,7 @@ jobs:
           cargo test
         working-directory: tools/slop-lint
       - name: Banned words and slop patterns
-        run: cargo run -q --manifest-path tools/slop-lint/Cargo.toml -- docs README.md android/app/src/main/res/values/strings.xml
+        run: cargo run -q --manifest-path tools/slop-lint/Cargo.toml -- docs README.md android/app/src/main/res/values/strings*.xml
       - name: File length
         run: |
           tools/check-file-length.sh --self-test

@@ -117,7 +117,7 @@ The sample skills live in `core/crates/tether-skills/samples/`, one folder per s
 | `just test-device` | Instrumented tests on the connected device or emulator |
 | `just smoke` | Live provider smoke tests (planned, P1) |
 | `just lint` | rustfmt, clippy, ktlint, detekt, Android lint, token check |
-| `just slop` | `tools/slop-lint` over docs, README, and `strings.xml` |
+| `just slop` | `tools/slop-lint` over docs, README, and every `strings*.xml` |
 | `just smell-fixtures` | Prove Clippy and detekt fail on a function over the 50 line limit |
 | `just commits` | Fail if a commit on this branch touches more than 15 files (compares with `origin/main`) |
 | `just smells` | File length script and its self test. Complexity and length thresholds run inside `just lint` through Clippy and detekt |

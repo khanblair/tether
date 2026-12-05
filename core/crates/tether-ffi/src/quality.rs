@@ -1,6 +1,7 @@
 //! UniFFI access to quality gate settings and built-in rules.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -10,6 +11,9 @@ use tether_store::{Store, project_dir};
 use tether_types::ProjectId;
 
 use crate::config::ConfigIssueView;
+
+#[path = "quality_edit.rs"]
+mod quality_edit;
 
 /// One effective quality threshold and its source.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -25,6 +29,8 @@ pub struct ThresholdView {
 /// Effective quality settings for one project.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct QualityConfigView {
+    /// Whether the quality gate is active.
+    pub enabled: bool,
     /// Effective numeric thresholds.
     pub thresholds: Vec<ThresholdView>,
     /// Disabled rule ids.
@@ -75,6 +81,9 @@ pub enum QualityRuntimeError {
     /// Storage or configuration paths are unavailable.
     #[error("quality settings unavailable")]
     Unavailable,
+    /// A threshold key or value is not supported.
+    #[error("invalid quality threshold: {message}")]
+    InvalidValue { message: String },
 }
 
 #[uniffi::export]
@@ -111,18 +120,24 @@ impl QualityRuntime {
             .ok_or(QualityRuntimeError::NotFound)?;
         let root = project_dir(Path::new(&self.workspaces_root), &project);
         let (project_config, mut issues) = config::load_project(&root, true);
+        issues.retain(|issue| issue.key != "quality.enabled");
         let (global_config, global_issues) =
             config::load_global(&global_config_path(Path::new(&self.database_path)));
-        issues.extend(global_issues);
+        issues.extend(
+            global_issues
+                .into_iter()
+                .filter(|issue| issue.key != "quality.enabled"),
+        );
         let effective = config::effective_config(
             &global_config,
             &project_config,
             &config::SessionConfig::default(),
         );
-        let (thresholds, quality_issues) = Thresholds::merge(
-            &config_table(&global_config.quality),
-            &config_table(&project_config.quality),
-        );
+        let global_quality = raw_quality_table(&global_config_path(Path::new(&self.database_path)))
+            .unwrap_or_else(|| config_table(&global_config.quality));
+        let project_quality = raw_quality_table(&root.join(".tether/config.toml"))
+            .unwrap_or_else(|| config_table(&project_config.quality));
+        let (thresholds, quality_issues) = Thresholds::merge(&global_quality, &project_quality);
         let mut views = quality_issues
             .into_iter()
             .map(|issue| ConfigIssueView {
@@ -134,6 +149,7 @@ impl QualityRuntime {
             .collect::<Vec<_>>();
         views.extend(issues.into_iter().map(Into::into));
         Ok(QualityConfigView {
+            enabled: thresholds.enabled,
             thresholds: threshold_views(&thresholds, &effective.quality_origins),
             disabled_rules: thresholds.disabled_rules.into_iter().collect(),
             severity_overrides: thresholds
@@ -143,6 +159,20 @@ impl QualityRuntime {
                 .collect(),
             issues: views,
         })
+    }
+
+    /// Writes or removes one numeric project quality threshold.
+    ///
+    /// # Errors
+    /// Returns `InvalidValue` for unsupported keys and values, `NotFound` for an unknown project,
+    /// or `Unavailable` when the project configuration cannot be edited safely.
+    pub fn set_project_threshold(
+        &self,
+        project_id: &str,
+        key: &str,
+        value: Option<u32>,
+    ) -> Result<(), QualityRuntimeError> {
+        quality_edit::set_project_threshold(self, project_id, key, value)
     }
 
     /// Lists every built-in quality rule.
@@ -234,6 +264,12 @@ fn config_table(values: &BTreeMap<String, ConfigValue>) -> toml::Table {
         .collect()
 }
 
+fn raw_quality_table(path: &Path) -> Option<toml::Table> {
+    let text = fs::read_to_string(path).ok()?;
+    let table = toml::from_str::<toml::Table>(&text).ok()?;
+    table.get("quality")?.as_table().cloned()
+}
+
 fn toml_value(value: &ConfigValue) -> toml::Value {
     match value {
         ConfigValue::Number(number) => integer_or_float(*number),
@@ -309,3 +345,7 @@ fn built_in_rules() -> Vec<(&'static str, &'static str, &'static str)> {
     })
     .collect()
 }
+
+#[cfg(test)]
+#[path = "quality_tests.rs"]
+mod tests;

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tether_engine::{GitIdentityReader, GitRemoteWriter, GithubClientFactory, TransportFactory};
+use tether_store::Store;
 use tether_vcs::{
     BranchInfo, CommitInfo, Identity, RepoError, ReqwestTransport, StatusEntry, Transport,
 };
@@ -11,21 +12,24 @@ use tether_vcs::{
 use crate::git::GitRuntime;
 use crate::git_types::{GitBranchView, GitCommitView, GitRuntimeError, GitStatusView};
 
-pub(crate) struct RuntimeIdentity(pub(crate) Arc<GitRuntime>);
+pub(crate) struct RuntimeIdentity(pub(crate) String);
 impl GitIdentityReader for RuntimeIdentity {
     fn identity(&self) -> Result<Option<Identity>, String> {
-        self.0
-            .store()
-            .map_err(|_| "identity is unavailable".to_owned())?
-            .git_identity()
-            .map_err(|_| "identity is unavailable".to_owned())
-            .map(|value| {
-                value.map(|identity| Identity {
-                    name: identity.name,
-                    email: identity.email,
-                })
-            })
+        read_identity(&self.0)
     }
+}
+
+fn read_identity(database_path: &str) -> Result<Option<Identity>, String> {
+    Store::open(std::path::Path::new(database_path))
+        .map_err(|_| "identity is unavailable".to_owned())?
+        .git_identity()
+        .map_err(|_| "identity is unavailable".to_owned())
+        .map(|value| {
+            value.map(|identity| Identity {
+                name: identity.name,
+                email: identity.email,
+            })
+        })
 }
 
 pub(crate) struct RuntimeTransport(pub(crate) Arc<GitRuntime>);

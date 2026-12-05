@@ -18,6 +18,8 @@ mod remote;
 mod tool_specs;
 mod validation;
 
+pub use local::commit_with_gates;
+
 pub(crate) use args::{
     cap_diff, no_repository_error, optional_bool, optional_string, optional_usize, require_object,
     string, target_tool,
@@ -66,6 +68,55 @@ pub struct GateFinding {
     pub line: u32,
     /// Safe message for the model and transcript.
     pub message: String,
+}
+
+/// The result of a successful local commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommitResult {
+    /// The new commit id.
+    pub id: String,
+    /// Findings reported while checking the commit.
+    pub findings: Vec<GateFinding>,
+}
+
+/// A local commit could not be completed.
+#[derive(Debug, thiserror::Error)]
+pub enum CommitError {
+    /// The proposed message is empty.
+    #[error("commit message is empty")]
+    EmptyMessage,
+    /// Reading the saved identity failed.
+    #[error("saved Git identity could not be read: {0}")]
+    Identity(String),
+    /// No saved identity exists.
+    #[error("Sign in to GitHub or set a name and email in Settings first")]
+    NoIdentity,
+    /// Staging failed.
+    #[error("{0}")]
+    Stage(String),
+    /// No index changes are available for a commit.
+    #[error("nothing is staged to commit")]
+    NothingStaged,
+    /// A blocking gate finding stopped the commit.
+    #[error("commit blocked by quality findings")]
+    Blocked(Vec<GateFinding>),
+    /// Writing the commit failed.
+    #[error("{0}")]
+    Repository(String),
+}
+
+/// Inputs that control a shared local commit.
+pub struct CommitOptions<'a> {
+    /// The proposed commit message.
+    pub message: &'a str,
+    /// Reads the saved commit identity.
+    pub identity: &'a dyn GitIdentityReader,
+    /// Gates that inspect the staged commit.
+    pub gates: &'a [Arc<dyn CommitGate>],
+    /// Permission mode used when a gate reports a block.
+    pub permission_mode: PermissionMode,
+    /// Stages all allowed worktree changes before checking.
+    pub stage_all: bool,
 }
 
 /// A synchronous check run before a commit.

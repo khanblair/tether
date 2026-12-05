@@ -7,8 +7,8 @@ use tether_vcs::{DiffSpec, FileState, Repo};
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    CommitGate, CommitInput, GateFinding, GateSeverity, GitIdentityReader, cap_diff, optional_bool,
-    optional_string, optional_usize, string,
+    CommitError, CommitGate, CommitInput, CommitOptions, CommitResult, GateFinding, GateSeverity,
+    GitIdentityReader, cap_diff, optional_bool, optional_string, optional_usize, string,
 };
 
 /// Dependencies that only the local Git actions need.
@@ -132,44 +132,88 @@ fn commit(
     permission_mode: PermissionMode,
 ) -> Result<String, String> {
     let message = string(payload, "message")?;
+    let stage_all = payload.get("paths").is_none();
+    if !stage_all {
+        stage(repo, payload)?;
+    }
+    match super::commit_with_gates(
+        repo,
+        &CommitOptions {
+            message,
+            identity,
+            gates,
+            permission_mode,
+            stage_all,
+        },
+    ) {
+        Ok(result) => Ok(commit_output(
+            &result.id,
+            message,
+            &result.findings,
+            permission_mode,
+        )),
+        Err(error) => Err(commit_error_output(error)),
+    }
+}
+
+/// Runs the common identity, staging, gate, and commit sequence.
+///
+/// # Errors
+/// Returns a typed error when the identity, index, gates, or repository rejects the commit.
+pub fn commit_with_gates(
+    repo: &Repo,
+    options: &CommitOptions<'_>,
+) -> Result<CommitResult, CommitError> {
+    let message = options.message;
+    let identity = options.identity;
+    let gates = options.gates;
+    let permission_mode = options.permission_mode;
+    let stage_all = options.stage_all;
+    if message.trim().is_empty() {
+        return Err(CommitError::EmptyMessage);
+    }
     let saved = identity
-        .identity()?
-        .ok_or_else(|| "Sign in to GitHub or set a name and email in Settings first".to_owned())?;
-    stage(repo, payload)?;
+        .identity()
+        .map_err(CommitError::Identity)?
+        .ok_or(CommitError::NoIdentity)?;
+    if stage_all {
+        repo.stage_all()
+            .map_err(|error| CommitError::Stage(error.to_string()))?;
+    }
     let input = staged_input(repo, message)?;
     let findings = gates
         .iter()
         .flat_map(|gate| gate.check(&input))
         .collect::<Vec<_>>();
-    let blocks = findings
-        .iter()
-        .filter(|finding| finding.severity == GateSeverity::Block)
-        .collect::<Vec<_>>();
-    if !blocks.is_empty() && permission_mode == PermissionMode::Auto {
-        return Err(blocked_error(&blocks));
+    if permission_mode == PermissionMode::Auto
+        && findings
+            .iter()
+            .any(|finding| finding.severity == GateSeverity::Block)
+    {
+        return Err(CommitError::Blocked(findings));
     }
     let id = repo
         .commit(message, &saved)
-        .map_err(|error| error.to_string())?;
-    Ok(commit_output(&id, message, &findings, permission_mode))
+        .map_err(|error| CommitError::Repository(error.to_string()))?;
+    Ok(CommitResult { id, findings })
 }
 
-fn staged_input(repo: &Repo, message: &str) -> Result<CommitInput, String> {
+fn staged_input(repo: &Repo, message: &str) -> Result<CommitInput, CommitError> {
     let changed_paths = repo
         .status()
-        .map_err(|error| error.to_string())?
+        .map_err(|error| CommitError::Repository(error.to_string()))?
         .into_iter()
         .filter(|entry| entry.index_state.is_some())
         .map(|entry| entry.path)
         .collect::<Vec<_>>();
     if changed_paths.is_empty() {
-        return Err("nothing is staged to commit".into());
+        return Err(CommitError::NothingStaged);
     }
     Ok(CommitInput {
         message: message.to_owned(),
         staged_diff: repo
             .diff(DiffSpec::Staged)
-            .map_err(|error| error.to_string())?,
+            .map_err(|error| CommitError::Repository(error.to_string()))?,
         changed_paths,
     })
 }
@@ -250,6 +294,19 @@ fn blocked_error(findings: &[&GateFinding]) -> String {
         "findings": findings,
     })
     .to_string()
+}
+
+fn commit_error_output(error: CommitError) -> String {
+    match error {
+        CommitError::Blocked(findings) => {
+            let blocks = findings
+                .iter()
+                .filter(|finding| finding.severity == GateSeverity::Block)
+                .collect::<Vec<_>>();
+            blocked_error(&blocks)
+        }
+        other => other.to_string(),
+    }
 }
 
 fn filter_diff_path(text: &str, path: &str) -> String {

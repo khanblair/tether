@@ -26,6 +26,8 @@ use crate::github::{DeviceGrantState, GithubRepoView};
 
 #[path = "git_clone.rs"]
 mod git_clone;
+#[path = "git_commit.rs"]
+mod git_commit;
 #[path = "git_remote.rs"]
 mod git_remote;
 
@@ -69,15 +71,10 @@ impl GitRuntime {
                 .and_then(|sessions| sessions.first().map(|session| session.mode))
                 .unwrap_or(tether_types::PermissionMode::Auto)
         });
-        let quality_gate = Arc::new(QualityCommitGate::new(gate_root).with_linter(
-            Arc::new(ProcessLinterRunner),
-            std::time::Duration::from_secs(10),
-        ));
-        let gates: Vec<Arc<dyn CommitGate>> = vec![quality_gate, Arc::new(CommitProseGate)];
         Arc::new(GitTools::new(GitToolsConfig {
             remote_url,
             default_branch,
-            identity: Arc::new(RuntimeIdentity(Arc::clone(runtime))),
+            identity: Arc::new(RuntimeIdentity(runtime.database_path.clone())),
             transport: Arc::new(RuntimeTransport(Arc::clone(runtime))),
             github: Arc::new(RuntimeGithub(Arc::clone(runtime))),
             github_owner,
@@ -85,7 +82,7 @@ impl GitRuntime {
                 runtime: Arc::clone(runtime),
                 project_id,
             }),
-            gates,
+            gates: commit_gates(&gate_root),
             permission_mode: Some(permission_mode),
         }))
     }
@@ -106,6 +103,14 @@ impl CommitGate for CommitProseGate {
             })
             .collect()
     }
+}
+
+fn commit_gates(root: &Path) -> Vec<Arc<dyn CommitGate>> {
+    let quality_gate = Arc::new(QualityCommitGate::new(root).with_linter(
+        Arc::new(ProcessLinterRunner),
+        std::time::Duration::from_secs(10),
+    ));
+    vec![quality_gate, Arc::new(CommitProseGate)]
 }
 
 #[uniffi::export]
@@ -221,7 +226,7 @@ impl GitRuntime {
     /// Returns an error when the project or repository cannot be read.
     pub fn draft_commit_message(&self, project_id: &str) -> Result<String, GitRuntimeError> {
         self.with_repo(project_id, |repo| {
-            let diff = repo.diff(DiffSpec::Staged)?;
+            let diff = git_commit::draft_diff(&repo)?;
             let recent = repo
                 .log(5, None)?
                 .into_iter()
@@ -230,6 +235,21 @@ impl GitRuntime {
             let draft = draft_commit_message(&diff, &recent);
             Ok(safe_draft(draft))
         })
+    }
+
+    /// Commits project changes after the same quality gates as the Git tool.
+    /// # Errors
+    /// Returns an error when the message, identity, repository, or quality findings prevent a commit.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "UniFFI owns String parameters for exported methods"
+    )]
+    pub fn commit_changes(
+        &self,
+        project_id: String,
+        message: String,
+    ) -> Result<String, GitRuntimeError> {
+        git_commit::commit_changes(self, &project_id, &message)
     }
 
     /// Lists local branches for one project.

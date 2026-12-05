@@ -86,10 +86,10 @@
     <string name="settings_area_privacy_protects">What the lock protects</string>
     <string name="settings_area_privacy_protects_body">Sessions, code, and approval requests on this phone. Until the check passes, Tether shows only the lock screen.</string>
     <string name="settings_area_lock_prompt">Turn on the app lock</string>
-    <string name="settings_area_unlock_prompt">Unlock Tether</string>
+    <string name="settings_area_unlock_prompt">Open Tether</string>
     <string name="settings_area_lock_title">Tether is locked</string>
     <string name="settings_area_lock_body">Use your fingerprint or screen lock to continue.</string>
-    <string name="settings_area_unlock">Unlock</string>
+    <string name="settings_area_unlock">Open</string>
 
     <!-- Data and cache. -->
     <string name="settings_area_data_title">Storage</string>

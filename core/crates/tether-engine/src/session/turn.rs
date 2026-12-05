@@ -188,33 +188,19 @@ impl SessionActor {
         let Some(tools) = self.tools.as_ref() else {
             return Ok(Vec::new());
         };
-        ToolLoop::with_handlers(tools.guard.clone(), tools.handlers.clone())
-            .map(|runner| runner.specs())
-            .map_err(|error| CoreError::Internal {
-                message: error.to_string(),
-            })
+        ToolLoop::with_handlers_and_linter(
+            tools.guard.clone(),
+            tools.handlers.clone(),
+            tools.linter.clone(),
+        )
+        .map(|runner| runner.specs())
+        .map_err(|error| CoreError::Internal {
+            message: error.to_string(),
+        })
     }
 
     async fn auto_compact(&mut self) -> Result<(), CoreError> {
-        let result = compact_session(self, None).await;
-        if let Err(error) = result {
-            self.record_compaction_failure(&error)?;
-        }
-        Ok(())
-    }
-
-    fn record_compaction_failure(&mut self, error: &CoreError) -> Result<(), CoreError> {
-        self.store
-            .append_message(
-                &self.session.id,
-                Role::SystemNote,
-                &[MessagePart::Text {
-                    text: format!("Context compaction failed: {}", error.message()),
-                }],
-                super::now_ms(),
-            )
-            .map_err(super::store_error)?;
-        Ok(())
+        compact_session(self, None, true).await
     }
 
     async fn run_tools(
@@ -227,8 +213,11 @@ impl SessionActor {
         let Some(tools) = self.tools.as_ref() else {
             return (UsageSnapshot::default(), true, Ok(()));
         };
-        let loop_runner = match ToolLoop::with_handlers(tools.guard.clone(), tools.handlers.clone())
-        {
+        let loop_runner = match ToolLoop::with_handlers_and_linter(
+            tools.guard.clone(),
+            tools.handlers.clone(),
+            tools.linter.clone(),
+        ) {
             Ok(runner) => runner,
             Err(error) => {
                 return (

@@ -11,6 +11,7 @@ use super::SessionActor;
 pub(super) async fn compact_session(
     actor: &mut SessionActor,
     focus: Option<String>,
+    preserve_latest_user: bool,
 ) -> Result<(), CoreError> {
     let messages = actor
         .store
@@ -19,7 +20,12 @@ pub(super) async fn compact_session(
         .into_iter()
         .filter(|message| !message.rewound)
         .collect::<Vec<_>>();
-    let Some(cut) = compaction_cut(&messages) else {
+    let cut = compaction_cut_with_tail(&messages, preserve_latest_user).or_else(|| {
+        preserve_latest_user
+            .then(|| compaction_cut(&messages))
+            .flatten()
+    });
+    let Some(cut) = cut else {
         return Ok(());
     };
     let old = &messages[..cut];
@@ -98,12 +104,27 @@ fn record_summary_usage(
 
 /// Returns how many leading messages to compact, or `None` when the history is too short.
 fn compaction_cut(messages: &[tether_types::Message]) -> Option<usize> {
+    compaction_cut_with_tail(messages, false)
+}
+
+fn compaction_cut_with_tail(
+    messages: &[tether_types::Message],
+    preserve_latest_user: bool,
+) -> Option<usize> {
     let users = messages
         .iter()
         .enumerate()
         .filter(|(_, message)| message.role == Role::User)
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
+    let mut users = users;
+    if preserve_latest_user
+        && messages
+            .last()
+            .is_some_and(|message| message.role == Role::User)
+    {
+        users.pop();
+    }
     let cut = *users.get(users.len().saturating_sub(2))?;
     (cut >= 6).then_some(cut)
 }

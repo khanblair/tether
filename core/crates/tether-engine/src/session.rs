@@ -50,6 +50,8 @@ pub struct ToolRuntime {
     /// Tool handlers beyond the file tools: run, git, CI, web, MCP, checklist, and the rest.
     /// The session setup builds them with their own dependencies.
     pub handlers: Vec<Arc<dyn crate::ToolHandler>>,
+    /// Optional sandbox linter used by the edit-batch quality gate.
+    pub linter: Option<Arc<dyn tether_quality::LinterRunner>>,
 }
 
 /// Dependencies used when opening a session actor.
@@ -294,7 +296,7 @@ impl SessionActor {
     }
 
     async fn compact(&mut self, focus: Option<String>) -> Result<(), SessionActorError> {
-        crate::session::compact::compact_session(self, focus)
+        crate::session::compact::compact_session(self, focus, false)
             .await
             .map_err(|_| SessionActorError::Prompt)
     }

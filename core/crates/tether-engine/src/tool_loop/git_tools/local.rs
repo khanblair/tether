@@ -11,6 +11,16 @@ use super::{
     GitIdentityReader, cap_diff, optional_bool, optional_string, optional_usize, string,
 };
 
+/// Worktree changes to stage before checking a commit.
+pub enum CommitStaging<'a> {
+    /// Use the index as it stands.
+    None,
+    /// Stage all allowed changes.
+    All,
+    /// Stage only these paths.
+    Paths(&'a [&'a str]),
+}
+
 /// Dependencies that only the local Git actions need.
 pub(super) struct LocalDeps {
     /// Reads the current commit identity.
@@ -132,10 +142,10 @@ fn commit(
     permission_mode: PermissionMode,
 ) -> Result<String, String> {
     let message = string(payload, "message")?;
-    let stage_all = payload.get("paths").is_none();
-    if !stage_all {
-        stage(repo, payload)?;
-    }
+    let paths = selected_paths(payload)?;
+    let staging = paths
+        .as_deref()
+        .map_or(CommitStaging::All, CommitStaging::Paths);
     match super::commit_with_gates(
         repo,
         &CommitOptions {
@@ -143,7 +153,7 @@ fn commit(
             identity,
             gates,
             permission_mode,
-            stage_all,
+            staging,
         },
     ) {
         Ok(result) => Ok(commit_output(
@@ -168,7 +178,6 @@ pub fn commit_with_gates(
     let identity = options.identity;
     let gates = options.gates;
     let permission_mode = options.permission_mode;
-    let stage_all = options.stage_all;
     if message.trim().is_empty() {
         return Err(CommitError::EmptyMessage);
     }
@@ -176,9 +185,14 @@ pub fn commit_with_gates(
         .identity()
         .map_err(CommitError::Identity)?
         .ok_or(CommitError::NoIdentity)?;
-    if stage_all {
-        repo.stage_all()
-            .map_err(|error| CommitError::Stage(error.to_string()))?;
+    match options.staging {
+        CommitStaging::None => {}
+        CommitStaging::All => repo
+            .stage_all()
+            .map_err(|error| CommitError::Stage(error.to_string()))?,
+        CommitStaging::Paths(paths) => repo
+            .stage(paths)
+            .map_err(|error| CommitError::Stage(error.to_string()))?,
     }
     let input = staged_input(repo, message)?;
     let findings = gates
@@ -250,16 +264,16 @@ fn commit_output(
     output
 }
 
-fn stage(repo: &Repo, payload: &Value) -> Result<(), String> {
+fn selected_paths(payload: &Value) -> Result<Option<Vec<&str>>, String> {
     let Some(paths) = payload.get("paths") else {
-        return repo.stage_all().map_err(|error| error.to_string());
+        return Ok(None);
     };
     let paths = paths.as_array().ok_or("paths must be an array")?;
     let paths = paths
         .iter()
         .map(|path| path.as_str().ok_or("paths must contain strings"))
         .collect::<Result<Vec<_>, _>>()?;
-    repo.stage(&paths).map_err(|error| error.to_string())
+    Ok(Some(paths))
 }
 
 fn format_findings(prefix: &str, findings: &[&GateFinding]) -> String {

@@ -18,7 +18,7 @@ mod remote;
 mod tool_specs;
 mod validation;
 
-pub use local::commit_with_gates;
+pub use local::{CommitStaging, commit_with_gates};
 
 pub(crate) use args::{
     cap_diff, no_repository_error, optional_bool, optional_string, optional_usize, require_object,
@@ -115,8 +115,8 @@ pub struct CommitOptions<'a> {
     pub gates: &'a [Arc<dyn CommitGate>],
     /// Permission mode used when a gate reports a block.
     pub permission_mode: PermissionMode,
-    /// Stages all allowed worktree changes before checking.
-    pub stage_all: bool,
+    /// Selects which worktree changes to stage after validation.
+    pub staging: CommitStaging<'a>,
 }
 
 /// A synchronous check run before a commit.

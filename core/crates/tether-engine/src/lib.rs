@@ -69,9 +69,9 @@ pub use tool_loop::ci_tools::{CiLogResult, CiLogsRequest, CiRunService, CiTools}
 #[cfg(test)]
 pub(crate) use tool_loop::fence_tool_result;
 pub use tool_loop::git_tools::{
-    CommitError, CommitGate, CommitInput, CommitOptions, CommitResult, GateFinding, GateSeverity,
-    GitIdentityReader, GitRemoteWriter, GitTools, GitToolsConfig, GithubClientFactory,
-    TransportFactory, commit_with_gates,
+    CommitError, CommitGate, CommitInput, CommitOptions, CommitResult, CommitStaging, GateFinding,
+    GateSeverity, GitIdentityReader, GitRemoteWriter, GitTools, GitToolsConfig,
+    GithubClientFactory, TransportFactory, commit_with_gates,
 };
 pub use tool_loop::knowledge_tools::{KnowledgeTools, SkillCatalogSource, staged_skill_change};
 pub use tool_loop::mcp_tools::{

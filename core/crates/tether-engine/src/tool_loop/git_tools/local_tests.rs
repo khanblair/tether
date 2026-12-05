@@ -150,6 +150,33 @@ fn prepare(repo: &Repo, tool: &str, args: &str) -> Result<crate::tool_loop::Prep
     tools("main").prepare(tool, args, &PrepareContext { guard: &guard })
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn rejected_agent_commits_leave_the_index_unchanged() {
+    let repo = Repo::on_branch("main");
+    std::fs::write(repo.path().join("note.txt"), "hello\n").unwrap();
+    let before = repo.output(&["ls-files", "--stage"]);
+    let handler = tools("main");
+
+    let call = prepare(
+        &repo,
+        "git_commit",
+        r#"{"message":"Add note","paths":["note.txt"]}"#,
+    )
+    .unwrap();
+    let error = execute_call(&handler, repo.path(), call).await.unwrap_err();
+    assert!(error.contains("Sign in to GitHub"), "{error}");
+    assert_eq!(repo.output(&["ls-files", "--stage"]), before);
+
+    let error = prepare(
+        &repo,
+        "git_commit",
+        r#"{"message":" ","paths":["note.txt"]}"#,
+    )
+    .unwrap_err();
+    assert!(error.contains("commit message is empty"), "{error}");
+    assert_eq!(repo.output(&["ls-files", "--stage"]), before);
+}
+
 async fn execute_call(
     handler: &GitTools,
     root: &Path,

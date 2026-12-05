@@ -282,3 +282,58 @@ fn unknown_project_is_rejected_when_setting_a_threshold() {
         Err(QualityRuntimeError::NotFound)
     ));
 }
+
+#[cfg(unix)]
+#[test]
+fn threshold_edit_rejects_a_linked_config_directory() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = QualityFixture::new();
+    let outside = fixture
+        .root
+        .parent()
+        .expect("workspace root")
+        .join("outside");
+    std::fs::create_dir(&outside).expect("outside directory");
+    let target = outside.join("config.toml");
+    std::fs::write(&target, "[quality]\nfile_lines = 100\n").expect("outside config");
+    symlink(&outside, fixture.root.join(".tether")).expect("directory link");
+
+    assert!(matches!(
+        fixture
+            .runtime
+            .set_project_threshold(&fixture.project_id, "file_lines", Some(200)),
+        Err(QualityRuntimeError::Unavailable)
+    ));
+    assert_eq!(
+        std::fs::read_to_string(&target).expect("outside config"),
+        "[quality]\nfile_lines = 100\n"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn threshold_edit_rejects_a_linked_config_file() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = QualityFixture::new();
+    let outside = fixture
+        .root
+        .parent()
+        .expect("workspace root")
+        .join("outside.toml");
+    std::fs::write(&outside, "[quality]\nfile_lines = 100\n").expect("outside config");
+    std::fs::create_dir(fixture.root.join(".tether")).expect("config directory");
+    symlink(&outside, fixture.config_path()).expect("config link");
+
+    assert!(matches!(
+        fixture
+            .runtime
+            .set_project_threshold(&fixture.project_id, "file_lines", Some(200)),
+        Err(QualityRuntimeError::Unavailable)
+    ));
+    assert_eq!(
+        std::fs::read_to_string(&outside).expect("outside config"),
+        "[quality]\nfile_lines = 100\n"
+    );
+}

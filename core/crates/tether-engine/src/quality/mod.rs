@@ -139,13 +139,17 @@ impl QualityGate {
     }
 
     /// Checks the root instruction documents before a file edit is applied.
-    pub(crate) fn check_document(path: &Path, text: &str) -> Vec<Finding> {
-        if !matches!(path.to_str(), Some("TETHER.md" | "AGENTS.md")) {
+    pub(crate) fn is_instruction_document(root: &Path, path: &Path) -> bool {
+        path == root.join("TETHER.md") || path == root.join("AGENTS.md")
+    }
+
+    pub(crate) fn check_document(root: &Path, path: &Path, text: &str) -> Vec<Finding> {
+        if !Self::is_instruction_document(root, path) {
             return Vec::new();
         }
         let mut findings = tether_quality::check_prose(text, tether_quality::ProseKind::Markdown);
         for finding in &mut findings {
-            path.clone_into(&mut finding.path);
+            finding.path = path.strip_prefix(root).unwrap_or(path).to_path_buf();
         }
         findings
     }

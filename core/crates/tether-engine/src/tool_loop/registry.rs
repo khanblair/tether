@@ -394,6 +394,8 @@ pub(crate) mod fence;
 #[cfg(test)]
 mod fence_tests;
 #[cfg(test)]
+mod path_tests;
+#[cfg(test)]
 mod permission_surface_tests;
 #[cfg(test)]
 mod tests;

@@ -80,11 +80,10 @@ fn grep(read: &ReadTools, value: &Value) -> Result<String, String> {
         .join("\n"))
 }
 
-fn checked_path(context: &ExecuteContext<'_>, path: &str) -> Result<(), String> {
+fn checked_path(context: &ExecuteContext<'_>, path: &str) -> Result<PathBuf, String> {
     context
         .guard
         .resolve(path)
-        .map(|_| ())
         .map_err(|error| error.to_string())
 }
 
@@ -99,8 +98,8 @@ fn write(
 ) -> Result<String, String> {
     let path = string(value, "path")?;
     let text = string(value, "text")?;
-    checked_path(context, path)?;
-    check_document(path, text)?;
+    let resolved = checked_path(context, path)?;
+    check_document(context, path, &resolved, text)?;
     before(context, &[PathBuf::from(path)])?;
     tools
         .edit
@@ -119,8 +118,8 @@ fn edit(
         old: string(value, "old")?.into(),
         new: string(value, "new")?.into(),
     };
-    checked_path(context, path)?;
-    check_replacement(context, path, std::slice::from_ref(&spec))?;
+    let resolved = checked_path(context, path)?;
+    check_replacement(context, path, &resolved, std::slice::from_ref(&spec))?;
     before(context, &[PathBuf::from(path)])?;
     tools
         .edit
@@ -148,8 +147,8 @@ fn multi_edit(
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    checked_path(context, path)?;
-    check_replacement(context, path, &specs)?;
+    let resolved = checked_path(context, path)?;
+    check_replacement(context, path, &resolved, &specs)?;
     before(context, &[PathBuf::from(path)])?;
     tools
         .edit
@@ -185,8 +184,14 @@ fn delete(
     Ok(format!("deleted {path}"))
 }
 
-fn check_document(path: &str, text: &str) -> Result<(), String> {
-    let findings = crate::quality::QualityGate::check_document(std::path::Path::new(path), text);
+fn check_document(
+    context: &ExecuteContext<'_>,
+    path: &str,
+    resolved: &std::path::Path,
+    text: &str,
+) -> Result<(), String> {
+    let findings =
+        crate::quality::QualityGate::check_document(context.guard.root(), resolved, text);
     if findings.is_empty() {
         return Ok(());
     }
@@ -206,15 +211,12 @@ fn check_document(path: &str, text: &str) -> Result<(), String> {
 fn check_replacement(
     context: &ExecuteContext<'_>,
     path: &str,
+    resolved: &std::path::Path,
     specs: &[EditSpec],
 ) -> Result<(), String> {
-    if !matches!(path, "TETHER.md" | "AGENTS.md") {
+    if !crate::quality::QualityGate::is_instruction_document(context.guard.root(), resolved) {
         return Ok(());
     }
-    let resolved = context
-        .guard
-        .resolve(path)
-        .map_err(|error| error.to_string())?;
     let mut text = std::fs::read_to_string(resolved).map_err(|error| error.to_string())?;
     for spec in specs {
         let Some(replaced) = replace_once(text, spec) else {
@@ -222,7 +224,7 @@ fn check_replacement(
         };
         text = replaced;
     }
-    check_document(path, &text)
+    check_document(context, path, resolved, &text)
 }
 
 fn replace_once(mut text: String, spec: &EditSpec) -> Option<String> {

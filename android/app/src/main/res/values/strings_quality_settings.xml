@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Quality gate settings screen. -->
+    <string name="quality_title">Quality gate</string>
+    <string name="quality_section_smell">Smell rules</string>
+    <string name="quality_section_slop">Slop rules</string>
+    <plurals name="quality_smell_rules">
+        <item quantity="one">%1$d smell rule</item>
+        <item quantity="other">%1$d smell rules</item>
+    </plurals>
+    <plurals name="quality_slop_rules">
+        <item quantity="one">%1$d slop rule</item>
+        <item quantity="other">%1$d slop rules</item>
+    </plurals>
+    <string name="quality_summary">%1$s and %2$s are on.</string>
+    <string name="quality_loading">Loading quality rules</string>
+    <string name="quality_state_on">On</string>
+    <string name="quality_state_off">Off</string>
+    <string name="quality_limit_value">%1$d %2$s</string>
+
+    <string name="quality_unit_lines">lines</string>
+    <string name="quality_unit_levels">levels</string>
+    <string name="quality_unit_parameters">parameters</string>
+    <string name="quality_unit_fields">fields</string>
+
+    <string name="quality_no_project_title">No project open</string>
+    <string name="quality_no_project_body">Quality limits are saved per project. Open a project or create one to set its limits.</string>
+    <string name="quality_new_project">New project</string>
+    <string name="quality_retry">Retry</string>
+
+    <string name="quality_edit_limit_label">Limit</string>
+    <string name="quality_edit_default">Default: %1$d %2$s. Allowed: 1 to 10000.</string>
+    <string name="quality_edit_save">Save</string>
+    <string name="quality_edit_reset">Reset to default</string>
+    <string name="quality_edit_cancel">Cancel</string>
+
+    <string name="quality_error_empty">Enter a limit.</string>
+    <string name="quality_error_not_whole">Use a whole number, such as 50.</string>
+    <string name="quality_error_range">Use a number from 1 to 10000.</string>
+    <string name="quality_error_not_found">This project no longer exists.</string>
+    <string name="quality_error_unavailable">Quality settings are unavailable right now. Try again.</string>
+    <string name="quality_error_save_unsupported">This build cannot save quality limits yet.</string>
+    <string name="quality_error_unknown">Something went wrong. Try again.</string>
+
+    <!-- Smell rules: name and one line on what the rule checks. -->
+    <string name="quality_rule_function_length_name">Function length</string>
+    <string name="quality_rule_function_length_desc">Flags functions longer than the line limit.</string>
+    <string name="quality_rule_nesting_depth_name">Nesting depth</string>
+    <string name="quality_rule_nesting_depth_desc">Flags code nested deeper than the level limit.</string>
+    <string name="quality_rule_parameter_count_name">Parameter count</string>
+    <string name="quality_rule_parameter_count_desc">Flags changed functions with more parameters than the limit.</string>
+    <string name="quality_rule_file_length_name">File length</string>
+    <string name="quality_rule_file_length_desc">Flags files longer than the line limit.</string>
+    <string name="quality_rule_large_type_name">Large type</string>
+    <string name="quality_rule_large_type_desc">Flags types with too many fields or functions.</string>
+    <string name="quality_rule_duplicate_block_name">Duplicate block</string>
+    <string name="quality_rule_duplicate_block_desc">Flags the same run of lines repeated in the code.</string>
+    <string name="quality_rule_dead_code_name">Dead code</string>
+    <string name="quality_rule_dead_code_desc">Flags code that nothing uses.</string>
+    <string name="quality_rule_commented_out_code_name">Commented-out code</string>
+    <string name="quality_rule_commented_out_code_desc">Flags blocks of code kept in comments.</string>
+    <string name="quality_rule_magic_number_name">Magic number</string>
+    <string name="quality_rule_magic_number_desc">Flags number literals with no name or comment.</string>
+    <string name="quality_rule_swallowed_error_name">Swallowed error</string>
+    <string name="quality_rule_swallowed_error_desc">Flags empty catch blocks and ignored errors.</string>
+    <string name="quality_rule_debug_print_name">Debug print</string>
+    <string name="quality_rule_debug_print_desc">Flags print and log calls left in the code.</string>
+    <string name="quality_rule_todo_without_issue_name">TODO without issue</string>
+    <string name="quality_rule_todo_without_issue_desc">Flags TODO comments that name no issue.</string>
+
+    <!-- Slop rules: name and one line on what the rule checks. -->
+    <string name="quality_rule_restating_comment_name">Restating comment</string>
+    <string name="quality_rule_restating_comment_desc">Flags comments that repeat the line under them.</string>
+    <string name="quality_rule_placeholder_body_name">Placeholder body</string>
+    <string name="quality_rule_placeholder_body_desc">Flags functions that only return a stub or throw.</string>
+    <string name="quality_rule_unknown_import_name">Unknown import</string>
+    <string name="quality_rule_unknown_import_desc">Flags imports that do not resolve.</string>
+    <string name="quality_rule_broad_catch_name">Broad catch</string>
+    <string name="quality_rule_broad_catch_desc">Flags catch blocks that catch every error.</string>
+    <string name="quality_rule_unused_added_function_name">Unused new function</string>
+    <string name="quality_rule_unused_added_function_desc">Flags functions the change adds but nothing calls.</string>
+    <string name="quality_rule_generic_name_name">Generic name</string>
+    <string name="quality_rule_generic_name_desc">Flags names such as data, helper, or temp.</string>
+    <string name="quality_rule_banned_word_identifier_name">Banned word in name</string>
+    <string name="quality_rule_banned_word_identifier_desc">Flags filler words in names.</string>
+    <string name="quality_rule_emoji_in_log_name">Emoji in log</string>
+    <string name="quality_rule_emoji_in_log_desc">Flags emoji in log messages.</string>
+    <string name="quality_rule_test_constant_assertion_name">Constant assertion</string>
+    <string name="quality_rule_test_constant_assertion_desc">Flags tests that assert a constant value.</string>
+    <string name="quality_rule_test_without_assertion_name">Test without assertion</string>
+    <string name="quality_rule_test_without_assertion_desc">Flags tests that check nothing.</string>
+    <string name="quality_rule_test_removed_or_skipped_name">Removed or skipped test</string>
+    <string name="quality_rule_test_removed_or_skipped_desc">Flags tests the change deletes or skips.</string>
+    <string name="quality_rule_test_mocks_unit_under_test_name">Mocked unit under test</string>
+    <string name="quality_rule_test_mocks_unit_under_test_desc">Flags tests that mock the code they test.</string>
+    <string name="quality_rule_test_snapshot_without_change_name">Snapshot without change</string>
+    <string name="quality_rule_test_snapshot_without_change_desc">Flags snapshot updates with no code change behind them.</string>
+</resources>

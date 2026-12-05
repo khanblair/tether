@@ -175,7 +175,7 @@ tether/
 │   ├── slop-lint/             Rust CLI with its own workspace and tests
 │   ├── site/{build.ts, site.css}   Builds the Pages site from docs/
 │   ├── prototype/             Clickable mobile UI prototype (HTML, CSS, JavaScript; no build step)
-│   ├── packs/                 Runtime pack builds: build-python.sh, build-quickjs.sh, build-sqlite.sh, common.sh, manifest.sh, self-test.sh, and pins.json (versions only; URLs and checksums are still UNPINNED)
+│   ├── packs/                 Runtime pack builds: build-python.sh, build-quickjs.sh, build-sqlite.sh, common.sh, manifest.sh, self-test.sh, and pins.json (Python and QuickJS pinned by URL and SHA-256; SQLite still UNPINNED)
 │   ├── proot/{build.sh,check-binaries.sh}  PRoot build and binary checks
 │   ├── apk-size.sh  apk-size-baseline.json  APK size table and the release size gate
 │   └── gen-bindings.sh  gen-icons.ts  check-file-length.sh  check-commit-size.sh  check-smell-fixtures.sh  bump-version.sh  release-version.sh  setup.sh  setup-release-signing.sh

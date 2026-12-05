@@ -29,22 +29,19 @@ jobs:
       - name: Run the pack self-test
         run: tools/packs/self-test.sh
 
-      - name: Detect whether all upstream pins are ready
+      - name: Build each pinned pack
         id: pins
         run: |
-          if grep -q 'UNPINNED' tools/packs/pins.json; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Upstream runtime pins are not ready; structure checks still passed."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build the pinned packs
-        if: steps.pins.outputs.ready == 'true'
-        run: |
-          tools/packs/build-python.sh
-          tools/packs/build-quickjs.sh
-          tools/packs/build-sqlite.sh
+          built=0
+          for name in python quickjs sqlite; do
+            if python3 -c 'import json, sys; pin = json.load(open("tools/packs/pins.json"))[sys.argv[1]]; sys.exit("UNPINNED" in (pin["url"], pin["sha256"]))' "$name"; then
+              "tools/packs/build-$name.sh"
+              built=$((built + 1))
+            else
+              echo "Pack $name has no upstream pin yet; skipped."
+            fi
+          done
+          echo "built=$built" >> "$GITHUB_OUTPUT"
 
       - name: Detect the optional signing key
         id: signing
@@ -58,7 +55,7 @@ jobs:
           fi
 
       - name: Sign and self-verify the manifest
-        if: steps.pins.outputs.ready == 'true' && steps.signing.outputs.present == 'true'
+        if: steps.pins.outputs.built != '0' && steps.signing.outputs.present == 'true'
         env:
           PACK_SIGNING_KEY: ${{ secrets.PACK_SIGNING_KEY }}
         run: tools/packs/manifest.sh sign
@@ -70,6 +67,7 @@ jobs:
           path: |
             runtimes/*/*.wasm
             runtimes/*/metadata.json
+            runtimes/*/lib/**
             runtimes/manifest.json
             runtimes/manifest.sig
           if-no-files-found: warn

@@ -557,3 +557,102 @@ fn hex(bytes: &[u8]) -> String {
         output
     })
 }
+
+fn python_manifest(mount_path: &str, wasm: &[u8], os_module: &[u8]) -> String {
+    format!(
+        r#"{{"format":1,"packs":[{{"entry":"python.wasm","env":{{"PYTHONHOME":"/usr/local"}},"files":[{{"path":"lib/python3.13/os.py","sha256":"{os_hash}","size_bytes":{os_size}}},{{"path":"python.wasm","sha256":"{wasm_hash}","size_bytes":{wasm_size}}}],"id":"python","mounts":[{{"guest":"/usr/local/lib","path":"{mount_path}"}}],"programs":["python","python3"],"version":"3.13.17-wasi"}}]}}"#,
+        os_hash = hex(&Sha256::digest(os_module)),
+        os_size = os_module.len(),
+        wasm_hash = hex(&Sha256::digest(wasm)),
+        wasm_size = wasm.len(),
+    )
+}
+
+#[test]
+fn manifest_with_a_mount_parses_in_the_script_shape() {
+    let json = python_manifest("lib", b"wasm!", b"x = 1\n");
+    let manifest: PackManifest = serde_json::from_str(&json).unwrap();
+    crate::pack::validate_manifest(&manifest).unwrap();
+    let pack = &manifest.packs[0];
+    assert_eq!(
+        pack.mounts,
+        vec![PackMount {
+            path: "lib".into(),
+            guest: "/usr/local/lib".into(),
+        }]
+    );
+    assert_eq!(
+        pack.env.get("PYTHONHOME").map(String::as_str),
+        Some("/usr/local")
+    );
+}
+
+#[test]
+fn mount_path_with_parent_component_is_rejected() {
+    let json = python_manifest("../lib", b"wasm!", b"x = 1\n");
+    let manifest: PackManifest = serde_json::from_str(&json).unwrap();
+    assert!(matches!(
+        crate::pack::validate_manifest(&manifest),
+        Err(PackError::Path { .. })
+    ));
+}
+
+#[test]
+fn pack_may_list_a_whole_standard_library() {
+    let mut manifest = manifest();
+    let extra = |count: usize| {
+        (0..count).map(move |index| PackFile {
+            path: format!("lib/module{index}.py"),
+            size_bytes: 0,
+            sha256: "0".repeat(64),
+        })
+    };
+    manifest.packs[0].files.extend(extra(600));
+    crate::pack::validate_manifest(&manifest).unwrap();
+
+    let limit = crate::pack::MAX_PACK_FILES;
+    manifest.packs[0].files = extra(limit).collect();
+    assert!(matches!(
+        crate::pack::validate_manifest(&manifest),
+        Err(PackError::Manifest(_))
+    ));
+}
+
+#[test]
+fn installed_mount_keeps_pack_environment_and_detects_tampering() {
+    let wasm = b"wasm!".to_vec();
+    let os_module = b"x = 1\n".to_vec();
+    let json = python_manifest("lib", &wasm, &os_module);
+    let manifest: PackManifest = serde_json::from_str(&json).unwrap();
+    let files = BTreeMap::from([
+        (String::from("python.wasm"), wasm.clone()),
+        (String::from("lib/python3.13/os.py"), os_module),
+    ]);
+    let root = tempdir().unwrap();
+    let installed = install_pack(
+        &manifest,
+        "python",
+        &FakeFetcher {
+            files,
+            mutate: false,
+            too_many: false,
+        },
+        root.path(),
+        &CancellationToken::new(),
+    )
+    .unwrap();
+
+    let (bytes, _argv, mounts, env) = installed.run_spec_parts("python").unwrap();
+    assert_eq!(bytes, wasm);
+    assert_eq!(mounts[0].path, "lib");
+    assert_eq!(
+        env.get("PYTHONHOME").map(String::as_str),
+        Some("/usr/local")
+    );
+
+    std::fs::write(installed.root().join("lib/python3.13/os.py"), b"y = 2\n").unwrap();
+    assert!(matches!(
+        installed.verify(),
+        Err(PackError::HashMismatch { .. })
+    ));
+}

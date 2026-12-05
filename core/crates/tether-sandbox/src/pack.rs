@@ -172,6 +172,9 @@ pub fn verify_manifest(
     Ok(manifest)
 }
 
+/// Most files one pack may list. A Python pack lists its whole standard library.
+pub(crate) const MAX_PACK_FILES: usize = 2048;
+
 pub(crate) fn validate_manifest(manifest: &PackManifest) -> Result<(), PackError> {
     if manifest.format != 1 {
         return Err(PackError::Manifest("unsupported format".into()));
@@ -188,7 +191,7 @@ pub(crate) fn validate_manifest(manifest: &PackManifest) -> Result<(), PackError
                 pack.id, pack.version
             )));
         }
-        if pack.files.is_empty() || pack.files.len() > 256 {
+        if pack.files.is_empty() || pack.files.len() > MAX_PACK_FILES {
             return Err(PackError::Manifest(format!(
                 "{}: file count rejected",
                 pack.id

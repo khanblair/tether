@@ -10,6 +10,7 @@ rust-version = "1.90"
 publish = false
 
 [workspace.dependencies]
+rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
 tether-types = { path = "crates/tether-types" }
 tether-engine = { path = "crates/tether-engine" }
 tether-providers = { path = "crates/tether-providers" }

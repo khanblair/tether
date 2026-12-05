@@ -124,6 +124,31 @@ fn runner_cancellation_kills_children_and_allows_a_second_command() {
 }
 
 #[cfg(unix)]
+#[test]
+fn runner_timeout_kills_children() {
+    let (_folder, runner, workspace) = runner_fixture();
+    let request = RunRequest {
+        command: RunCommand::Shell(
+            "sleep 30 & child=$!; echo $child > child.pid; wait $child".into(),
+        ),
+        timeout: Some(Duration::from_secs(2)),
+        ..RunRequest::default()
+    };
+    let mut output = fixtures::Collected::new();
+
+    let report = runner
+        .run(&request, &mut output, &CancellationToken::new())
+        .unwrap();
+
+    assert_eq!(report.outcome, RunOutcome::TimedOut);
+    let child_pid = fs::read_to_string(workspace.join("child.pid"))
+        .unwrap()
+        .trim()
+        .to_owned();
+    wait_for_process_to_stop(&child_pid);
+}
+
+#[cfg(unix)]
 fn runner_fixture() -> (tempfile::TempDir, LinuxRunner, PathBuf) {
     let folder = tempdir().unwrap();
     let workspace = folder.path().join("workspace");

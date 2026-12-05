@@ -82,6 +82,7 @@ GitHub REST and GraphQL calls use `reqwest` directly with typed request and resp
 | `ed25519-dalek` | 3, default features off | Verify manifest signatures | Audited, pure Rust |
 | `sha2` | 0.11 | Verify download hashes | Matches published Alpine checksums |
 | `portable-pty` | 0.9 | Pseudo-terminal for the Linux shell in `tether-linux` | Runs the shell on a real PTY |
+| `rustix` | 1.1, default features off, features `std` and `process` | Kill the process group of a cancelled or timed-out Linux command (`kill_process_group`) in `tether-linux` | A safe wrapper over the syscall, so `unsafe_code = "forbid"` still holds. Android has no `/bin/kill`, so spawning it left the children running. Already in the build through `tempfile` and `wasmtime`, so it adds no new package |
 | `vt100` | Not used yet | Parse terminal output for the `/linux` shell | Rendering stays portable to iOS. Today the Android app uses its own Kotlin terminal emulator |
 
 ### Quality and text

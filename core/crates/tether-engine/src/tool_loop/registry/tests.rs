@@ -327,16 +327,20 @@ fn plan_mode_blocks_tether_write_before_quality_gate() {
 }
 
 async fn write_file(root: &Path, path: &str, text: &str) -> Result<ToolOutput, String> {
+    file_call(root, "write_file", json!({"path":path,"text":text})).await
+}
+
+pub(super) async fn file_call(
+    root: &Path,
+    tool: &str,
+    args: serde_json::Value,
+) -> Result<ToolOutput, String> {
     let guard = tether_workspace::PathGuard::new(root).unwrap();
     let loop_runner = ToolLoop::new(guard.clone());
-    let call = loop_runner
-        .registry
-        .prepare(
-            "write_file",
-            &json!({"path":path,"text":text}).to_string(),
-            &PrepareContext { guard: &guard },
-        )
-        .unwrap();
+    let call =
+        loop_runner
+            .registry
+            .prepare(tool, &args.to_string(), &PrepareContext { guard: &guard })?;
     let session = SessionId::new("session");
     let tool_call = ToolCallId::new("call");
     let mut before_edit = |_: &[PathBuf]| Ok(());

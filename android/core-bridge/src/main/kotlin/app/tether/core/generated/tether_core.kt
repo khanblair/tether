@@ -1047,6 +1047,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_gitruntime_clone_repository(
     ): Int
+    external fun uniffi_tether_core_checksum_method_gitruntime_commit_changes(
+    ): Int
     external fun uniffi_tether_core_checksum_method_gitruntime_current_branch(
     ): Int
     external fun uniffi_tether_core_checksum_method_gitruntime_draft_commit_message(
@@ -1166,6 +1168,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_qualityruntime_effective_quality(
     ): Int
     external fun uniffi_tether_core_checksum_method_qualityruntime_list_quality_rules(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_qualityruntime_set_project_threshold(
     ): Int
     external fun uniffi_tether_core_checksum_method_reviewruntime_review_model(
     ): Int
@@ -1759,6 +1763,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_tether_core_fn_method_gitruntime_clone_repository(`ptr`: Long,`url`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`shallow`: RustBuffer.ByValue,`progress`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_gitruntime_commit_changes(`ptr`: Long,`projectId`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_gitruntime_current_branch(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_gitruntime_draft_commit_message(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1921,6 +1927,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_qualityruntime_list_quality_rules(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_qualityruntime_set_project_threshold(`ptr`: Long,`projectId`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_clone_reviewruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_free_reviewruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -2645,6 +2653,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_gitruntime_clone_repository() and 0xFFFF) != 62817) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_gitruntime_commit_changes() and 0xFFFF) != 17550) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_gitruntime_current_branch() and 0xFFFF) != 39838) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2823,6 +2834,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_qualityruntime_list_quality_rules() and 0xFFFF) != 47800) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_qualityruntime_set_project_threshold() and 0xFFFF) != 4627) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_reviewruntime_review_model() and 0xFFFF) != 44650) {
@@ -7489,6 +7503,13 @@ public interface GitRuntimeInterface {
     fun `cloneRepository`(`url`: kotlin.String, `name`: kotlin.String?, `shallow`: ShallowChoiceView, `progress`: CloneProgressView): kotlin.String
     
     /**
+     * Commits project changes after the same quality gates as the Git tool.
+     * # Errors
+     * Returns an error when the message, identity, repository, or quality findings prevent a commit.
+     */
+    fun `commitChanges`(`projectId`: kotlin.String, `message`: kotlin.String): kotlin.String
+    
+    /**
      * Returns the current branch for one project.
      *
      * # Errors
@@ -7765,6 +7786,27 @@ open class GitRuntime: Disposable, AutoCloseable, GitRuntimeInterface
         FfiConverterOptionalString.lower(`name`),
         FfiConverterTypeShallowChoiceView.lower(`shallow`),
         FfiConverterTypeCloneProgressView.lower(`progress`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Commits project changes after the same quality gates as the Git tool.
+     * # Errors
+     * Returns an error when the message, identity, repository, or quality findings prevent a commit.
+     */
+    @Throws(GitRuntimeException::class)override fun `commitChanges`(`projectId`: kotlin.String, `message`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(GitRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_gitruntime_commit_changes(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterString.lower(`message`),_status)
 }
     }
     )
@@ -12241,6 +12283,15 @@ public interface QualityRuntimeInterface {
      */
     fun `listQualityRules`(): List<QualityRuleView>
     
+    /**
+     * Writes or removes one numeric project quality threshold.
+     *
+     * # Errors
+     * Returns `InvalidValue` for unsupported keys and values, `NotFound` for an unknown project,
+     * or `Unavailable` when the project configuration cannot be edited safely.
+     */
+    fun `setProjectThreshold`(`projectId`: kotlin.String, `key`: kotlin.String, `value`: kotlin.UInt?)
+    
     companion object
 }
 
@@ -12417,6 +12468,29 @@ open class QualityRuntime: Disposable, AutoCloseable, QualityRuntimeInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Writes or removes one numeric project quality threshold.
+     *
+     * # Errors
+     * Returns `InvalidValue` for unsupported keys and values, `NotFound` for an unknown project,
+     * or `Unavailable` when the project configuration cannot be edited safely.
+     */
+    @Throws(QualityRuntimeException::class)override fun `setProjectThreshold`(`projectId`: kotlin.String, `key`: kotlin.String, `value`: kotlin.UInt?)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(QualityRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_qualityruntime_set_project_threshold(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterString.lower(`key`),
+        FfiConverterOptionalUInt.lower(`value`),_status)
+}
+    }
+    
     
 
     
@@ -26604,6 +26678,11 @@ public object FfiConverterTypePruneReportView: FfiConverterRustBuffer<PruneRepor
  */
 data class QualityConfigView (
     /**
+     * Whether the quality gate is active.
+     */
+    var `enabled`: kotlin.Boolean
+    , 
+    /**
      * Effective numeric thresholds.
      */
     var `thresholds`: List<ThresholdView>
@@ -26638,6 +26717,7 @@ data class QualityConfigView (
 public object FfiConverterTypeQualityConfigView: FfiConverterRustBuffer<QualityConfigView> {
     override fun read(buf: ByteBuffer): QualityConfigView {
         return QualityConfigView(
+            FfiConverterBoolean.read(buf),
             FfiConverterSequenceTypeThresholdView.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
@@ -26646,6 +26726,7 @@ public object FfiConverterTypeQualityConfigView: FfiConverterRustBuffer<QualityC
     }
 
     override fun allocationSize(value: QualityConfigView) = (
+            FfiConverterBoolean.allocationSize(value.`enabled`) +
             FfiConverterSequenceTypeThresholdView.allocationSize(value.`thresholds`) +
             FfiConverterSequenceString.allocationSize(value.`disabledRules`) +
             FfiConverterSequenceString.allocationSize(value.`severityOverrides`) +
@@ -26653,6 +26734,7 @@ public object FfiConverterTypeQualityConfigView: FfiConverterRustBuffer<QualityC
     )
 
     override fun write(value: QualityConfigView, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`enabled`, buf)
             FfiConverterSequenceTypeThresholdView.write(value.`thresholds`, buf)
             FfiConverterSequenceString.write(value.`disabledRules`, buf)
             FfiConverterSequenceString.write(value.`severityOverrides`, buf)
@@ -31049,6 +31131,14 @@ sealed class CoreEventView {
      */
     data class CiRunProgress(
         /**
+         * The session that owns the run.
+         */
+        val `sessionId`: kotlin.String, 
+        /**
+         * The tool call that started the run.
+         */
+        val `toolCallId`: kotlin.String, 
+        /**
          * Numeric provider run id.
          */
         val `runId`: kotlin.ULong, 
@@ -31634,6 +31724,8 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
                 FfiConverterSequenceTypeCitationView.read(buf),
                 )
             10 -> CoreEventView.CiRunProgress(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterOptionalString.read(buf),
@@ -31831,6 +31923,8 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+                + FfiConverterString.allocationSize(value.`sessionId`)
+                + FfiConverterString.allocationSize(value.`toolCallId`)
                 + FfiConverterULong.allocationSize(value.`runId`)
                 + FfiConverterString.allocationSize(value.`status`)
                 + FfiConverterOptionalString.allocationSize(value.`conclusion`)
@@ -32096,6 +32190,8 @@ public object FfiConverterTypeCoreEventView : FfiConverterRustBuffer<CoreEventVi
             }
             is CoreEventView.CiRunProgress -> {
                 buf.putInt(10)
+                FfiConverterString.write(value.`sessionId`, buf)
+                FfiConverterString.write(value.`toolCallId`, buf)
                 FfiConverterULong.write(value.`runId`, buf)
                 FfiConverterString.write(value.`status`, buf)
                 FfiConverterOptionalString.write(value.`conclusion`, buf)
@@ -32838,6 +32934,35 @@ sealed class GitRuntimeException: kotlin.Exception() {
     }
     
     /**
+     * The commit message is empty.
+     */
+    class EmptyMessage(
+        ) : GitRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * No saved Git identity exists.
+     */
+    class NoIdentity(
+        ) : GitRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * Quality findings prevent the commit.
+     */
+    class Blocked(
+        
+        val `findings`: List<kotlin.String>
+        ) : GitRuntimeException() {
+        override val message
+            get() = "findings=${ `findings` }"
+    }
+    
+    /**
      * Storage or local runtime setup failed.
      */
     class Unavailable(
@@ -32943,17 +33068,22 @@ public object FfiConverterTypeGitRuntimeError : FfiConverterRustBuffer<GitRuntim
         return when(buf.getInt()) {
             1 -> GitRuntimeException.NotFound()
             2 -> GitRuntimeException.InvalidInput()
-            3 -> GitRuntimeException.Unavailable()
-            4 -> GitRuntimeException.GithubNotConfigured()
-            5 -> GitRuntimeException.NotSignedIn()
-            6 -> GitRuntimeException.NoDeviceGrant()
-            7 -> GitRuntimeException.GithubCredentials()
-            8 -> GitRuntimeException.GithubResponse()
-            9 -> GitRuntimeException.GithubNetwork()
-            10 -> GitRuntimeException.MissingScope(
+            3 -> GitRuntimeException.EmptyMessage()
+            4 -> GitRuntimeException.NoIdentity()
+            5 -> GitRuntimeException.Blocked(
+                FfiConverterSequenceString.read(buf),
+                )
+            6 -> GitRuntimeException.Unavailable()
+            7 -> GitRuntimeException.GithubNotConfigured()
+            8 -> GitRuntimeException.NotSignedIn()
+            9 -> GitRuntimeException.NoDeviceGrant()
+            10 -> GitRuntimeException.GithubCredentials()
+            11 -> GitRuntimeException.GithubResponse()
+            12 -> GitRuntimeException.GithubNetwork()
+            13 -> GitRuntimeException.MissingScope(
                 FfiConverterString.read(buf),
                 )
-            11 -> GitRuntimeException.Repository(
+            14 -> GitRuntimeException.Repository(
                 FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
@@ -32969,6 +33099,19 @@ public object FfiConverterTypeGitRuntimeError : FfiConverterRustBuffer<GitRuntim
             is GitRuntimeException.InvalidInput -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
+            )
+            is GitRuntimeException.EmptyMessage -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is GitRuntimeException.NoIdentity -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is GitRuntimeException.Blocked -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterSequenceString.allocationSize(value.`findings`)
             )
             is GitRuntimeException.Unavailable -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -33021,41 +33164,54 @@ public object FfiConverterTypeGitRuntimeError : FfiConverterRustBuffer<GitRuntim
                 buf.putInt(2)
                 Unit
             }
-            is GitRuntimeException.Unavailable -> {
+            is GitRuntimeException.EmptyMessage -> {
                 buf.putInt(3)
                 Unit
             }
-            is GitRuntimeException.GithubNotConfigured -> {
+            is GitRuntimeException.NoIdentity -> {
                 buf.putInt(4)
                 Unit
             }
-            is GitRuntimeException.NotSignedIn -> {
+            is GitRuntimeException.Blocked -> {
                 buf.putInt(5)
+                FfiConverterSequenceString.write(value.`findings`, buf)
                 Unit
             }
-            is GitRuntimeException.NoDeviceGrant -> {
+            is GitRuntimeException.Unavailable -> {
                 buf.putInt(6)
                 Unit
             }
-            is GitRuntimeException.GithubCredentials -> {
+            is GitRuntimeException.GithubNotConfigured -> {
                 buf.putInt(7)
                 Unit
             }
-            is GitRuntimeException.GithubResponse -> {
+            is GitRuntimeException.NotSignedIn -> {
                 buf.putInt(8)
                 Unit
             }
-            is GitRuntimeException.GithubNetwork -> {
+            is GitRuntimeException.NoDeviceGrant -> {
                 buf.putInt(9)
                 Unit
             }
-            is GitRuntimeException.MissingScope -> {
+            is GitRuntimeException.GithubCredentials -> {
                 buf.putInt(10)
+                Unit
+            }
+            is GitRuntimeException.GithubResponse -> {
+                buf.putInt(11)
+                Unit
+            }
+            is GitRuntimeException.GithubNetwork -> {
+                buf.putInt(12)
+                Unit
+            }
+            is GitRuntimeException.MissingScope -> {
+                buf.putInt(13)
                 FfiConverterString.write(value.`scope`, buf)
                 Unit
             }
             is GitRuntimeException.Repository -> {
-                buf.putInt(11)
+                buf.putInt(14)
                 FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
@@ -35208,6 +35364,18 @@ sealed class QualityRuntimeException: kotlin.Exception() {
             get() = ""
     }
     
+    /**
+     * A threshold key or value is not supported. The field is not named `message`, because the
+     * Kotlin binding of an error already has a `message` property.
+     */
+    class InvalidValue(
+        
+        val `reason`: kotlin.String
+        ) : QualityRuntimeException() {
+        override val message
+            get() = "reason=${ `reason` }"
+    }
+    
 
     
 
@@ -35229,6 +35397,9 @@ public object FfiConverterTypeQualityRuntimeError : FfiConverterRustBuffer<Quali
         return when(buf.getInt()) {
             1 -> QualityRuntimeException.NotFound()
             2 -> QualityRuntimeException.Unavailable()
+            3 -> QualityRuntimeException.InvalidValue(
+                FfiConverterString.read(buf),
+                )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -35243,6 +35414,11 @@ public object FfiConverterTypeQualityRuntimeError : FfiConverterRustBuffer<Quali
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is QualityRuntimeException.InvalidValue -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
         }
     }
 
@@ -35254,6 +35430,11 @@ public object FfiConverterTypeQualityRuntimeError : FfiConverterRustBuffer<Quali
             }
             is QualityRuntimeException.Unavailable -> {
                 buf.putInt(2)
+                Unit
+            }
+            is QualityRuntimeException.InvalidValue -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

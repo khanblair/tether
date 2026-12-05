@@ -81,9 +81,10 @@ pub enum QualityRuntimeError {
     /// Storage or configuration paths are unavailable.
     #[error("quality settings unavailable")]
     Unavailable,
-    /// A threshold key or value is not supported.
-    #[error("invalid quality threshold: {message}")]
-    InvalidValue { message: String },
+    /// A threshold key or value is not supported. The field is not named `message`, because the
+    /// Kotlin binding of an error already has a `message` property.
+    #[error("invalid quality threshold: {reason}")]
+    InvalidValue { reason: String },
 }
 
 #[uniffi::export]

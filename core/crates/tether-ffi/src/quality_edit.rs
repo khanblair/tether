@@ -306,9 +306,9 @@ fn unsupported_assignment(line: &str) -> bool {
     left == "quality" || left.starts_with("quality.")
 }
 
-fn invalid_value(message: &str) -> QualityRuntimeError {
+fn invalid_value(reason: &str) -> QualityRuntimeError {
     QualityRuntimeError::InvalidValue {
-        message: message.to_owned(),
+        reason: reason.to_owned(),
     }
 }
 

@@ -79,7 +79,7 @@ private fun MentionRow(
             style = TetherTheme.monoLabel,
             color = TetherTheme.colors.text,
             maxLines = 1,
-            overflow = TextOverflow.Clip,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

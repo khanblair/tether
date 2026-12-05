@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import app.tether.R
 import app.tether.core.generated.DrawerVisibilityView
 import app.tether.design.Clock
@@ -140,9 +141,11 @@ private fun DrawerHeader(onOpenHome: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .clickable(onClickLabel = stringResource(R.string.drawer_home_action)) {
-                    onOpenHome()
-                }.padding(horizontal = TetherSpace.space4, vertical = TetherSpace.space3),
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.drawer_home_action),
+                    onClick = onOpenHome,
+                ).padding(horizontal = TetherSpace.space4, vertical = TetherSpace.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(

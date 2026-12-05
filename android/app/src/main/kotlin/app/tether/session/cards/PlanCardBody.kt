@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import app.tether.R
 import app.tether.core.generated.PermissionModeView
 import app.tether.design.TetherIcons
@@ -149,12 +150,17 @@ private fun PlanSectionBlock(
     content: @Composable () -> Unit,
 ) {
     val colors = TetherTheme.colors
+    val sectionState =
+        stringResource(
+            if (open) R.string.tools_state_expanded else R.string.tools_state_collapsed,
+        )
     Column {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = TetherSize.touchMin)
+                    .semantics { stateDescription = sectionState }
                     .clickable(role = Role.Button, onClick = onToggle),
             verticalAlignment = Alignment.CenterVertically,
         ) {

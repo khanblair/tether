@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.tether.design.TetherTheme
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
@@ -26,7 +28,10 @@ fun PrimaryButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = TetherSize.touchMin),
+        modifier =
+            modifier
+                .heightIn(min = TetherSize.touchMin)
+                .semantics { if (loading) contentDescription = label },
         enabled = enabled && !loading,
         shape = RoundedCornerShape(TetherRadius.full),
         colors =

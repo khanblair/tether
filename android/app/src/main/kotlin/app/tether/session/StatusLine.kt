@@ -159,7 +159,7 @@ private fun StatusText(
         style = MaterialTheme.typography.labelSmall,
         color = if (bypass) TetherTheme.colors.danger else TetherTheme.colors.text3,
         fontWeight = if (bypass) FontWeight.Medium else null,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )

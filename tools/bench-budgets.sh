@@ -15,7 +15,7 @@ trap cleanup EXIT HUP INT TERM
 run_bench() {
     package=$1
     bench=$2
-    if ! cargo bench -p "$package" --bench "$bench" -- --iterations=10 --assert >>"$output" 2>&1; then
+    if ! cargo bench -p "$package" --bench "$bench" -- --iterations=30 --assert >>"$output" 2>&1; then
         status=1
     fi
 }

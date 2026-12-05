@@ -1,11 +1,13 @@
 use std::io::Read;
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
+use rustix::process::{Pid, Signal, kill_process_group};
 use tether_sandbox::{CappedOutput, OutputSink};
 use tokio_util::sync::CancellationToken;
 
@@ -304,14 +306,8 @@ fn poll_if_closed(child: &mut Child, closed: u8) -> Result<Option<RunOutcome>, L
 
 fn kill_child(child: &mut Child) {
     #[cfg(unix)]
-    {
-        let group = format!("-{}", child.id());
-        drop(
-            Command::new("/bin/kill")
-                .args(["-KILL", &group])
-                .stderr(Stdio::null())
-                .status(),
-        );
+    if let Some(group) = i32::try_from(child.id()).ok().and_then(Pid::from_raw) {
+        kill_process_group(group, Signal::KILL).ok();
     }
     drop(child.kill());
 }

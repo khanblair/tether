@@ -1,5 +1,7 @@
 use std::io::Read;
-use std::process::{Child, Stdio};
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -119,6 +121,8 @@ impl LinuxRunner {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        #[cfg(unix)]
+        command.process_group(0);
         let mut child = command
             .spawn()
             .map_err(|_| LinuxError::Process("could not start PRoot".into()))?;
@@ -299,6 +303,16 @@ fn poll_if_closed(child: &mut Child, closed: u8) -> Result<Option<RunOutcome>, L
 }
 
 fn kill_child(child: &mut Child) {
+    #[cfg(unix)]
+    {
+        let group = format!("-{}", child.id());
+        drop(
+            Command::new("/bin/kill")
+                .args(["-KILL", &group])
+                .stderr(Stdio::null())
+                .status(),
+        );
+    }
     drop(child.kill());
 }
 

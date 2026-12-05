@@ -339,6 +339,38 @@ fn cancellation_interrupts_an_endless_fixture() {
 }
 
 #[test]
+fn cancellation_cleans_temp_storage_and_allows_a_second_run() {
+    let _guard = run_lock();
+    clear_sandbox_tmp();
+    let before = sandbox_tmp_names();
+    let cache = Arc::new(ModuleCache::new().unwrap());
+    let endless = fixture(&cache, ENDLESS).unwrap();
+    let workspace = tempdir().unwrap();
+    let cancel = CancellationToken::new();
+    let later = cancel.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        later.cancel();
+    });
+
+    let (report, _) = run_module_inner(endless, workspace.path(), RunLimits::default(), &cancel);
+    assert_eq!(report.outcome, RunOutcome::Cancelled);
+    assert_eq!(sandbox_tmp_names(), before);
+
+    let second_cache = Arc::new(ModuleCache::new().unwrap());
+    let second = fixture(&second_cache, HELLO).unwrap();
+    let second_workspace = tempdir().unwrap();
+    let (second_report, second_sink) = run_module_inner(
+        second,
+        second_workspace.path(),
+        RunLimits::default(),
+        &CancellationToken::new(),
+    );
+    assert_eq!(second_report.outcome, RunOutcome::Exited(0));
+    assert_eq!(second_sink.stdout, b"hello\n");
+}
+
+#[test]
 fn memory_limit_reports_out_of_memory() {
     let cache = Arc::new(ModuleCache::new().unwrap());
     let module = memory_module(&cache).unwrap();

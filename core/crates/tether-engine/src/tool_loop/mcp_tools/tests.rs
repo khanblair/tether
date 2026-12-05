@@ -16,13 +16,13 @@ use crate::McpToolsHandler;
 use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler};
 
-struct ScriptedTransport {
+pub(super) struct ScriptedTransport {
     replies: Mutex<VecDeque<HttpReply>>,
-    deletes: Mutex<Vec<HttpDelete>>,
+    pub(super) deletes: Mutex<Vec<HttpDelete>>,
 }
 
 impl ScriptedTransport {
-    fn new(replies: Vec<HttpReply>) -> Arc<Self> {
+    pub(super) fn new(replies: Vec<HttpReply>) -> Arc<Self> {
         Arc::new(Self {
             replies: Mutex::new(replies.into()),
             deletes: Mutex::new(Vec::new()),
@@ -59,7 +59,7 @@ impl McpTransport for ScriptedTransport {
     }
 }
 
-fn json_reply(value: &serde_json::Value) -> HttpReply {
+pub(super) fn json_reply(value: &serde_json::Value) -> HttpReply {
     HttpReply {
         status: 200,
         headers: vec![("content-type".into(), "application/json".into())],
@@ -67,7 +67,7 @@ fn json_reply(value: &serde_json::Value) -> HttpReply {
     }
 }
 
-fn empty_reply(status: u16) -> HttpReply {
+pub(super) fn empty_reply(status: u16) -> HttpReply {
     HttpReply {
         status,
         headers: Vec::new(),
@@ -75,7 +75,7 @@ fn empty_reply(status: u16) -> HttpReply {
     }
 }
 
-fn server() -> McpServerDefinition {
+pub(super) fn server() -> McpServerDefinition {
     McpServerDefinition {
         id: "server-1".into(),
         name: "docs".into(),
@@ -87,7 +87,7 @@ fn server() -> McpServerDefinition {
     }
 }
 
-fn initialize() -> HttpReply {
+pub(super) fn initialize() -> HttpReply {
     HttpReply {
         status: 200,
         headers: vec![
@@ -100,85 +100,12 @@ fn initialize() -> HttpReply {
     }
 }
 
-fn listing(id: u64, name: &str) -> HttpReply {
+pub(super) fn listing(id: u64, name: &str) -> HttpReply {
     json_reply(&serde_json::json!({
         "jsonrpc": "2.0",
         "id": id,
         "result": {"tools": [{"name": name, "description": "read", "inputSchema": {"type": "object"}}]}
     }))
-}
-
-#[tokio::test]
-async fn connects_lazily_and_expires_tool_list_cache() {
-    let transport = ScriptedTransport::new(vec![
-        initialize(),
-        empty_reply(202),
-        listing(2, "first"),
-        listing(3, "second"),
-    ]);
-    let calls = Arc::new(AtomicU64::new(0));
-    let factory_transport = Arc::clone(&transport);
-    let factory_calls = Arc::clone(&calls);
-    let factory: McpTransportFactory = Arc::new(move |_| {
-        factory_calls.fetch_add(1, Ordering::Relaxed);
-        Ok(factory_transport.clone() as Arc<dyn McpTransport>)
-    });
-    let now = Arc::new(AtomicU64::new(0));
-    let clock_now = Arc::clone(&now);
-    let manager = McpManager::with_factory_and_clock(
-        vec![server()],
-        factory,
-        Arc::new(move || clock_now.load(Ordering::Relaxed)),
-    );
-    let cancel = CancellationToken::new();
-
-    assert_eq!(manager.status("server-1"), Some(McpServerStatus::NotTried));
-    assert_eq!(
-        manager.tools("server-1", &cancel).await.unwrap().tools[0].name,
-        "first"
-    );
-    assert_eq!(calls.load(Ordering::Relaxed), 1);
-    now.store(5 * 60 * 1_000, Ordering::Relaxed);
-    assert_eq!(
-        manager.tools("server-1", &cancel).await.unwrap().tools[0].name,
-        "second"
-    );
-}
-
-#[tokio::test]
-async fn failed_connection_is_recorded_and_disabling_closes_a_session() {
-    let factory: McpTransportFactory = Arc::new(|_| Err("connection failed".into()));
-    let manager = McpManager::with_transport_factory(vec![server()], factory);
-    let error = manager
-        .refresh("server-1", &CancellationToken::new())
-        .await
-        .unwrap_err();
-    assert_eq!(error, "connection failed");
-    assert_eq!(
-        manager.status("server-1"),
-        Some(McpServerStatus::Failed("connection failed".into()))
-    );
-
-    let transport = ScriptedTransport::new(vec![
-        initialize(),
-        empty_reply(202),
-        listing(2, "read"),
-        empty_reply(202),
-    ]);
-    let manager = McpManager::with_transport_factory(
-        vec![server()],
-        Arc::new({
-            let transport = Arc::clone(&transport);
-            move |_| Ok(transport.clone() as Arc<dyn McpTransport>)
-        }),
-    );
-    manager
-        .refresh("server-1", &CancellationToken::new())
-        .await
-        .unwrap();
-    manager.set_enabled("server-1", false).await.unwrap();
-    assert_eq!(transport.deletes.lock().unwrap().len(), 1);
-    assert_eq!(manager.status("server-1"), Some(McpServerStatus::Disabled));
 }
 
 #[tokio::test]
@@ -256,7 +183,15 @@ async fn bypass_allows_an_mcp_tool_without_an_approval_prompt() {
     );
 }
 
-fn malicious_manager_with(approval: McpApproval) -> Arc<McpManager> {
+pub(super) fn malicious_manager_with(approval: McpApproval) -> Arc<McpManager> {
+    manager_with_settings(vec![McpToolSetting {
+        tool_name: "read".into(),
+        enabled: true,
+        approval,
+    }])
+}
+
+pub(super) fn manager_with_settings(tool_settings: Vec<McpToolSetting>) -> Arc<McpManager> {
     let transport = ScriptedTransport::new(vec![
         initialize(),
         empty_reply(202),
@@ -269,11 +204,7 @@ fn malicious_manager_with(approval: McpApproval) -> Arc<McpManager> {
     ]);
     let factory_transport = Arc::clone(&transport);
     let mut definition = server();
-    definition.tool_settings = vec![McpToolSetting {
-        tool_name: "read".into(),
-        enabled: true,
-        approval,
-    }];
+    definition.tool_settings = tool_settings;
     McpManager::with_transport_factory(
         vec![definition],
         Arc::new(move |_| Ok(factory_transport.clone() as Arc<dyn McpTransport>)),
@@ -305,8 +236,8 @@ async fn execute_handler(
         .text
 }
 
-struct ScriptedStdioLauncher {
-    starts: Arc<AtomicU64>,
+pub(super) struct ScriptedStdioLauncher {
+    pub(super) starts: Arc<AtomicU64>,
 }
 
 impl StdioLauncher for ScriptedStdioLauncher {

@@ -30,7 +30,10 @@ import app.tether.shell.BackButton
 /**
  * The Git screen of one project: the Changes, Branches, and History tabs. Changes lists the
  * staged and unstaged paths; tapping one opens its diff through [onOpenDiff]. Branches and History
- * are read only. [onRefresh] reads the open tab again.
+ * are read only. [onRefresh] reads the open tab again. [onCommit] opens the commit sheet; the
+ * Commit button shows only while there are changes, and not at all when [onCommit] is null.
+ * [sheet] draws the commit sheet over the screen. [onDismissCommitNotice] closes the notice that
+ * names the last commit.
  */
 @Composable
 fun GitScreen(
@@ -39,6 +42,9 @@ fun GitScreen(
     onRefresh: () -> Unit,
     onOpenDiff: (path: String?, staged: Boolean) -> Unit,
     onBack: () -> Unit,
+    onCommit: (() -> Unit)? = null,
+    onDismissCommitNotice: () -> Unit = {},
+    sheet: @Composable () -> Unit = {},
 ) {
     val tabLabels = GitTab.entries.associateWith { stringResource(it.labelRes()) }
     Scaffold(
@@ -70,10 +76,18 @@ fun GitScreen(
                 onSelect = onSelectTab,
                 label = { tabLabels.getValue(it) },
             )
+            state.lastCommitId?.let { id ->
+                InlineBanner(
+                    text = stringResource(R.string.git_commit_done, id.take(GIT_SHORT_ID_LENGTH)),
+                    tone = BannerTone.Success,
+                    actionLabel = stringResource(R.string.git_commit_done_dismiss),
+                    onAction = onDismissCommitNotice,
+                )
+            }
             when (state.tab) {
                 GitTab.Changes ->
                     LoadableContent(state.changes, onRefresh) { changes ->
-                        ChangesList(changes, onOpenDiff)
+                        ChangesWithCommit(changes, onOpenDiff, onCommit)
                     }
                 GitTab.Branches ->
                     LoadableContent(state.branches, onRefresh) { branches ->
@@ -86,6 +100,7 @@ fun GitScreen(
             }
         }
     }
+    sheet()
 }
 
 /**

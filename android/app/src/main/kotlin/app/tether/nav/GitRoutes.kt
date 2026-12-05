@@ -2,6 +2,10 @@ package app.tether.nav
 
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -15,6 +19,9 @@ import app.tether.git.DiffScreen
 import app.tether.git.DiffViewModel
 import app.tether.git.GitScreen
 import app.tether.git.GitViewModel
+import app.tether.git.commit.CommitDraftSheet
+import app.tether.git.commit.CommitDraftViewModel
+import app.tether.git.commit.commitDraftViewModelFactory
 
 private const val GIT_ROUTE = "git/{projectId}"
 private const val GIT_DIFF_ROUTE = "git/{projectId}/diff?staged={staged}&path={path}"
@@ -56,12 +63,37 @@ private fun NavGraphBuilder.gitScreenRoute(
                 factory = viewModelFactory { initializer { GitViewModel(id, module.gitGateway) } },
             )
         val state by git.state.collectAsStateWithLifecycle()
+        var commitOpens by rememberSaveable { mutableIntStateOf(0) }
+        var commitOpen by rememberSaveable { mutableStateOf(false) }
         GitScreen(
             state = state,
             onSelectTab = git::selectTab,
             onRefresh = git::refresh,
             onOpenDiff = { path, staged -> nav.open(gitDiffPath(id, path, staged)) },
             onBack = nav::back,
+            onCommit = {
+                commitOpens += 1
+                commitOpen = true
+            },
+            onDismissCommitNotice = git::dismissCommitNotice,
+            sheet = {
+                if (commitOpen) {
+                    // A new model per opening, so the sheet never starts with an old result.
+                    val commit: CommitDraftViewModel =
+                        viewModel(
+                            key = "commit/$id/$commitOpens",
+                            factory = commitDraftViewModelFactory(id, module.gitGateway),
+                        )
+                    CommitDraftSheet(
+                        viewModel = commit,
+                        onCommitted = { commitId ->
+                            commitOpen = false
+                            git.onCommitted(commitId)
+                        },
+                        onDismiss = { commitOpen = false },
+                    )
+                }
+            },
         )
     }
 }

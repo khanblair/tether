@@ -11,4 +11,5 @@
     <string name="commit_draft_finding_line">Line %1$d</string>
     <string name="commit_draft_check_failed">Could not check this message. Commit stays off until the check works.</string>
     <string name="commit_draft_commit">Commit</string>
+    <string name="commit_draft_more_findings">And %1$d more.</string>
 </resources>

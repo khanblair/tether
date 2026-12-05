@@ -135,6 +135,51 @@ class GitViewModelTest {
         )
     }
 
+    @Test
+    fun a_commit_shows_its_id_and_reads_the_changes_again() {
+        createViewModel()
+        val reads = gateway.statusCalls
+
+        vm.onCommitted("9a8b7c6d5e4f")
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals("9a8b7c6d5e4f", vm.state.value.lastCommitId)
+        assertEquals(reads + 1, gateway.statusCalls)
+
+        vm.dismissCommitNotice()
+        assertEquals(null, vm.state.value.lastCommitId)
+    }
+
+    @Test
+    fun a_commit_makes_the_history_read_again_when_it_is_next_opened() {
+        createViewModel()
+        vm.selectTab(GitTab.History)
+        dispatcher.scheduler.runCurrent()
+        vm.selectTab(GitTab.Changes)
+        assertEquals(1, gateway.logLimits.size)
+
+        vm.onCommitted("9a8b7c6d5e4f")
+        dispatcher.scheduler.runCurrent()
+        assertEquals(Loadable.Idle, vm.state.value.history)
+
+        vm.selectTab(GitTab.History)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(2, gateway.logLimits.size)
+    }
+
+    @Test
+    fun a_commit_made_with_the_history_tab_open_reads_it_at_once() {
+        createViewModel()
+        vm.selectTab(GitTab.History)
+        dispatcher.scheduler.runCurrent()
+
+        vm.onCommitted("9a8b7c6d5e4f")
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(2, gateway.logLimits.size)
+        assertTrue(vm.state.value.history is Loadable.Ready)
+    }
+
     private companion object {
         const val PROJECT = "project-1"
         const val NOW_MILLIS = 1_700_000_000_000L

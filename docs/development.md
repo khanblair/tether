@@ -170,6 +170,28 @@ A server that the agent starts in Linux mode must be reachable at `127.0.0.1`, b
 4. Turn the screen off.
 5. After 60 minutes, record battery percent. Target: under 8% used.
 
+### Performance budgets
+
+The budgets live in [architecture.md section 11](architecture.md#11-performance-budgets). `tools/bench-budgets.sh` runs the host benchmarks in `tether-store`, `tether-workspace`, and `tether-sandbox` (30 iterations each) and prints one table. It exits 1 when any budget fails. Run it on a quiet machine, with nothing else building.
+
+Host results, 2026-12-05, Apple silicon laptop, 40 iterations. These guard against regressions. They do not replace the reference device.
+
+| Budget | p50 | p95 | Limit |
+|---|---|---|---|
+| Store open and first query | 0.71 ms | 0.78 ms | 20 ms |
+| Transcript load | 1.82 ms | 1.85 ms | 20 ms |
+| FTS search over 10,000 messages | 14.31 ms | 14.62 ms | 20 ms |
+| File index of 10,000 files | 38.71 ms | 42.91 ms | 500 ms |
+| Grep over 10,000 files | 171.78 ms | 211.90 ms | 500 ms |
+| Sandbox cold start | 15.86 ms | 22.84 ms | 100 ms |
+| Sandbox cached start | 15.77 ms | 16.90 ms | 20 ms |
+
+Grep searches on up to 4 threads for an index of 256 files or more (before that change the same run took p50 405 ms and p95 479 ms on this laptop). A p95 over 10 samples is the largest sample, so one noisy run can fail a budget. Use 30 or more iterations before you call a budget failed.
+
+These budgets need the reference device and have no host benchmark: cold start to first frame (800 ms), no FFI call on the main thread, event delivery to the UI (16 ms at p95), text streaming rate (30 updates per second), transcript scroll and frame time, and total app memory (300 MB). Run each on the reference device, write the number in `docs/progress-tracker.md` under device and live checks, and keep the command or the steps next to it.
+
+Database growth per session (P12-19, #261): a fixture with 40 messages and mixed tool results measures 503,808 bytes with large results offloaded to the blob store and 5,419,008 bytes inline, a saving of 90.70 percent. The test is `database_growth_measurement_prints_offloaded_and_inline_sizes` in `tether-engine`.
+
 ## 9. Production builds
 
 ```

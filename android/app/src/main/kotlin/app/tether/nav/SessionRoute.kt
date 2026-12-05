@@ -86,7 +86,12 @@ internal fun SessionRoute(
                     openProviders = { nav.go(Route.Providers) },
                     files = module.filesGateway,
                     openScreen = { target, arguments ->
-                        openCommandScreen(nav, projectId, target, arguments) {
+                        openCommandScreen(
+                            nav,
+                            CommandScope(projectId, sessionId),
+                            target,
+                            arguments,
+                        ) {
                             module.messages.show(screenMissing)
                         }
                     },

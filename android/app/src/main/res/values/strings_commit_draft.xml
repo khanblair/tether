@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Commit sheet: opened from the Git screen -->
+    <string name="commit_draft_title">Commit</string>
+    <string name="commit_draft_loading">Drafting a message from your staged changes.</string>
+    <string name="commit_draft_failed">Could not draft a message. Type your own below, or try again.</string>
+    <string name="commit_draft_retry">Try again</string>
+    <string name="commit_draft_field_label">Commit message</string>
+    <string name="commit_draft_field_help">The first line is the subject. Leave a blank line before the body.</string>
+    <string name="commit_draft_empty">Write a message to commit.</string>
+    <string name="commit_draft_finding_line">Line %1$d</string>
+    <string name="commit_draft_check_failed">Could not check this message. Commit stays off until the check works.</string>
+    <string name="commit_draft_commit">Commit</string>
+</resources>

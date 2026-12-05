@@ -45,10 +45,3 @@ fun oemBatteryGuide(
             }?.second
     return matchingGuide ?: OemBatteryGuide(OemBatteryKind.Generic, emptyList())
 }
-
-/** Whether the first long-run guidance offer should be shown. */
-fun shouldOfferBatteryGuidance(
-    completedLongRun: Boolean,
-    alreadyShown: Boolean,
-    exempt: Boolean,
-): Boolean = completedLongRun && !alreadyShown && !exempt

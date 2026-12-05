@@ -1,7 +1,6 @@
 package app.tether.readiness
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,23 +57,8 @@ class OemBatteryGuidesTest {
     }
 
     @Test
-    fun stateLabelAndOfferPredicateMatchCurrentState() {
+    fun stateLabelMatchesCurrentState() {
         assertEquals(BatteryStateLabel.Exempt, batteryStateLabel(true))
         assertEquals(BatteryStateLabel.NeedsAction, batteryStateLabel(false))
-        assertTrue(
-            shouldOfferBatteryGuidance(
-                completedLongRun = true,
-                alreadyShown = false,
-                exempt = false,
-            ),
-        )
-        assertFalse(
-            shouldOfferBatteryGuidance(
-                completedLongRun = true,
-                alreadyShown = true,
-                exempt = false,
-            ),
-        )
-        assertTrue(isLongRun(LONG_RUN_GUIDANCE_THRESHOLD_MS))
     }
 }

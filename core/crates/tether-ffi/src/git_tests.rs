@@ -941,3 +941,6 @@ fn git_output(root: &Path, args: &[&str]) -> String {
         .trim()
         .to_owned()
 }
+
+#[path = "git_gate_tests.rs"]
+mod gate_tests;

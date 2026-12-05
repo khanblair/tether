@@ -37,6 +37,8 @@ pub(super) fn set_project_threshold(
         .ok_or(QualityRuntimeError::NotFound)?;
     let root = project_dir(Path::new(&runtime.workspaces_root), &project);
     let path = root.join(".tether/config.toml");
+    reject_symlink(path.parent().ok_or(QualityRuntimeError::Unavailable)?)?;
+    reject_symlink(&path)?;
     let original = match fs::read_to_string(&path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -45,6 +47,15 @@ pub(super) fn set_project_threshold(
     let updated = edit_config(&original, key, value)?;
     validate_config(&updated, key, value)?;
     write_config(&path, &updated)
+}
+
+fn reject_symlink(path: &Path) -> Result<(), QualityRuntimeError> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(QualityRuntimeError::Unavailable),
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(_) => Err(QualityRuntimeError::Unavailable),
+    }
 }
 
 fn validate_value(key: &str, value: Option<u32>) -> Result<(), QualityRuntimeError> {
@@ -198,6 +209,8 @@ fn validate_config(text: &str, key: &str, value: Option<u32>) -> Result<(), Qual
 fn write_config(path: &Path, text: &str) -> Result<(), QualityRuntimeError> {
     let parent = path.parent().ok_or(QualityRuntimeError::Unavailable)?;
     fs::create_dir_all(parent).map_err(|_| QualityRuntimeError::Unavailable)?;
+    reject_symlink(parent)?;
+    reject_symlink(path)?;
     let mode = file_mode(path);
     let temp_path = parent.join(format!(".config.toml.{}.tmp", std::process::id()));
     let mut temp = TempConfig::new(temp_path)?;

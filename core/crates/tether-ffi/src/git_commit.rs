@@ -1,4 +1,6 @@
-use tether_engine::{CommitError, CommitOptions, GateFinding, GateSeverity, commit_with_gates};
+use tether_engine::{
+    CommitError, CommitOptions, CommitStaging, GateFinding, GateSeverity, commit_with_gates,
+};
 use tether_types::PermissionMode;
 use tether_vcs::{DiffSpec, Repo, RepoError};
 
@@ -41,7 +43,11 @@ pub(crate) fn commit_changes(
             identity: &identity,
             gates: &gates,
             permission_mode: PermissionMode::Auto,
-            stage_all,
+            staging: if stage_all {
+                CommitStaging::All
+            } else {
+                CommitStaging::None
+            },
         },
     )
     .map_err(map_commit_error)?;

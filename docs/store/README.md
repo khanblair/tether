@@ -8,7 +8,8 @@ These files prepare the Tether listing on Google Play. They are drafts for Blair
 |---|---|---|
 | [facts.md](facts.md) | The facts the listing, policy, and forms depend on. Each row names the file and symbol. | Checked against the code today. Some rows are unverified (see the status column). |
 | [listing.md](listing.md) | Draft Play listing: short and full description, and notes. | Draft. Blair decides the wording. |
-| [privacy-policy.md](privacy-policy.md) | Draft privacy policy, with placeholders. | Draft. Must be hosted at a public address before Play review. |
+| [privacy-policy.md](privacy-policy.md) | Pointer to the published policy in `docs/legal/privacy-policy.md`. | The policy is live on the site at `/privacy/`. |
+| [google-console.md](google-console.md) | The Google Cloud console values, what GitHub Pages covers, and the custom domain steps. | Checked 2026-12-06. Blair enters the values. |
 | [data-safety.md](data-safety.md) | Draft answers for the Play Data safety form. | Draft. Blair decides the Play classification. |
 
 ## Status
@@ -33,7 +34,7 @@ Each item says what the code does today. Blair chooses the wording or the behavi
 9. **Keystore keys on uninstall.** Whether uninstalling removes the Keystore keys is unverified (D4). Either confirm on a device, or word the policy as "uninstall removes the app's private files, and Delete all app data removes saved keys". The policy draft has a placeholder.
 10. **Runtime pack download.** Both flavors set the pack manifest URL to null (N16), so no pack is downloaded. The policy draft has no pack download. Confirm this is the plan until the pack pins are done.
 11. **Target age group.** No child-directed feature was found (section 1.11). Choose the target audience, and whether to declare under 13 or 18 and over. The policy says the app is "not directed at children".
-12. **Developer name, contact email, and the policy URL.** Placeholders: `[DEVELOPER NAME]`, `[CONTACT EMAIL]`, `[DATE]`, and the app name in `listing.md`. Play needs a live policy URL. Blair hosts it (for example on GitHub Pages under the `khanblair` account) and gives the URL.
+12. **Developer name, contact, and the policy URL.** The policy is live on the site at `/privacy/` (decision D80). It names Akandwanaho Blair, the owner in `docs/project-overview.md`, as developer. The contact is the GitHub issues page, because the repo holds no public email address. Confirm the name, and add an email address to `docs/legal/` if you want one. Play needs the policy URL in the listing. The Google consent screen needs a custom domain, see `google-console.md`.
 13. **Wording about affiliation and trademarks.** The listing says Tether is not affiliated with the providers or GitHub, and names them. Confirm the wording and the trademark use of the provider names (see the open trademark check, D11 and Q6).
 14. **Provider data retention.** Tether cannot control how long Anthropic, OpenAI, Google, DeepSeek, OpenRouter, or GitHub keep data. The policy points users to each service. Confirm this is enough, and whether to name each service's policy link.
 15. **Repo visibility and license.** The listing does not say "open source". If the repo is public with a license, Blair may want a line about it. Unverified.
@@ -44,6 +45,7 @@ Each item says what the code does today. Blair chooses the wording or the behavi
 
 - Minimum SDK (F11) is API 29, and target SDK (F12) is API 36. Both are read from `android/build-logic`.
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is removed from the manifests, so it is not in the permission list (P-table in `facts.md`).
+- The published policy words items 5, 7, 8, and 9 narrowly, so none of them blocks it: voice audio is handled by the phone's recognizer, logs are redacted for saved keys and the GitHub token and are never uploaded, web fetch asks as the permission mode decides, and uninstall removes the app's private files. Check each against a device before the Play submission.
 
 ## After the decisions
 

@@ -37,6 +37,9 @@ Tether sends data only when you use a feature that needs it. Every address below
 | `api.github.com` and `github.com` | You sign in, use GitHub features, or clone, fetch, or push | Your GitHub token, repository names, pull request text, and git data |
 | `codeload.github.com` | You install a skill from a GitHub address you typed | A request for a ZIP file |
 | A public web page | The agent calls its fetch tool | The page address, as a GET request from your phone |
+| `api.telegram.org` | The Telegram connector is on | Approval prompts, run status, and short excerpts of replies. You receive the messages you send to your bot |
+| `discord.com` and `gateway.discord.gg` | The Discord connector is on | The same, in direct messages |
+| `oauth2.googleapis.com`, `openidconnect.googleapis.com`, `www.googleapis.com`, and `sheets.googleapis.com` | You sign in to Google, or the agent uses a Google tool | The sign-in and sign-out requests, a request for your account email, and the Drive and Sheets requests, with the text the agent writes |
 | An MCP server you added | The agent calls one of its tools | The tool arguments and context, to the https address you typed |
 | `api.github.com` (full build only) | About every 12 hours, and when you open About | The app name and your phone's CPU types, to look for a newer release. No personal data |
 
@@ -56,9 +59,9 @@ Tether does not send your data to the developer, or to any advertising or analyt
 
 These connectors are optional and off until you set one up. You create your own bot and paste its token into Tether.
 
-- **Telegram** traffic goes to `api.telegram.org`. **Discord** traffic goes to `discord.com` and Discord's gateway on `discord.gg`.
+- **Telegram** traffic goes to `api.telegram.org`. **Discord** traffic goes to `discord.com` and Discord's gateway at `gateway.discord.gg`.
 - Tether receives the messages you send to your bot. It sends approval prompts, run status, and short excerpts of the agent's replies. Telegram bot chats are not end-to-end encrypted.
-- The bot token is encrypted in the Android Keystore. Tether stores the chat or channel identifier you paired, and no message text, in its local database.
+- The bot token is encrypted in the Android Keystore. Tether stores the identifier of the chat or channel you paired in a table of linked chats. The text of a task you send becomes part of the session history in the local database.
 - Text you send to start a task becomes part of the session, so it goes to your model provider like any other prompt.
 - Disconnecting removes the token and the paired chats from your phone. It does not tell Telegram or Discord, so revoke the token in BotFather or the Discord Developer Portal as well.
 
@@ -68,12 +71,12 @@ The Google Workspace connector is optional. It stays off until you sign in with 
 
 **What Tether asks Google for.**
 
-- `https://www.googleapis.com/auth/drive.file`: per-file access to the Google Drive files you use with Tether. It does not give access to the rest of your Drive.
+- `https://www.googleapis.com/auth/drive.file`: per-file access, which Tether uses only for files it creates in your Google Drive. It does not give access to the rest of your Drive.
 - `openid` and `email`: to show which Google account is connected.
 
-**What Tether does with it.** Tether reads, creates, and updates Docs, Sheets, and text files when you ask the agent to. It uses Google data only to provide that feature to you. It never uses Google data for advertising, never sells it, and never uses it to train a model. Tether has no server, so the developer never receives it.
+**What Tether does with it.** When you ask the agent to, Tether creates Docs, Sheets, and text files in your Drive, and reads and updates the files it created. It reaches only files that Tether created. It uses Google data only to provide that feature to you. It never uses Google data for advertising and never sells it. Tether does not train any model on it. Tether has no server, so the developer never receives it.
 
-**Where it goes.** What the agent reads from Google becomes part of the session. It goes to the model provider you chose, so that the agent can answer you. That provider handles it under its own terms. Google data goes nowhere else.
+**Where it goes.** What the agent reads from Google becomes part of the session. It goes to the model provider you chose, so that the agent can answer you. That provider handles it under its own terms, including any rules about training, so choose a provider whose terms suit you. Google data goes nowhere else.
 
 **Where it is kept.**
 
@@ -87,7 +90,7 @@ The Google Workspace connector is optional. It stays off until you sign in with 
 - You can also remove Tether in [your Google Account permissions](https://myaccount.google.com/permissions).
 - Session history that holds text from Google stays until you delete the session or use Delete all app data.
 
-**Limited Use.** Tether's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+**Limited Use.** Tether's use and transfer to any other app of information received from Google APIs will adhere to [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
 
 ## Permissions
 
@@ -99,7 +102,7 @@ The Google Workspace connector is optional. It stays off until you sign in with 
 - **Foreground service.** To keep a run going while the screen is off.
 - **Boot and time-change receiver.** To re-arm scheduled tasks you set up.
 
-Tether has no camera permission. The system camera app takes a photo that you attach. The app does not ask for location, contacts, calendar, or storage permissions. It does not read your advertising ID.
+Tether has no camera permission. The system camera app takes a photo that you attach. The app does not ask for location, contacts, or calendar permissions, and it does not read your advertising ID. The Google Play build asks for no storage permission. The full build, from GitHub Releases, also asks to install packages (to install its own updates) and for all-files access (for project folders outside the app).
 
 ## Deleting your data
 

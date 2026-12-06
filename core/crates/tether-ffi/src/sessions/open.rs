@@ -14,6 +14,7 @@ use super::{
     session_provider_factory,
 };
 use crate::git::current_project_remote;
+use crate::google::google_handler;
 
 impl SessionRuntime {
     #[expect(
@@ -247,6 +248,9 @@ pub(super) fn session_tool_runtime(
     handlers.push(Arc::new(
         tether_engine::WebTools::new().map_err(|_| SessionRuntimeError::Unavailable)?,
     ));
+    if let Some(handler) = google_handler(&wiring.vault) {
+        handlers.push(handler);
+    }
     handlers.push(Arc::new(tether_engine::KnowledgeTools::new(
         catalog_source,
         wiring.files_root.join("skills"),

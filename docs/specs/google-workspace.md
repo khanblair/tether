@@ -72,7 +72,8 @@ Docs batch updates are out of scope. A Doc is replaced as a whole through `drive
 |---|---|
 | Device flow, token refresh, Drive and Sheets REST over an HTTP seam | `tether-connectors` (`google*.rs`) |
 | The six tools, as a `ToolHandler` next to `WebTools` | `tether-engine` (`tool_loop/mcp_tools/google.rs`) |
-| Sign-in state, status, disconnect | `tether-ffi` `GoogleRuntime` |
+| Sign-in state, status, disconnect | `tether-ffi` `GoogleRuntime` (`google.rs`). It keeps the device code inside the runtime, so the app sees only the user code and the page. The refresh token is written to the vault only after a sign-in succeeds, and an account address without a token is never shown |
+| The client id and secret for the session tools | The exported `configure_google(client_id, client_secret)` stores the pair in the process once at app start. A session that opens later registers the six tools when the pair is set and the vault holds a refresh token. A session that was already open does not gain them after a sign-in |
 | Screens | Settings, Connectors, Google: sign-in code, account, disconnect, and the plain line "Tether sees only the files it creates" |
 
 No new library: `reqwest` and `serde_json` cover it.

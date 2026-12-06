@@ -41,12 +41,13 @@ private const val SKELETON_ROWS = 3
 private const val SKELETON_LABEL_WIDTH = 0.6f
 
 /**
- * The Telegram connector: setup steps, the bot token, pairing, linked chats, the service switch,
- * and removing the bot. [viewModel] holds the state and runs the calls.
+ * A chat connector screen: setup steps, the bot token, pairing, linked chats, the service switch,
+ * and removing the bot. [kind] picks the words. [viewModel] holds the state and runs the calls.
  */
 @Composable
-fun TelegramScreen(
-    viewModel: TelegramViewModel,
+fun ConnectorScreen(
+    kind: ChatConnectorKind,
+    viewModel: ConnectorViewModel,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -60,7 +61,7 @@ fun TelegramScreen(
         }
     }
     val handlers =
-        TelegramHandlers(
+        ConnectorHandlers(
             onTokenChange = viewModel::editToken,
             onPaste = { scope.launch { clipboard.firstText()?.let(viewModel::editToken) } },
             onSave = viewModel::saveToken,
@@ -72,14 +73,14 @@ fun TelegramScreen(
             onDismissRemove = viewModel::dismissClear,
             onRetry = viewModel::refresh,
         )
-    SettingsPage(title = stringResource(R.string.connectors_telegram_title), onBack = onBack) {
-        TelegramBody(state = state, handlers = handlers)
+    SettingsPage(title = stringResource(kind.strings().title), onBack = onBack) {
+        ConnectorBody(kind = kind, state = state, handlers = handlers)
     }
 }
 
-/** The callbacks of the Telegram screen. The screen passes the ViewModel's functions in. */
+/** The callbacks of a chat connector screen. The screen passes the ViewModel's functions in. */
 @Suppress("LongParameterList")
-data class TelegramHandlers(
+data class ConnectorHandlers(
     val onTokenChange: (String) -> Unit,
     val onPaste: () -> Unit,
     val onSave: () -> Unit,
@@ -94,39 +95,41 @@ data class TelegramHandlers(
 
 /** The body of the screen for each state: a skeleton, the read failure, or the content. */
 @Composable
-internal fun TelegramBody(
-    state: TelegramUiState,
-    handlers: TelegramHandlers,
+internal fun ConnectorBody(
+    kind: ChatConnectorKind,
+    state: ConnectorUiState,
+    handlers: ConnectorHandlers,
 ) {
     when (val screen = state.screen) {
-        TelegramScreenState.Loading -> TelegramSkeleton()
-        is TelegramScreenState.Failed ->
+        ConnectorScreenState.Loading -> ConnectorSkeleton(kind)
+        is ConnectorScreenState.Failed ->
             InlineBanner(
-                text = stringResource(screen.failure.messageRes()),
+                text = stringResource(screen.failure.messageRes(kind)),
                 tone = BannerTone.Danger,
                 actionLabel = stringResource(R.string.connectors_retry),
                 onAction = handlers.onRetry,
             )
-        is TelegramScreenState.Content -> TelegramContent(state, screen.status, handlers)
+        is ConnectorScreenState.Content -> ConnectorContent(kind, state, screen.status, handlers)
     }
 }
 
 /** The loaded screen: the failure of the last action, then each section in order. */
 @Composable
-private fun TelegramContent(
-    state: TelegramUiState,
-    status: TelegramStatus,
-    handlers: TelegramHandlers,
+private fun ConnectorContent(
+    kind: ChatConnectorKind,
+    state: ConnectorUiState,
+    status: ConnectorStatus,
+    handlers: ConnectorHandlers,
 ) {
     val failure = state.failure?.takeUnless { state.confirmingClear }
     if (failure != null) {
-        InlineBanner(text = stringResource(failure.messageRes()), tone = BannerTone.Danger)
+        InlineBanner(text = stringResource(failure.messageRes(kind)), tone = BannerTone.Danger)
     }
-    SetupSteps()
-    TokenSection(state, status, handlers)
-    PairSection(state, status, handlers)
+    SetupSteps(kind)
+    TokenSection(kind, state, status, handlers)
+    PairSection(kind, state, status, handlers)
     ChatsSection(status.linkedChats, state.nowMs, state.busy, handlers.onUnpair)
-    ServiceSection(status, state.nowMs, state.busy, handlers.onToggleService)
+    ServiceSection(kind, status, state.nowMs, state.busy, handlers.onToggleService)
     Text(
         text = stringResource(R.string.connectors_service_plain),
         style = MaterialTheme.typography.bodySmall,
@@ -136,14 +139,14 @@ private fun TelegramContent(
         RemoveBotAction(busy = state.busy, onRemove = handlers.onRemove)
     }
     if (state.confirmingClear) {
-        RemoveBotSheet(state, handlers)
+        RemoveBotSheet(kind, state, handlers)
     }
 }
 
 /** The loading state: grey bars in place of the sections, with one spoken label. */
 @Composable
-internal fun TelegramSkeleton() {
-    val label = stringResource(R.string.connectors_loading)
+internal fun ConnectorSkeleton(kind: ChatConnectorKind) {
+    val label = stringResource(kind.strings().loading)
     ListGroup(modifier = Modifier.semantics { contentDescription = label }) {
         repeat(SKELETON_ROWS) { index ->
             if (index > 0) HorizontalDivider(color = TetherTheme.colors.line)

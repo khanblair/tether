@@ -5,10 +5,10 @@ package app.tether.settings.connectors
  * [ConnectorCallFailed].
  */
 interface ConnectorsGateway {
-    /** The Telegram connector's current state. */
-    fun status(): TelegramStatus
+    /** The connector's current state. */
+    fun status(): ConnectorStatus
 
-    /** Checks [token] with Telegram and saves it. Returns the bot's name. */
+    /** Checks [token] with the connector and saves it. Returns the bot's name. */
     fun saveToken(token: String): String
 
     /** Opens a pairing window and returns the six-digit code to send to the bot. */

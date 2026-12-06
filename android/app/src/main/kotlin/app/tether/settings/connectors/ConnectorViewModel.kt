@@ -14,22 +14,22 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * State for the Telegram screen. Every connector call runs on [io]. [now] supplies the clock, so
- * tests control the countdown.
+ * State for a chat connector screen. Every connector call runs on [io]. [now] supplies the
+ * clock, so tests control the countdown.
  *
- * A failed action keeps the old state on screen and sets [TelegramUiState.failure]. The status is
+ * A failed action keeps the old state on screen and sets [ConnectorUiState.failure]. The status is
  * read again after each action that succeeds, so the screen shows what the core now holds. The
  * token is never logged.
  */
-class TelegramViewModel(
+class ConnectorViewModel(
     private val gateway: ConnectorsGateway,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(TelegramUiState(nowMs = now()))
+    private val mutableState = MutableStateFlow(ConnectorUiState(nowMs = now()))
 
     /** The screen state. */
-    val state: StateFlow<TelegramUiState> = mutableState.asStateFlow()
+    val state: StateFlow<ConnectorUiState> = mutableState.asStateFlow()
 
     init {
         refresh()
@@ -45,7 +45,7 @@ class TelegramViewModel(
         mutableState.update { it.copy(tokenText = text, tokenEmpty = false, failure = null) }
     }
 
-    /** Checks the typed token with Telegram and saves it. An empty field makes no call. */
+    /** Checks the typed token with the connector and saves it. An empty field makes no call. */
     fun saveToken() {
         val token = mutableState.value.tokenText.trim()
         if (token.isEmpty()) {
@@ -100,7 +100,7 @@ class TelegramViewModel(
 
     /** Turns the connector service on when it is off, and off when it is on. */
     fun toggleService() {
-        val content = mutableState.value.screen as? TelegramScreenState.Content ?: return
+        val content = mutableState.value.screen as? ConnectorScreenState.Content ?: return
         val on = !content.status.serviceOn
         launchCall({ gateway.setServiceOn(on) })
     }
@@ -144,7 +144,7 @@ class TelegramViewModel(
                     it.copy(
                         busy = false,
                         failure = null,
-                        screen = TelegramScreenState.Content(status),
+                        screen = ConnectorScreenState.Content(status),
                         nowMs = now(),
                     )
                 }
@@ -155,10 +155,10 @@ class TelegramViewModel(
 
     private fun showReadFailure(failure: ConnectorFailure) {
         mutableState.update { state ->
-            if (state.screen is TelegramScreenState.Content) {
+            if (state.screen is ConnectorScreenState.Content) {
                 state.copy(busy = false, failure = failure)
             } else {
-                state.copy(busy = false, screen = TelegramScreenState.Failed(failure))
+                state.copy(busy = false, screen = ConnectorScreenState.Failed(failure))
             }
         }
     }
@@ -166,7 +166,7 @@ class TelegramViewModel(
     companion object {
         fun factory(gateway: ConnectorsGateway) =
             viewModelFactory {
-                initializer { TelegramViewModel(gateway) }
+                initializer { ConnectorViewModel(gateway) }
             }
 
         /** The failure a caught error stands for. Any other error is unknown. */

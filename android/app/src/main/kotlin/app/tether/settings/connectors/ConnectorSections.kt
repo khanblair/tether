@@ -27,27 +27,36 @@ import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSpace
 import app.tether.storage.ConfirmDestructiveSheet
 
-/** The three BotFather steps, as plain text. */
+/** The setup steps of [kind], as plain text, with the note under them when the kind has one. */
 @Composable
-internal fun SetupSteps() {
+internal fun SetupSteps(kind: ChatConnectorKind) {
+    val strings = kind.strings()
     SectionTitle(text = stringResource(R.string.connectors_setup_title))
     val style = MaterialTheme.typography.bodyMedium
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
-        Text(text = stringResource(R.string.connectors_step_open), style = style)
-        Text(text = stringResource(R.string.connectors_step_new), style = style)
-        Text(text = stringResource(R.string.connectors_step_copy), style = style)
+        strings.setupSteps.forEach { step ->
+            Text(text = stringResource(step), style = style)
+        }
+        strings.setupNote?.let { note ->
+            Text(
+                text = stringResource(note),
+                style = style,
+                color = TetherTheme.colors.text2,
+            )
+        }
     }
 }
 
 /**
  * The bot token. The field is masked until the person shows it. Test and save checks the token
- * with Telegram, and the field clears after a good save.
+ * with the connector, and the field clears after a good save.
  */
 @Composable
 internal fun TokenSection(
-    state: TelegramUiState,
-    status: TelegramStatus,
-    handlers: TelegramHandlers,
+    kind: ChatConnectorKind,
+    state: ConnectorUiState,
+    status: ConnectorStatus,
+    handlers: ConnectorHandlers,
 ) {
     var revealed by rememberSaveable { mutableStateOf(false) }
     SectionTitle(text = stringResource(R.string.connectors_token_section))
@@ -60,8 +69,8 @@ internal fun TokenSection(
         revealLabel = stringResource(R.string.connectors_token_reveal),
         hideLabel = stringResource(R.string.connectors_token_hide),
         pasteLabel = stringResource(R.string.connectors_token_paste),
-        placeholder = stringResource(R.string.connectors_token_placeholder),
-        hint = tokenHint(state, status),
+        placeholder = stringResource(kind.strings().tokenPlaceholder),
+        hint = tokenHint(kind, state, status),
         error =
             if (state.tokenEmpty) stringResource(R.string.connectors_token_error_empty) else null,
         enabled = !state.saving,
@@ -87,21 +96,23 @@ internal fun TokenSection(
 /** The line under the token field: why Test and save is off, or that a token is saved. */
 @Composable
 private fun tokenHint(
-    state: TelegramUiState,
-    status: TelegramStatus,
+    kind: ChatConnectorKind,
+    state: ConnectorUiState,
+    status: ConnectorStatus,
 ): String? =
     when {
         state.tokenText.isNotBlank() -> null
         status.configured -> stringResource(R.string.connectors_token_saved_hint)
-        else -> stringResource(R.string.connectors_token_needed)
+        else -> stringResource(kind.strings().tokenNeeded)
     }
 
 /** Pairing: the Pair button, and while a window is open, the code, its countdown, and the line. */
 @Composable
 internal fun PairSection(
-    state: TelegramUiState,
-    status: TelegramStatus,
-    handlers: TelegramHandlers,
+    kind: ChatConnectorKind,
+    state: ConnectorUiState,
+    status: ConnectorStatus,
+    handlers: ConnectorHandlers,
 ) {
     SectionTitle(text = stringResource(R.string.connectors_pair_title))
     Text(
@@ -112,7 +123,7 @@ internal fun PairSection(
     val offer = state.pairing
     val countdown = offer?.let { pairingCountdown(it.openUntilMs, state.nowMs) }
     if (offer != null && countdown != null) {
-        PairingCode(code = offer.code, countdown = countdown)
+        PairingCode(kind = kind, code = offer.code, countdown = countdown)
     } else if (state.pairingExpired) {
         Text(
             text = stringResource(R.string.connectors_pair_expired),
@@ -165,7 +176,8 @@ internal fun ChatsSection(
 /** The service switch, with the one-line status under its title. */
 @Composable
 internal fun ServiceSection(
-    status: TelegramStatus,
+    kind: ChatConnectorKind,
+    status: ConnectorStatus,
     nowMs: Long,
     busy: Boolean,
     onToggle: () -> Unit,
@@ -173,8 +185,8 @@ internal fun ServiceSection(
     SectionTitle(text = stringResource(R.string.connectors_service_section))
     ListGroup {
         ListRow(
-            title = stringResource(R.string.connectors_service_switch),
-            subtitle = serviceLine(status = status, nowMs = nowMs),
+            title = stringResource(kind.strings().serviceSwitch),
+            subtitle = serviceLine(kind = kind, status = status, nowMs = nowMs),
             trailing = {
                 Switch(
                     checked = status.serviceOn,
@@ -204,8 +216,9 @@ internal fun RemoveBotAction(
 /** The confirmation before the token and the chats are removed. */
 @Composable
 internal fun RemoveBotSheet(
-    state: TelegramUiState,
-    handlers: TelegramHandlers,
+    kind: ChatConnectorKind,
+    state: ConnectorUiState,
+    handlers: ConnectorHandlers,
 ) {
     ConfirmDestructiveSheet(
         title = stringResource(R.string.connectors_remove_title),
@@ -213,12 +226,12 @@ internal fun RemoveBotSheet(
         details =
             listOf(
                 stringResource(R.string.connectors_remove_detail_gone),
-                stringResource(R.string.connectors_remove_detail_kept),
+                stringResource(kind.strings().removeKept),
             ),
         confirmLabel = stringResource(R.string.connectors_remove_confirm),
         cancelLabel = stringResource(R.string.settings_cancel),
         busy = state.busy,
-        failureText = state.failure?.let { stringResource(it.messageRes()) },
+        failureText = state.failure?.let { stringResource(it.messageRes(kind)) },
         onConfirm = handlers.onConfirmRemove,
         onDismiss = handlers.onDismissRemove,
     )

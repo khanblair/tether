@@ -73,6 +73,7 @@ Stored in `.env` at the repo root, read by `just` recipes and test runners. Neve
 | `TETHER_TEST_OPENROUTER_KEY` | Live smoke tests | OpenRouter key |
 | `TETHER_TEST_GITHUB_TOKEN` | GitHub tests | Fine-grained token for the test repo |
 | `TETHER_TEST_REPO` | GitHub and CI tests | `owner/name` of a dedicated test repo |
+| `TETHER_GOOGLE_CLIENT_ID`, `TETHER_GOOGLE_CLIENT_SECRET` | Build | Client id and secret of the Google OAuth client of type "TVs and Limited Input devices" for the Google Workspace sign-in. A local build can use the Gradle properties `tether.google.clientId` and `tether.google.clientSecret` instead. Read by `android/app/build.gradle.kts` into the `google_oauth_client_id` and `google_oauth_client_secret` strings. The secret of this client type is not confidential, but it is never committed; the release workflow takes it from the repository secret of the same name. With no value the app says Google is not available in this build. See "Google sign-in" below. |
 | `TETHER_GITHUB_CLIENT_ID` | Build | OAuth app client ID for Sign in with GitHub (the device flow). Public, not a secret. Read by `android/app/build.gradle.kts` into the `github_oauth_client_id` string. The release workflow takes it from the repository variable of the same name. With no value the app says sign-in with GitHub is not set up and offers a token. See "GitHub sign-in" below. |
 | `TETHER_KEYSTORE_PATH` | Release builds | Path to the release keystore |
 | `TETHER_KEYSTORE_PASSWORD` | Release builds | Keystore password |
@@ -286,6 +287,17 @@ Profile of the arm64 core (48.2 MB, release profile `opt-level = "s"`, thin LTO,
 | Long runs stop on Samsung or Xiaomi | Battery optimization | Follow the in-app guidance; check "Never sleeping apps" on Samsung |
 | Live smoke test returns 429 | Provider rate limit | Wait, or lower concurrency with `TETHER_SMOKE_SERIAL=1` |
 | Approval notification does nothing when tapped | Notification permission denied on Android 13+ | Grant notifications in system settings |
+
+## Google sign-in (device flow)
+
+The Google screen under Settings, Connectors signs in with Google's device flow (`docs/specs/google-workspace.md`). It needs an OAuth client of type "TVs and Limited Input devices" in a Google Cloud project.
+
+1. In Google Cloud Console create a project, enable the Drive API and the Sheets API, and set up the OAuth consent screen with the scopes `drive.file`, `openid`, and `email`.
+2. Create an OAuth client of type "TVs and Limited Input devices" and copy its client id and secret.
+3. For release builds, store the id as the repository variable and the secret as the repository secret: `gh variable set TETHER_GOOGLE_CLIENT_ID --body "<client id>"` and `gh secret set TETHER_GOOGLE_CLIENT_SECRET`.
+4. For a local build, pass `-Ptether.google.clientId=<id> -Ptether.google.clientSecret=<secret>` to Gradle, or export the two environment variables.
+
+While the consent screen is in Testing, Google ends refresh tokens after 7 days and allows 100 test users. Publishing needs only a short review because `drive.file` is not a sensitive scope.
 
 ## GitHub sign-in with a code (device flow)
 

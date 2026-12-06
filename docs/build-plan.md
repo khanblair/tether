@@ -331,6 +331,9 @@ Goal: a Home that opens on the composer, a lean drawer, and one Sessions list, w
 | P13-23 | The Discord client (#127) | n/a | A fake HTTP layer and a fake WebSocket prove Hello, Identify, heartbeat, Resume, each fatal close code, event mapping, bot messages dropped, the output rules in `docs/specs/discord.md` section 3, and no token in any error text | P13-18 |
 | P13-24 | `ConnectorRuntime` for Discord (#127) | n/a | `discord_*` methods and `poll_once` pass without the network, including a fatal-close error | P13-19, P13-23 |
 | P13-25 | Discord screens and the shared service (#127) | n/a | Settings, Connectors, Discord work against a fake runtime; the service runs one loop per configured connector; a live bot check is listed as a device check | P13-20, P13-24 |
+| P13-26 | The Google client (#129) | n/a | A fake HTTP layer proves the device flow (pending, slow down, denied, expired, success), refresh before expiry, each REST call's request shape, the host list, the id check, and no token in any error text | P13-18 |
+| P13-27 | Google tools and runtime (#129) | n/a | Six tools (`drive_list`, `drive_read`, `drive_create`, `drive_update`, `sheets_read`, `sheets_write`) show their exact target, block writes in Plan mode, mark output as untrusted, cut it, and refuse a secret in a write; `GoogleRuntime` passes without the network | P13-26 |
+| P13-28 | Google screen (#129) | n/a | Settings, Connectors, Google work against a fake runtime; a live account check is listed as a device check | P13-27 |
 
 ## After v1
 

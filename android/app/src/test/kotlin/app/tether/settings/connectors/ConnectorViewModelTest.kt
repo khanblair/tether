@@ -14,7 +14,7 @@ import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TelegramViewModelTest {
+class ConnectorViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private var clock = START_MS
 
@@ -24,15 +24,15 @@ class TelegramViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(gateway: FakeConnectorsGateway): TelegramViewModel =
-        TelegramViewModel(gateway = gateway, io = dispatcher, now = { clock }).also {
+    private fun viewModel(gateway: FakeConnectorsGateway): ConnectorViewModel =
+        ConnectorViewModel(gateway = gateway, io = dispatcher, now = { clock }).also {
             dispatcher.scheduler.advanceUntilIdle()
         }
 
     private fun settle() = dispatcher.scheduler.advanceUntilIdle()
 
-    private fun TelegramViewModel.status(): TelegramStatus =
-        (state.value.screen as TelegramScreenState.Content).status
+    private fun ConnectorViewModel.status(): ConnectorStatus =
+        (state.value.screen as ConnectorScreenState.Content).status
 
     @Test
     fun the_status_loads_when_the_screen_opens() {
@@ -54,7 +54,7 @@ class TelegramViewModelTest {
         val gateway = FakeConnectorsGateway().apply { statusFailure = ConnectorFailure.Offline }
         val vm = viewModel(gateway)
         assertEquals(
-            TelegramScreenState.Failed(ConnectorFailure.Offline),
+            ConnectorScreenState.Failed(ConnectorFailure.Offline),
             vm.state.value.screen,
         )
 

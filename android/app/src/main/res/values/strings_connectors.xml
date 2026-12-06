@@ -69,8 +69,28 @@
     <string name="connectors_error_busy">Pairing is locked after too many wrong codes. Wait 15 minutes, then try again.</string>
     <string name="connectors_error_unknown">Tether could not finish the Telegram step. Try again.</string>
 
+    <!-- Discord -->
+    <string name="connectors_discord_title">Discord</string>
+    <string name="connectors_discord_step_portal">1. In the Discord Developer Portal, create an application, open Bot, and reset the token.</string>
+    <string name="connectors_discord_step_server">2. Make a private server that only you are in, and add the bot to it with the OAuth2 URL (scope: bot).</string>
+    <string name="connectors_discord_step_copy">3. Copy the token, then paste it below.</string>
+    <string name="connectors_discord_setup_note">The bot and you must share a server before Discord lets you message it. Your privacy settings must allow direct messages from server members.</string>
+    <string name="connectors_discord_token_placeholder">Paste the bot token</string>
+    <string name="connectors_discord_token_needed">Paste the bot token to turn on Test and save.</string>
+    <string name="connectors_discord_pair_send">Send /pair %1$s to the bot in a direct message</string>
+    <string name="connectors_discord_service_switch">Run the Discord service</string>
+    <string name="connectors_discord_remove_kept">Kept: the bot on Discord. Discord still has it.</string>
+    <string name="connectors_discord_loading">Loading the Discord status</string>
+    <string name="connectors_discord_error_bad_token">Discord rejected the token. Reset it in the Developer Portal and copy the new one.</string>
+    <string name="connectors_discord_error_conflict">Another program is using this bot\'s connection. Stop it, then try again.</string>
+    <string name="connectors_discord_error_unknown">Tether could not finish the Discord step. Try again.</string>
+    <string name="connectors_discord_checking">Checking the connection</string>
+    <string name="connectors_discord_not_set_up">Not set up</string>
+    <string name="connectors_discord_connected">Connected</string>
+
     <!-- Messages the connector sends to a paired chat, and the mark on a chat-started task. -->
     <string name="connector_via_telegram">[via Telegram]</string>
+    <string name="connector_via_discord">[via Discord]</string>
     <string name="connector_chat_paired">Paired. Send /help to see what I can do.</string>
     <string name="connector_chat_no_projects">There are no projects yet. Create one in Tether first.</string>
     <string name="connector_chat_projects">Projects:\n%1$s\n\nStart a task with /run &lt;number or name&gt; &lt;task&gt;.</string>
@@ -90,7 +110,7 @@
     <!-- The notice shown while the connector service runs. -->
     <string name="connector_channel_name">Chat connectors</string>
     <string name="connector_channel_description">Shown while Tether listens for messages from a chat app</string>
-    <string name="connector_service_title">Telegram connected</string>
+    <string name="connector_service_title">Chat connectors on</string>
     <string name="connector_service_body">Listening for messages from your paired chats</string>
-    <string name="connector_service_stopped_title">Telegram stopped</string>
+    <string name="connector_service_stopped_title">%1$s stopped</string>
 </resources>

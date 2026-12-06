@@ -14,7 +14,7 @@
     <string name="settings_area_list_github">GitHub</string>
     <string name="settings_area_list_mcp">MCP servers</string>
     <string name="settings_area_list_connectors">Chat connectors</string>
-    <string name="settings_area_list_connectors_body">Approve and run tasks from Telegram</string>
+    <string name="settings_area_list_connectors_body">Approve and run tasks from Telegram or Discord</string>
     <string name="settings_area_list_skills">Skills and memory</string>
     <string name="settings_area_list_quality">Quality gate</string>
     <string name="settings_area_list_budgets">Budgets</string>

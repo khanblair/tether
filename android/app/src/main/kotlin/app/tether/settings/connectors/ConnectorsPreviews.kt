@@ -14,7 +14,7 @@ private const val SAMPLE_PAIRING_MS = 581_000L
 private const val MINUTE_MS = 60_000L
 
 private val pairedStatus =
-    TelegramStatus(
+    ConnectorStatus(
         configured = true,
         botName = "tether_bot",
         linkedChats =
@@ -32,7 +32,7 @@ private val pairedStatus =
     )
 
 private val unsetStatus =
-    TelegramStatus(
+    ConnectorStatus(
         configured = false,
         botName = null,
         linkedChats = emptyList(),
@@ -44,13 +44,31 @@ private val unsetStatus =
 
 private val badTokenStatus = unsetStatus.copy(lastError = ConnectorFailure.BadToken)
 
-private fun telegramState(
-    screen: TelegramScreenState,
+private val discordPairedStatus =
+    ConnectorStatus(
+        configured = true,
+        botName = "tether_discord",
+        linkedChats =
+            listOf(
+                LinkedChat(
+                    chatId = "2001",
+                    label = "Blair",
+                    pairedAtMs = SAMPLE_NOW_MS - 5 * MINUTE_MS,
+                ),
+            ),
+        pairingOpenUntilMs = null,
+        lastPollMs = SAMPLE_NOW_MS - MINUTE_MS,
+        lastError = null,
+        serviceOn = true,
+    )
+
+private fun connectorState(
+    screen: ConnectorScreenState,
     pairing: PairingOffer? = null,
     tokenText: String = "",
     confirmingClear: Boolean = false,
     failure: ConnectorFailure? = null,
-) = TelegramUiState(
+) = ConnectorUiState(
     screen = screen,
     tokenText = tokenText,
     pairing = pairing,
@@ -59,8 +77,8 @@ private fun telegramState(
     nowMs = SAMPLE_NOW_MS,
 )
 
-private val noTelegramHandlers =
-    TelegramHandlers(
+private val noConnectorHandlers =
+    ConnectorHandlers(
         onTokenChange = {},
         onPaste = {},
         onSave = {},
@@ -74,9 +92,12 @@ private val noTelegramHandlers =
     )
 
 @Composable
-private fun TelegramSample(state: TelegramUiState) {
+private fun ConnectorSample(
+    kind: ChatConnectorKind,
+    state: ConnectorUiState,
+) {
     Column(modifier = Modifier.padding(TetherSpace.space4)) {
-        TelegramBody(state = state, handlers = noTelegramHandlers)
+        ConnectorBody(kind = kind, state = state, handlers = noConnectorHandlers)
     }
 }
 
@@ -84,7 +105,10 @@ private fun TelegramSample(state: TelegramUiState) {
 @Composable
 internal fun TelegramPairedLightPreview() {
     TetherTheme(mode = ThemeMode.Light) {
-        TelegramSample(telegramState(TelegramScreenState.Content(pairedStatus)))
+        ConnectorSample(
+            ChatConnectorKind.Telegram,
+            connectorState(ConnectorScreenState.Content(pairedStatus)),
+        )
     }
 }
 
@@ -92,9 +116,10 @@ internal fun TelegramPairedLightPreview() {
 @Composable
 internal fun TelegramPairingDarkPreview() {
     TetherTheme(mode = ThemeMode.Dark) {
-        TelegramSample(
-            telegramState(
-                screen = TelegramScreenState.Content(pairedStatus),
+        ConnectorSample(
+            ChatConnectorKind.Telegram,
+            connectorState(
+                screen = ConnectorScreenState.Content(pairedStatus),
                 pairing = PairingOffer("492817", SAMPLE_NOW_MS + SAMPLE_PAIRING_MS),
             ),
         )
@@ -105,7 +130,10 @@ internal fun TelegramPairingDarkPreview() {
 @Composable
 internal fun TelegramUnsetLightPreview() {
     TetherTheme(mode = ThemeMode.Light) {
-        TelegramSample(telegramState(TelegramScreenState.Content(unsetStatus)))
+        ConnectorSample(
+            ChatConnectorKind.Telegram,
+            connectorState(ConnectorScreenState.Content(unsetStatus)),
+        )
     }
 }
 
@@ -113,9 +141,10 @@ internal fun TelegramUnsetLightPreview() {
 @Composable
 internal fun TelegramBadTokenDarkPreview() {
     TetherTheme(mode = ThemeMode.Dark) {
-        TelegramSample(
-            telegramState(
-                screen = TelegramScreenState.Content(badTokenStatus),
+        ConnectorSample(
+            ChatConnectorKind.Telegram,
+            connectorState(
+                screen = ConnectorScreenState.Content(badTokenStatus),
                 tokenText = "123456789:sample",
                 failure = ConnectorFailure.BadToken,
             ),
@@ -127,7 +156,10 @@ internal fun TelegramBadTokenDarkPreview() {
 @Composable
 internal fun TelegramLoadingLightPreview() {
     TetherTheme(mode = ThemeMode.Light) {
-        TelegramSample(telegramState(TelegramScreenState.Loading))
+        ConnectorSample(
+            ChatConnectorKind.Telegram,
+            connectorState(ConnectorScreenState.Loading),
+        )
     }
 }
 
@@ -135,7 +167,83 @@ internal fun TelegramLoadingLightPreview() {
 @Composable
 internal fun TelegramFailedDarkPreview() {
     TetherTheme(mode = ThemeMode.Dark) {
-        TelegramSample(telegramState(TelegramScreenState.Failed(ConnectorFailure.Offline)))
+        ConnectorSample(
+            ChatConnectorKind.Telegram,
+            connectorState(ConnectorScreenState.Failed(ConnectorFailure.Offline)),
+        )
+    }
+}
+
+@Preview(name = "Discord, not set up, light", showBackground = true)
+@Composable
+internal fun DiscordUnsetLightPreview() {
+    TetherTheme(mode = ThemeMode.Light) {
+        ConnectorSample(
+            ChatConnectorKind.Discord,
+            connectorState(ConnectorScreenState.Content(unsetStatus)),
+        )
+    }
+}
+
+@Preview(name = "Discord, linked and running, dark", showBackground = true)
+@Composable
+internal fun DiscordPairedDarkPreview() {
+    TetherTheme(mode = ThemeMode.Dark) {
+        ConnectorSample(
+            ChatConnectorKind.Discord,
+            connectorState(ConnectorScreenState.Content(discordPairedStatus)),
+        )
+    }
+}
+
+@Preview(name = "Discord, pairing code open, light", showBackground = true)
+@Composable
+internal fun DiscordPairingLightPreview() {
+    TetherTheme(mode = ThemeMode.Light) {
+        ConnectorSample(
+            ChatConnectorKind.Discord,
+            connectorState(
+                screen = ConnectorScreenState.Content(discordPairedStatus),
+                pairing = PairingOffer("217304", SAMPLE_NOW_MS + SAMPLE_PAIRING_MS),
+            ),
+        )
+    }
+}
+
+@Preview(name = "Discord, token rejected, light", showBackground = true)
+@Composable
+internal fun DiscordBadTokenLightPreview() {
+    TetherTheme(mode = ThemeMode.Light) {
+        ConnectorSample(
+            ChatConnectorKind.Discord,
+            connectorState(
+                screen = ConnectorScreenState.Content(badTokenStatus),
+                tokenText = "sample-token",
+                failure = ConnectorFailure.BadToken,
+            ),
+        )
+    }
+}
+
+@Preview(name = "Discord, loading, dark", showBackground = true)
+@Composable
+internal fun DiscordLoadingDarkPreview() {
+    TetherTheme(mode = ThemeMode.Dark) {
+        ConnectorSample(
+            ChatConnectorKind.Discord,
+            connectorState(ConnectorScreenState.Loading),
+        )
+    }
+}
+
+@Preview(name = "Discord, could not read, light", showBackground = true)
+@Composable
+internal fun DiscordFailedLightPreview() {
+    TetherTheme(mode = ThemeMode.Light) {
+        ConnectorSample(
+            ChatConnectorKind.Discord,
+            connectorState(ConnectorScreenState.Failed(ConnectorFailure.Conflict)),
+        )
     }
 }
 
@@ -144,21 +252,25 @@ internal fun TelegramFailedDarkPreview() {
 internal fun ConnectorsListLightPreview() {
     TetherTheme(mode = ThemeMode.Light) {
         ConnectorsScreen(
-            telegram = TelegramScreenState.Content(unsetStatus),
+            telegram = ConnectorScreenState.Content(unsetStatus),
+            discord = ConnectorScreenState.Content(unsetStatus),
             onBack = {},
             onOpenTelegram = {},
+            onOpenDiscord = {},
         )
     }
 }
 
-@Preview(name = "Connectors list, connected, dark", showBackground = true)
+@Preview(name = "Connectors list, connected and token rejected, dark", showBackground = true)
 @Composable
 internal fun ConnectorsListDarkPreview() {
     TetherTheme(mode = ThemeMode.Dark) {
         ConnectorsScreen(
-            telegram = TelegramScreenState.Content(pairedStatus),
+            telegram = ConnectorScreenState.Content(pairedStatus),
+            discord = ConnectorScreenState.Content(badTokenStatus),
             onBack = {},
             onOpenTelegram = {},
+            onOpenDiscord = {},
         )
     }
 }

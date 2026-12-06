@@ -251,6 +251,11 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `BudgetsScreen` | Session and daily budget limits with save and remove | `state`, `onSave`, `onRetry`, `onBack` (plus the field callbacks) | default, saving, load failure | P9 | Built |
 | `CostChart` | Bar chart of daily cost | `days` | data, empty | P9 | Built |
 | `BatteryGuidance` | OEM-specific battery steps | `oem`, `onOpenSettings` | per OEM, generic | P9 | Planned |
+| `ConnectorsScreen` | Settings, Connectors: one row per chat app with its short status | `telegram` (`TelegramScreenState`), `onOpenTelegram`, `onBack` | loading, read failed, not set up, connected, connection error | P13 | In progress |
+| `TelegramScreen` | Set up the Telegram bot: token, pairing code, linked chats, the background service, and removing the bot | `viewModel`, `onBack` | loading, read failed, not set up, token check failed, pairing open, pairing expired, paired, 200% font, narrow | P13 | In progress |
+| `LinkedChatRow` | One paired chat with when it paired and an Unpair action | `chat`, `nowMs`, `busy`, `onUnpair` | idle, busy | P13 | In progress |
+| `PairingCode` | The six-digit pairing code in the mono face with the time left | `code`, `countdown` | counting down, expired | P13 | In progress |
+| `RemoveBotSheet` | Confirms removing the bot: names what is deleted (token, links) and what stays | `state`, `handlers` | default, busy, failed | P13 | In progress |
 
 ## Feedback
 

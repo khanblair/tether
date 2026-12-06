@@ -123,7 +123,10 @@ fn migration_twenty_five_keeps_existing_records_unpinned() {
     )
     .unwrap();
 
-    assert_eq!(apply(&mut conn, MIGRATIONS).unwrap(), 25);
+    assert_eq!(
+        apply(&mut conn, MIGRATIONS).unwrap(),
+        crate::migrations::latest(MIGRATIONS)
+    );
 
     let pins: (bool, bool) = conn
         .query_row(

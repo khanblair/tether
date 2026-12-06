@@ -10,6 +10,9 @@ mod blob_prune_tests;
 mod budgets;
 mod checkpoint_inputs;
 mod checkpoints;
+mod connector_links;
+#[cfg(test)]
+mod connector_links_tests;
 mod context;
 #[cfg(test)]
 mod context_tests;
@@ -80,6 +83,7 @@ pub use approvals::ApprovalRecord;
 pub use blob_prune::PruneReport;
 pub use budgets::BudgetSettings;
 pub use checkpoints::{BlobStore, Checkpoint, CheckpointFile, SnapshotInput};
+pub use connector_links::ConnectorLink;
 pub use context::{CompactionRecord, new_compaction_id};
 pub use db::Store;
 pub use drawer_preferences::DrawerVisibility;

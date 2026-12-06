@@ -199,3 +199,59 @@ fn write_live_executor_files(root: &std::path::Path) {
     )
     .unwrap();
 }
+
+fn session_tool_names(with_refresh_token: bool) -> Vec<String> {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("tether.db");
+    let session_id = seeded_session(&db);
+    let workspace_root = dir.path().join("workspaces");
+    std::fs::create_dir_all(workspace_root.join("test")).unwrap();
+    let store = Store::open(&db).unwrap();
+    let session = store.load_session(&session_id).unwrap().unwrap();
+    let vault = SecretVault::new(
+        dir.path().join("secrets").to_string_lossy().into_owned(),
+        Arc::new(PlainPlatform),
+    );
+    if with_refresh_token {
+        vault
+            .put("connector-google-refresh", "fake-refresh-token")
+            .unwrap();
+    }
+    let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
+    let (runtime, _background, _environment) = session_tool_runtime(
+        &store,
+        &session,
+        ToolWiring {
+            root: &workspace_root,
+            files_root: dir.path(),
+            database_path: &db,
+            approver: Arc::new(ApprovalBroker::new()),
+            vault,
+            mcp_manager,
+            sink: Arc::new(EngineNoopSink),
+        },
+    )
+    .unwrap();
+    runtime
+        .handlers
+        .iter()
+        .flat_map(|handler| handler.specs())
+        .map(|spec| spec.name)
+        .collect()
+}
+
+#[test]
+fn an_opened_session_lists_the_google_tools_only_when_configured_and_signed_in() {
+    let _config = crate::google::google_config_test_lock();
+    crate::configure_google("fake-client-id".into(), "fake-client-secret".into());
+    let signed_in = session_tool_names(true);
+    let signed_out = session_tool_names(false);
+    crate::configure_google(String::new(), String::new());
+    let unconfigured = session_tool_names(true);
+
+    for name in ["drive_list", "drive_read", "sheets_write"] {
+        assert!(signed_in.iter().any(|tool| tool == name), "{name}");
+        assert!(!signed_out.iter().any(|tool| tool == name), "{name}");
+        assert!(!unconfigured.iter().any(|tool| tool == name), "{name}");
+    }
+}

@@ -22,6 +22,11 @@ mod git_support;
 mod git_types;
 mod github;
 mod github_token_info;
+mod google;
+#[cfg(test)]
+#[path = "google_tests.rs"]
+mod google_tests;
+mod google_views;
 mod highlight;
 mod knowledge;
 mod logging;
@@ -111,6 +116,10 @@ pub use git_types::{
 };
 pub use github::{
     DeviceGrantView, GithubRepoView, GithubStatusView, GithubTokenKindView, SignInStateView,
+};
+pub use google::{
+    DeviceCodeView, GoogleAccountView, GoogleRuntime, GoogleRuntimeError, GoogleStatusView,
+    configure_google,
 };
 pub use highlight::{HighlightKindView, HighlightLineView, HighlightSpanView, highlight_text};
 pub use logging::{LogGuard, LoggingError, init_logging};

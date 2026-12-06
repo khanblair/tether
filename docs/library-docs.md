@@ -83,6 +83,7 @@ GitHub REST and GraphQL calls use `reqwest` directly with typed request and resp
 | `sha2` | 0.11 | Verify download hashes | Matches published Alpine checksums |
 | `portable-pty` | 0.9 | Pseudo-terminal for the Linux shell in `tether-linux` | Runs the shell on a real PTY |
 | `rustix` | 1.1, default features off, features `std` and `process` | Kill the process group of a cancelled or timed-out Linux command (`kill_process_group`) in `tether-linux` | A safe wrapper over the syscall, so `unsafe_code = "forbid"` still holds. Android has no `/bin/kill`, so spawning it left the children running. Already in the build through `tempfile` and `wasmtime`, so it adds no new package |
+| `getrandom` | 0.4 | Pairing codes and approval tokens in `tether-connectors` (`random_string`) | The operating system random source. A call that fails returns `None`, so no code or token is ever made from a weak source. Already in the build through `rand`, `zip`, and `gix-utils`, so it adds no new package |
 | `vt100` | Not used yet | Parse terminal output for the `/linux` shell | Rendering stays portable to iOS. Today the Android app uses its own Kotlin terminal emulator |
 
 ### Quality and text

@@ -7,6 +7,7 @@ publish.workspace = true
 description = "Connector trait and the GitHub connector."
 
 [dependencies]
+getrandom.workspace = true
 html2text.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true

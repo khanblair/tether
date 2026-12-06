@@ -13,6 +13,8 @@
     <string name="settings_area_list_readiness_body">What the agent can do here, and what to fix.</string>
     <string name="settings_area_list_github">GitHub</string>
     <string name="settings_area_list_mcp">MCP servers</string>
+    <string name="settings_area_list_connectors">Chat connectors</string>
+    <string name="settings_area_list_connectors_body">Approve and run tasks from Telegram</string>
     <string name="settings_area_list_skills">Skills and memory</string>
     <string name="settings_area_list_quality">Quality gate</string>
     <string name="settings_area_list_budgets">Budgets</string>

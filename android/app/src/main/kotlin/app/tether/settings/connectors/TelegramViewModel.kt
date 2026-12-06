@@ -2,6 +2,8 @@ package app.tether.settings.connectors
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.tether.providers.callCore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -162,6 +164,11 @@ class TelegramViewModel(
     }
 
     companion object {
+        fun factory(gateway: ConnectorsGateway) =
+            viewModelFactory {
+                initializer { TelegramViewModel(gateway) }
+            }
+
         /** The failure a caught error stands for. Any other error is unknown. */
         private fun Throwable.toFailure(): ConnectorFailure =
             (this as? ConnectorCallFailed)?.failure ?: ConnectorFailure.Unknown

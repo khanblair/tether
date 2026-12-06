@@ -48,6 +48,22 @@ object AgentSessionRegistry {
         if (activeSessionId == sessionId) activeSessionId = null
     }
 
+    /**
+     * Removes the entry only while [control] still owns it. A second connection to the same
+     * session replaces the first, so the first one closing must not remove the second.
+     */
+    @Synchronized
+    fun unregister(
+        sessionId: String,
+        control: AgentSessionControl,
+    ) {
+        if (sessions[sessionId]?.control === control) unregister(sessionId)
+    }
+
+    /** The titles of the open sessions. */
+    @Synchronized
+    fun titles(): List<String> = sessions.values.map { it.title }
+
     @Synchronized
     fun setAppForeground(value: Boolean) {
         foreground = value

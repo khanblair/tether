@@ -119,6 +119,8 @@ jobs:
           TETHER_KEY_ALIAS: ${{ secrets.TETHER_KEY_ALIAS }}
           TETHER_KEY_PASSWORD: ${{ secrets.TETHER_KEY_PASSWORD }}
           TETHER_GITHUB_CLIENT_ID: ${{ vars.TETHER_GITHUB_CLIENT_ID }}
+          TETHER_GOOGLE_CLIENT_ID: ${{ vars.TETHER_GOOGLE_CLIENT_ID }}
+          TETHER_GOOGLE_CLIENT_SECRET: ${{ secrets.TETHER_GOOGLE_CLIENT_SECRET }}
         run: |
           ./gradlew --no-daemon assembleFullRelease -Ptether.abis=arm64-v8a
           mkdir -p "$RUNNER_TEMP/apks"
@@ -131,6 +133,8 @@ jobs:
           TETHER_KEY_ALIAS: ${{ secrets.TETHER_KEY_ALIAS }}
           TETHER_KEY_PASSWORD: ${{ secrets.TETHER_KEY_PASSWORD }}
           TETHER_GITHUB_CLIENT_ID: ${{ vars.TETHER_GITHUB_CLIENT_ID }}
+          TETHER_GOOGLE_CLIENT_ID: ${{ vars.TETHER_GOOGLE_CLIENT_ID }}
+          TETHER_GOOGLE_CLIENT_SECRET: ${{ secrets.TETHER_GOOGLE_CLIENT_SECRET }}
         run: |
           ./gradlew --no-daemon assembleFullRelease bundlePlayRelease
           cp app/build/outputs/apk/full/release/app-full-release.apk "$RUNNER_TEMP/apks/full-universal.apk"

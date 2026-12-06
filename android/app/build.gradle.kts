@@ -23,6 +23,32 @@ require(Regex("[A-Za-z0-9._-]{0,64}").matches(githubClientId)) {
     "TETHER_GITHUB_CLIENT_ID may hold only letters, digits, dot, dash, and underscore"
 }
 
+// The Google Workspace sign-in uses an OAuth client of type "TVs and Limited Input devices"
+// (docs/specs/google-workspace.md section 3). Its id and secret come from the Gradle properties
+// tether.google.clientId and tether.google.clientSecret, or from the environment variables
+// TETHER_GOOGLE_CLIENT_ID and TETHER_GOOGLE_CLIENT_SECRET in CI. The secret of this client type is
+// not confidential, but it is never committed. With no value the app says Google is not available.
+fun googleSetting(
+    property: String,
+    environment: String,
+): String =
+    providers
+        .gradleProperty(property)
+        .orElse(providers.environmentVariable(environment))
+        .orElse("")
+        .get()
+        .trim()
+
+val googleClientId: String = googleSetting("tether.google.clientId", "TETHER_GOOGLE_CLIENT_ID")
+val googleClientSecret: String =
+    googleSetting("tether.google.clientSecret", "TETHER_GOOGLE_CLIENT_SECRET")
+require(
+    Regex("[A-Za-z0-9._-]{0,128}").matches(googleClientId) &&
+        Regex("[A-Za-z0-9._-]{0,128}").matches(googleClientSecret),
+) {
+    "The Google client id and secret may hold only letters, digits, dot, dash, and underscore"
+}
+
 android {
     namespace = "app.tether"
 
@@ -32,6 +58,8 @@ android {
         versionCode = major * 1_000_000 + minor * 10_000 + patch * 100
         versionName = coreVersion
         resValue("string", "github_oauth_client_id", githubClientId)
+        resValue("string", "google_oauth_client_id", googleClientId)
+        resValue("string", "google_oauth_client_secret", googleClientSecret)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -39,7 +67,7 @@ android {
     }
 
     buildFeatures {
-        // The GitHub client ID is added as a generated string resource (see githubClientId above).
+        // The GitHub and Google client values are added as generated string resources (see above).
         resValues = true
     }
 

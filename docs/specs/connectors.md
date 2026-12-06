@@ -25,7 +25,7 @@ The core owns the protocol and the rules. The app owns the loop and the screens.
 
 1. Only a paired private chat can do anything. A message from any other chat gets no reply and is dropped. The only exception is `/pair <code>` with a live code. Groups and channels are ignored.
 2. The pairing code is six digits from a secure random source, shown only inside the app, valid for 10 minutes, single use. Five wrong codes lock pairing for 15 minutes. The compare takes constant time.
-3. The bot token lives in the secret vault under `connector.telegram.token`. It is registered with the redactor. No log line, error, or event holds it, and no URL that holds it is ever printed (strip the URL from HTTP errors).
+3. The bot token lives in the secret vault under `connector-telegram-token` (vault keys allow only `a-z`, `0-9`, `-` and `_`). It is registered with the redactor. No log line, error, or event holds it, and no URL that holds it is ever printed (strip the URL from HTTP errors).
 4. All traffic is HTTPS to `api.telegram.org`, with the HTTP client set to `https_only`, no redirects, and timeouts.
 5. A session started from chat runs in Ask mode. Never Auto or Bypass, whatever the project default is. The first message is marked "via Telegram" in the transcript.
 6. An approval from chat uses the same answers as a notification action (`approve_from_notification`, `deny_from_notification`). Never "always allow". The message shows the tool and the exact target before the buttons.

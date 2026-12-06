@@ -25,21 +25,25 @@ internal class ConnectorNotices(
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
 
-    /** Tells the person polling stopped, with the reason. */
-    fun stopped(reason: String) {
+    /** Tells the person polling of [connector] stopped, with the reason. */
+    fun stopped(
+        connector: String,
+        reason: String,
+    ) {
         val notice =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(context.getString(R.string.connector_service_stopped_title))
-                .setContentText(reason)
+                .setContentTitle(
+                    context.getString(R.string.connector_service_stopped_title, connector),
+                ).setContentText(reason)
                 .setContentIntent(openIntent())
                 .setAutoCancel(true)
                 .build()
         runCatching {
             context
                 .getSystemService(NotificationManager::class.java)
-                ?.notify(STOPPED_ID, notice)
+                ?.notify(connector, STOPPED_ID, notice)
         }
     }
 

@@ -5,22 +5,51 @@ import app.tether.connectorplatform.ConnectorBackend
 import app.tether.connectorplatform.CoreConnectorBackend
 import app.tether.core.generated.ConnectorRuntime
 import app.tether.core.generated.SecretVault
+import app.tether.settings.connectors.ChatConnectorKind
 import app.tether.settings.connectors.CoreConnectorsGateway
 
 /**
- * The chat connector pieces that share one core runtime. The runtime opens on first use, off the
- * main thread.
+ * The pieces of one chat connector that share one core runtime. Each kind has its own runtime, and
+ * both share the database file and the vault. The runtime opens on first use, off the main thread.
  */
 internal class ConnectorWiring(
     context: Context,
+    kind: ChatConnectorKind,
     databasePath: String,
     vault: SecretVault,
 ) {
-    private val runtime: Lazy<ConnectorRuntime> = lazy { ConnectorRuntime(databasePath, vault) }
+    private val runtime: Lazy<ConnectorRuntime> =
+        lazy {
+            when (kind) {
+                ChatConnectorKind.Telegram -> ConnectorRuntime(databasePath, vault)
+                ChatConnectorKind.Discord -> ConnectorRuntime.discord(databasePath, vault)
+            }
+        }
 
     /** The connector screens' calls, and the switch for the connector service. */
-    val gateway: CoreConnectorsGateway = CoreConnectorsGateway(context, runtime)
+    val gateway: CoreConnectorsGateway = CoreConnectorsGateway(context, kind, runtime)
 
     /** The connector service's calls to the core runtime. */
     val backend: ConnectorBackend = CoreConnectorBackend(runtime)
+
+    companion object {
+        fun telegram(
+            context: Context,
+            databasePath: String,
+            vault: SecretVault,
+        ) = ConnectorWiring(context, ChatConnectorKind.Telegram, databasePath, vault)
+
+        fun discord(
+            context: Context,
+            databasePath: String,
+            vault: SecretVault,
+        ) = ConnectorWiring(context, ChatConnectorKind.Discord, databasePath, vault)
+    }
 }
+
+/** The wiring of [kind]. */
+internal fun AppModule.connectorWiring(kind: ChatConnectorKind): ConnectorWiring =
+    when (kind) {
+        ChatConnectorKind.Telegram -> connectors
+        ChatConnectorKind.Discord -> discordConnectors
+    }

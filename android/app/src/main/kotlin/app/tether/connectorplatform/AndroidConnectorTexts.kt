@@ -2,12 +2,22 @@ package app.tether.connectorplatform
 
 import android.content.Context
 import app.tether.R
+import app.tether.settings.connectors.ChatConnectorKind
 
-/** The chat sentences, read from `strings.xml`. */
+/** The chat sentences, read from `strings.xml`. [kind] picks the chat app the sentences name. */
 internal class AndroidConnectorTexts(
     private val context: Context,
+    private val kind: ChatConnectorKind,
 ) : ConnectorTexts,
     ConnectorEventTexts {
+    override fun via(): String =
+        context.getString(
+            when (kind) {
+                ChatConnectorKind.Telegram -> R.string.connector_via_telegram
+                ChatConnectorKind.Discord -> R.string.connector_via_discord
+            },
+        )
+
     override fun paired(): String = context.getString(R.string.connector_chat_paired)
 
     override fun noProjects(): String = context.getString(R.string.connector_chat_no_projects)

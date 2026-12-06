@@ -38,10 +38,14 @@ internal interface ConnectorApp {
     /** The projects, most recently used first. */
     fun projects(): List<ConnectorProject>
 
-    /** Starts a session in Ask mode in [project] and sends [firstMessage]. */
+    /**
+     * Starts a session in Ask mode in [project] and sends [firstMessage], marked with [via] so the
+     * session shows which chat it came from.
+     */
     suspend fun start(
         project: ConnectorProject,
         firstMessage: String,
+        via: String,
     ): StartOutcome
 
     /**
@@ -71,6 +75,9 @@ internal interface ConnectorOutbox {
 
 /** The sentences the runner sends. They live in `strings.xml`. */
 internal interface ConnectorTexts {
+    /** The mark that goes before a task a chat started, such as "[via Telegram]". */
+    fun via(): String
+
     fun paired(): String
 
     fun noProjects(): String
@@ -127,7 +134,7 @@ internal class ConnectorActionRunner(
             outbox.sendText(action.chatId, texts.noMatch(action.project))
             return
         }
-        val outcome = app.start(project, action.task)
+        val outcome = app.start(project, action.task, texts.via())
         if (outcome is StartOutcome.Started) lastSessionByChat[action.chatId] = outcome.sessionId
         outbox.sendText(action.chatId, startReply(outcome, project))
     }

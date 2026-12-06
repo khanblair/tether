@@ -1,8 +1,8 @@
 package app.tether.settings.connectors
 
 import android.content.Context
-import androidx.core.content.edit
 import app.tether.connectorplatform.ConnectorService
+import app.tether.connectorplatform.ConnectorSwitch
 import app.tether.core.generated.ConnectorErrorKindView
 import app.tether.core.generated.ConnectorRuntime
 import app.tether.core.generated.ConnectorRuntimeException
@@ -10,20 +10,20 @@ import app.tether.core.generated.ConnectorStatusView
 import app.tether.core.generated.LinkedChatView
 
 /**
- * The real [ConnectorsGateway] over the core [ConnectorRuntime]. It also keeps the person's
- * choice to run the connector service, and starts or stops the service to match.
+ * The real [ConnectorsGateway] for one [kind] over the core [ConnectorRuntime]. It also keeps the
+ * person's choice to run the connector, and starts or stops the service to match.
  */
 class CoreConnectorsGateway(
     private val context: Context,
+    private val kind: ChatConnectorKind,
     lazyRuntime: Lazy<ConnectorRuntime>,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ConnectorsGateway {
     private val runtime: ConnectorRuntime by lazyRuntime
-    private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    override fun status(): TelegramStatus = guard { runtime.status().toStatus(serviceOn()) }
+    override fun status(): ConnectorStatus = guard { runtime.status().toStatus(serviceOn()) }
 
-    override fun saveToken(token: String): String = guard { runtime.telegramSaveToken(token).name }
+    override fun saveToken(token: String): String = guard { runtime.saveToken(token).name }
 
     override fun startPairing(): PairingOffer =
         guard {
@@ -36,12 +36,12 @@ class CoreConnectorsGateway(
 
     override fun clear() {
         setServiceOn(false)
-        guard { runtime.telegramClear() }
+        guard { runtime.clear() }
     }
 
     override fun setServiceOn(on: Boolean) {
-        prefs.edit { putBoolean(SERVICE_ON, on) }
-        if (on) ConnectorService.start(context) else ConnectorService.stop(context)
+        ConnectorSwitch.set(context, kind, on)
+        ConnectorService.sync(context)
     }
 
     /** Starts the service after an app start when the person left it on and it can work. */
@@ -52,7 +52,7 @@ class CoreConnectorsGateway(
         }
     }
 
-    private fun serviceOn(): Boolean = prefs.getBoolean(SERVICE_ON, false)
+    private fun serviceOn(): Boolean = ConnectorSwitch.isOn(context, kind)
 
     private inline fun <T> guard(block: () -> T): T =
         try {
@@ -62,14 +62,12 @@ class CoreConnectorsGateway(
         }
 
     private companion object {
-        const val FILE = "connectors"
-        const val SERVICE_ON = "telegram_service_on"
         const val DEFAULT_PAIRING_MS = 10 * 60 * 1_000L
     }
 }
 
-internal fun ConnectorStatusView.toStatus(serviceOn: Boolean): TelegramStatus =
-    TelegramStatus(
+internal fun ConnectorStatusView.toStatus(serviceOn: Boolean): ConnectorStatus =
+    ConnectorStatus(
         configured = configured,
         botName = botName,
         linkedChats = linkedChats.map(LinkedChatView::toChat),

@@ -5,7 +5,7 @@ package app.tether.settings.connectors
  * is set. A saved token makes the bot configured, and a clear removes everything, as the core does.
  */
 class FakeConnectorsGateway(
-    var current: TelegramStatus = unsetStatus(),
+    var current: ConnectorStatus = unsetStatus(),
     var offer: PairingOffer = PairingOffer(code = "492817", openUntilMs = 0L),
     var botName: String = "tether_bot",
 ) : ConnectorsGateway {
@@ -22,7 +22,7 @@ class FakeConnectorsGateway(
     var pairCalls = 0
     var clearCalls = 0
 
-    override fun status(): TelegramStatus {
+    override fun status(): ConnectorStatus {
         statusFailure?.let { throw ConnectorCallFailed(it) }
         return current
     }
@@ -60,8 +60,8 @@ class FakeConnectorsGateway(
 
     companion object {
         /** A status with no token, no chats, and the service off. */
-        fun unsetStatus(): TelegramStatus =
-            TelegramStatus(
+        fun unsetStatus(): ConnectorStatus =
+            ConnectorStatus(
                 configured = false,
                 botName = null,
                 linkedChats = emptyList(),
@@ -72,8 +72,8 @@ class FakeConnectorsGateway(
             )
 
         /** A configured status with one paired chat and the service on. */
-        fun pairedStatus(): TelegramStatus =
-            TelegramStatus(
+        fun pairedStatus(): ConnectorStatus =
+            ConnectorStatus(
                 configured = true,
                 botName = "tether_bot",
                 linkedChats = listOf(LinkedChat("1001", "Blair", pairedAtMs = 0L)),

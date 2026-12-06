@@ -44,5 +44,5 @@ Notes on the table:
 
 1. Blair confirms the classification of the provider transfers (Messages, Photos, Files, Web browsing).
 2. Blair confirms the answer for audio, after the speech recognizer path is known.
-3. The Data safety answers match the policy in `privacy-policy.md`, and the policy URL is live.
+3. The Data safety answers match the policy in `docs/legal/privacy-policy.md`, and the policy URL is live.
 4. Re-run the code checks in `facts.md` if the network code changes. The rows cite files and symbols so the check is quick.

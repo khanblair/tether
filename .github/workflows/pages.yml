@@ -30,6 +30,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node tools/site/build.ts
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site-dist

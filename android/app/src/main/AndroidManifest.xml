@@ -98,5 +98,13 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="user-scheduled-local-agent-task" />
         </service>
+        <service
+            android:name=".connectorplatform.ConnectorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="chat-connector-message-listener" />
+        </service>
     </application>
 </manifest>

@@ -60,6 +60,12 @@ val TETHER_CHANNELS: List<ChannelSpec> =
             descriptionRes = R.string.scheduled_channel_description,
             importance = NotificationManager.IMPORTANCE_DEFAULT,
         ),
+        ChannelSpec(
+            id = "chat_connectors",
+            nameRes = R.string.connector_channel_name,
+            descriptionRes = R.string.connector_channel_description,
+            importance = NotificationManager.IMPORTANCE_LOW,
+        ),
     )
 
 /**

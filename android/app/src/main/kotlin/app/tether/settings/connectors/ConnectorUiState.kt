@@ -1,23 +1,23 @@
 package app.tether.settings.connectors
 
-/** The body of the Telegram screen: loading, a failed read, or the loaded status. */
-sealed interface TelegramScreenState {
+/** The body of a chat connector screen: loading, a failed read, or the loaded status. */
+sealed interface ConnectorScreenState {
     /** The first read has not returned yet. */
-    data object Loading : TelegramScreenState
+    data object Loading : ConnectorScreenState
 
     /** The read failed and nothing is loaded. Retry is offered. */
     data class Failed(
         val failure: ConnectorFailure,
-    ) : TelegramScreenState
+    ) : ConnectorScreenState
 
     /** The loaded status. */
     data class Content(
-        val status: TelegramStatus,
-    ) : TelegramScreenState
+        val status: ConnectorStatus,
+    ) : ConnectorScreenState
 }
 
 /**
- * The whole Telegram screen state.
+ * The whole state of a chat connector screen.
  *
  * [tokenText] is what the person typed in the token field. It is never logged, and it clears after
  * a good save. [tokenEmpty] is set when Test and save ran on an empty field. [saving] is true while
@@ -27,8 +27,8 @@ sealed interface TelegramScreenState {
  * action, and the old state stays on screen. [nowMs] is the clock the countdown and the poll time
  * read.
  */
-data class TelegramUiState(
-    val screen: TelegramScreenState = TelegramScreenState.Loading,
+data class ConnectorUiState(
+    val screen: ConnectorScreenState = ConnectorScreenState.Loading,
     val tokenText: String = "",
     val tokenEmpty: Boolean = false,
     val saving: Boolean = false,

@@ -75,6 +75,7 @@ internal fun LinkedChatRow(
  */
 @Composable
 internal fun PairingCode(
+    kind: ChatConnectorKind,
     code: String,
     countdown: String,
 ) {
@@ -88,7 +89,7 @@ internal fun PairingCode(
             color = TetherTheme.colors.text,
         )
         Text(
-            text = stringResource(R.string.connectors_pair_send, code),
+            text = stringResource(kind.strings().pairSend, code),
             style = MaterialTheme.typography.bodyMedium,
             color = TetherTheme.colors.text,
         )

@@ -20,7 +20,7 @@ Telegram polls over HTTPS. Discord has no polling for new direct messages, so th
 
 Rules 1 to 10 of `connectors.md` section 3 hold, with these changes and additions.
 
-1. Rule 3, the token: the vault key is `connector.discord.token`. The token goes in an `Authorization: Bot <token>` header marked sensitive. It is never in a URL. No error, log line, or event holds it.
+1. Rule 3, the token: the vault key is `connector-discord-token`. The token goes in an `Authorization: Bot <token>` header marked sensitive. It is never in a URL. No error, log line, or event holds it.
 2. Rule 4, the network: REST goes to `https://discord.com/api/v10` only. The Gateway URL comes from `GET /gateway/bot` and from `resume_gateway_url`. Accept it only when it is `wss://` and its host is `gateway.discord.gg` or ends in `.discord.gg`. Refuse any other host. The HTTP client is `https_only` with no redirects and timeouts. The WebSocket uses the same bundled root certificates as the HTTP client.
 3. Rule 8, output: Discord has no switch that turns off Markdown, so every message is sent inside a code block. The text is cut to 1,900 characters (Discord allows 2,000), and any run of three backticks inside it is replaced so the text cannot close the block. Every message carries `allowed_mentions: {"parse": []}` so nothing in file content can ping a person or a role, and the flag `SUPPRESS_EMBEDS` (4) so links do not unfurl.
 4. Only a DM counts as private. A message with a `guild_id` is not private and gets no reply, unless it is `/pair` from a private chat. A message whose author is a bot is dropped before the router sees it, which also drops the bot's own messages.

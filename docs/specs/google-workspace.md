@@ -43,7 +43,7 @@ While the consent screen is in "Testing" with external users, Google ends refres
 ## 4. Security rules
 
 1. All traffic is HTTPS to a fixed list: `accounts.google.com`, `oauth2.googleapis.com`, `openidconnect.googleapis.com`, `www.googleapis.com`, and `sheets.googleapis.com`. The client is `https_only`, with no redirects and timeouts. A file id from the model must match `[A-Za-z0-9_-]{1,100}` before it goes in a path, and a range is URL-encoded, so no argument can change the host or the path.
-2. The refresh token lives in the vault under `connector.google.refresh`. The access token stays in memory. Both are registered with the redactor. The `Authorization` header is marked sensitive. No log line, error, event, or URL holds a token.
+2. The refresh token lives in the vault under `connector-google-refresh`. The access token stays in memory. Both are registered with the redactor. The `Authorization` header is marked sensitive. No log line, error, event, or URL holds a token.
 3. Every tool shows its exact target (the action, and the file id or the name to create) before it runs, and goes through the same approval as any tool that touches the network. Plan mode blocks the tools that write.
 4. What a tool returns is untrusted data, marked the same way as `web_fetch` output, and cut to 20,000 characters (at most 50,000 when asked). A Sheet read returns at most 5,000 cells.
 5. A write sends only text from the model or from a file inside the workspace path guard, at most 5 MB. A write whose content matches the redactor's secret patterns is refused, so the agent cannot copy a key to Drive.

@@ -5,8 +5,7 @@ use std::time::{Duration, Instant};
 
 use tether_providers::{ChatProvider, ChatRequest, StopReason};
 use tether_types::{
-    CoreError, CoreEvent, MessagePart, PermissionMode, Role, SessionStatus, ToolCallStatus,
-    UsageSnapshot,
+    CoreError, CoreEvent, PermissionMode, SessionStatus, ToolCallStatus, UsageSnapshot,
 };
 
 use super::execution::{execute_call, save_cancelled_calls};
@@ -14,12 +13,14 @@ use super::offload::append_tool_result;
 use super::streak::FailureStreak;
 use super::stream::response;
 use super::{
-    AskInput, MAX_EXCHANGES, NetworkInput, PrepareContext, ToolLoop, ToolLoopContext,
-    ToolLoopResult, TurnOptions, cancelled, fence_last_result, invalid, now_ms, set_status,
-    storage_error,
+    AskInput, LoopOptions, MAX_EXCHANGES, NetworkInput, PrepareContext, ToolLoop, ToolLoopContext,
+    ToolLoopResult, cancelled, fence_last_result, invalid, now_ms, set_status, storage_error,
 };
 use crate::executors::{RunOutcome, parse_run_result};
 use crate::permissions::{self, Decision, PermissionRequest};
+
+mod response_message;
+use response_message::save_response;
 
 impl ToolLoop {
     #[expect(
@@ -33,118 +34,76 @@ impl ToolLoop {
         provider: Arc<dyn ChatProvider>,
         mut request: ChatRequest,
         context: &mut ToolLoopContext<'_>,
-        turn: TurnOptions<'_>,
+        mut options: LoopOptions<'_>,
     ) -> Result<ToolLoopResult, CoreError> {
+        let turn = options.turn;
+        let limits = options.limits;
+        let usage_target = &mut options.usage_target;
         request.tools = self.specs();
         let mut usage = UsageSnapshot::default();
         let mut failure_streak = FailureStreak::default();
-        for exchange in 1..=MAX_EXCHANGES {
+        let mut tool_calls = 0;
+        for exchange in 1..=limits.max_exchanges {
+            if limits
+                .deadline
+                .is_some_and(|deadline| Instant::now() >= deadline)
+            {
+                return Err(invalid("explore wall-clock limit reached"));
+            }
             if let Some(budget) = turn.budget {
+                if let Some(target) = usage_target.as_mut() {
+                    let check_target = crate::budget::CheckTarget {
+                        session: &target.session,
+                        sink: target.sink,
+                        cancel: &context.cancel,
+                    };
+                    budget
+                        .check(&mut *target.store, check_target, now_ms())
+                        .await?;
+                } else {
+                    let session = context
+                        .store
+                        .load_session(context.session_id)
+                        .map_err(|_| storage_error())?
+                        .ok_or_else(storage_error)?;
+                    let sink = context.sink.ok_or_else(storage_error)?;
+                    let check_target = crate::budget::CheckTarget {
+                        session: &session,
+                        sink,
+                        cancel: &context.cancel,
+                    };
+                    budget
+                        .check(&mut *context.store, check_target, now_ms())
+                        .await?;
+                }
+            }
+            let price = if let Some(target) = usage_target.as_ref() {
+                crate::usage::model_price(
+                    target.store,
+                    target.session.provider,
+                    &target.session.model_id,
+                )
+                .map_err(|_| storage_error())?
+            } else {
                 let session = context
                     .store
                     .load_session(context.session_id)
                     .map_err(|_| storage_error())?
                     .ok_or_else(storage_error)?;
-                let sink = context.sink.ok_or_else(storage_error)?;
-                let target = crate::budget::CheckTarget {
-                    session: &session,
-                    sink,
-                    cancel: &context.cancel,
-                };
-                budget.check(context.store, target, now_ms()).await?;
-            }
+                crate::usage::model_price(context.store, session.provider, &session.model_id)
+                    .map_err(|_| storage_error())?
+            };
             let response = response(
                 Arc::clone(&provider),
                 request.clone(),
                 context,
                 turn.options,
+                price,
             )
             .await?;
             usage.tokens_in = usage.tokens_in.saturating_add(response.usage.tokens_in);
             usage.tokens_out = usage.tokens_out.saturating_add(response.usage.tokens_out);
-            let mut parts = Vec::new();
-            if !response.thinking.is_empty() {
-                parts.push(MessagePart::Thinking {
-                    text: response.thinking.clone(),
-                });
-            }
-            if !response.text.is_empty() {
-                parts.push(MessagePart::Text {
-                    text: response.text.clone(),
-                });
-            }
-            for call in &response.calls {
-                parts.push(MessagePart::ToolCall {
-                    id: call.id.clone(),
-                    tool: call.name.clone(),
-                    args_json: call.args.clone(),
-                });
-            }
-            if !response.citations.is_empty() {
-                parts.push(MessagePart::Citations {
-                    sources: response
-                        .citations
-                        .iter()
-                        .map(|citation| tether_types::Citation {
-                            title: citation.title.clone(),
-                            url: citation.url.clone(),
-                        })
-                        .collect(),
-                });
-            }
-            let assistant = if let Some(id) = response.message_id {
-                context
-                    .store
-                    .replace_message_parts(&id, &parts)
-                    .map_err(|_| storage_error())?;
-                context
-                    .store
-                    .messages(context.session_id)
-                    .map_err(|_| storage_error())?
-                    .into_iter()
-                    .find(|message| message.id == id)
-                    .ok_or_else(storage_error)?
-            } else {
-                context
-                    .store
-                    .append_message(context.session_id, Role::Assistant, &parts, now_ms())
-                    .map_err(|_| storage_error())?
-            };
-            if !response.citations.is_empty()
-                && let Some(sink) = context.sink
-            {
-                sink.on_event(CoreEvent::Citations {
-                    session_id: context.session_id.clone(),
-                    message_id: assistant.id.clone(),
-                    citations: response
-                        .citations
-                        .iter()
-                        .map(|citation| tether_types::Citation {
-                            title: citation.title.clone(),
-                            url: citation.url.clone(),
-                        })
-                        .collect(),
-                });
-            }
-            request.messages.push(assistant.clone());
-            let session = context
-                .store
-                .load_session(context.session_id)
-                .map_err(|_| storage_error())?
-                .ok_or_else(storage_error)?;
-            context
-                .store
-                .record_response_usage(&tether_store::ResponseUsageRecord {
-                    session_id: context.session_id.clone(),
-                    provider: session.provider,
-                    model_id: request.model_id.clone(),
-                    project_id: session.project_id.as_str().into(),
-                    day: crate::usage::utc_day_from_ms(now_ms()),
-                    usage: response.usage,
-                    price_known: response.price_known,
-                    now_ms: now_ms(),
-                })
-                .map_err(|_| storage_error())?;
+            let assistant_id = save_response(&mut request, &response, context, usage_target)?;
             usage.cost_micros = usage.cost_micros.saturating_add(response.usage.cost_micros);
             if response.stop != StopReason::ToolUse {
                 return Ok(ToolLoopResult {
@@ -159,6 +118,16 @@ impl ToolLoop {
             }
             let mut exchange_changes = Vec::new();
             for (index, call) in response.calls.iter().enumerate() {
+                if limits
+                    .max_tool_calls
+                    .is_some_and(|limit| tool_calls >= limit)
+                {
+                    let limit = limits.max_tool_calls.unwrap_or(tool_calls);
+                    return Err(invalid(format!(
+                        "explore tool call limit reached after {limit} tool calls"
+                    )));
+                }
+                tool_calls += 1;
                 if context.cancel.is_cancelled() {
                     save_cancelled_calls(context, &response.calls[index..])?;
                     return Err(cancelled());
@@ -274,7 +243,28 @@ impl ToolLoop {
                 let result = match decision {
                     Decision::Allow => {
                         set_status(context, SessionStatus::RunningTool)?;
-                        execute_call(self, prepared, &call.id, context, &assistant.id).await
+                        if call.name == "explore" {
+                            let output =
+                                Box::pin(self.explorer.run(super::explore_tools::ExploreInput {
+                                    call: prepared,
+                                    tool_call_id: &call.id,
+                                    guard: &self.guard,
+                                    provider: Arc::clone(&provider),
+                                    context,
+                                    turn,
+                                    limits: super::explore_tools::ExploreLimits::default(),
+                                }))
+                                .await;
+                            match output {
+                                Ok(output) => Ok(super::ToolExecution {
+                                    text: output.text,
+                                    changes: Vec::new(),
+                                }),
+                                Err(error) => return Err(error.into_core()),
+                            }
+                        } else {
+                            execute_call(self, prepared, &call.id, context, &assistant_id).await
+                        }
                     }
                     Decision::Block { reason } => Err(reason),
                     Decision::Ask => {
@@ -283,7 +273,7 @@ impl ToolLoop {
                             AskInput {
                                 id: &call.id,
                                 project_id: &project_id,
-                                anchor: &assistant.id,
+                                anchor: &assistant_id,
                             },
                             context,
                         )
@@ -351,7 +341,14 @@ impl ToolLoop {
                 }
             }
         }
-        Err(invalid("tool exchange limit reached"))
+        if limits.max_exchanges == MAX_EXCHANGES {
+            Err(invalid("tool exchange limit reached"))
+        } else {
+            Err(invalid(format!(
+                "explore exchange limit reached after {} exchanges",
+                limits.max_exchanges
+            )))
+        }
     }
 }
 

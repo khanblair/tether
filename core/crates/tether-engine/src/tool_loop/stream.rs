@@ -130,8 +130,8 @@ pub(super) async fn response(
     request: ChatRequest,
     context: &mut ToolLoopContext<'_>,
     options: &ChatRequestOptions,
+    price: Option<tether_types::ModelPrice>,
 ) -> Result<Response, CoreError> {
-    let model_id = request.model_id.clone();
     let (tx, mut rx) = mpsc::channel(32);
     let token = context.cancel.clone();
     let options = options.clone();
@@ -205,16 +205,15 @@ pub(super) async fn response(
     }) {
         return Err(invalid("tool arguments must be a JSON object"));
     }
-    let priced = crate::usage::price_response(context.store, context.session_id, &model_id, usage)
-        .map_err(|_| storage_error())?;
+    let priced = crate::usage::price_usage(price.as_ref(), &usage);
     Ok(Response {
         text: draft.text,
         thinking: draft.thinking,
         message_id: draft.message_id,
         calls,
         stop,
-        usage: priced.snapshot,
-        price_known: priced.price_known,
+        usage: priced,
+        price_known: price.is_some(),
         citations,
     })
 }

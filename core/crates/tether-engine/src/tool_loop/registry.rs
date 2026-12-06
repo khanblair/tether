@@ -9,6 +9,7 @@ use tether_types::{Executor, SessionId, ToolCallId};
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
 
+use super::explore_tools::ExploreTools;
 use super::file_tools::FileTools;
 use crate::EventSink;
 use crate::permissions::Effect;
@@ -373,23 +374,9 @@ fn unknown_tool() -> BoxFuture<'static, Result<ToolOutput, String>> {
     Box::pin(std::future::ready(Err("unknown tool".to_owned())))
 }
 
-/// Creates the core file tool registry. Later phases pass their handlers to
-/// `ToolLoop::with_handlers` through `ToolRuntime::handlers`; nothing edits this file.
-pub(crate) fn default_registry(guard: PathGuard) -> ToolRegistry {
-    ToolRegistry::from_single(Arc::new(FileTools::new(guard)))
-}
-
-/// The file tools plus the handlers a session was opened with.
-pub(crate) fn registry_with(
-    guard: PathGuard,
-    extra: Vec<Arc<dyn ToolHandler>>,
-) -> Result<ToolRegistry, RegistryError> {
-    let mut handlers: Vec<Arc<dyn ToolHandler>> = vec![Arc::new(FileTools::new(guard))];
-    handlers.extend(extra);
-    ToolRegistry::new(handlers)
-}
-
+mod builders;
 pub(crate) mod fence;
+pub(crate) use builders::{default_registry, read_only, registry_with};
 #[cfg(test)]
 mod fence_tests;
 #[cfg(test)]

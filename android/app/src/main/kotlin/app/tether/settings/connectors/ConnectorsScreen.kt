@@ -11,17 +11,20 @@ import app.tether.design.components.SectionTitle
 import app.tether.settings.SettingsPage
 
 /**
- * The Settings > Connectors list. It has one row per chat connector, Telegram then Discord. Each
- * row's subtitle is its status. The screen takes the state of each connector read by the caller,
- * so each row shows the same state as that connector's screen.
+ * The Settings > Connectors list. The chat section has one row per chat connector, Telegram then
+ * Discord. The files section has the Google row. Each row's subtitle is its status. The screen
+ * takes the state of each connector read by the caller, so each row shows the same state as that
+ * connector's screen.
  */
 @Composable
 fun ConnectorsScreen(
     telegram: ConnectorScreenState,
     discord: ConnectorScreenState,
+    google: GoogleScreenState,
     onBack: () -> Unit,
     onOpenTelegram: () -> Unit,
     onOpenDiscord: () -> Unit,
+    onOpenGoogle: () -> Unit,
 ) {
     SettingsPage(title = stringResource(R.string.connectors_title), onBack = onBack) {
         SectionTitle(text = stringResource(R.string.connectors_section_chat))
@@ -38,8 +41,30 @@ fun ConnectorsScreen(
                 onClick = onOpenDiscord,
             )
         }
+        SectionTitle(text = stringResource(R.string.connectors_section_files))
+        ListGroup {
+            ListRow(
+                title = stringResource(R.string.google_title),
+                subtitle = googleRowStatus(google),
+                onClick = onOpenGoogle,
+            )
+        }
     }
 }
+
+/** The Google row status: the read, a failure, the build, the sign-in, or the account. */
+@Composable
+internal fun googleRowStatus(state: GoogleScreenState): String =
+    when (state) {
+        GoogleScreenState.Loading -> stringResource(R.string.google_list_checking)
+        is GoogleScreenState.Failed -> stringResource(R.string.google_list_failed)
+        GoogleScreenState.NotAvailable -> stringResource(R.string.google_list_unavailable)
+        is GoogleScreenState.SignedOut -> stringResource(R.string.google_list_not_signed_in)
+        is GoogleScreenState.SigningIn -> stringResource(R.string.google_code_waiting)
+        is GoogleScreenState.SignedIn ->
+            state.account?.let { stringResource(R.string.google_signed_in_as, it) }
+                ?: stringResource(R.string.google_signed_in)
+    }
 
 /** A connector's row status: the read in progress, a read failure, an error, or the setup. */
 @Composable

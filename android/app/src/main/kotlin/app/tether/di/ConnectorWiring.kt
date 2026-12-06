@@ -47,9 +47,34 @@ internal class ConnectorWiring(
     }
 }
 
+/**
+ * Every connector the app can run: the two chat services and Google. Each part builds on first
+ * use, so a connector the person never opens costs nothing.
+ */
+internal class ConnectorSuite(
+    context: Context,
+    databasePath: String,
+    vault: SecretVault,
+) {
+    /** The Telegram runtime, its screens' gateway, and the service backend. */
+    val telegram: ConnectorWiring by lazy { ConnectorWiring.telegram(context, databasePath, vault) }
+
+    /** The same pieces for Discord. */
+    val discord: ConnectorWiring by lazy { ConnectorWiring.discord(context, databasePath, vault) }
+
+    /** Google sign-in and the client settings for the session tools. */
+    val google: GoogleWiring by lazy { GoogleWiring(context, vault) }
+
+    /** Starts the service for each chat connector left on. Call it off the main thread. */
+    fun restore() {
+        telegram.gateway.restore()
+        discord.gateway.restore()
+    }
+}
+
 /** The wiring of [kind]. */
 internal fun AppModule.connectorWiring(kind: ChatConnectorKind): ConnectorWiring =
     when (kind) {
-        ChatConnectorKind.Telegram -> connectors
-        ChatConnectorKind.Discord -> discordConnectors
+        ChatConnectorKind.Telegram -> connectors.telegram
+        ChatConnectorKind.Discord -> connectors.discord
     }

@@ -3,6 +3,7 @@
     <!-- Settings > Connectors list. -->
     <string name="connectors_title">Connectors</string>
     <string name="connectors_section_chat">Chat</string>
+    <string name="connectors_section_files">Files</string>
     <string name="connectors_telegram_title">Telegram</string>
     <string name="connectors_telegram_checking">Checking the connection</string>
     <string name="connectors_telegram_not_set_up">Not set up</string>

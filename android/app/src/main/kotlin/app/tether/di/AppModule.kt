@@ -134,15 +134,8 @@ class AppModule(
         )
     }
 
-    /** The Telegram connector runtime, its screens' gateway, and the service backend. */
-    internal val connectors: ConnectorWiring by lazy {
-        ConnectorWiring.telegram(context, databasePath, vault)
-    }
-
-    /** The same pieces for Discord. */
-    internal val discordConnectors: ConnectorWiring by lazy {
-        ConnectorWiring.discord(context, databasePath, vault)
-    }
+    /** The Telegram, Discord and Google connectors, each with its screens' gateway. */
+    internal val connectors: ConnectorSuite by lazy { ConnectorSuite(context, databasePath, vault) }
 
     /** Storage sizes, deletes, retention, and removing Linux mode and packs, through the core. */
     val storageGateway: StorageGateway by lazy {

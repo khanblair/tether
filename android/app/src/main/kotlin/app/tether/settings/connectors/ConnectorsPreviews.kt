@@ -254,9 +254,11 @@ internal fun ConnectorsListLightPreview() {
         ConnectorsScreen(
             telegram = ConnectorScreenState.Content(unsetStatus),
             discord = ConnectorScreenState.Content(unsetStatus),
+            google = GoogleScreenState.SignedOut(notice = null),
             onBack = {},
             onOpenTelegram = {},
             onOpenDiscord = {},
+            onOpenGoogle = {},
         )
     }
 }
@@ -268,9 +270,11 @@ internal fun ConnectorsListDarkPreview() {
         ConnectorsScreen(
             telegram = ConnectorScreenState.Content(pairedStatus),
             discord = ConnectorScreenState.Content(badTokenStatus),
+            google = GoogleScreenState.SignedIn(account = "ada@example.com", notice = null),
             onBack = {},
             onOpenTelegram = {},
             onOpenDiscord = {},
+            onOpenGoogle = {},
         )
     }
 }

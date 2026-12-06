@@ -11,6 +11,7 @@ use tether_types::{
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
 
+use crate::EventSink;
 use crate::quality::{PendingChange, QualityGate};
 
 use self::offload::char_boundary_at_or_before;
@@ -21,6 +22,7 @@ pub(crate) mod ci_tools;
 mod environment_tool;
 mod exchange;
 mod execution;
+mod explore_tools;
 mod file_tools;
 pub(crate) mod git_tools;
 pub(crate) mod knowledge_tools;
@@ -80,6 +82,7 @@ pub struct ToolLoop {
     guard: PathGuard,
     registry: ToolRegistry,
     quality: Arc<QualityGate>,
+    explorer: Arc<explore_tools::ExploreTools>,
 }
 
 /// Data and policy shared by one tool turn.
@@ -107,11 +110,40 @@ struct AskInput<'a> {
 }
 
 /// Budget gate and provider options for one tool turn.
+#[derive(Clone, Copy)]
 pub(crate) struct TurnOptions<'a> {
     /// Gate checked before each provider request; `None` skips the check.
     pub(crate) budget: Option<&'a crate::budget::BudgetGate>,
     /// Provider image and web-search options.
     pub(crate) options: &'a ChatRequestOptions,
+}
+
+pub(crate) struct UsageTarget<'a> {
+    pub(crate) store: &'a mut Store,
+    pub(crate) session: tether_store::SessionRecord,
+    pub(crate) sink: &'a dyn EventSink,
+}
+
+pub(crate) struct LoopLimits {
+    pub(crate) max_exchanges: usize,
+    pub(crate) max_tool_calls: Option<usize>,
+    pub(crate) deadline: Option<std::time::Instant>,
+}
+
+pub(crate) struct LoopOptions<'a> {
+    pub(crate) turn: TurnOptions<'a>,
+    pub(crate) limits: LoopLimits,
+    pub(crate) usage_target: Option<UsageTarget<'a>>,
+}
+
+impl Default for LoopLimits {
+    fn default() -> Self {
+        Self {
+            max_exchanges: MAX_EXCHANGES,
+            max_tool_calls: None,
+            deadline: None,
+        }
+    }
 }
 
 /// The call, project, and permission mode for one network check.
@@ -130,10 +162,12 @@ impl ToolLoop {
     /// Binds all tool calls to one validated workspace.
     #[must_use]
     pub fn new(guard: PathGuard) -> Self {
+        let explorer = Arc::new(explore_tools::ExploreTools::new());
         Self {
             registry: registry::default_registry(guard.clone()),
             quality: Arc::new(QualityGate::new(guard.clone())),
             guard,
+            explorer,
         }
     }
 
@@ -158,6 +192,7 @@ impl ToolLoop {
         extra: Vec<std::sync::Arc<dyn registry::ToolHandler>>,
         linter: Option<Arc<dyn tether_quality::LinterRunner>>,
     ) -> Result<Self, registry::RegistryError> {
+        let explorer = Arc::new(explore_tools::ExploreTools::new());
         Ok(Self {
             registry: registry::registry_with(guard.clone(), extra)?,
             quality: Arc::new(match linter {
@@ -166,7 +201,17 @@ impl ToolLoop {
                 None => QualityGate::new(guard.clone()),
             }),
             guard,
+            explorer,
         })
+    }
+
+    pub(crate) fn read_only(guard: PathGuard) -> Self {
+        Self {
+            registry: registry::read_only(guard.clone()),
+            quality: Arc::new(QualityGate::new(guard.clone())),
+            guard,
+            explorer: Arc::new(explore_tools::ExploreTools::new()),
+        }
     }
 
     /// Tool contracts sent to the provider.
@@ -191,9 +236,13 @@ impl ToolLoop {
             provider,
             request,
             context,
-            TurnOptions {
-                budget: None,
-                options: &ChatRequestOptions::default(),
+            LoopOptions {
+                turn: TurnOptions {
+                    budget: None,
+                    options: &ChatRequestOptions::default(),
+                },
+                limits: LoopLimits::default(),
+                usage_target: None,
             },
         )
         .await
@@ -211,7 +260,27 @@ impl ToolLoop {
         context: &mut ToolLoopContext<'_>,
         turn: TurnOptions<'_>,
     ) -> Result<ToolLoopResult, CoreError> {
-        self.run_inner(provider, request, context, turn).await
+        self.run_inner(
+            provider,
+            request,
+            context,
+            LoopOptions {
+                turn,
+                limits: LoopLimits::default(),
+                usage_target: None,
+            },
+        )
+        .await
+    }
+
+    pub(crate) async fn run_with_limits(
+        &self,
+        provider: Arc<dyn ChatProvider>,
+        request: ChatRequest,
+        context: &mut ToolLoopContext<'_>,
+        options: LoopOptions<'_>,
+    ) -> Result<ToolLoopResult, CoreError> {
+        self.run_inner(provider, request, context, options).await
     }
 }
 
@@ -248,13 +317,13 @@ fn now_ms() -> i64 {
         })
 }
 
-fn invalid(message: &str) -> CoreError {
+pub(crate) fn invalid(message: impl Into<String>) -> CoreError {
     CoreError::InvalidInput {
         message: message.into(),
     }
 }
 
-fn cancelled() -> CoreError {
+pub(crate) fn cancelled() -> CoreError {
     CoreError::Cancelled {
         message: "tool loop interrupted".into(),
     }

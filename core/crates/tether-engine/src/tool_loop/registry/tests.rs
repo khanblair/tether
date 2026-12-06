@@ -41,6 +41,7 @@ fn every_default_spec_prepares_with_a_known_effect() {
         ),
         ("move_file", json!({"from":"a.txt","to":"b.txt"})),
         ("delete_file", json!({"path":"a.txt"})),
+        ("explore", json!({"task":"find a file"})),
     ];
     for spec in loop_runner.specs() {
         let (_, value) = args.iter().find(|(name, _)| *name == spec.name).unwrap();

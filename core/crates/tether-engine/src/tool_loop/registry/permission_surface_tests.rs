@@ -23,6 +23,7 @@ const REGISTERED_TOOLS: &[&str] = &[
     "delete_file",
     "edit_file",
     "environment",
+    "explore",
     "git_branch",
     "git_commit",
     "git_diff",

@@ -53,6 +53,28 @@ pub(crate) fn model_price_known(
     Ok(lookup_price(store, provider, model_id)?.is_some())
 }
 
+pub(crate) fn model_price(
+    store: &Store,
+    provider: Provider,
+    model_id: &str,
+) -> Result<Option<ModelPrice>, StoreError> {
+    lookup_price(store, provider, model_id)
+}
+
+pub(crate) fn price_usage(
+    price: Option<&ModelPrice>,
+    response: &tether_providers::ResponseUsage,
+) -> UsageSnapshot {
+    UsageSnapshot {
+        tokens_in: response
+            .input_tokens
+            .saturating_add(response.cache_read_tokens)
+            .saturating_add(response.cache_write_tokens),
+        tokens_out: response.output_tokens,
+        cost_micros: price.map_or(0, |value| tether_providers::cost_micros(value, response)),
+    }
+}
+
 fn lookup_price(
     store: &Store,
     provider: Provider,

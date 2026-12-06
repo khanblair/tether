@@ -39,6 +39,7 @@ pub(crate) fn is_fenced_tool(name: &str) -> bool {
             | "drive_update"
             | "sheets_read"
             | "sheets_write"
+            | "explore"
     ) || name.starts_with("git_")
         || name.starts_with("mcp__")
 }

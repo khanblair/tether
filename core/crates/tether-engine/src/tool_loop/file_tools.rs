@@ -22,6 +22,7 @@ const FILE_EDIT_TOOLS: [&str; 5] = [
 pub(super) struct FileTools {
     read: ReadTools,
     edit: EditTools,
+    read_only: bool,
 }
 
 impl FileTools {
@@ -31,13 +32,26 @@ impl FileTools {
         Self {
             read: ReadTools::new(guard.clone()),
             edit: EditTools::new(guard),
+            read_only: false,
+        }
+    }
+
+    pub(super) fn read_only(guard: tether_workspace::PathGuard) -> Self {
+        Self {
+            read: ReadTools::new(guard.clone()),
+            edit: EditTools::new(guard),
+            read_only: true,
         }
     }
 }
 
 impl ToolHandler for FileTools {
     fn specs(&self) -> Vec<ToolSpec> {
-        read_specs().into_iter().chain(edit_specs()).collect()
+        if self.read_only {
+            read_specs()
+        } else {
+            read_specs().into_iter().chain(edit_specs()).collect()
+        }
     }
 
     fn prepare(
@@ -46,6 +60,9 @@ impl ToolHandler for FileTools {
         args_json: &str,
         context: &PrepareContext<'_>,
     ) -> Result<PreparedCall, String> {
+        if self.read_only && FILE_EDIT_TOOLS.contains(&name) {
+            return Err("unknown tool".into());
+        }
         let value: Value = serde_json::from_str(args_json).map_err(|_| "invalid JSON arguments")?;
         let object = value
             .as_object()
@@ -54,47 +71,7 @@ impl ToolHandler for FileTools {
         if object.keys().any(|key| !allowed.contains(&key.as_str())) {
             return Err("unknown tool argument".into());
         }
-        let mut payload = value;
-        let target = match name {
-            "read_file" => {
-                let path = normalized_path(context, string(&payload, "path")?)?;
-                line_range(&payload)?;
-                set_string(&mut payload, "path", &path);
-                path
-            }
-            "list_dir" => prepare_directory(&mut payload, context)?,
-            "glob" | "grep" => {
-                let _ = string(&payload, "pattern")?;
-                optional_usize(&payload, "limit")?;
-                string(&payload, "pattern")?.to_owned()
-            }
-            "write_file" | "edit_file" | "multi_edit" | "delete_file" => {
-                let path = normalized_path(context, string(&payload, "path")?)?;
-                validate_edit_payload(name, &payload)?;
-                set_string(&mut payload, "path", &path);
-                path
-            }
-            "move_file" => {
-                let from = normalized_path(context, string(&payload, "from")?)?;
-                let to = normalized_path(context, string(&payload, "to")?)?;
-                set_string(&mut payload, "from", &from);
-                set_string(&mut payload, "to", &to);
-                format!("{from} -> {to}")
-            }
-            _ => return Err("unknown tool".into()),
-        };
-        let effect = if FILE_EDIT_TOOLS.contains(&name) {
-            Effect::Edit
-        } else {
-            Effect::Read
-        };
-        Ok(PreparedCall {
-            tool: name.to_owned(),
-            effect,
-            target,
-            executor: None,
-            payload,
-        })
+        prepare_call(name, value, context)
     }
 
     fn execute<'a>(
@@ -104,6 +81,53 @@ impl ToolHandler for FileTools {
     ) -> BoxFuture<'a, Result<ToolOutput, String>> {
         file_execute::execute(self, call, context)
     }
+}
+
+fn prepare_call(
+    name: &str,
+    mut payload: Value,
+    context: &PrepareContext<'_>,
+) -> Result<PreparedCall, String> {
+    let target = match name {
+        "read_file" => {
+            let path = normalized_path(context, string(&payload, "path")?)?;
+            line_range(&payload)?;
+            set_string(&mut payload, "path", &path);
+            path
+        }
+        "list_dir" => prepare_directory(&mut payload, context)?,
+        "glob" | "grep" => {
+            let _ = string(&payload, "pattern")?;
+            optional_usize(&payload, "limit")?;
+            string(&payload, "pattern")?.to_owned()
+        }
+        "write_file" | "edit_file" | "multi_edit" | "delete_file" => {
+            let path = normalized_path(context, string(&payload, "path")?)?;
+            validate_edit_payload(name, &payload)?;
+            set_string(&mut payload, "path", &path);
+            path
+        }
+        "move_file" => {
+            let from = normalized_path(context, string(&payload, "from")?)?;
+            let to = normalized_path(context, string(&payload, "to")?)?;
+            set_string(&mut payload, "from", &from);
+            set_string(&mut payload, "to", &to);
+            format!("{from} -> {to}")
+        }
+        _ => return Err("unknown tool".into()),
+    };
+    let effect = if FILE_EDIT_TOOLS.contains(&name) {
+        Effect::Edit
+    } else {
+        Effect::Read
+    };
+    Ok(PreparedCall {
+        tool: name.to_owned(),
+        effect,
+        target,
+        executor: None,
+        payload,
+    })
 }
 
 fn schema(fields: &Value, required: &[&str]) -> Value {

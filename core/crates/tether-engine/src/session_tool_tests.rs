@@ -34,7 +34,7 @@ impl ChatProvider for ReadThenFinish {
     ) -> BoxFuture<'a, Result<(), ProviderError>> {
         Box::pin(async move {
             let step = self.0.fetch_add(1, Ordering::SeqCst);
-            assert_eq!(request.tools.len(), 9);
+            assert_eq!(request.tools.len(), 10);
             if step == 0 {
                 let id = ToolCallId::new("read-1");
                 events

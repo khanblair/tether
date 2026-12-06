@@ -46,7 +46,7 @@ impl ChatProvider for Script {
                 step
             };
             assert_eq!(request.messages.len(), step * 2);
-            assert_eq!(request.tools.len(), 9);
+            assert_eq!(request.tools.len(), 10);
             if step > 0 {
                 assert!(matches!(
                     &request.messages[0].parts[0],

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Connectors list. -->
+    <string name="connectors_title">Connectors</string>
+    <string name="connectors_section_chat">Chat</string>
+    <string name="connectors_telegram_title">Telegram</string>
+    <string name="connectors_telegram_checking">Checking the connection</string>
+    <string name="connectors_telegram_not_set_up">Not set up</string>
+    <string name="connectors_telegram_connected">Connected</string>
+
+    <!-- Telegram screen: setup steps and the bot token. -->
+    <string name="connectors_setup_title">Set up the bot</string>
+    <string name="connectors_step_open">1. Open Telegram and start a chat with BotFather.</string>
+    <string name="connectors_step_new">2. Send /newbot and follow the prompts to name the bot.</string>
+    <string name="connectors_step_copy">3. Copy the token BotFather sends, then paste it below.</string>
+    <string name="connectors_token_section">Bot token</string>
+    <string name="connectors_token_label">Token</string>
+    <string name="connectors_token_reveal">Show token</string>
+    <string name="connectors_token_hide">Hide token</string>
+    <string name="connectors_token_paste">Paste</string>
+    <string name="connectors_token_placeholder">123456789:ABC-example</string>
+    <string name="connectors_token_saved_hint">A token is saved. Paste a new one to replace it.</string>
+    <string name="connectors_token_needed">Paste the token from BotFather to turn on Test and save.</string>
+    <string name="connectors_token_error_empty">Paste the token first.</string>
+    <string name="connectors_test_and_save">Test and save</string>
+    <string name="connectors_connected_as">Connected as @%1$s</string>
+
+    <!-- Telegram screen: pairing. -->
+    <string name="connectors_pair_title">Pair a chat</string>
+    <string name="connectors_pair_body">Pairing links one private chat to Tether. Other chats get no reply.</string>
+    <string name="connectors_pair_button">Pair</string>
+    <string name="connectors_pair_new_code">New code</string>
+    <string name="connectors_pair_send">Send /pair %1$s to your bot</string>
+    <string name="connectors_pair_expires">Code expires in %1$s.</string>
+    <string name="connectors_pair_expired">The code expired. Tap New code for another.</string>
+    <string name="connectors_pair_needs_token">Save a bot token before you pair.</string>
+
+    <!-- Telegram screen: linked chats. -->
+    <string name="connectors_chats_title">Linked chats</string>
+    <string name="connectors_chats_empty">No chat is linked yet.</string>
+    <string name="connectors_chat_paired">Paired %1$s</string>
+    <string name="connectors_unpair">Unpair</string>
+    <string name="connectors_unpair_chat">Unpair %1$s</string>
+
+    <!-- Telegram screen: the service switch and its status line. -->
+    <string name="connectors_service_section">Service</string>
+    <string name="connectors_service_switch">Run the Telegram service</string>
+    <string name="connectors_service_running">Running</string>
+    <string name="connectors_service_off">Off</string>
+    <string name="connectors_service_needs_token">Save a bot token first.</string>
+    <string name="connectors_service_last_poll">Last poll %1$s</string>
+    <string name="connectors_service_plain">Works only while this phone is online and Tether\'s service is running.</string>
+
+    <!-- Telegram screen: removing the bot. -->
+    <string name="connectors_remove">Remove bot</string>
+    <string name="connectors_remove_title">Remove this bot?</string>
+    <string name="connectors_remove_body">Tether forgets the bot token and every linked chat.</string>
+    <string name="connectors_remove_detail_gone">Removed: the token, the linked chats, and any open pairing code.</string>
+    <string name="connectors_remove_detail_kept">Kept: the bot on Telegram. Telegram still has it.</string>
+    <string name="connectors_remove_confirm">Remove bot</string>
+
+    <string name="connectors_loading">Loading the Telegram status</string>
+    <string name="connectors_retry">Retry</string>
+
+    <!-- Telegram failures. Each one says what happened and what to do. -->
+    <string name="connectors_error_bad_token">Telegram rejected the token. Copy it again from BotFather.</string>
+    <string name="connectors_error_offline">No network. Connect to the internet, then try again.</string>
+    <string name="connectors_error_conflict">Another program is reading this bot\'s messages. Stop it, then try again.</string>
+    <string name="connectors_error_busy">Pairing is locked after too many wrong codes. Wait 15 minutes, then try again.</string>
+    <string name="connectors_error_unknown">Tether could not finish the Telegram step. Try again.</string>
+</resources>

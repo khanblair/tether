@@ -87,8 +87,9 @@ pub use ci::{
 pub use commands::{CommandResolutionView, CommandRuntimeError, CommandView, SendOutcomeView};
 pub use config::{ConfigIssueView, EffectiveConfigView, ProjectSkillTrustView};
 pub use connectors::{
-    ApprovalTargetView, BotInfoView, ConnectorActionView, ConnectorRuntime, ConnectorRuntimeError,
-    ConnectorStatusView, LinkedChatView, PollResult,
+    ApprovalTargetView, BotInfoView, ConnectorActionView, ConnectorErrorKindView,
+    ConnectorPendingApprovalView, ConnectorRuntime, ConnectorRuntimeError, ConnectorStatusView,
+    LinkedChatView, PollResult,
 };
 pub use drawer::{DrawerRuntime, DrawerRuntimeError, DrawerVisibilityView};
 pub use environment_view::{

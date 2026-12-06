@@ -38,8 +38,10 @@ struct FakeChat {
     check: Mutex<Result<ConnectorInfo, ConnectorError>>,
     batches: Mutex<VecDeque<Result<PollBatch, ConnectorError>>>,
     sends: Mutex<Vec<Outbound>>,
+    edits: Mutex<Vec<(MessageRef, String)>>,
     cursors: Mutex<Vec<Option<String>>>,
     send_error: Mutex<Option<ConnectorError>>,
+    edit_error: Mutex<Option<ConnectorError>>,
     ack_error: Mutex<Option<ConnectorError>>,
     block_poll: AtomicBool,
     poll_started: AtomicBool,
@@ -51,8 +53,10 @@ impl FakeChat {
             check: Mutex::new(check),
             batches: Mutex::new(VecDeque::new()),
             sends: Mutex::new(Vec::new()),
+            edits: Mutex::new(Vec::new()),
             cursors: Mutex::new(Vec::new()),
             send_error: Mutex::new(None),
+            edit_error: Mutex::new(None),
             ack_error: Mutex::new(None),
             block_poll: AtomicBool::new(false),
             poll_started: AtomicBool::new(false),
@@ -75,12 +79,20 @@ impl FakeChat {
         self.cursors.lock().unwrap().clone()
     }
 
+    fn edits(&self) -> Vec<(MessageRef, String)> {
+        self.edits.lock().unwrap().clone()
+    }
+
     fn fail_sends(&self) {
         *self.send_error.lock().unwrap() = Some(ConnectorError::Offline);
     }
 
     fn fail_acks(&self) {
         *self.ack_error.lock().unwrap() = Some(ConnectorError::Offline);
+    }
+
+    fn fail_edits(&self) {
+        *self.edit_error.lock().unwrap() = Some(ConnectorError::Offline);
     }
 
     fn set_check(&self, check: Result<ConnectorInfo, ConnectorError>) {
@@ -150,11 +162,12 @@ impl ChatConnector for FakeChat {
     fn send(&self, message: Outbound) -> ConnectorFuture<'_, Result<MessageRef, ConnectorError>> {
         self.sends.lock().unwrap().push(message.clone());
         let error = self.send_error.lock().unwrap().clone();
+        let id = format!("message-{}", self.sends.lock().unwrap().len());
         let result = error.map_or_else(
             || {
                 Ok(MessageRef {
                     chat: message.chat,
-                    id: "message-1".into(),
+                    id,
                 })
             },
             Err,
@@ -164,10 +177,15 @@ impl ChatConnector for FakeChat {
 
     fn edit(
         &self,
-        _target: &MessageRef,
-        _text: &str,
+        target: &MessageRef,
+        text: &str,
     ) -> ConnectorFuture<'_, Result<(), ConnectorError>> {
-        Box::pin(std::future::ready(Ok(())))
+        self.edits
+            .lock()
+            .unwrap()
+            .push((target.clone(), text.into()));
+        let result = self.edit_error.lock().unwrap().clone().map_or(Ok(()), Err);
+        Box::pin(std::future::ready(result))
     }
 
     fn ack(&self, _action_id: &str) -> ConnectorFuture<'_, Result<(), ConnectorError>> {

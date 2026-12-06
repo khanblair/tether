@@ -1023,6 +1023,36 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_ciruntime_workflow_proposal(
     ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_cancel_poll(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_poll_once(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_send_text(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_start_pairing(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_start_polling(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_status(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_telegram_clear(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_telegram_save_token(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_unpair(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_announce_approval(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_announce_result(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_answered_in_app(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_expire_session_approvals(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_pending_approvals(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_resolve_approval(
+    ): Int
     external fun uniffi_tether_core_checksum_method_drawerruntime_restore_defaults(
     ): Int
     external fun uniffi_tether_core_checksum_method_drawerruntime_set_visibility(
@@ -1535,6 +1565,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_constructor_ciruntime_new(
     ): Int
+    external fun uniffi_tether_core_checksum_constructor_connectorruntime_new(
+    ): Int
     external fun uniffi_tether_core_checksum_constructor_drawerruntime_new(
     ): Int
     external fun uniffi_tether_core_checksum_constructor_filesruntime_new(
@@ -1714,6 +1746,42 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_ciruntime_list_ci_runs(`ptr`: Long,`projectId`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_ciruntime_workflow_proposal(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_clone_connectorruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_free_connectorruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_constructor_connectorruntime_new(`databasePath`: RustBuffer.ByValue,`vault`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    external fun uniffi_tether_core_fn_method_connectorruntime_cancel_poll(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_poll_once(`ptr`: Long,`waitMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_connectorruntime_send_text(`ptr`: Long,`chatId`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_start_pairing(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_connectorruntime_start_polling(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_status(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_connectorruntime_telegram_clear(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_telegram_save_token(`ptr`: Long,`token`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_connectorruntime_unpair(`ptr`: Long,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_announce_approval(`ptr`: Long,`sessionTitle`: RustBuffer.ByValue,`tool`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,`sessionId`: RustBuffer.ByValue,`toolCallId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_connectorruntime_announce_result(`ptr`: Long,`sessionTitle`: RustBuffer.ByValue,`status`: RustBuffer.ByValue,`lastReply`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_answered_in_app(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`toolCallId`: RustBuffer.ByValue,`approved`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_expire_session_approvals(`ptr`: Long,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_pending_approvals(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_connectorruntime_resolve_approval(`ptr`: Long,`token`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_clone_drawerruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -2617,6 +2685,51 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_ciruntime_workflow_proposal() and 0xFFFF) != 50826) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_cancel_poll() and 0xFFFF) != 26127) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_poll_once() and 0xFFFF) != 37225) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_send_text() and 0xFFFF) != 6797) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_start_pairing() and 0xFFFF) != 11716) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_start_polling() and 0xFFFF) != 37370) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_status() and 0xFFFF) != 58780) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_telegram_clear() and 0xFFFF) != 58730) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_telegram_save_token() and 0xFFFF) != 11388) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_unpair() and 0xFFFF) != 5201) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_announce_approval() and 0xFFFF) != 35648) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_announce_result() and 0xFFFF) != 45928) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_answered_in_app() and 0xFFFF) != 17914) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_expire_session_approvals() and 0xFFFF) != 40789) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_pending_approvals() and 0xFFFF) != 9238) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_resolve_approval() and 0xFFFF) != 52421) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_drawerruntime_restore_defaults() and 0xFFFF) != 20200) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3383,6 +3496,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_ciruntime_new() and 0xFFFF) != 40643) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_constructor_connectorruntime_new() and 0xFFFF) != 13036) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_drawerruntime_new() and 0xFFFF) != 40770) {
@@ -5610,6 +5726,515 @@ public object FfiConverterTypeCloneProgressView: FfiConverter<CloneProgressView,
     override fun allocationSize(value: CloneProgressView) = 8UL
 
     override fun write(value: CloneProgressView, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * Connector mutexes use the state then store order when both are needed.
+ */
+public interface ConnectorRuntimeInterface {
+    
+    fun `cancelPoll`()
+    
+    fun `pollOnce`(`waitMs`: kotlin.Long): PollResult
+    
+    fun `sendText`(`chatId`: kotlin.String, `text`: kotlin.String)
+    
+    fun `startPairing`(): kotlin.String
+    
+    fun `startPolling`()
+    
+    fun `status`(): ConnectorStatusView
+    
+    /**
+     * Removes the Telegram token and every Telegram chat link.
+     */
+    fun `telegramClear`()
+    
+    /**
+     * Saves and checks a Telegram bot token before replacing the current token.
+     */
+    fun `telegramSaveToken`(`token`: kotlin.String): BotInfoView
+    
+    fun `unpair`(`chatId`: kotlin.String)
+    
+    fun `announceApproval`(`sessionTitle`: kotlin.String, `tool`: kotlin.String, `target`: kotlin.String, `sessionId`: kotlin.String, `toolCallId`: kotlin.String): kotlin.String
+    
+    fun `announceResult`(`sessionTitle`: kotlin.String, `status`: kotlin.String, `lastReply`: kotlin.String)
+    
+    fun `answeredInApp`(`sessionId`: kotlin.String, `toolCallId`: kotlin.String, `approved`: kotlin.Boolean)
+    
+    fun `expireSessionApprovals`(`sessionId`: kotlin.String)
+    
+    fun `pendingApprovals`(): List<ConnectorPendingApprovalView>
+    
+    fun `resolveApproval`(`token`: kotlin.String): ApprovalTargetView?
+    
+    companion object
+}
+
+/**
+ * Connector mutexes use the state then store order when both are needed.
+ */
+open class ConnectorRuntime: Disposable, AutoCloseable, ConnectorRuntimeInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    constructor(`databasePath`: kotlin.String, `vault`: SecretVault) :
+        this(UniffiWithHandle, 
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_connectorruntime_new(
+    
+        
+        FfiConverterString.lower(`databasePath`),
+        FfiConverterTypeSecretVault.lower(`vault`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_tether_core_fn_free_connectorruntime(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_tether_core_fn_clone_connectorruntime(handle, status)
+        }
+    }
+
+    override fun `cancelPoll`()
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_cancel_poll(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
+    @Throws(ConnectorRuntimeException::class)override fun `pollOnce`(`waitMs`: kotlin.Long): PollResult {
+            return FfiConverterTypePollResult.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_poll_once(
+        it,
+        
+        FfiConverterLong.lower(`waitMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(ConnectorRuntimeException::class)override fun `sendText`(`chatId`: kotlin.String, `text`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_send_text(
+        it,
+        
+        FfiConverterString.lower(`chatId`),
+        FfiConverterString.lower(`text`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(ConnectorRuntimeException::class)override fun `startPairing`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_start_pairing(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `startPolling`()
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_start_polling(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    override fun `status`(): ConnectorStatusView {
+            return FfiConverterTypeConnectorStatusView.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_status(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes the Telegram token and every Telegram chat link.
+     */
+    @Throws(ConnectorRuntimeException::class)override fun `telegramClear`()
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_telegram_clear(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Saves and checks a Telegram bot token before replacing the current token.
+     */
+    @Throws(ConnectorRuntimeException::class)override fun `telegramSaveToken`(`token`: kotlin.String): BotInfoView {
+            return FfiConverterTypeBotInfoView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_telegram_save_token(
+        it,
+        
+        FfiConverterString.lower(`token`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(ConnectorRuntimeException::class)override fun `unpair`(`chatId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_unpair(
+        it,
+        
+        FfiConverterString.lower(`chatId`),_status)
+}
+    }
+    
+    
+
+    override fun `announceApproval`(`sessionTitle`: kotlin.String, `tool`: kotlin.String, `target`: kotlin.String, `sessionId`: kotlin.String, `toolCallId`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_announce_approval(
+        it,
+        
+        FfiConverterString.lower(`sessionTitle`),
+        FfiConverterString.lower(`tool`),
+        FfiConverterString.lower(`target`),
+        FfiConverterString.lower(`sessionId`),
+        FfiConverterString.lower(`toolCallId`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `announceResult`(`sessionTitle`: kotlin.String, `status`: kotlin.String, `lastReply`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_announce_result(
+        it,
+        
+        FfiConverterString.lower(`sessionTitle`),
+        FfiConverterString.lower(`status`),
+        FfiConverterString.lower(`lastReply`),_status)
+}
+    }
+    
+    
+
+    override fun `answeredInApp`(`sessionId`: kotlin.String, `toolCallId`: kotlin.String, `approved`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_answered_in_app(
+        it,
+        
+        FfiConverterString.lower(`sessionId`),
+        FfiConverterString.lower(`toolCallId`),
+        FfiConverterBoolean.lower(`approved`),_status)
+}
+    }
+    
+    
+
+    override fun `expireSessionApprovals`(`sessionId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_expire_session_approvals(
+        it,
+        
+        FfiConverterString.lower(`sessionId`),_status)
+}
+    }
+    
+    
+
+    override fun `pendingApprovals`(): List<ConnectorPendingApprovalView> {
+            return FfiConverterSequenceTypeConnectorPendingApprovalView.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_pending_approvals(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `resolveApproval`(`token`: kotlin.String): ApprovalTargetView? {
+            return FfiConverterOptionalTypeApprovalTargetView.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_resolve_approval(
+        it,
+        
+        FfiConverterString.lower(`token`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConnectorRuntime: FfiConverter<ConnectorRuntime, Long> {
+    override fun lower(value: ConnectorRuntime): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): ConnectorRuntime {
+        return ConnectorRuntime(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): ConnectorRuntime {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ConnectorRuntime) = 8UL
+
+    override fun write(value: ConnectorRuntime, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -21522,6 +22147,44 @@ public object FfiConverterTypeVaultRuntime: FfiConverter<VaultRuntime, Long> {
 
 
 
+data class ApprovalTargetView (
+    var `sessionId`: kotlin.String
+    , 
+    var `toolCallId`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeApprovalTargetView: FfiConverterRustBuffer<ApprovalTargetView> {
+    override fun read(buf: ByteBuffer): ApprovalTargetView {
+        return ApprovalTargetView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ApprovalTargetView) = (
+            FfiConverterString.allocationSize(value.`sessionId`) +
+            FfiConverterString.allocationSize(value.`toolCallId`)
+    )
+
+    override fun write(value: ApprovalTargetView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`sessionId`, buf)
+            FfiConverterString.write(value.`toolCallId`, buf)
+    }
+}
+
+
+
 /**
  * The number of bytes removed from a project folder.
  */
@@ -22104,6 +22767,39 @@ public object FfiConverterTypeBackupSummaryView: FfiConverterRustBuffer<BackupSu
             FfiConverterULong.write(value.`projectCount`, buf)
             FfiConverterULong.write(value.`sessionCount`, buf)
             FfiConverterULong.write(value.`messageCount`, buf)
+    }
+}
+
+
+
+data class BotInfoView (
+    var `name`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBotInfoView: FfiConverterRustBuffer<BotInfoView> {
+    override fun read(buf: ByteBuffer): BotInfoView {
+        return BotInfoView(
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BotInfoView) = (
+            FfiConverterString.allocationSize(value.`name`)
+    )
+
+    override fun write(value: BotInfoView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
     }
 }
 
@@ -22971,6 +23667,107 @@ public object FfiConverterTypeConfigIssueView: FfiConverterRustBuffer<ConfigIssu
             FfiConverterString.write(value.`message`, buf)
             FfiConverterOptionalUInt.write(value.`line`, buf)
             FfiConverterOptionalUInt.write(value.`column`, buf)
+    }
+}
+
+
+
+data class ConnectorPendingApprovalView (
+    var `title`: kotlin.String
+    , 
+    var `tool`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConnectorPendingApprovalView: FfiConverterRustBuffer<ConnectorPendingApprovalView> {
+    override fun read(buf: ByteBuffer): ConnectorPendingApprovalView {
+        return ConnectorPendingApprovalView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConnectorPendingApprovalView) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`tool`)
+    )
+
+    override fun write(value: ConnectorPendingApprovalView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`tool`, buf)
+    }
+}
+
+
+
+data class ConnectorStatusView (
+    var `configured`: kotlin.Boolean
+    , 
+    var `botName`: kotlin.String?
+    , 
+    var `linkedChats`: List<LinkedChatView>
+    , 
+    var `pairingOpenUntilMs`: kotlin.Long?
+    , 
+    var `lastPollMs`: kotlin.Long?
+    , 
+    var `lastError`: kotlin.String?
+    , 
+    var `lastErrorKind`: ConnectorErrorKindView?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConnectorStatusView: FfiConverterRustBuffer<ConnectorStatusView> {
+    override fun read(buf: ByteBuffer): ConnectorStatusView {
+        return ConnectorStatusView(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceTypeLinkedChatView.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeConnectorErrorKindView.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConnectorStatusView) = (
+            FfiConverterBoolean.allocationSize(value.`configured`) +
+            FfiConverterOptionalString.allocationSize(value.`botName`) +
+            FfiConverterSequenceTypeLinkedChatView.allocationSize(value.`linkedChats`) +
+            FfiConverterOptionalLong.allocationSize(value.`pairingOpenUntilMs`) +
+            FfiConverterOptionalLong.allocationSize(value.`lastPollMs`) +
+            FfiConverterOptionalString.allocationSize(value.`lastError`) +
+            FfiConverterOptionalTypeConnectorErrorKindView.allocationSize(value.`lastErrorKind`)
+    )
+
+    override fun write(value: ConnectorStatusView, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`configured`, buf)
+            FfiConverterOptionalString.write(value.`botName`, buf)
+            FfiConverterSequenceTypeLinkedChatView.write(value.`linkedChats`, buf)
+            FfiConverterOptionalLong.write(value.`pairingOpenUntilMs`, buf)
+            FfiConverterOptionalLong.write(value.`lastPollMs`, buf)
+            FfiConverterOptionalString.write(value.`lastError`, buf)
+            FfiConverterOptionalTypeConnectorErrorKindView.write(value.`lastErrorKind`, buf)
     }
 }
 
@@ -24907,6 +25704,49 @@ public object FfiConverterTypeInterruptionView: FfiConverterRustBuffer<Interrupt
 
 
 
+data class LinkedChatView (
+    var `chatId`: kotlin.String
+    , 
+    var `label`: kotlin.String
+    , 
+    var `pairedAtMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLinkedChatView: FfiConverterRustBuffer<LinkedChatView> {
+    override fun read(buf: ByteBuffer): LinkedChatView {
+        return LinkedChatView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LinkedChatView) = (
+            FfiConverterString.allocationSize(value.`chatId`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterLong.allocationSize(value.`pairedAtMs`)
+    )
+
+    override fun write(value: LinkedChatView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chatId`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterLong.write(value.`pairedAtMs`, buf)
+    }
+}
+
+
+
 /**
  * Linux mode disk usage.
  */
@@ -26100,6 +26940,44 @@ public object FfiConverterTypePlanView: FfiConverterRustBuffer<PlanView> {
             FfiConverterSequenceString.write(value.`files`, buf)
             FfiConverterSequenceString.write(value.`commands`, buf)
             FfiConverterSequenceString.write(value.`openQuestions`, buf)
+    }
+}
+
+
+
+data class PollResult (
+    var `actions`: List<ConnectorActionView>
+    , 
+    var `retryInMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePollResult: FfiConverterRustBuffer<PollResult> {
+    override fun read(buf: ByteBuffer): PollResult {
+        return PollResult(
+            FfiConverterSequenceTypeConnectorActionView.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PollResult) = (
+            FfiConverterSequenceTypeConnectorActionView.allocationSize(value.`actions`) +
+            FfiConverterLong.allocationSize(value.`retryInMs`)
+    )
+
+    override fun write(value: PollResult, buf: ByteBuffer) {
+            FfiConverterSequenceTypeConnectorActionView.write(value.`actions`, buf)
+            FfiConverterLong.write(value.`retryInMs`, buf)
     }
 }
 
@@ -30947,6 +31825,414 @@ public object FfiConverterTypeConnectionStatusView: FfiConverterRustBuffer<Conne
 }
 
 
+
+
+
+sealed class ConnectorActionView {
+    
+    data class StartTask(
+        val `chatId`: kotlin.String, 
+        val `project`: kotlin.String, 
+        val `task`: kotlin.String) : ConnectorActionView()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Approve(
+        val `token`: kotlin.String) : ConnectorActionView()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Deny(
+        val `token`: kotlin.String) : ConnectorActionView()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Stop(
+        val `chatId`: kotlin.String) : ConnectorActionView()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class ListProjects(
+        val `chatId`: kotlin.String) : ConnectorActionView()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Status(
+        val `chatId`: kotlin.String) : ConnectorActionView()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Paired(
+        val `chatId`: kotlin.String) : ConnectorActionView()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConnectorActionView : FfiConverterRustBuffer<ConnectorActionView>{
+    override fun read(buf: ByteBuffer): ConnectorActionView {
+        return when(buf.getInt()) {
+            1 -> ConnectorActionView.StartTask(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            2 -> ConnectorActionView.Approve(
+                FfiConverterString.read(buf),
+                )
+            3 -> ConnectorActionView.Deny(
+                FfiConverterString.read(buf),
+                )
+            4 -> ConnectorActionView.Stop(
+                FfiConverterString.read(buf),
+                )
+            5 -> ConnectorActionView.ListProjects(
+                FfiConverterString.read(buf),
+                )
+            6 -> ConnectorActionView.Status(
+                FfiConverterString.read(buf),
+                )
+            7 -> ConnectorActionView.Paired(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ConnectorActionView): ULong = when(value) {
+        is ConnectorActionView.StartTask -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chatId`)
+                + FfiConverterString.allocationSize(value.`project`)
+                + FfiConverterString.allocationSize(value.`task`)
+            )
+        }
+        is ConnectorActionView.Approve -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`token`)
+            )
+        }
+        is ConnectorActionView.Deny -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`token`)
+            )
+        }
+        is ConnectorActionView.Stop -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chatId`)
+            )
+        }
+        is ConnectorActionView.ListProjects -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chatId`)
+            )
+        }
+        is ConnectorActionView.Status -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chatId`)
+            )
+        }
+        is ConnectorActionView.Paired -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chatId`)
+            )
+        }
+    }
+
+    override fun write(value: ConnectorActionView, buf: ByteBuffer) {
+        when(value) {
+            is ConnectorActionView.StartTask -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`chatId`, buf)
+                FfiConverterString.write(value.`project`, buf)
+                FfiConverterString.write(value.`task`, buf)
+                Unit
+            }
+            is ConnectorActionView.Approve -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`token`, buf)
+                Unit
+            }
+            is ConnectorActionView.Deny -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`token`, buf)
+                Unit
+            }
+            is ConnectorActionView.Stop -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`chatId`, buf)
+                Unit
+            }
+            is ConnectorActionView.ListProjects -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`chatId`, buf)
+                Unit
+            }
+            is ConnectorActionView.Status -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`chatId`, buf)
+                Unit
+            }
+            is ConnectorActionView.Paired -> {
+                buf.putInt(7)
+                FfiConverterString.write(value.`chatId`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+
+enum class ConnectorErrorKindView {
+    
+    BAD_TOKEN,
+    CONFLICT,
+    NO_NETWORK,
+    OTHER;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConnectorErrorKindView: FfiConverterRustBuffer<ConnectorErrorKindView> {
+    override fun read(buf: ByteBuffer) = try {
+        ConnectorErrorKindView.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ConnectorErrorKindView) = 4UL
+
+    override fun write(value: ConnectorErrorKindView, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+
+sealed class ConnectorRuntimeException: kotlin.Exception() {
+    
+    class InvalidCredentials(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    class Conflict(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    class NoNetwork(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    class Protocol(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    class RateLimited(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    class Cancelled(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    class NotConfigured(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    class Unavailable(
+        ) : ConnectorRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<ConnectorRuntimeException> {
+        override fun lift(error_buf: RustBuffer.ByValue): ConnectorRuntimeException = FfiConverterTypeConnectorRuntimeError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConnectorRuntimeError : FfiConverterRustBuffer<ConnectorRuntimeException> {
+    override fun read(buf: ByteBuffer): ConnectorRuntimeException {
+        
+
+        return when(buf.getInt()) {
+            1 -> ConnectorRuntimeException.InvalidCredentials()
+            2 -> ConnectorRuntimeException.Conflict()
+            3 -> ConnectorRuntimeException.NoNetwork()
+            4 -> ConnectorRuntimeException.Protocol()
+            5 -> ConnectorRuntimeException.RateLimited()
+            6 -> ConnectorRuntimeException.Cancelled()
+            7 -> ConnectorRuntimeException.NotConfigured()
+            8 -> ConnectorRuntimeException.Unavailable()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ConnectorRuntimeException): ULong {
+        return when(value) {
+            is ConnectorRuntimeException.InvalidCredentials -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ConnectorRuntimeException.Conflict -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ConnectorRuntimeException.NoNetwork -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ConnectorRuntimeException.Protocol -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ConnectorRuntimeException.RateLimited -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ConnectorRuntimeException.Cancelled -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ConnectorRuntimeException.NotConfigured -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ConnectorRuntimeException.Unavailable -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: ConnectorRuntimeException, buf: ByteBuffer) {
+        when(value) {
+            is ConnectorRuntimeException.InvalidCredentials -> {
+                buf.putInt(1)
+                Unit
+            }
+            is ConnectorRuntimeException.Conflict -> {
+                buf.putInt(2)
+                Unit
+            }
+            is ConnectorRuntimeException.NoNetwork -> {
+                buf.putInt(3)
+                Unit
+            }
+            is ConnectorRuntimeException.Protocol -> {
+                buf.putInt(4)
+                Unit
+            }
+            is ConnectorRuntimeException.RateLimited -> {
+                buf.putInt(5)
+                Unit
+            }
+            is ConnectorRuntimeException.Cancelled -> {
+                buf.putInt(6)
+                Unit
+            }
+            is ConnectorRuntimeException.NotConfigured -> {
+                buf.putInt(7)
+                Unit
+            }
+            is ConnectorRuntimeException.Unavailable -> {
+                buf.putInt(8)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
 
 
 
@@ -38653,6 +39939,38 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeApprovalTargetView: FfiConverterRustBuffer<ApprovalTargetView?> {
+    override fun read(buf: ByteBuffer): ApprovalTargetView? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeApprovalTargetView.read(buf)
+    }
+
+    override fun allocationSize(value: ApprovalTargetView?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeApprovalTargetView.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ApprovalTargetView?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeApprovalTargetView.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeInterruptionView: FfiConverterRustBuffer<InterruptionView?> {
     override fun read(buf: ByteBuffer): InterruptionView? {
         if (buf.get().toInt() == 0) {
@@ -38803,6 +40121,38 @@ public object FfiConverterOptionalTypeWorkflowProposalView: FfiConverterRustBuff
         } else {
             buf.put(1)
             FfiConverterTypeWorkflowProposalView.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeConnectorErrorKindView: FfiConverterRustBuffer<ConnectorErrorKindView?> {
+    override fun read(buf: ByteBuffer): ConnectorErrorKindView? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeConnectorErrorKindView.read(buf)
+    }
+
+    override fun allocationSize(value: ConnectorErrorKindView?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeConnectorErrorKindView.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ConnectorErrorKindView?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeConnectorErrorKindView.write(value, buf)
         }
     }
 }
@@ -39369,6 +40719,34 @@ public object FfiConverterSequenceTypeConfigIssueView: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeConnectorPendingApprovalView: FfiConverterRustBuffer<List<ConnectorPendingApprovalView>> {
+    override fun read(buf: ByteBuffer): List<ConnectorPendingApprovalView> {
+        val len = buf.getInt()
+        return List<ConnectorPendingApprovalView>(len) {
+            FfiConverterTypeConnectorPendingApprovalView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ConnectorPendingApprovalView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeConnectorPendingApprovalView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ConnectorPendingApprovalView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeConnectorPendingApprovalView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeContextSectionView: FfiConverterRustBuffer<List<ContextSectionView>> {
     override fun read(buf: ByteBuffer): List<ContextSectionView> {
         val len = buf.getInt()
@@ -39695,6 +41073,34 @@ public object FfiConverterSequenceTypeImageInput: FfiConverterRustBuffer<List<Im
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeImageInput.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLinkedChatView: FfiConverterRustBuffer<List<LinkedChatView>> {
+    override fun read(buf: ByteBuffer): List<LinkedChatView> {
+        val len = buf.getInt()
+        return List<LinkedChatView>(len) {
+            FfiConverterTypeLinkedChatView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LinkedChatView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLinkedChatView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LinkedChatView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLinkedChatView.write(it, buf)
         }
     }
 }
@@ -40843,6 +42249,34 @@ public object FfiConverterSequenceTypeVaultUnresolvedLinkView: FfiConverterRustB
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeVaultUnresolvedLinkView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeConnectorActionView: FfiConverterRustBuffer<List<ConnectorActionView>> {
+    override fun read(buf: ByteBuffer): List<ConnectorActionView> {
+        val len = buf.getInt()
+        return List<ConnectorActionView>(len) {
+            FfiConverterTypeConnectorActionView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ConnectorActionView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeConnectorActionView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ConnectorActionView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeConnectorActionView.write(it, buf)
         }
     }
 }

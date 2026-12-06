@@ -5,6 +5,7 @@ mod connector;
 mod content;
 mod discord;
 mod fetch;
+mod google;
 mod html;
 mod ip;
 mod pairing;
@@ -23,6 +24,11 @@ pub use discord::{
     DiscordConnector, DiscordHttp, DiscordHttpError, DiscordHttpFuture, DiscordReply,
 };
 pub use fetch::{FetchError, FetchOptions, FetchedPage, WebFetcher};
+pub use google::{
+    DeviceCode, DriveFile, DriveKind, DriveWriteResult, GoogleClient, GoogleError, GoogleFuture,
+    GoogleHttp, GoogleRequest, GoogleResponse, ReqwestGoogleHttp, SheetsReadResult, SignIn,
+    validate_google_url,
+};
 pub use ip::is_public_ip;
 pub use pairing::{PairOutcome, Pairing};
 pub use router::{
@@ -34,6 +40,11 @@ pub use telegram::{
 
 #[cfg(test)]
 mod hardening_tests;
+
+#[cfg(test)]
+mod google_flow_tests;
+#[cfg(test)]
+mod google_tests;
 
 #[cfg(test)]
 mod connector_tests;

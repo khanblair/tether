@@ -445,6 +445,17 @@ async fn gateway_lookup_retries_offline_until_it_connects() {
     );
 }
 
+async fn wait_for_steps(steps: &Mutex<Vec<u32>>, count: usize) {
+    while steps
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .len()
+        < count
+    {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+}
+
 #[tokio::test]
 async fn immediate_closes_back_off_to_the_sixty_second_cap() {
     let sent = Arc::new(Mutex::new(Vec::new()));
@@ -472,13 +483,16 @@ async fn immediate_closes_back_off_to_the_sixty_second_cap() {
             .poll(None, Duration::from_millis(20), CancellationToken::new())
             .await,
     );
-    tokio::task::yield_now().await;
-    assert_eq!(
-        *steps
+    let recorded_steps = || {
+        steps
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner),
-        vec![1, 2, 3, 4, 5, 6, 6, 6, 6, 6]
-    );
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    };
+    tokio::time::timeout(Duration::from_secs(5), wait_for_steps(&steps, 10))
+        .await
+        .unwrap_or_else(|_| panic!("the gateway should record ten back-off steps"));
+    assert_eq!(recorded_steps(), vec![1, 2, 3, 4, 5, 6, 6, 6, 6, 6]);
 }
 
 #[test]

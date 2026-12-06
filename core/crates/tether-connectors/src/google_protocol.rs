@@ -185,14 +185,18 @@ fn required_u64(value: &Value, key: &str, message: &str) -> Result<u64, GoogleEr
         .ok_or_else(|| GoogleError::Protocol(message.into()))
 }
 
-pub(crate) fn valid_file_id(id: &str) -> bool {
+/// Returns whether a string is a well-formed Drive file id.
+#[must_use]
+pub fn valid_file_id(id: &str) -> bool {
     (1..=100).contains(&id.len())
         && id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
 }
 
-pub(crate) fn valid_range(range: &str) -> bool {
+/// Returns whether a string is a well-formed Sheets range.
+#[must_use]
+pub fn valid_range(range: &str) -> bool {
     (1..=100).contains(&range.len())
         && range.bytes().all(|byte| {
             byte.is_ascii_alphanumeric()

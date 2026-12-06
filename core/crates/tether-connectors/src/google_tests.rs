@@ -606,3 +606,30 @@ async fn a_call_401_refreshes_once_and_retries_once() {
     );
     assert_eq!(http.requests().len(), 4);
 }
+
+#[tokio::test]
+async fn with_http_builds_a_client_on_the_given_transport_and_refuses_empty_credentials() {
+    let http = FakeHttp::scripted(vec![token_reply("access-1", None, 3600)]);
+    let client = GoogleClient::with_http(
+        "fake-client-id",
+        "fake-client-secret",
+        Arc::clone(&http) as Arc<dyn GoogleHttp>,
+    )
+    .unwrap_or_else(|error| panic!("client should build: {error}"));
+    client.set_refresh_token("fake-refresh-token".into());
+    let cancel = CancellationToken::new();
+
+    assert_eq!(
+        client.access_token(&cancel).await.as_deref(),
+        Ok("access-1")
+    );
+    assert_eq!(
+        client.access_token(&cancel).await.as_deref(),
+        Ok("access-1")
+    );
+    assert_eq!(http.requests().len(), 1);
+    for (id, secret) in [("", "fake-client-secret"), ("fake-client-id", "")] {
+        let refused = GoogleClient::with_http(id, secret, Arc::clone(&http) as Arc<dyn GoogleHttp>);
+        assert!(matches!(refused, Err(GoogleError::NotAvailable)));
+    }
+}

@@ -9,6 +9,7 @@ mod ip;
 mod pairing;
 mod random;
 mod router;
+mod telegram;
 
 pub use backend::{ReqwestWebBackend, WebBackend, WebBody, WebFuture, WebReply};
 #[cfg(test)]
@@ -23,6 +24,9 @@ pub use pairing::{PairOutcome, Pairing};
 pub use router::{
     APPROVAL_TOKEN_LENGTH, HELP_TEXT, LinkedChats, PendingApprovalInfo, RouteAction, Router,
 };
+pub use telegram::{
+    TelegramConnector, TelegramHttp, TelegramHttpError, TelegramHttpFuture, TelegramReply,
+};
 
 #[cfg(test)]
 mod hardening_tests;
@@ -35,3 +39,5 @@ mod pairing_tests;
 mod random_tests;
 #[cfg(test)]
 mod router_tests;
+#[cfg(test)]
+mod telegram_tests;

@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use super::connectors_runtime_support::{
-    RecoverMutex, StoreLinks, action_view, append_approval, cut_chars, event_action_id,
-    map_connector_error, now_ms, now_ms_u64, saturating_i64,
+    RecoverMutex, StoreLinks, action_view, cut_chars, event_action_id, map_connector_error,
+    map_connector_error_kind, now_ms, now_ms_u64, saturating_i64,
 };
 #[allow(clippy::wildcard_imports)]
 use super::*;
@@ -63,12 +63,15 @@ impl ConnectorRuntime {
         state: &mut RuntimeState,
         request: &ApprovalRequest<'_>,
         first_token: &mut String,
-        messages: &mut Vec<Outbound>,
+        messages: &mut Vec<ApprovalMessage>,
     ) {
         let Some((token, message)) = self.register_approval(state, request) else {
             return;
         };
-        append_approval(first_token, messages, &token, message);
+        if first_token.is_empty() {
+            first_token.push_str(&token);
+        }
+        messages.push(ApprovalMessage { token, message });
     }
 
     fn register_approval(
@@ -76,23 +79,30 @@ impl ConnectorRuntime {
         state: &mut RuntimeState,
         request: &ApprovalRequest<'_>,
     ) -> Option<(String, Outbound)> {
+        let title = self.redact_and_cut(request.session_title);
+        let tool = self.redact_and_cut(request.tool);
+        let target = self.redact_and_cut(request.target);
         let pending = PendingApprovalInfo {
             chat: ChatId(request.chat_id.to_owned()),
-            title: self.redact_and_cut(request.session_title),
-            tool: self.redact_and_cut(request.tool),
-            target: self.redact_and_cut(request.target),
+            title: title.clone(),
+            tool: tool.clone(),
+            target,
             session_id: request.session_id.to_owned(),
             call_id: request.tool_call_id.to_owned(),
             expires_at_ms: request.now.saturating_add(APPROVAL_LIFETIME_MS),
         };
-        let (token, message) = state.router.register_approval(pending)?;
+        let (token, mut message) = state.router.register_approval(pending)?;
+        message.text = self.redact_and_cut(&message.text);
         state.pending.insert(
             token.clone(),
             PendingApproval {
-                target: ApprovalTargetView {
-                    session_id: request.session_id.to_owned(),
-                    tool_call_id: request.tool_call_id.to_owned(),
-                },
+                chat: ChatId(request.chat_id.to_owned()),
+                message_ref: None,
+                sent_text: message.text.clone(),
+                title,
+                tool,
+                session_id: request.session_id.to_owned(),
+                tool_call_id: request.tool_call_id.to_owned(),
                 expires_at_ms: request.now.saturating_add(APPROVAL_LIFETIME_MS),
             },
         );
@@ -127,6 +137,10 @@ impl ConnectorRuntime {
         self.check_and_store_connector(connector)
     }
 
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "Credential checks update status before returning a fatal auth error"
+    )]
     fn check_and_store_connector(
         &self,
         connector: Arc<dyn ChatConnector>,
@@ -139,13 +153,15 @@ impl ConnectorRuntime {
         state.connector_checked = true;
         match check {
             Ok(info) => state.bot_name = Some(info.display_name),
-            Err(ConnectorError::InvalidCredentials) => {
-                let error = ConnectorRuntimeError::InvalidCredentials;
-                state.stopped_error = Some(error.clone());
-                state.last_error = Some(error.to_string());
-                return Err(error);
+            Err(error) => {
+                let mapped = map_connector_error(&error);
+                state.last_error = Some(mapped.to_string());
+                state.last_error_kind = Some(map_connector_error_kind(&error));
+                if matches!(error, ConnectorError::InvalidCredentials) {
+                    state.stopped_error = Some(mapped.clone());
+                    return Err(mapped);
+                }
             }
-            Err(_) => {}
         }
         Ok(connector)
     }
@@ -180,6 +196,7 @@ impl ConnectorRuntime {
         }
         state.last_poll_ms = Some(now_ms());
         state.last_error = None;
+        state.last_error_kind = None;
         state.backoff_ms = FIRST_BACKOFF_MS;
         Ok(PollResult {
             actions,
@@ -197,6 +214,7 @@ impl ConnectorRuntime {
         }
         let mut state = self.state.lock_or_recover();
         state.last_error = Some(mapped.to_string());
+        state.last_error_kind = Some(map_connector_error_kind(error));
         if matches!(
             error,
             ConnectorError::Conflict | ConnectorError::InvalidCredentials
@@ -280,6 +298,15 @@ impl ConnectorRuntime {
                     .map_err(|_| ConnectorRuntimeError::Unavailable)?;
                 state.pairing_open_until_ms = None;
                 Ok(vec![ConnectorActionView::Paired { chat_id: chat.0 }])
+            }
+            RouteAction::Approve { token } => {
+                self.edit_approval_answer(connector, &token, "Approved")
+                    .await;
+                Ok(vec![ConnectorActionView::Approve { token }])
+            }
+            RouteAction::Deny { token } => {
+                self.edit_approval_answer(connector, &token, "Denied").await;
+                Ok(vec![ConnectorActionView::Deny { token }])
             }
             action => Ok(action_view(action).into_iter().collect()),
         }

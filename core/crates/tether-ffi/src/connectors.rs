@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tether_connectors::{
-    ChatConnector, ChatId, ConnectorError, Inbound, Outbound, Pairing, PendingApprovalInfo,
-    RouteAction, Router, TelegramConnector,
+    ChatConnector, ChatId, ConnectorError, Inbound, MessageRef, Outbound, Pairing,
+    PendingApprovalInfo, RouteAction, Router, TelegramConnector,
 };
 use tether_secrets::{Redactor, Secret};
 use tether_store::Store;
@@ -67,6 +67,14 @@ pub struct LinkedChatView {
     pub paired_at_ms: i64,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, uniffi::Enum)]
+pub enum ConnectorErrorKindView {
+    BadToken,
+    Conflict,
+    NoNetwork,
+    Other,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, uniffi::Record)]
 pub struct ConnectorStatusView {
     pub configured: bool,
@@ -75,6 +83,13 @@ pub struct ConnectorStatusView {
     pub pairing_open_until_ms: Option<i64>,
     pub last_poll_ms: Option<i64>,
     pub last_error: Option<String>,
+    pub last_error_kind: Option<ConnectorErrorKindView>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, uniffi::Record)]
+pub struct ConnectorPendingApprovalView {
+    pub title: String,
+    pub tool: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, uniffi::Record)]
@@ -127,14 +142,27 @@ struct RuntimeState {
     bot_name: Option<String>,
     last_poll_ms: Option<i64>,
     last_error: Option<String>,
+    last_error_kind: Option<ConnectorErrorKindView>,
     stopped_error: Option<ConnectorRuntimeError>,
     backoff_ms: u64,
     cancel: CancellationToken,
 }
 
+#[derive(Clone)]
 struct PendingApproval {
-    target: ApprovalTargetView,
+    chat: ChatId,
+    message_ref: Option<MessageRef>,
+    sent_text: String,
+    title: String,
+    tool: String,
+    session_id: String,
+    tool_call_id: String,
     expires_at_ms: u64,
+}
+
+struct ApprovalMessage {
+    token: String,
+    message: Outbound,
 }
 
 #[derive(Clone, Copy)]
@@ -165,6 +193,7 @@ impl RuntimeState {
             bot_name: None,
             last_poll_ms: None,
             last_error: None,
+            last_error_kind: None,
             stopped_error: None,
             backoff_ms: FIRST_BACKOFF_MS,
             cancel: CancellationToken::new(),
@@ -225,6 +254,7 @@ impl ConnectorRuntime {
         state.bot_name = Some(info.display_name.clone());
         state.stopped_error = None;
         state.last_error = None;
+        state.last_error_kind = None;
         Ok(BotInfoView {
             name: info.display_name,
         })
@@ -286,6 +316,7 @@ impl ConnectorRuntime {
                 .filter(|until| *until > now_ms()),
             last_poll_ms: state.last_poll_ms,
             last_error: state.last_error.clone(),
+            last_error_kind: state.last_error_kind.clone(),
         }
     }
 
@@ -325,6 +356,7 @@ impl ConnectorRuntime {
         state.cancel = CancellationToken::new();
         state.stopped_error = None;
         state.last_error = None;
+        state.last_error_kind = None;
     }
 
     pub fn send_text(&self, chat_id: String, text: String) -> Result<(), ConnectorRuntimeError> {

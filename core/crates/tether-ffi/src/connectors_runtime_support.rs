@@ -37,18 +37,6 @@ pub(super) fn action_view(action: RouteAction) -> Option<ConnectorActionView> {
     }
 }
 
-pub(super) fn append_approval(
-    first_token: &mut String,
-    messages: &mut Vec<Outbound>,
-    token: &str,
-    message: Outbound,
-) {
-    if first_token.is_empty() {
-        first_token.push_str(token);
-    }
-    messages.push(message);
-}
-
 pub(super) fn event_action_id(event: &Inbound) -> Option<String> {
     match event {
         Inbound::Action { action_id, .. } => Some(action_id.clone()),
@@ -88,6 +76,17 @@ pub(super) fn map_connector_error(error: &ConnectorError) -> ConnectorRuntimeErr
         ConnectorError::Protocol(_) => ConnectorRuntimeError::Protocol,
         ConnectorError::RateLimited { .. } => ConnectorRuntimeError::RateLimited,
         ConnectorError::Cancelled => ConnectorRuntimeError::Cancelled,
+    }
+}
+
+pub(super) fn map_connector_error_kind(error: &ConnectorError) -> ConnectorErrorKindView {
+    match error {
+        ConnectorError::InvalidCredentials => ConnectorErrorKindView::BadToken,
+        ConnectorError::Conflict => ConnectorErrorKindView::Conflict,
+        ConnectorError::Offline => ConnectorErrorKindView::NoNetwork,
+        ConnectorError::RateLimited { .. }
+        | ConnectorError::Protocol(_)
+        | ConnectorError::Cancelled => ConnectorErrorKindView::Other,
     }
 }
 

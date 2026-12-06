@@ -26,6 +26,15 @@ Two views: [Present now](#present-now-p0) shows what exists in the repo today an
 - The large Compose screens are split by section (`ArtifactEditor{Screen,Export}`, `ArtifactLibrary{Screen,Lists,Sheets}`, `Design{Editor,Canvas,Toolbar,Image}`, `Data{Editor,Table,Chart,Import}`, `Sheets{Editor,Grid}`, `ScheduleEditor{Screen,Sections,Sheets}`, `ScheduleLibrary{Screen,Rows}`, `ScheduleRun{Service,Notices,Checks}`), so each file stays under the 400-line limit.
 - `android/app/src/main/res/values/{artifacts,schedules,schedule_platform}.xml`: localized strings for the new flows.
 
+### Feature folders: chat connectors
+
+- `core/crates/tether-connectors/src/{connector,pairing,random,router}.rs`: the `ChatConnector` trait, the 6-digit pairing code and its lockout, random tokens, and the command router. `telegram*.rs` is the Telegram client (HTTP layer, wire types, trait implementation).
+- `core/crates/tether-ffi/src/connectors*.rs`: `ConnectorRuntime`, the UniFFI object the app calls. `connectors.rs` holds the exported records and methods, `connectors_runtime_methods.rs` the polling and sending internals, `connectors_runtime_approvals.rs` the approval messages, and `connectors_runtime_support.rs` helpers.
+- `android/app/src/main/kotlin/app/tether/connectorplatform/`: the foreground service (`ConnectorService`), the poll loop with back-off (`ConnectorLoop`), the runner that turns chat actions into sessions and approvals (`ConnectorActionRunner`), and the relay of session events to the chat (`ConnectorEvents`).
+- `android/app/src/main/kotlin/app/tether/settings/connectors/`: the Connectors list and the Telegram screen, plus `CoreConnectorsGateway`, which adapts the runtime to the screens.
+- `android/app/src/main/kotlin/app/tether/nav/ConnectorsRoutes.kt`: routes for both screens.
+- `android/app/src/main/res/values/strings_connectors.xml`: connector strings.
+
 ```
 tether/
 ├── README.md                  Landing page
@@ -68,7 +77,7 @@ tether/
 │       ├── tether-providers/  lib.rs (ChatProvider, ModelCatalog), catalog.rs, client.rs (shared HTTP client), error.rs, event.rs, image.rs, pricing/ and data/prices/, request.rs, sse.rs (SseParser), transport.rs (shared request and stream code), deepseek.rs, openrouter.rs; adapters anthropic/, openai/, gemini/, openai_compat/ (each with http, messages, models, request, stream, wire, and tests/)
 │       ├── tether-ffi/        UniFFI surface, builds libtether_core.so
 │       │   ├── uniffi.toml
-│       │   └── src/{lib,approvals,archive,artifacts,attachments,backup,backup_support,backup_views,backup_restore_support,callbacks,ci,ci_service,ci_types,commands,commands_skills,config,context,drawer,environment_view,executors,executors_download,executors_http,executors_linux,executors_paths,files,files_bytes,git,git_clone,git_remote,git_support,git_types,github,github_token_info,highlight,knowledge,logging,mcp,mcp_helpers,mcp_ops,mcp_stdio,mcp_support,mcp_types,memory,network,notify,project_location,provider_settings,quality,questions,resources,resume,review,schedules,schedules_views,secrets,session_control,sessions,shell,skills,skills_samples,storage,storage_archive,storage_archive_verify,storage_delete,storage_machine,storage_reset,storage_retention,storage_views,updater,usage,vault,vault_archive,vault_manifest,vault_sync,vault_views,workspace_edit}.rs; folders sessions/ (new_session, open, prompt, provider, recovery, rewind_message, runner_turns, runs, tool_results, types, user_runs, ux), projects/, review/ (models), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), updater/, views/ (approval, checkpoint, context, error, event, new_session, plan, process, project, question, run, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
+│       │   └── src/{lib,approvals,archive,artifacts,attachments,backup,backup_support,backup_views,backup_restore_support,callbacks,ci,ci_service,ci_types,commands,commands_skills,config,connectors,connectors_runtime_approvals,connectors_runtime_methods,connectors_runtime_support,context,drawer,environment_view,executors,executors_download,executors_http,executors_linux,executors_paths,files,files_bytes,git,git_clone,git_remote,git_support,git_types,github,github_token_info,highlight,knowledge,logging,mcp,mcp_helpers,mcp_ops,mcp_stdio,mcp_support,mcp_types,memory,network,notify,project_location,provider_settings,quality,questions,resources,resume,review,schedules,schedules_views,secrets,session_control,sessions,shell,skills,skills_samples,storage,storage_archive,storage_archive_verify,storage_delete,storage_machine,storage_reset,storage_retention,storage_views,updater,usage,vault,vault_archive,vault_manifest,vault_sync,vault_views,workspace_edit}.rs; folders sessions/ (new_session, open, prompt, provider, recovery, rewind_message, runner_turns, runs, tool_results, types, user_runs, ux), projects/, review/ (models), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), updater/, views/ (approval, checkpoint, context, error, event, new_session, plan, process, project, question, run, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
 │       ├── tether-quality/    Quality gate: smell and slop rules, prose checks, linters, review parsing, highlighting, thresholds
 │       │   ├── data/{generic_names.txt,slop_patterns.toml,slop_words.txt} (shared with slop-lint)
 │       │   └── src/{lib,highlight,language,manifest,model,prose,registry,report,review,thresholds}.rs; linters/{command,parse}.rs; rules/{mod,slop,smell,smell_text,tests_rules,util}.rs; tests/ (integration tests, Markdown and Rust fixtures)
@@ -99,8 +108,8 @@ tether/
 │       │   └── src/main.rs; tests/cli.rs
 │       ├── tether-ci/         GitHub Actions client, workflow file, failure log parser, run poller
 │       │   └── src/{lib,client,logs,poll,workflow}.rs; folders client/ and logs/ (support.rs each); tests/ci_tests.rs
-│       ├── tether-connectors/ Web fetch, HTML to text, and public IP checks for SSRF protection
-│       │   └── src/{lib,backend,content,fetch,html,ip}.rs; hardening_tests.rs (test module)
+│       ├── tether-connectors/ Web fetch, HTML to text, public IP checks for SSRF protection, and the chat connectors (traits, pairing, router, Telegram client)
+│       │   └── src/{lib,backend,connector,content,fetch,html,ip,pairing,random,router,telegram,telegram_http,telegram_protocol}.rs; `*_tests.rs` test modules
 │       └── tether-mcp/        MCP client for Streamable HTTP and stdio servers
 │           └── src/{lib,names,protocol,render,session,session_support,session_types,stdio,stdio_process,stdio_session,tool_parsing,transport}.rs; test modules tests.rs, hardening_tests.rs, stdio_tests.rs
 ├── android/
@@ -148,6 +157,7 @@ tether/
 │   │           ├── platform/            Notifications and channels, agent run service, session registry, network monitor, platform bridge
 │   │           ├── schedules/           Schedule library, editor, detail, and run rows
 │   │           ├── scheduleplatform/    Android alarm and service bridge for schedules
+│   │           ├── connectorplatform/   Foreground service, poll loop, action runner, and relay of approvals and results for chat connectors
 │   │           ├── settings/            Settings and privacy screens (including the screenshot protection switch), data, permissions, notifications, profile, model defaults, app lock, logs export
 │   │           ├── settings/github/     GitHub account, clone, and Git identity screens, device code panel
 │   │           ├── settings/mcp/        MCP server list, server detail, HTTP and stdio add sheets, command confirmation, tool rows, MCP gateway

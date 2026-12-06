@@ -1,6 +1,6 @@
 # Chat connectors: the `Connector` trait and Telegram (N1-01)
 
-Status: design, 2026-12-05. Covers issue #125 (N1-01). Discord (#127, N2-01) reuses this design.
+Status: built, in review, 2026-12-06 (P13-17 to P13-20). Covers issue #125 (N1-01). Discord (#127, N2-01) reuses this design.
 Decisions: D12 (connectors after v1 on one trait), Q7 (user-created bots only), the product-scope table in section 7.
 
 ## 1. What this is
@@ -62,6 +62,8 @@ When a chat is paired and the "Send to Telegram" switch is on: an approval reque
 Settings, Connectors, Telegram. Steps for BotFather (three lines). A secret field for the token and a Test and save button (`getMe` shows the bot name). A Pair button that shows the six-digit code with a countdown and "Send `/pair 123456` to your bot". The paired chats with Unpair. A switch to run the connector service. One status line: running, last poll time, or the last error. A plain line: "Works only while this phone is online and Tether's service is running."
 
 The service is a foreground service with a low-importance notification ("Telegram connected"). It starts when the connector is configured, paired, and switched on, and stops when any of these ends.
+
+The service starts when the app opens and the switch is on. There is no boot receiver, so after a restart of the phone the person opens Tether once. An approval answered in the app, or from a notification, edits the chat's message to say so (`answered_in_app`), and a tapped button in the chat edits its own message to show the answer. `/status` reads the pending approvals from the runtime. The status line reads a typed error kind (`BadToken`, `Conflict`, `NoNetwork`, `Other`), so the screen needs no parsing of text.
 
 ## 8. Build order and checks
 

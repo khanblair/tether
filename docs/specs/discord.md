@@ -1,6 +1,6 @@
 # Discord connector (N2-01)
 
-Status: design, 2026-12-06. Covers issue #127 (N2-01). It reuses the `Connector` traits, the pairing rules, and the router from `docs/specs/connectors.md`. Read that file first. This file lists only what differs.
+Status: built, in review, 2026-12-06 (P13-23 to P13-25). A live bot check is a device check. Covers issue #127 (N2-01). It reuses the `Connector` traits, the pairing rules, and the router from `docs/specs/connectors.md`. Read that file first. This file lists only what differs.
 
 ## 1. What this is
 
@@ -67,7 +67,7 @@ The bot and the person must share a server before Discord lets them DM, and the 
 |---|---|
 | Discord client: REST, Gateway task, trait implementation | `tether-connectors` (`discord*.rs`) |
 | Library | `tokio-tungstenite` 0.30 with `rustls-tls-webpki-roots`, in `tether-connectors` only (D78) |
-| Runtime | `tether-ffi` `ConnectorRuntime`, extended with `discord_*` methods that mirror the Telegram ones |
+| Runtime | `tether-ffi` `ConnectorRuntime`: one instance per chat service (`ConnectorRuntime.discord(...)` builds the Discord one), sharing the database and the vault. `save_token` and `clear` serve both kinds |
 | Loop and service | The same foreground service as Telegram; it runs one loop per configured connector |
 | Screens | Settings, Connectors, Discord (same layout as Telegram, different setup steps) |
 

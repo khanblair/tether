@@ -26,6 +26,8 @@ Versions come from the workspace `[workspace.dependencies]` table in `core/Cargo
 |---|---|---|---|
 | `tokio` | 1.x, features `sync`, `time`, `rt`, `macros`, `fs`, `io-util`, `process` | Async runtime, channels, timers, blocking pool, child processes for stdio MCP servers | Standard; needed by reqwest and our actors |
 | `tokio-util` | 0.7.x | Cancellation tokens, codecs | Clean turn interruption |
+| `tokio-tungstenite` | 0.30, features `connect` and `rustls-tls-webpki-roots`, default features off, in `tether-connectors` only | The Discord Gateway WebSocket | Discord has no polling for new direct messages (D78). It uses the same bundled root certificates as `reqwest`, so it needs no Android trust store call |
+| `futures-util` | 0.3, features `std` and `sink`, default features off, in `tether-connectors` only | Splits and drives the Discord WebSocket stream and sink | Needed by `tokio-tungstenite`'s stream API |
 | `reqwest` | 0.12.x, features `rustls-tls`, `stream`, `json`; default features off | All HTTP | One client for providers, GitHub, MCP, downloads |
 | `webpki-roots` | 1.0.12, transitive through reqwest's `rustls-tls` feature | Bundled Mozilla root certificates for provider, GitHub API, and `web_fetch` calls | The core reads its own roots and not the Android trust store, so behavior is the same on every device. Not a direct dependency |
 | `rustls-platform-verifier` | 0.7.1, direct in `tether-ffi` for Android only, also transitive through `gix-transport` (reqwest 0.13) | Certificate checks for git over HTTPS | It reads the Android trust store, so it needs an init call on Android. `tls_android.rs` makes that call at start. Not yet run on a device |

@@ -1,6 +1,6 @@
 # Google Workspace connector (N3-01)
 
-Status: design, 2026-12-06. Covers issue #129 (N3-01). Decisions: D12 (connectors after v1), Q8 (Drive file scope and Sheets only), D79 below.
+Status: client (P13-26) and screen without its gateway (P13-28) built, tools and runtime (P13-27) in progress, 2026-12-06. A live account check is a device check. Covers issue #129 (N3-01). Decisions: D12 (connectors after v1), Q8 (Drive file scope and Sheets only), D79 below.
 
 ## 1. What this is
 

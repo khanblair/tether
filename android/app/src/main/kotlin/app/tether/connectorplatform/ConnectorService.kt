@@ -5,24 +5,30 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import androidx.core.content.ContextCompat
-import app.tether.R
 import app.tether.TetherApp
-import app.tether.settings.connectors.ConnectorFailure
+import app.tether.di.AppModule
+import app.tether.di.connectorWiring
+import app.tether.settings.connectors.ChatConnectorKind
+import app.tether.settings.connectors.messageRes
+import app.tether.settings.connectors.strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Keeps Tether listening for chat messages while the person has the connector on. It runs the poll
- * loop, runs what the chats ask, and forwards approvals and results from every session. It is a
- * foreground service with a quiet notice, so Android keeps the process alive.
+ * Keeps Tether listening for chat messages while the person has a connector on. It runs one poll
+ * loop for each connector that is on, runs what the chats ask, and forwards approvals and results
+ * from every session to every running connector. It is a foreground service with a quiet notice,
+ * so Android keeps the process alive. Starting it again re-reads which connectors are on.
  */
 class ConnectorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var loop: Job? = null
+    private val loops = ConcurrentHashMap<ChatConnectorKind, Job>()
+    private val backends = ConcurrentHashMap<ChatConnectorKind, ConnectorBackend>()
     private var events: QueuedConnectorEvents? = null
     private var app: AppConnectorApp? = null
     private lateinit var notices: ConnectorNotices
@@ -42,8 +48,9 @@ class ConnectorService : Service() {
             return START_NOT_STICKY
         }
         startForeground(ConnectorNotices.RUNNING_ID, notices.running())
-        if (loop == null) startLoop()
-        return START_STICKY
+        syncLoops()
+        if (loops.isEmpty()) stopSelf()
+        return if (loops.isEmpty()) START_NOT_STICKY else START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -56,30 +63,65 @@ class ConnectorService : Service() {
         super.onDestroy()
     }
 
-    private fun startLoop() {
+    /** Stops the loops of connectors switched off and starts the loops of those switched on. */
+    private fun syncLoops() {
         val module = (application as TetherApp).module
-        val backend = module.connectors.backend
-        val texts = AndroidConnectorTexts(this)
-        val appGlue = AppConnectorApp(this, module, backend::pendingApprovalCount)
+        val plan = planLoops(ConnectorSwitch.enabled(this), loops.keys)
+        plan.stop.forEach(::stopLoop)
+        if (plan.start.isNotEmpty()) shareEvents(module)
+        plan.start.forEach { startLoop(module, it) }
+    }
+
+    /** Builds the parts every connector shares: the app glue and the session event relay. */
+    private fun shareEvents(module: AppModule) {
+        if (events != null) return
+        val glue =
+            AppConnectorApp(module) {
+                backends.values.sumOf(ConnectorBackend::pendingApprovalCount)
+            }
         val queued =
-            QueuedConnectorEvents(scope, backend, texts, onTurnEnded = appGlue::release)
-        app = appGlue
+            QueuedConnectorEvents(
+                scope,
+                FanOutAnnouncer({ backends.values }),
+                AndroidConnectorTexts(this, ChatConnectorKind.Telegram),
+                onTurnEnded = glue::release,
+            )
+        app = glue
         events = queued
         ConnectorRelay.events = queued
-        val runner = ConnectorActionRunner(appGlue, backend, texts)
-        loop =
+    }
+
+    private fun startLoop(
+        module: AppModule,
+        kind: ChatConnectorKind,
+    ) {
+        val glue = app ?: return
+        val backend = module.connectorWiring(kind).backend
+        backends[kind] = backend
+        val runner = ConnectorActionRunner(glue, backend, AndroidConnectorTexts(this, kind))
+        loops[kind] =
             scope.launch {
                 val stopped = ConnectorLoop(backend, runner::run).run()
-                notices.stopped(stopped.failure.sentence(this@ConnectorService))
-                stopSelf()
+                notices.stopped(
+                    getString(kind.strings().title),
+                    getString(stopped.failure.messageRes(kind)),
+                )
+                loops.remove(kind)
+                backends.remove(kind)
+                if (loops.isEmpty()) stopSelf()
             }
+    }
+
+    private fun stopLoop(kind: ChatConnectorKind) {
+        loops.remove(kind)?.cancel()
+        backends.remove(kind)
     }
 
     companion object {
         internal const val ACTION_START = "app.tether.connector.START"
         internal const val ACTION_STOP = "app.tether.connector.STOP"
 
-        /** Starts the service. Returns false when Android refuses a background launch. */
+        /** Starts the service, or tells a running one to re-read the switches. False if refused. */
         fun start(context: Context): Boolean =
             try {
                 ContextCompat.startForegroundService(
@@ -95,17 +137,10 @@ class ConnectorService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, ConnectorService::class.java))
         }
+
+        /** Makes the service match the switches: running when any connector is on, else stopped. */
+        fun sync(context: Context) {
+            if (ConnectorSwitch.enabled(context).isEmpty()) stop(context) else start(context)
+        }
     }
 }
-
-/** The sentence for a failure that stopped polling. */
-internal fun ConnectorFailure.sentence(context: Context): String =
-    context.getString(
-        when (this) {
-            ConnectorFailure.BadToken -> R.string.connectors_error_bad_token
-            ConnectorFailure.Offline -> R.string.connectors_error_offline
-            ConnectorFailure.Conflict -> R.string.connectors_error_conflict
-            ConnectorFailure.Busy -> R.string.connectors_error_busy
-            ConnectorFailure.Unknown -> R.string.connectors_error_unknown
-        },
-    )

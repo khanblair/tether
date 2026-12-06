@@ -1025,7 +1025,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_connectorruntime_cancel_poll(
     ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_clear(
+    ): Int
     external fun uniffi_tether_core_checksum_method_connectorruntime_poll_once(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_connectorruntime_save_token(
     ): Int
     external fun uniffi_tether_core_checksum_method_connectorruntime_send_text(
     ): Int
@@ -1034,10 +1038,6 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_connectorruntime_start_polling(
     ): Int
     external fun uniffi_tether_core_checksum_method_connectorruntime_status(
-    ): Int
-    external fun uniffi_tether_core_checksum_method_connectorruntime_telegram_clear(
-    ): Int
-    external fun uniffi_tether_core_checksum_method_connectorruntime_telegram_save_token(
     ): Int
     external fun uniffi_tether_core_checksum_method_connectorruntime_unpair(
     ): Int
@@ -1565,6 +1565,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_constructor_ciruntime_new(
     ): Int
+    external fun uniffi_tether_core_checksum_constructor_connectorruntime_discord(
+    ): Int
     external fun uniffi_tether_core_checksum_constructor_connectorruntime_new(
     ): Int
     external fun uniffi_tether_core_checksum_constructor_drawerruntime_new(
@@ -1751,11 +1753,17 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_tether_core_fn_free_connectorruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_tether_core_fn_constructor_connectorruntime_discord(`databasePath`: RustBuffer.ByValue,`vault`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
     external fun uniffi_tether_core_fn_constructor_connectorruntime_new(`databasePath`: RustBuffer.ByValue,`vault`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_tether_core_fn_method_connectorruntime_cancel_poll(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_tether_core_fn_method_connectorruntime_clear(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_method_connectorruntime_poll_once(`ptr`: Long,`waitMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_connectorruntime_save_token(`ptr`: Long,`token`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_connectorruntime_send_text(`ptr`: Long,`chatId`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1764,10 +1772,6 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_connectorruntime_start_polling(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_method_connectorruntime_status(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    external fun uniffi_tether_core_fn_method_connectorruntime_telegram_clear(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    external fun uniffi_tether_core_fn_method_connectorruntime_telegram_save_token(`ptr`: Long,`token`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_connectorruntime_unpair(`ptr`: Long,`chatId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -2688,7 +2692,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_connectorruntime_cancel_poll() and 0xFFFF) != 26127) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_clear() and 0xFFFF) != 52532) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_connectorruntime_poll_once() and 0xFFFF) != 37225) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_save_token() and 0xFFFF) != 8597) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_connectorruntime_send_text() and 0xFFFF) != 6797) {
@@ -2701,12 +2711,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_connectorruntime_status() and 0xFFFF) != 58780) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_telegram_clear() and 0xFFFF) != 58730) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_connectorruntime_telegram_save_token() and 0xFFFF) != 11388) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_connectorruntime_unpair() and 0xFFFF) != 5201) {
@@ -3496,6 +3500,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_ciruntime_new() and 0xFFFF) != 40643) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_constructor_connectorruntime_discord() and 0xFFFF) != 108) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_constructor_connectorruntime_new() and 0xFFFF) != 13036) {
@@ -5833,7 +5840,17 @@ public interface ConnectorRuntimeInterface {
     
     fun `cancelPoll`()
     
+    /**
+     * Removes the token and every chat link for this connector.
+     */
+    fun `clear`()
+    
     fun `pollOnce`(`waitMs`: kotlin.Long): PollResult
+    
+    /**
+     * Saves and checks a bot token before replacing the current token.
+     */
+    fun `saveToken`(`token`: kotlin.String): BotInfoView
     
     fun `sendText`(`chatId`: kotlin.String, `text`: kotlin.String)
     
@@ -5842,16 +5859,6 @@ public interface ConnectorRuntimeInterface {
     fun `startPolling`()
     
     fun `status`(): ConnectorStatusView
-    
-    /**
-     * Removes the Telegram token and every Telegram chat link.
-     */
-    fun `telegramClear`()
-    
-    /**
-     * Saves and checks a Telegram bot token before replacing the current token.
-     */
-    fun `telegramSaveToken`(`token`: kotlin.String): BotInfoView
     
     fun `unpair`(`chatId`: kotlin.String)
     
@@ -5997,6 +6004,22 @@ open class ConnectorRuntime: Disposable, AutoCloseable, ConnectorRuntimeInterfac
     
 
     
+    /**
+     * Removes the token and every chat link for this connector.
+     */
+    @Throws(ConnectorRuntimeException::class)override fun `clear`()
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_clear(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
     @Throws(ConnectorRuntimeException::class)override fun `pollOnce`(`waitMs`: kotlin.Long): PollResult {
             return FfiConverterTypePollResult.lift(
     callWithHandle {
@@ -6005,6 +6028,24 @@ open class ConnectorRuntime: Disposable, AutoCloseable, ConnectorRuntimeInterfac
         it,
         
         FfiConverterLong.lower(`waitMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Saves and checks a bot token before replacing the current token.
+     */
+    @Throws(ConnectorRuntimeException::class)override fun `saveToken`(`token`: kotlin.String): BotInfoView {
+            return FfiConverterTypeBotInfoView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_save_token(
+        it,
+        
+        FfiConverterString.lower(`token`),_status)
 }
     }
     )
@@ -6059,40 +6100,6 @@ open class ConnectorRuntime: Disposable, AutoCloseable, ConnectorRuntimeInterfac
     UniffiLib.uniffi_tether_core_fn_method_connectorruntime_status(
         it,
         _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * Removes the Telegram token and every Telegram chat link.
-     */
-    @Throws(ConnectorRuntimeException::class)override fun `telegramClear`()
-        = 
-    callWithHandle {
-    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
-    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_telegram_clear(
-        it,
-        _status)
-}
-    }
-    
-    
-
-    
-    /**
-     * Saves and checks a Telegram bot token before replacing the current token.
-     */
-    @Throws(ConnectorRuntimeException::class)override fun `telegramSaveToken`(`token`: kotlin.String): BotInfoView {
-            return FfiConverterTypeBotInfoView.lift(
-    callWithHandle {
-    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
-    UniffiLib.uniffi_tether_core_fn_method_connectorruntime_telegram_save_token(
-        it,
-        
-        FfiConverterString.lower(`token`),_status)
 }
     }
     )
@@ -6207,11 +6214,23 @@ open class ConnectorRuntime: Disposable, AutoCloseable, ConnectorRuntimeInterfac
 
 
     
+    companion object {
+        
+    @Throws(ConnectorRuntimeException::class) fun `discord`(`databasePath`: kotlin.String, `vault`: SecretVault): ConnectorRuntime {
+            return FfiConverterTypeConnectorRuntime.lift(
+    uniffiRustCallWithError(ConnectorRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_constructor_connectorruntime_discord(
     
-    /**
-     * @suppress
-     */
-    companion object
+        
+        FfiConverterString.lower(`databasePath`),
+        FfiConverterTypeSecretVault.lower(`vault`),_status)
+}
+    )
+    }
+    
+
+        
+    }
     
 }
 

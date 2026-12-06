@@ -13,6 +13,7 @@ class ConnectorActionRunnerTest {
     ) : ConnectorApp {
         var outcome: StartOutcome = StartOutcome.Started("s1")
         val started = mutableListOf<Pair<String, String>>()
+        val marks = mutableListOf<String>()
         val approved = mutableListOf<ApprovalTarget>()
         val denied = mutableListOf<ApprovalTarget>()
         val stopped = mutableListOf<String>()
@@ -23,8 +24,10 @@ class ConnectorActionRunnerTest {
         override suspend fun start(
             project: ConnectorProject,
             firstMessage: String,
+            via: String,
         ): StartOutcome {
             started += project.id to firstMessage
+            marks += via
             return outcome
         }
 
@@ -55,6 +58,8 @@ class ConnectorActionRunnerTest {
     }
 
     private object Texts : ConnectorTexts {
+        override fun via() = "[via test]"
+
         override fun paired() = "paired"
 
         override fun noProjects() = "no projects"
@@ -94,6 +99,16 @@ class ConnectorActionRunnerTest {
 
             assertEquals(listOf("p2" to "write notes"), app.started)
             assertEquals(listOf("c1" to "started in Notes"), outbox.sent)
+        }
+
+    @Test
+    fun `a task is marked with the words of the connector that carried it`() =
+        runTest {
+            val (runner, app, _) = runner()
+
+            runner.run(ConnectorAction.StartTask("c1", "1", "write notes"))
+
+            assertEquals(listOf("[via test]"), app.marks)
         }
 
     @Test

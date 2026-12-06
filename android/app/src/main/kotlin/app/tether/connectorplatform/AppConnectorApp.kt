@@ -1,7 +1,5 @@
 package app.tether.connectorplatform
 
-import android.content.Context
-import app.tether.R
 import app.tether.core.generated.PermissionModeView
 import app.tether.di.AppModule
 import app.tether.platform.AgentSessionRegistry
@@ -15,7 +13,6 @@ import java.util.concurrent.ConcurrentHashMap
  * mode, whatever the project default is, and its first message is marked as coming from the chat.
  */
 internal class AppConnectorApp(
-    private val context: Context,
     private val module: AppModule,
     private val pendingApprovals: () -> Int,
 ) : ConnectorApp {
@@ -31,10 +28,11 @@ internal class AppConnectorApp(
     override suspend fun start(
         project: ConnectorProject,
         firstMessage: String,
+        via: String,
     ): StartOutcome =
         try {
             when (val result = module.sessionStarter.start(project.id)) {
-                is StartResult.Started -> begin(result.sessionId, firstMessage)
+                is StartResult.Started -> begin(result.sessionId, "$via $firstMessage")
                 StartResult.NoKey -> StartOutcome.NoKey
                 StartResult.NoModels -> StartOutcome.NoModels
                 StartResult.Failed -> StartOutcome.Failed
@@ -63,7 +61,7 @@ internal class AppConnectorApp(
             )
         connections[sessionId] = connection
         try {
-            connection.send("${context.getString(R.string.connector_via_telegram)} $firstMessage")
+            connection.send(firstMessage)
         } catch (error: Exception) {
             release(sessionId)
             throw error

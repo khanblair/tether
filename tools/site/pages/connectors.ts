@@ -29,17 +29,17 @@ export function connectors(): Page {
         <p>The same flow in a direct message with your own Discord bot. Tether reads direct messages only, and it turns off mentions in its replies.</p>
         <ul>
           <li><strong>You set up:</strong> a bot in the Discord Developer Portal. Paste its token in Settings, then send the pairing code in a direct message.</li>
-          <li><strong>Data goes to:</strong> discord.com and Discord's gateway on discord.gg.</li>
+          <li><strong>Data goes to:</strong> discord.com and Discord's gateway at gateway.discord.gg.</li>
           <li><strong>Disconnect:</strong> removes the token and the linked channel from the phone. Reset the token in the Developer Portal too.</li>
         </ul>
       </section>
       <section class="panel">
         <h2>Google Workspace</h2>
-        <p>Create and read Docs, Sheets, and text files in Google Drive from a session. Tether asks Google for per-file access only.</p>
+        <p>Create Docs, Sheets, and text files in Google Drive from a session, and read back the files Tether created. Tether asks Google for per-file access only.</p>
         <ul>
           <li><strong>You set up:</strong> sign in with your Google account on a code screen.</li>
           <li><strong>Data goes to:</strong> Google's Drive and Sheets APIs.</li>
-          <li><strong>Disconnect:</strong> asks Google to revoke access and deletes the token from the phone.</li>
+          <li><strong>Disconnect:</strong> asks Google to revoke access and deletes the token and your account email from the phone.</li>
         </ul>
         <div class="actions"><a class="btn" href="google/">Google details</a></div>
       </section>
@@ -70,7 +70,7 @@ export function google(): Page {
 <div class="wrap">
   <header class="page-head">
     <h1>Tether and Google Workspace</h1>
-    <p class="lede">Tether can create and read Google Docs, Sheets, and text files in your Google Drive during a coding session, after you sign in with your Google account.</p>
+    <p class="lede">Tether can create Google Docs, Sheets, and text files in your Google Drive during a coding session, and read back the files it created, after you sign in with your Google account.</p>
     <div class="legal-meta"><span class="chip">Optional</span><span class="chip quiet">Off until you sign in</span></div>
   </header>
   <div class="page-body stack">
@@ -96,7 +96,7 @@ export function google(): Page {
       <div class="tablewrap"><table>
         <thead><tr><th>Scope</th><th>Why</th></tr></thead>
         <tbody>
-          <tr><td><code>https://www.googleapis.com/auth/drive.file</code></td><td>Per-file access to the Drive files you use with Tether. It does not give access to the rest of your Drive.</td></tr>
+          <tr><td><code>https://www.googleapis.com/auth/drive.file</code></td><td>Per-file access, which Tether uses only for files it creates in your Drive. It does not give access to the rest of your Drive.</td></tr>
           <tr><td><code>openid</code> and <code>email</code></td><td>Shows which Google account is connected.</td></tr>
         </tbody>
       </table></div>
@@ -108,14 +108,14 @@ export function google(): Page {
         <li>Tether uses it only to do what you ask in a session, such as reading a Doc or writing a Sheet.</li>
         <li>What the agent reads from Google becomes part of the session and goes to the model provider you chose, under that provider's terms. This is the one place the data leaves your phone, apart from Google itself.</li>
         <li>Tether has no server, so the developer never receives your Google data.</li>
-        <li>Tether does not sell Google data, use it for advertising, or use it to train any model.</li>
+        <li>Tether does not sell Google data or use it for advertising, and it does not train any model on it. The model provider you chose handles the text it receives under its own terms, including any rules about training.</li>
         <li>The Google tools exist only in sessions opened after you sign in.</li>
       </ul>
     </section>
 
     <section id="limited-use">
       <h2>Limited Use</h2>
-      <p class="callout">Tether's use and transfer to any other app of information received from Google APIs will adhere to the <a href="${API_POLICY}">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+      <p class="callout">Tether's use and transfer to any other app of information received from Google APIs will adhere to <a href="${API_POLICY}">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
     </section>
 
     <section id="storage">

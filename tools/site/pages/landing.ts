@@ -90,7 +90,7 @@ function privacy(): string {
       <p class="lede">Tether has no account and no server. Everything stays on your phone unless you send it somewhere.</p>
     </div>
     <div class="bento">
-      <div class="cell lead"><h3>No Tether server</h3><p>The app talks straight to the model provider you pick and to GitHub. Tether has no server to send your prompts, code, or keys to.</p></div>
+      <div class="cell lead"><h3>No Tether server</h3><p>The app talks straight to the model provider you pick, to GitHub, and to any connector, web page, or MCP server you turn on. Tether has no server to send your prompts, code, or keys to.</p></div>
       <div class="cell"><h3>Keys in the Keystore</h3><p>API keys and your GitHub token are encrypted with a key in the Android Keystore. A saved key shows only after a biometric check.</p></div>
       <div class="cell"><h3>HTTPS only</h3><p>The app refuses cleartext traffic. The preview server on the phone is the one exception.</p></div>
       <div class="cell"><h3>Redacted logs</h3><p>Saved keys and your GitHub token are removed from log lines before they are written.</p></div>
@@ -115,7 +115,7 @@ function connectors(): string {
     <ul class="rows">
       <li><h3>Telegram</h3><p>Start a task and answer approval prompts from a private chat with your own bot.</p><span class="chip quiet">Your bot token</span></li>
       <li><h3>Discord</h3><p>The same, in a direct message with your own Discord bot.</p><span class="chip quiet">Your bot token</span></li>
-      <li><h3>Google Workspace</h3><p>Create and read Docs, Sheets, and text files in Google Drive from a session. Tether asks Google for per-file access only, so it cannot browse your whole Drive.</p><span class="chip quiet">Google sign-in</span></li>
+      <li><h3>Google Workspace</h3><p>Create Docs, Sheets, and text files in Google Drive from a session, and read them back. Tether asks Google for per-file access only, so it reaches only the files it creates.</p><span class="chip quiet">Google sign-in</span></li>
     </ul>
     <div class="actions spaced">
       <a class="btn" href="connectors/">See how connectors work</a>
@@ -139,7 +139,7 @@ function steps(): string {
 }
 
 const FAQ: [string, string][] = [
-  ["Do I need a computer?", "No. Everything runs on the phone. GitHub Actions is the one cloud step, and it needs only a GitHub account."],
+  ["Do I need a computer?", "No. The agent and its tools run on the phone. Model calls go to the provider you choose, and GitHub Actions is the one build step that runs in CI. It needs only a GitHub account."],
   ["Does Tether have an account or a server?", 'No. Your keys stay on the phone, and the app talks directly to the services you choose. The <a href="privacy/">privacy policy</a> lists every place data can go.'],
   ["Which phones does it run on?", "Android 10 (API 29) or newer, on arm64 or x86_64."],
   ["Where do I get it?", 'From <a href="download/">GitHub Releases</a> today. A Google Play build is being prepared and is not live yet.'],

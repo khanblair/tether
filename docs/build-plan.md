@@ -328,6 +328,9 @@ Goal: a Home that opens on the composer, a lean drawer, and one Sessions list, w
 | P13-20 | Connector screens and service (#125) | n/a | Settings, Connectors, Telegram work against a fake runtime; a foreground service runs the poll loop; a live bot check is listed as a device check | P13-19 |
 | P13-21 | A read-only exploration sub-agent (#126) | n/a | The parent starts one sub-agent with a read-only tool set and a token budget, and gets back its summary only | P13-09 |
 | P13-22 | Review and fix of the work in P13-05 to P13-16 | n/a | Each finding of the review is fixed with a test: commit order, linked config paths, instruction paths, one list of key prefixes, one compaction cut, process group kill | P13-15 |
+| P13-23 | The Discord client (#127) | n/a | A fake HTTP layer and a fake WebSocket prove Hello, Identify, heartbeat, Resume, each fatal close code, event mapping, bot messages dropped, the output rules in `docs/specs/discord.md` section 3, and no token in any error text | P13-18 |
+| P13-24 | `ConnectorRuntime` for Discord (#127) | n/a | `discord_*` methods and `poll_once` pass without the network, including a fatal-close error | P13-19, P13-23 |
+| P13-25 | Discord screens and the shared service (#127) | n/a | Settings, Connectors, Discord work against a fake runtime; the service runs one loop per configured connector; a live bot check is listed as a device check | P13-20, P13-24 |
 
 ## After v1
 

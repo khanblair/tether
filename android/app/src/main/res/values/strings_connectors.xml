@@ -68,4 +68,29 @@
     <string name="connectors_error_conflict">Another program is reading this bot\'s messages. Stop it, then try again.</string>
     <string name="connectors_error_busy">Pairing is locked after too many wrong codes. Wait 15 minutes, then try again.</string>
     <string name="connectors_error_unknown">Tether could not finish the Telegram step. Try again.</string>
+
+    <!-- Messages the connector sends to a paired chat, and the mark on a chat-started task. -->
+    <string name="connector_via_telegram">[via Telegram]</string>
+    <string name="connector_chat_paired">Paired. Send /help to see what I can do.</string>
+    <string name="connector_chat_no_projects">There are no projects yet. Create one in Tether first.</string>
+    <string name="connector_chat_projects">Projects:\n%1$s\n\nStart a task with /run &lt;number or name&gt; &lt;task&gt;.</string>
+    <string name="connector_chat_no_match">No project matches \"%1$s\". Send /projects to see the list.</string>
+    <string name="connector_chat_started">Started a session in %1$s. I will message you here when it needs you or finishes.</string>
+    <string name="connector_chat_no_key">No provider has a saved API key. Add one in Tether, then try again.</string>
+    <string name="connector_chat_no_models">The provider has no saved model. Pick one in Tether, then try again.</string>
+    <string name="connector_chat_start_failed">Could not start the session. Open Tether to see why.</string>
+    <string name="connector_chat_stopped">Stopped.</string>
+    <string name="connector_chat_nothing_to_stop">No session started from this chat is open.</string>
+    <string name="connector_chat_status">Open sessions: %1$d%2$s\nWaiting for approval: %3$d</string>
+    <string name="connector_chat_status_title">\n- %1$s</string>
+    <string name="connector_chat_result_finished">Finished.</string>
+    <string name="connector_chat_result_failed">Failed: %1$s</string>
+    <string name="connector_chat_result_stopped">Stopped.</string>
+
+    <!-- The notice shown while the connector service runs. -->
+    <string name="connector_channel_name">Chat connectors</string>
+    <string name="connector_channel_description">Shown while Tether listens for messages from a chat app</string>
+    <string name="connector_service_title">Telegram connected</string>
+    <string name="connector_service_body">Listening for messages from your paired chats</string>
+    <string name="connector_service_stopped_title">Telegram stopped</string>
 </resources>

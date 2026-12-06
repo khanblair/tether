@@ -287,6 +287,22 @@ Based on Android window size classes, by window width:
 | `breakpoint.expanded` | 840 to 1199 dp | Two panes: transcript and diff or files |
 | `breakpoint.large` | 1200 dp and up | Three panes: sessions, transcript, diff or files |
 
+### Website breakpoints
+
+The website in `tools/site/` is not an Android window, so it has its own six min-width breakpoints. A media query cannot read a custom property, so the widths are written in `tools/site/css/`. Colors, radii, spacing steps, fonts, and motion still come from the generated `tokens.css`. A breakpoint changes the type and spacing custom properties first and the layout only where it must.
+
+| Width | Class | What changes |
+|---|---|---|
+| Under 480 px | Phone | One column. A Menu button opens the navigation |
+| 480 px | Large phone | Larger headline, three footer columns, wider buttons |
+| 640 px | Small tablet | Two-column cells and panels, three steps in a row, a taller hero panel |
+| 768 px | Tablet | The navigation shows in the header; split rows, four-column stats, and table-like rows appear |
+| 1024 px | Laptop | Two-column hero, six-column bento, docs and legal pages get a sticky side list |
+| 1280 px | Desktop | Wider container (1200 px), larger display type, more room around sections |
+| 1536 px | Wide desktop | Widest container (1320 px), 17 px body text, the largest phone images |
+
+The website uses the same palette and the accent rule as the app. Buttons and chips are pills. Cards use the `lg` radius, and the only shadow is on the phone screenshots.
+
 ## 13. Layers
 
 | Token | Order | Contents |

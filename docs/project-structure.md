@@ -47,7 +47,8 @@ tether/
 ├── package.json  pnpm-lock.yaml   Node tooling: token generator, icon export, docs site
 ├── docs/                      The 14 project docs
 │   ├── specs/                 Feature specs: agent environment, app size and storage, essential flows, feedback, Linux spike, preview, session creation
-│   └── store/                 Google Play listing drafts: README, listing, data safety, privacy policy, and code facts (drafts only; nothing is submitted)
+│   ├── legal/                 The published privacy policy and terms of service (rendered at /privacy/ and /terms/ on the site)
+│   └── store/                 Google Play listing drafts: README, listing, data safety, code facts, and the Google console values (drafts only; nothing is submitted)
 ├── bench/                     Benchmark runner (run.py, compare.py, self_test.py), command adapter, and 12 tasks
 │   ├── README.md              The benchmark suite and its fixtures
 │   ├── adapters/command.py    Runs the adapter command set in TETHER_BENCH_ADAPTER_COMMAND
@@ -57,7 +58,8 @@ tether/
 │   ├── logo.svg               Master logo (vector)
 │   ├── logo.png               (gen) 1024 px render of logo.svg
 │   ├── logo-source.jpg        The original raster logo as supplied
-│   └── export/                (gen) Play Store icon, web icons, social preview, Open Graph image
+│   ├── export/                (gen) Play Store icon, web icons, social preview, Open Graph image
+│   └── site/                  Web-size app screenshots (JPEG) used on the landing page
 ├── tokens/
 │   ├── tokens.json            Source of truth for every design value
 │   └── generate.ts            Generates Tokens.kt, Android color XML, and the site CSS; checks contrast
@@ -748,8 +750,14 @@ tools/
 ├── gen-icons.ts             Renders PNG brand assets from images/logo.svg
 ├── setup.sh                 Toolchain check behind `just setup`
 ├── site/
-│   ├── build.ts             Builds the Pages site from docs/, tokens, and images
-│   └── site.css             Site styles on top of the generated token CSS
+│   ├── build.ts             Builds the website: pages, assets, sitemap, then the checks
+│   ├── config.ts            Site address, navigation, and footer links
+│   ├── layout.ts            Page shell: head, header, footer
+│   ├── markdown.ts          Markdown rendering for docs and legal pages
+│   ├── checks.ts            Build checks: links, headings, titles, legal text
+│   ├── site.js              Theme switch and the small-screen menu
+│   ├── pages/               One module per page: landing, download, security, connectors, legal, docs, 404
+│   └── css/                 base.css, layout.css, pages.css, joined into assets/site.css
 └── prototype/               Clickable mobile UI prototype; see its README
 ```
 

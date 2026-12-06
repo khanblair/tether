@@ -334,6 +334,7 @@ Goal: a Home that opens on the composer, a lean drawer, and one Sessions list, w
 | P13-26 | The Google client (#129) | n/a | A fake HTTP layer proves the device flow (pending, slow down, denied, expired, success), refresh before expiry, each REST call's request shape, the host list, the id check, and no token in any error text | P13-18 |
 | P13-27 | Google tools and runtime (#129) | n/a | Six tools (`drive_list`, `drive_read`, `drive_create`, `drive_update`, `sheets_read`, `sheets_write`) show their exact target, block writes in Plan mode, mark output as untrusted, cut it, and refuse a secret in a write; `GoogleRuntime` passes without the network | P13-26 |
 | P13-28 | Google screen (#129) | n/a | Settings, Connectors, Google work against a fake runtime; a live account check is listed as a device check | P13-27 |
+| P13-29 | Website, legal pages, and Google console pages (#282) | n/a | `node tools/site/build.ts` builds a landing page, download, security, connectors, Google Workspace, privacy policy, terms, docs, and 404 pages with six layout breakpoints; the build fails on a broken link, a missing title or description, placeholder text in a legal page, or a missing Limited Use statement on the privacy and Google pages; `docs/store/google-console.md` lists the console values and the custom domain steps | P13-27 |
 
 ## After v1
 

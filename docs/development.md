@@ -126,7 +126,7 @@ The sample skills live in `core/crates/tether-skills/samples/`, one folder per s
 | `just tokens` | Regenerate `Tokens.kt` and the Android color resources from `tokens/tokens.json`; fails if a contrast pair is too low |
 | `just icons` | Render PNG brand assets from `images/logo.svg` |
 | `just prototype` | Serve the mobile UI prototype at http://127.0.0.1:4173/ |
-| `just site` | Build the docs site into `site-dist/` |
+| `just site` | Build the website (landing page, legal pages, docs) into `site-dist/` |
 | `just bench` | Core benchmarks (planned) |
 | `just packs` | Build sandbox runtime packs locally (planned, P5) |
 | `just proot` | Build the pinned full-flavor PRoot libraries for arm64 and copy them into `jniLibs` |
@@ -288,6 +288,16 @@ Profile of the arm64 core (48.2 MB, release profile `opt-level = "s"`, thin LTO,
 | Live smoke test returns 429 | Provider rate limit | Wait, or lower concurrency with `TETHER_SMOKE_SERIAL=1` |
 | Approval notification does nothing when tapped | Notification permission denied on Android 13+ | Grant notifications in system settings |
 
+## Website
+
+`just site` (or `node tools/site/build.ts`) builds the website into `site-dist/`. `pages.yml` deploys it to GitHub Pages on every push to `main` that touches `docs/`, `images/`, `tokens/`, `tools/site/`, or the workflow.
+
+- Pages: the landing page, download, security, connectors, the Google Workspace page, the privacy policy and terms, every `docs/*.md` file, and a 404 page. Each page is a module in `tools/site/pages/`.
+- Legal text: `docs/legal/privacy-policy.md` and `docs/legal/terms.md` become `/privacy/` and `/terms/`. Change the policy there, in the same pull request as the behavior it describes, and keep it in line with `docs/store/facts.md`.
+- Screenshots on the landing page are `images/site/app-home.jpg` and `images/site/app-sessions.jpg`. Replace them when the app screens change.
+- Checks: the build fails on a broken link or heading, a page with no title or description, an image with no alt text or size, placeholder text in a page that is not a doc, or a missing Limited Use statement on the privacy and Google pages.
+- Custom domain: set the repository variables `SITE_URL` and `SITE_DOMAIN`. The steps, and why the Google consent screen needs a custom domain, are in `docs/store/google-console.md`.
+
 ## Google sign-in (device flow)
 
 The Google screen under Settings, Connectors signs in with Google's device flow (`docs/specs/google-workspace.md`). It needs an OAuth client of type "TVs and Limited Input devices" in a Google Cloud project.
@@ -297,7 +307,7 @@ The Google screen under Settings, Connectors signs in with Google's device flow 
 3. For release builds, store the id as the repository variable and the secret as the repository secret: `gh variable set TETHER_GOOGLE_CLIENT_ID --body "<client id>"` and `gh secret set TETHER_GOOGLE_CLIENT_SECRET`.
 4. For a local build, pass `-Ptether.google.clientId=<id> -Ptether.google.clientSecret=<secret>` to Gradle, or export the two environment variables.
 
-While the consent screen is in Testing, Google ends refresh tokens after 7 days and allows 100 test users. Publishing needs only a short review because `drive.file` is not a sensitive scope.
+While the consent screen is in Testing, Google ends refresh tokens after 7 days and allows 100 test users. Publishing needs only a short review because `drive.file` is not a sensitive scope. The home page, privacy policy, and terms addresses for the consent screen come from the website, and publishing needs a custom domain: see `docs/store/google-console.md`.
 
 ## GitHub sign-in with a code (device flow)
 

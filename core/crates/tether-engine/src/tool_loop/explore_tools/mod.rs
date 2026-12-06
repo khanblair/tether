@@ -11,6 +11,9 @@ use crate::tool_loop::{ToolLoopContext, TurnOptions};
 
 mod execution;
 
+#[cfg(test)]
+mod tests;
+
 pub(crate) const MAX_EXCHANGES: usize = 8;
 pub(crate) const MAX_TOOL_CALLS: usize = 40;
 pub(crate) const MAX_REPORT_CHARS: usize = 6_000;

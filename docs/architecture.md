@@ -322,6 +322,9 @@ The session tool registry includes these Git actions. `git_init` is available fo
 | `process_list` / `process_logs` | Read session-owned background process state and recent output | None |
 | `process_stop` | Stop one session-owned process tree | Linux run approval |
 | `preview` | Ask the app to open a guarded HTML file or an owned loopback server | None |
+| `explore` | Run a read-only sub-agent on a task and return its short report. The nested loop sees only `read_file`, `list_dir`, `glob` and `grep`, runs in Plan mode with every approval denied, and keeps its messages in a scratch store that is deleted when the call ends. Limits: 8 exchanges, 40 tool calls, 120 seconds, a 6,000-character report. Its model usage is recorded on the parent session and checked against the parent budget. The parent sees the report fenced as data | None |
+| `drive_list` / `drive_read` / `sheets_read` | Read files and Sheet ranges that Tether created in Google Drive. Present only when the build has a Google client and the person signed in; see `docs/specs/google-workspace.md` | Network read rules |
+| `drive_create` / `drive_update` / `sheets_write` | Create or change a Google Drive file or a Sheet range. A write is refused when it holds a secret, and it waits for approval in Plan mode | Network write rules |
 
 `pr_create` returns a text card. `create_pr` in `tether-engine/src/tool_loop/git_tools/remote.rs` calls `pr_card` (`remote_cards.rs`), which adds the check runs for the head commit and the pull request comments. Before the request goes to GitHub, `reject_pr_prose` runs `check_prose` from `tether-quality` on the title and body.
 

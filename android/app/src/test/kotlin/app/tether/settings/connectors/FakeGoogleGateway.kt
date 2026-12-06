@@ -12,6 +12,9 @@ class FakeGoogleGateway(
     var statusFailure: GoogleFailure? = null
     var startFailure: GoogleFailure? = null
 
+    /** Runs inside [status], while the read is in flight, so a test can act in the middle. */
+    var whileReading: () -> Unit = {}
+
     /** Runs inside [completeSignIn], while the sign-in is waiting, so a test can look at it. */
     var whileCompleting: () -> Unit = {}
 
@@ -28,6 +31,7 @@ class FakeGoogleGateway(
 
     override fun status(): GoogleStatus {
         statusCalls++
+        whileReading()
         statusFailure?.let { throw GoogleCallFailed(it) }
         return current
     }

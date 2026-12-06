@@ -41,18 +41,40 @@ class GoogleViewModel(
         refresh()
     }
 
-    /** Reads the status again. A failed read shows Retry. */
+    /**
+     * Reads the status again. A failed first read shows Retry. A status already on screen stays
+     * until the new read arrives, and a failed read keeps it. A read does nothing while a sign-in
+     * runs, and its result is dropped when a sign-in starts after it.
+     */
     fun refresh() {
-        mutableState.update { it.copy(screen = GoogleScreenState.Loading) }
+        if (signInActive) return
+        val round = signInRound
+        mutableState.update { state ->
+            if (state.screen is GoogleScreenState.Failed) {
+                state.copy(screen = GoogleScreenState.Loading)
+            } else {
+                state
+            }
+        }
         viewModelScope.launch {
             callCore(io) { gateway.status() }
-                .onSuccess { status ->
-                    mutableState.update { it.copy(screen = status.toScreen()) }
-                }.onFailure { error ->
-                    mutableState.update {
-                        it.copy(screen = GoogleScreenState.Failed(error.toFailure()))
-                    }
+                .onSuccess { status -> showRead(round) { status.toScreen() } }
+                .onFailure { error ->
+                    showRead(round) { GoogleScreenState.Failed(error.toFailure()) }
                 }
+        }
+    }
+
+    /** Shows a read result, unless a sign-in made it stale or a failed read would hide a status. */
+    private fun showRead(
+        round: Int,
+        screen: () -> GoogleScreenState,
+    ) {
+        if (round != signInRound || signInActive) return
+        mutableState.update { state ->
+            val next = screen()
+            val keep = next is GoogleScreenState.Failed && state.screen.isSettled()
+            if (keep) state else state.copy(screen = next)
         }
     }
 
@@ -163,6 +185,12 @@ class GoogleViewModel(
                 signedIn -> GoogleScreenState.SignedIn(account, notice = null)
                 else -> GoogleScreenState.SignedOut(notice = null)
             }
+
+        /** Whether the screen shows a read status, as opposed to a load, a failure or a sign-in. */
+        private fun GoogleScreenState.isSettled(): Boolean =
+            this is GoogleScreenState.NotAvailable ||
+                this is GoogleScreenState.SignedOut ||
+                this is GoogleScreenState.SignedIn
 
         /** The failure a caught error stands for. Any other error is unknown. */
         private fun Throwable.toFailure(): GoogleFailure =

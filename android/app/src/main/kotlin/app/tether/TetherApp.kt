@@ -54,6 +54,7 @@ class TetherApp : Application() {
         CrashRecorder.install(this) { line -> logging?.writeLine(line) }
         restoreAtStart(this, restoreStart)
         recoverInterruptedTurns()
+        module.connectors.google.configure()
         settings = SettingsDeps(this, module)
         appLock =
             AppLock(
@@ -64,8 +65,7 @@ class TetherApp : Application() {
         createPlatformNotificationChannels(this)
         module.platform.start()
         module.launchInBackground { module.scheduleGateway.restore() }
-        module.launchInBackground { module.connectors.gateway.restore() }
-        module.launchInBackground { module.discordConnectors.gateway.restore() }
+        module.launchInBackground { module.connectors.restore() }
         module.core.start()
         module.launchInBackground {
             runQuietly({

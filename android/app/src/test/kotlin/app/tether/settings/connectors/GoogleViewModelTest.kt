@@ -77,6 +77,69 @@ class GoogleViewModelTest {
     }
 
     @Test
+    fun a_refresh_keeps_the_shown_status_and_picks_up_a_change() {
+        val gateway = FakeGoogleGateway()
+        val vm = viewModel(gateway)
+        gateway.current = FakeGoogleGateway.signedInStatus()
+
+        vm.refresh()
+        assertEquals(GoogleScreenState.SignedOut(notice = null), vm.screen())
+        settle()
+
+        assertEquals(
+            GoogleScreenState.SignedIn(account = "blair@example.com", notice = null),
+            vm.screen(),
+        )
+    }
+
+    @Test
+    fun a_failed_refresh_keeps_the_shown_status() {
+        val gateway = FakeGoogleGateway(current = FakeGoogleGateway.signedInStatus())
+        val vm = viewModel(gateway)
+        gateway.statusFailure = GoogleFailure.Offline
+
+        vm.refresh()
+        settle()
+
+        assertEquals(
+            GoogleScreenState.SignedIn(account = "blair@example.com", notice = null),
+            vm.screen(),
+        )
+    }
+
+    @Test
+    fun a_refresh_does_not_replace_a_sign_in_that_is_waiting() {
+        val gateway = FakeGoogleGateway()
+        val vm = viewModel(gateway)
+        gateway.whileCompleting = { vm.refresh() }
+
+        vm.signIn()
+        settle()
+
+        assertEquals(1, gateway.statusCalls)
+        assertEquals(
+            GoogleScreenState.SignedIn(account = "blair@example.com", notice = null),
+            vm.screen(),
+        )
+    }
+
+    @Test
+    fun a_read_that_a_sign_in_and_cancel_overtook_does_not_replace_the_screen() {
+        val gateway = FakeGoogleGateway()
+        val vm = viewModel(gateway)
+        gateway.current = FakeGoogleGateway.signedInStatus()
+        gateway.whileReading = {
+            vm.signIn()
+            vm.cancelSignIn()
+        }
+
+        vm.refresh()
+        settle()
+
+        assertEquals(GoogleScreenState.SignedOut(notice = null), vm.screen())
+    }
+
+    @Test
     fun a_finished_sign_in_shows_the_signed_in_account() {
         val gateway = FakeGoogleGateway(account = "blair@example.com")
         val vm = viewModel(gateway)

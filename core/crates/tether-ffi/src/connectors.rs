@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tether_connectors::{
     ChatConnector, ChatId, ConnectorError, Inbound, MessageRef, Outbound, Pairing,
-    PendingApprovalInfo, RouteAction, Router, TelegramConnector,
+    PendingApprovalInfo, RouteAction, Router,
 };
 use tether_secrets::{Redactor, Secret};
 use tether_store::Store;
@@ -17,17 +17,18 @@ use crate::logging::vault_redactor;
 
 #[path = "connectors_runtime_approvals.rs"]
 mod connectors_runtime_approvals;
+#[path = "connectors_runtime_kind.rs"]
+mod connectors_runtime_kind;
 #[path = "connectors_runtime_methods.rs"]
 mod connectors_runtime_methods;
 #[path = "connectors_runtime_support.rs"]
 mod connectors_runtime_support;
 
+use connectors_runtime_kind::{ConnectorFactory, ConnectorKind};
 use connectors_runtime_support::{
     RecoverMutex, expire_pending, map_connector_error, now_ms, now_ms_u64,
 };
 
-const CONNECTOR_ID: &str = "telegram";
-const TOKEN_REFERENCE: &str = "connector-telegram-token";
 const MAX_POLL_WAIT_MS: i64 = 50_000;
 const PAIRING_LIFETIME_MS: u64 = 10 * 60 * 1_000;
 const APPROVAL_LIFETIME_MS: u64 = 10 * 60 * 1_000;
@@ -177,8 +178,6 @@ struct ApprovalRequest<'a> {
 }
 
 type PollInputs = (Arc<dyn ChatConnector>, Option<String>, CancellationToken);
-type ConnectorFactory =
-    Arc<dyn Fn(&str) -> Result<Arc<dyn ChatConnector>, ConnectorError> + Send + Sync>;
 
 impl RuntimeState {
     fn new(connector: Option<Arc<dyn ChatConnector>>) -> Self {
@@ -206,6 +205,7 @@ impl RuntimeState {
 pub struct ConnectorRuntime {
     store: Mutex<Store>,
     vault: Arc<SecretVault>,
+    kind: ConnectorKind,
     state: Mutex<RuntimeState>,
     redactor: Mutex<Redactor>,
     factory: ConnectorFactory,
@@ -227,15 +227,21 @@ impl ConnectorRuntime {
         database_path: String,
         vault: Arc<SecretVault>,
     ) -> Result<Arc<Self>, ConnectorRuntimeError> {
-        let factory: ConnectorFactory = Arc::new(|token| {
-            TelegramConnector::new(token)
-                .map(|connector| Arc::new(connector) as Arc<dyn ChatConnector>)
-        });
-        Self::build(&database_path, vault, None, factory)
+        let kind = ConnectorKind::Telegram;
+        Self::build(&database_path, vault, kind, None, kind.factory())
     }
 
-    /// Saves and checks a Telegram bot token before replacing the current token.
-    pub fn telegram_save_token(&self, token: String) -> Result<BotInfoView, ConnectorRuntimeError> {
+    #[uniffi::constructor]
+    pub fn discord(
+        database_path: String,
+        vault: Arc<SecretVault>,
+    ) -> Result<Arc<Self>, ConnectorRuntimeError> {
+        let kind = ConnectorKind::Discord;
+        Self::build(&database_path, vault, kind, None, kind.factory())
+    }
+
+    /// Saves and checks a bot token before replacing the current token.
+    pub fn save_token(&self, token: String) -> Result<BotInfoView, ConnectorRuntimeError> {
         let token = token.trim().to_owned();
         let connector = self.connector_for_token(&token)?;
         let info = self
@@ -243,7 +249,7 @@ impl ConnectorRuntime {
             .block_on(connector.check(CancellationToken::new()))
             .map_err(|error| map_connector_error(&error))?;
         self.vault
-            .put(TOKEN_REFERENCE, &token)
+            .put(self.kind.token_reference(), &token)
             .map_err(|_| ConnectorRuntimeError::Unavailable)?;
         self.redactor
             .lock_or_recover()
@@ -260,23 +266,23 @@ impl ConnectorRuntime {
         })
     }
 
-    /// Removes the Telegram token and every Telegram chat link.
+    /// Removes the token and every chat link for this connector.
     #[expect(
         clippy::excessive_nesting,
         reason = "The store guard must drop before the state guard"
     )]
-    pub fn telegram_clear(&self) -> Result<(), ConnectorRuntimeError> {
+    pub fn clear(&self) -> Result<(), ConnectorRuntimeError> {
         self.vault
-            .delete(TOKEN_REFERENCE)
+            .delete(self.kind.token_reference())
             .map_err(|_| ConnectorRuntimeError::Unavailable)?;
         {
             let store = self.store.lock_or_recover();
             for link in store
-                .list_links(CONNECTOR_ID)
+                .list_links(self.kind.id())
                 .map_err(|_| ConnectorRuntimeError::Unavailable)?
             {
                 store
-                    .unlink_chat(CONNECTOR_ID, &link.chat_id)
+                    .unlink_chat(self.kind.id(), &link.chat_id)
                     .map_err(|_| ConnectorRuntimeError::Unavailable)?;
             }
         }
@@ -298,7 +304,7 @@ impl ConnectorRuntime {
         let state = self.state.lock_or_recover();
         let store = self.store.lock_or_recover();
         let linked_chats = store
-            .list_links(CONNECTOR_ID)
+            .list_links(self.kind.id())
             .unwrap_or_default()
             .into_iter()
             .map(|link| LinkedChatView {
@@ -308,7 +314,7 @@ impl ConnectorRuntime {
             })
             .collect();
         ConnectorStatusView {
-            configured: self.vault.has(TOKEN_REFERENCE).unwrap_or(false),
+            configured: self.vault.has(self.kind.token_reference()).unwrap_or(false),
             bot_name: state.bot_name.clone(),
             linked_chats,
             pairing_open_until_ms: state
@@ -334,7 +340,7 @@ impl ConnectorRuntime {
     pub fn unpair(&self, chat_id: String) -> Result<(), ConnectorRuntimeError> {
         self.store
             .lock_or_recover()
-            .unlink_chat(CONNECTOR_ID, &chat_id)
+            .unlink_chat(self.kind.id(), &chat_id)
             .map_err(|_| ConnectorRuntimeError::Unavailable)
     }
 

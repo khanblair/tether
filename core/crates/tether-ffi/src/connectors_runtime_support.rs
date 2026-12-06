@@ -7,11 +7,14 @@ use tether_connectors::LinkedChats;
 
 pub(super) struct StoreLinks<'a> {
     pub(super) store: &'a Store,
+    pub(super) kind: ConnectorKind,
 }
 
 impl LinkedChats for StoreLinks<'_> {
     fn is_linked(&self, chat: &tether_connectors::ChatId) -> bool {
-        self.store.is_linked(CONNECTOR_ID, &chat.0).unwrap_or(false)
+        self.store
+            .is_linked(self.kind.id(), &chat.0)
+            .unwrap_or(false)
     }
 }
 

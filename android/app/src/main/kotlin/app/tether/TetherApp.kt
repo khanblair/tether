@@ -64,6 +64,7 @@ class TetherApp : Application() {
         createPlatformNotificationChannels(this)
         module.platform.start()
         module.launchInBackground { module.scheduleGateway.restore() }
+        module.launchInBackground { module.connectors.gateway.restore() }
         module.core.start()
         module.launchInBackground {
             runQuietly({

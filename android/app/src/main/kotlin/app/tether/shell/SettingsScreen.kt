@@ -39,6 +39,7 @@ import app.tether.nav.Route
 import app.tether.nav.SETTINGS_APPEARANCE_ROUTE
 import app.tether.nav.SETTINGS_BATTERY_ROUTE
 import app.tether.nav.SETTINGS_BUDGETS_ROUTE
+import app.tether.nav.SETTINGS_CONNECTORS_ROUTE
 import app.tether.nav.SETTINGS_DATA_ROUTE
 import app.tether.nav.SETTINGS_DRAWER_ROUTE
 import app.tether.nav.SETTINGS_EXECUTORS_ROUTE
@@ -268,6 +269,12 @@ private fun MainGroups(
             subtitle = rowSubtitle(rows.mcp),
             trailing = { ChevronIcon() },
             onClick = { onOpen(SETTINGS_MCP_ROUTE) },
+        )
+        ListRow(
+            title = stringResource(R.string.settings_area_list_connectors),
+            subtitle = stringResource(R.string.settings_area_list_connectors_body),
+            trailing = { ChevronIcon() },
+            onClick = { onOpen(SETTINGS_CONNECTORS_ROUTE) },
         )
     }
     ListGroup {

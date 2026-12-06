@@ -9,7 +9,6 @@ import app.tether.appearance.PrefsAppearanceStore
 import app.tether.artifacts.ArtifactGateway
 import app.tether.artifacts.CoreArtifactGateway
 import app.tether.core.CoreClient
-import app.tether.core.generated.CiRuntime
 import app.tether.core.generated.ExecutorPathsView
 import app.tether.core.generated.ProjectRuntime
 import app.tether.core.generated.ProviderSettings
@@ -75,9 +74,7 @@ import app.tether.settings.PrefsSettingsStore
 import app.tether.settings.budgets.BudgetsGateway
 import app.tether.settings.budgets.createBudgetsGateway
 import app.tether.settings.createProjectDefaultsGateway
-import app.tether.settings.executors.CoreExecutorsGateway
 import app.tether.settings.executors.ExecutorsGateway
-import app.tether.settings.executors.WorkspaceWorkflowWriter
 import app.tether.settings.github.GithubGateway
 import app.tether.settings.github.createGithubGateway
 import app.tether.settings.mcp.McpGateway
@@ -135,6 +132,11 @@ class AppModule(
                 executors = executorsGateway,
             ),
         )
+    }
+
+    /** The chat connector runtime, its screens' gateway, and the service backend. */
+    internal val connectors: ConnectorWiring by lazy {
+        ConnectorWiring(context, databasePath, vault)
     }
 
     /** Storage sizes, deletes, retention, and removing Linux mode and packs, through the core. */
@@ -235,15 +237,7 @@ class AppModule(
 
     /** Runtime packs, Linux mode, project network, and CI runs. Both runtimes open on first use. */
     val executorsGateway: ExecutorsGateway by lazy {
-        CoreExecutorsGateway(
-            sessionRuntime = executorSessionRuntime,
-            ciRuntime = lazy { CiRuntime(databasePath, workspacesRoot, vault) },
-            workflowWriter =
-                WorkspaceWorkflowWriter(
-                    lazy { ProjectRuntime(databasePath, workspacesRoot) },
-                    workspacesRoot,
-                ),
-        )
+        createExecutorsGateway(databasePath, workspacesRoot, vault, executorSessionRuntime)
     }
 
     /** The local run history over the same lazy session runtime as executor settings. */

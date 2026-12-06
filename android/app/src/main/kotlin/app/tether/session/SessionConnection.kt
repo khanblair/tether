@@ -1,11 +1,15 @@
 package app.tether.session
 
+import app.tether.connectorplatform.ConnectorRelay
+import app.tether.connectorplatform.SessionBrief
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.EventSink
 import app.tether.core.generated.ImageInput
 import app.tether.core.generated.MessageView
 import app.tether.core.generated.ProcessView
+import app.tether.core.generated.RoleView
 import app.tether.core.generated.SecretVault
+import app.tether.core.generated.SessionRecordView
 import app.tether.core.generated.SessionRunner
 import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.SessionRuntimeException
@@ -44,6 +48,7 @@ class SessionConnection(
         object : EventSink {
             override fun onEvent(event: CoreEventView) {
                 ServerProcessRegistry.onEvent(event)
+                ConnectorRelay.onEvent(event) { SessionBrief(record.title, lastReply()) }
                 events.tryEmit(event)
             }
         }
@@ -58,7 +63,7 @@ class SessionConnection(
             throw error
         }
 
-    private val record =
+    private val record: SessionRecordView =
         try {
             runtime.loadSession(sessionId)
         } catch (error: SessionRuntimeException) {
@@ -96,6 +101,14 @@ class SessionConnection(
     val rewinder: SessionRewinder = CoreSessionRewinder { runner }
 
     fun transcript(): List<MessageView> = runtime.transcript(sessionId)
+
+    /** The text of the newest assistant message, or empty when there is none yet. */
+    private fun lastReply(): String =
+        runtime
+            .transcript(sessionId)
+            .lastOrNull { it.role == RoleView.ASSISTANT && plainText(it).isNotBlank() }
+            ?.let(::plainText)
+            .orEmpty()
 
     /** Current persisted status after a background send returns. */
     fun status(): SessionStatusView = runtime.loadSession(sessionId).status
@@ -166,7 +179,7 @@ class SessionConnection(
     }
 
     override fun close() {
-        AgentSessionRegistry.unregister(sessionId)
+        AgentSessionRegistry.unregister(sessionId, this)
         platform?.unbind(runtime)
         ServerProcessRegistry.close(sessionId)
         runner.close()

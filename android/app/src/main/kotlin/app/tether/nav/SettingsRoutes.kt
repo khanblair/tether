@@ -39,6 +39,7 @@ internal fun NavGraphBuilder.settingsRoutes(
     executorsRoutes(module = module, nav = nav)
     budgetsRoutes(module = module, nav = nav)
     qualityRoutes(module = module, nav = nav)
+    connectorsRoutes(module = module, nav = nav)
     composable(Route.Providers.path) {
         ProvidersScreen(
             viewModel = viewModel(factory = ProvidersViewModel.factory(module.providerGateway)),

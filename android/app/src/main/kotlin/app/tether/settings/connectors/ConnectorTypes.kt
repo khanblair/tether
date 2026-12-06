@@ -50,4 +50,5 @@ enum class ConnectorFailure {
 /** A failed gateway call. The ViewModel reads [failure] and shows its sentence. */
 class ConnectorCallFailed(
     val failure: ConnectorFailure,
-) : Exception(failure.name)
+    cause: Throwable? = null,
+) : Exception(failure.name, cause)

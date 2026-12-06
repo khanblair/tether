@@ -3,6 +3,7 @@
 mod backend;
 mod connector;
 mod content;
+mod discord;
 mod fetch;
 mod html;
 mod ip;
@@ -17,6 +18,9 @@ pub use connector::testing;
 pub use connector::{
     Button, ChatConnector, ChatId, Connector, ConnectorError, ConnectorFuture, ConnectorInfo,
     Inbound, MessageRef, Outbound, PollBatch,
+};
+pub use discord::{
+    DiscordConnector, DiscordHttp, DiscordHttpError, DiscordHttpFuture, DiscordReply,
 };
 pub use fetch::{FetchError, FetchOptions, FetchedPage, WebFetcher};
 pub use ip::is_public_ip;
@@ -33,6 +37,10 @@ mod hardening_tests;
 
 #[cfg(test)]
 mod connector_tests;
+#[cfg(test)]
+mod discord_gateway_tests;
+#[cfg(test)]
+mod discord_tests;
 #[cfg(test)]
 mod pairing_tests;
 #[cfg(test)]

@@ -123,6 +123,20 @@ fn web_and_mcp_tools_are_fenced_but_write_tools_are_plain() {
 }
 
 #[test]
+fn google_tools_are_fenced() {
+    for name in [
+        "drive_list",
+        "drive_read",
+        "drive_create",
+        "drive_update",
+        "sheets_read",
+        "sheets_write",
+    ] {
+        assert!(is_fenced_tool(name), "{name}");
+    }
+}
+
+#[test]
 fn other_tool_results_and_errors_are_not_fenced() {
     let mut plain = vec![message(Role::Tool, vec![result("c1", "plain", false)])];
     fence_last_result(&mut plain, "memory");

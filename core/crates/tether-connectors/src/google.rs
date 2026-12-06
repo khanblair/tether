@@ -22,11 +22,15 @@ mod google_error;
 mod google_http;
 #[path = "google_protocol.rs"]
 pub(crate) mod google_protocol;
+#[path = "google_types.rs"]
+mod google_types;
 
 pub use google_error::GoogleError;
 pub use google_http::{
     GoogleFuture, GoogleHttp, GoogleRequest, GoogleResponse, ReqwestGoogleHttp, validate_google_url,
 };
+pub use google_protocol::{valid_file_id, valid_range};
+pub use google_types::{DriveFile, DriveKind, DriveWriteResult, SheetsReadResult};
 
 use google_http::GoogleRequest as Request;
 use google_protocol::{
@@ -111,48 +115,6 @@ impl SignIn {
         &self.refresh_token
     }
 }
-/// The kind of Drive file created by the connector.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[allow(missing_docs)]
-pub enum DriveKind {
-    Doc,
-    Sheet,
-    Text,
-}
-
-/// Drive file metadata returned by the connector.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DriveFile {
-    /// Drive file id.
-    pub id: String,
-    /// Display name.
-    pub name: String,
-    /// MIME type.
-    pub mime_type: String,
-    /// Reported byte size.
-    pub size: u64,
-    /// RFC 3339 modified time, when supplied by Drive.
-    pub modified_time: Option<String>,
-}
-
-/// The result of creating or updating a Drive file.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DriveWriteResult {
-    /// Created or updated file id.
-    pub id: String,
-    /// Whether a Doc used the HTML upload fallback.
-    pub used_html_fallback: bool,
-}
-
-/// Sheet rows and whether the 5,000-cell limit cut the response.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SheetsReadResult {
-    /// Rows returned by Sheets.
-    pub rows: Vec<Vec<String>>,
-    /// Whether cells beyond the 5,000-cell limit were removed.
-    pub cut: bool,
-}
-
 /// A Google Workspace client.
 pub struct GoogleClient {
     client_id: String,
@@ -188,6 +150,24 @@ impl GoogleClient {
             client_id,
             client_secret,
             Arc::new(ReqwestGoogleHttp::new()?),
+            Arc::new(RealClock {
+                started: Instant::now(),
+            }),
+            Arc::new(TokioSleeper),
+        )
+    }
+
+    /// Creates a client over a caller-supplied transport, with the real clock and sleeper. Tests
+    /// of code that holds a client use it with a fake transport.
+    pub fn with_http(
+        client_id: impl Into<String>,
+        client_secret: impl Into<String>,
+        http: Arc<dyn GoogleHttp>,
+    ) -> Result<Self, GoogleError> {
+        Self::build(
+            client_id.into(),
+            client_secret.into(),
+            http,
             Arc::new(RealClock {
                 started: Instant::now(),
             }),

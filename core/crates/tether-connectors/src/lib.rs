@@ -27,7 +27,7 @@ pub use fetch::{FetchError, FetchOptions, FetchedPage, WebFetcher};
 pub use google::{
     DeviceCode, DriveFile, DriveKind, DriveWriteResult, GoogleClient, GoogleError, GoogleFuture,
     GoogleHttp, GoogleRequest, GoogleResponse, ReqwestGoogleHttp, SheetsReadResult, SignIn,
-    validate_google_url,
+    valid_file_id, valid_range, validate_google_url,
 };
 pub use ip::is_public_ip;
 pub use pairing::{PairOutcome, Pairing};

@@ -113,6 +113,7 @@
   .bento { grid-template-columns: 1fr 1fr; }
   .cell.lead { grid-column: 1 / -1; }
   .panels { grid-template-columns: 1fr 1fr; }
+  .panels.three { grid-template-columns: 1fr; }
   .steps { grid-template-columns: repeat(3, 1fr); gap: var(--tt-space-5); }
 }
 @media (min-width: 768px) {
@@ -120,11 +121,9 @@
   .stats { grid-template-columns: repeat(4, 1fr); }
   .stats li + li { padding-left: var(--tt-space-5); border-left: 1px solid var(--tt-color-line); }
   .split { grid-template-columns: 1fr 1fr; gap: var(--tt-space-12); }
-  .split.flip .split-media { order: -1; }
   .split-media { height: 460px; }
   .split-media .phone { width: min(62%, 270px); }
   .rows li { grid-template-columns: 200px 1fr auto; gap: var(--tt-space-6); align-items: center; }
-  .rows li.two { grid-template-columns: 200px 1fr; }
   .cta { grid-template-columns: 1fr auto; align-items: center; gap: var(--tt-space-10); }
 }
 @media (min-width: 1024px) {
@@ -146,7 +145,6 @@
   .split-media { height: 560px; }
   .split-media .phone { width: 310px; }
   .rows li { grid-template-columns: 240px 1fr auto; }
-  .rows li.two { grid-template-columns: 240px 1fr; }
   .cell { padding: var(--tt-space-8); }
 }
 @media (min-width: 1536px) {

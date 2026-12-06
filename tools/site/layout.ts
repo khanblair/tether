@@ -42,17 +42,18 @@ function navLink(root: string, item: NavLink, current?: string): string {
   return `<a href="${link(root, item.href)}"${here}>${esc(item.label)}</a>`;
 }
 
-function header(root: string, current?: string): string {
+function header(root: string, current?: string, absolute?: boolean): string {
   const links = mainNav.map((item) => navLink(root, item, current)).join("");
-  return `<a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
+  // A page with a <base> resolves "#main" against the site root, so the 404 page has no skip link.
+  const skip = absolute ? "" : '<a class="skip" href="#main">Skip to content</a>\n';
+  return `${skip}<header class="topbar">
   <div class="wrap bar">
     <a class="brand" href="${root || "./"}"><img src="${root}assets/icon-192.png" alt="" width="32" height="32">Tether</a>
     <button class="menu-btn" type="button" id="menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="topnav" id="site-nav" aria-label="Main">
       ${links}
       <a class="btn primary sm nav-cta" href="${root}download/">Download</a>
-      <button class="theme-btn" type="button" id="theme-btn" aria-label="Change theme">Theme</button>
+      <button class="theme-btn" type="button" id="theme-btn">Theme</button>
     </nav>
   </div>
 </header>`;
@@ -116,7 +117,7 @@ ${page.hidden ? '<meta name="robots" content="noindex">\n' : ""}<meta name="colo
 <script src="${root}assets/site.js" defer></script>
 </head>
 <body>
-${header(root, page.current)}
+${header(root, page.current, page.absolute)}
 <main id="main">
 ${page.body}
 </main>

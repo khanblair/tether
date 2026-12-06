@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
@@ -102,7 +103,7 @@ private fun CommitFailureBlock(
         val hidden = findings.size - MAX_SHOWN_FINDINGS
         if (hidden > 0) {
             Text(
-                text = stringResource(R.string.commit_draft_more_findings, hidden),
+                text = pluralStringResource(R.plurals.commit_draft_more_findings, hidden, hidden),
                 style = MaterialTheme.typography.bodySmall,
                 color = TetherTheme.colors.text2,
             )

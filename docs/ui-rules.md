@@ -314,7 +314,7 @@ A snackbar has an action. It uses the inverse surface: `text` as the background,
 ## 8. Accessibility
 
 - [ ] All text meets the contrast rules in ui-tokens.md section 3.
-- [ ] Touch targets at least 48 × 48 dp, including chips and hunk buttons.
+- [x] Touch targets at least 48 × 48 dp, including chips and hunk buttons. A code pass on 2026-12-05 over every design system component and the shared session, Home, and shell screens found no control under 48 dp.
   Exception: the Copy, Edit, and Regenerate row under a chat message uses 36 dp targets, because the actions are secondary and sit beside each other.
 - [ ] Every icon-only control has a content description that names the action.
 - [ ] Streaming text is announced politely by TalkBack once per completed paragraph, not per delta.
@@ -326,6 +326,14 @@ A snackbar has an action. It uses the inverse surface: `text` as the background,
 - [ ] Full keyboard and switch access, with a visible focus ring.
 - [ ] Color is never the only signal: every status has an icon and a label.
 - [ ] Headings marked as headings for TalkBack navigation in settings and long cards.
+
+Status on 2026-12-05 (#116). The code pass fixed the top bar title heading, the status line wrap, the loading button name, the drawer header role, and the search pill growth at large font. These stay open until a device run with TalkBack and at 200% font (listed in `docs/progress-tracker.md`):
+
+- Contrast: two pairs are missing from the contrast table in `tokens/tokens.json` (success on success-soft, info on surface-sunken). Info on surface-sunken is 4.18 in the light theme, below the 4.5 needed for text.
+- Text fields: the label sits outside the field, so TalkBack may not read a field name. The error text is not an error state yet.
+- Color as the only signal: the selected drawer item and the Info and Warning banners rely on color and tone.
+- A message press in the transcript offers an empty action to TalkBack. The long press is the real action.
+- Chips, menu items, and session titles cut at 200% font.
 
 ## 9. Performance
 

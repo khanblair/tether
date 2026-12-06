@@ -94,16 +94,16 @@ a:hover { text-decoration-thickness: 2px; }
 .prose p, .prose ul, .prose ol, .prose pre, .prose blockquote, .tablewrap { margin-top: var(--tt-space-3); }
 .prose li + li { margin-top: var(--tt-space-1); }
 .prose strong { font-weight: 600; }
-.prose code { font: 400 0.9em var(--tt-font-mono); background: var(--tt-color-code-bg); padding: 1px 6px; border-radius: var(--tt-radius-xs); overflow-wrap: anywhere; }
+code { font: 400 0.9em var(--tt-font-mono); background: var(--tt-color-code-bg); padding: 1px 6px; border-radius: var(--tt-radius-xs); overflow-wrap: anywhere; }
 .prose pre { background: var(--tt-color-code-bg); border-radius: var(--tt-radius-md); padding: var(--tt-space-3) var(--tt-space-4); overflow-x: auto; }
 .prose pre code { background: none; padding: 0; font-size: 13px; line-height: 1.5; overflow-wrap: normal; }
 .prose blockquote { padding: var(--tt-space-1) var(--tt-space-4); border-left: 3px solid var(--tt-color-accent-ink); color: var(--tt-color-text-2); }
 .prose img { border-radius: var(--tt-radius-md); }
 .tablewrap { overflow-x: auto; border: 1px solid var(--tt-color-line); border-radius: var(--tt-radius-md); background: var(--tt-color-surface); }
-.prose table { border-collapse: collapse; width: 100%; font-size: 14px; }
-.prose th, .prose td { text-align: left; vertical-align: top; padding: var(--tt-space-2) var(--tt-space-3); border-bottom: 1px solid var(--tt-color-line); }
-.prose th { background: var(--tt-color-surface-sunken); font-weight: 600; white-space: nowrap; }
-.prose tr:last-child td { border-bottom: 0; }
+.tablewrap table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.tablewrap th, .tablewrap td { text-align: left; vertical-align: top; padding: var(--tt-space-2) var(--tt-space-3); border-bottom: 1px solid var(--tt-color-line); }
+.tablewrap th { background: var(--tt-color-surface-sunken); font-weight: 600; white-space: nowrap; }
+.tablewrap tr:last-child td { border-bottom: 0; }
 .note { color: var(--tt-color-text-3); font-size: 14px; }
 
 /* Breakpoints: type and rhythm scale up one step at a time. */

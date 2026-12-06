@@ -29,7 +29,7 @@ export function docPage(doc: Doc, docs: Doc[]): Page {
     .join("");
   const body = `
 <div class="wrap docs">
-  <aside class="sidebar" aria-label="Docs"><h2>Docs</h2><ul>${links}</ul></aside>
+  <aside class="sidebar" aria-label="Docs"><p class="sidebar-title">Docs</p><ul>${links}</ul></aside>
   <article class="prose">${fixLinks(render(doc.md), true)}
     <p class="note docs-foot"><a href="${site.repo}/blob/main/docs/${doc.name}.md">Edit this page on GitHub</a></p>
   </article>

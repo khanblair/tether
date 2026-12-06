@@ -11,6 +11,7 @@ impl ConnectorRuntime {
     pub(super) fn build(
         database_path: &str,
         vault: Arc<SecretVault>,
+        kind: ConnectorKind,
         connector: Option<Arc<dyn ChatConnector>>,
         factory: ConnectorFactory,
     ) -> Result<Arc<Self>, ConnectorRuntimeError> {
@@ -18,12 +19,14 @@ impl ConnectorRuntime {
             .map_err(|_| ConnectorRuntimeError::Unavailable)?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
+            .worker_threads(2)
             .build()
             .map_err(|_| ConnectorRuntimeError::Unavailable)?;
         let redactor = vault_redactor(&vault);
         Ok(Arc::new(Self {
             store: Mutex::new(store),
             vault,
+            kind,
             state: Mutex::new(RuntimeState::new(connector)),
             redactor: Mutex::new(redactor),
             factory,
@@ -37,18 +40,29 @@ impl ConnectorRuntime {
         vault: Arc<SecretVault>,
         connector: Arc<dyn ChatConnector>,
     ) -> Result<Arc<Self>, ConnectorRuntimeError> {
+        Self::with_connector_for_test_kind(ConnectorKind::Telegram, database_path, vault, connector)
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_connector_for_test_kind(
+        kind: ConnectorKind,
+        database_path: &str,
+        vault: Arc<SecretVault>,
+        connector: Arc<dyn ChatConnector>,
+    ) -> Result<Arc<Self>, ConnectorRuntimeError> {
         let factory_connector = Arc::clone(&connector);
         let factory: ConnectorFactory = Arc::new(move |_| Ok(Arc::clone(&factory_connector)));
-        Self::build(database_path, vault, Some(connector), factory)
+        Self::build(database_path, vault, kind, Some(connector), factory)
     }
 
     #[cfg(test)]
     pub(super) fn with_factory_for_test(
+        kind: ConnectorKind,
         database_path: &str,
         vault: Arc<SecretVault>,
         factory: ConnectorFactory,
     ) -> Result<Arc<Self>, ConnectorRuntimeError> {
-        Self::build(database_path, vault, None, factory)
+        Self::build(database_path, vault, kind, None, factory)
     }
 
     pub(super) fn connector_for_token(
@@ -126,7 +140,7 @@ impl ConnectorRuntime {
         } else {
             let token = self
                 .vault
-                .reveal(TOKEN_REFERENCE)
+                .reveal(self.kind.token_reference())
                 .map_err(|_| ConnectorRuntimeError::Unavailable)?
                 .ok_or(ConnectorRuntimeError::NotConfigured)?;
             (self.factory)(&token).map_err(|error| map_connector_error(&error))?
@@ -251,11 +265,9 @@ impl ConnectorRuntime {
         event: Inbound,
     ) -> Result<Vec<ConnectorActionView>, ConnectorRuntimeError> {
         let action_id = event_action_id(&event);
-        let result = self
-            .process_route_actions(connector, self.route_event(event))
-            .await?;
+        let actions = self.route_event(event);
         self.ack_optional(connector, action_id.as_deref()).await;
-        Ok(result)
+        self.process_route_actions(connector, actions).await
     }
 
     async fn process_route_actions(
@@ -273,7 +285,10 @@ impl ConnectorRuntime {
     fn route_event(&self, event: Inbound) -> Vec<RouteAction> {
         let mut state = self.state.lock_or_recover();
         let store = self.store.lock_or_recover();
-        let links = StoreLinks { store: &store };
+        let links = StoreLinks {
+            store: &store,
+            kind: self.kind,
+        };
         let RuntimeState {
             router, pairing, ..
         } = &mut *state;
@@ -294,7 +309,7 @@ impl ConnectorRuntime {
                 let mut state = self.state.lock_or_recover();
                 self.store
                     .lock_or_recover()
-                    .link_chat(CONNECTOR_ID, &chat.0, &chat.0, now_ms())
+                    .link_chat(self.kind.id(), &chat.0, &chat.0, now_ms())
                     .map_err(|_| ConnectorRuntimeError::Unavailable)?;
                 state.pairing_open_until_ms = None;
                 Ok(vec![ConnectorActionView::Paired { chat_id: chat.0 }])

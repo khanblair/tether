@@ -69,6 +69,48 @@ fn an_approve_callback_edits_the_message_and_returns_the_action() {
 }
 
 #[test]
+fn an_approval_ack_precedes_edit_even_when_ack_fails() {
+    let fake = FakeChat::new(Ok(ConnectorInfo {
+        display_name: "discord-bot".into(),
+    }));
+    let dir = tempfile::tempdir().unwrap();
+    let vault = SecretVault::new(
+        dir.path().join("secrets").to_string_lossy().into_owned(),
+        Arc::new(TestPlatform),
+    );
+    let runtime = ConnectorRuntime::with_connector_for_test_kind(
+        ConnectorKind::Discord,
+        &dir.path().join("tether.db").to_string_lossy(),
+        vault,
+        Arc::clone(&fake) as Arc<dyn ChatConnector>,
+    )
+    .unwrap();
+    pair(&runtime, &fake);
+    let token = runtime.announce_approval(
+        "Session title".into(),
+        "write_file".into(),
+        "src/lib.rs".into(),
+        "session-1".into(),
+        "call-1".into(),
+    );
+    fake.fail_acks();
+    fake.push_batch(PollBatch {
+        events: vec![Inbound::Action {
+            chat: ChatId("chat-1".into()),
+            action_id: "callback-1".into(),
+            data: format!("ok:{token}"),
+        }],
+        cursor: None,
+    });
+
+    let result = runtime.poll_once(0).unwrap();
+
+    assert_eq!(result.actions, vec![ConnectorActionView::Approve { token }]);
+    assert_eq!(fake.calls(), vec!["ack", "edit"]);
+    assert_eq!(fake.edits().len(), 1);
+}
+
+#[test]
 fn a_deny_callback_edits_the_message_with_denied() {
     let fake = FakeChat::new(Ok(ConnectorInfo {
         display_name: "@test_bot".into(),
@@ -598,7 +640,7 @@ fn clearing_the_connector_cancels_a_waiting_poll() {
         std::thread::yield_now();
     }
 
-    runtime.telegram_clear().unwrap();
+    runtime.clear().unwrap();
 
     let result = receiver
         .recv_timeout(Duration::from_secs(5))
@@ -637,7 +679,7 @@ fn a_saved_token_is_redacted_from_later_replies() {
         display_name: "@test_bot".into(),
     }));
     let (_dir, _vault, runtime) = runtime(Arc::clone(&fake));
-    runtime.telegram_save_token(TOKEN.into()).unwrap();
+    runtime.save_token(TOKEN.into()).unwrap();
 
     runtime
         .send_text("chat-1".into(), format!("the token is {TOKEN}"))
@@ -715,7 +757,7 @@ fn a_failed_startup_check_sets_the_typed_error_kind() {
         dir.path().join("secrets").to_string_lossy().into_owned(),
         Arc::new(TestPlatform),
     );
-    vault.put(TOKEN_REFERENCE, TOKEN).unwrap();
+    vault.put(TELEGRAM_TOKEN_REFERENCE, TOKEN).unwrap();
     let factory_connector = Arc::clone(&fake);
     let factory: ConnectorFactory =
         Arc::new(move |_| Ok(Arc::clone(&factory_connector) as Arc<dyn ChatConnector>));

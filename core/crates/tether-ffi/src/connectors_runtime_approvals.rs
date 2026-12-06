@@ -26,7 +26,7 @@ impl ConnectorRuntime {
         expire_expired(&mut state, now_ms_u64());
         let links = {
             let store = self.store.lock_or_recover();
-            store.list_links(CONNECTOR_ID).unwrap_or_default()
+            store.list_links(self.kind.id()).unwrap_or_default()
         };
         let request = ApprovalRequest {
             chat_id: "",
@@ -124,7 +124,7 @@ impl ConnectorRuntime {
     pub fn announce_result(&self, session_title: String, status: String, last_reply: String) {
         let links = {
             let store = self.store.lock_or_recover();
-            store.list_links(CONNECTOR_ID).unwrap_or_default()
+            store.list_links(self.kind.id()).unwrap_or_default()
         };
         let last_reply = cut_chars(&last_reply, 500);
         let text = format!("{session_title}\nStatus: {status}\n{last_reply}");

@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,11 +24,11 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 
 /** The quarantine preview and explicit approval controls. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SkillInstallSheet(
     state: SkillInstallUiState,
@@ -53,20 +51,21 @@ fun SkillInstallSheet(
     }
     val preview = state.preview
     val blocked = preview?.findings?.any { it.severity == ScanSeverityView.BLOCK } == true
-    ModalBottomSheet(onDismissRequest = {
-        viewModel.cancel()
-        onDismiss()
-    }) {
+    TetherSheet(
+        title = stringResource(R.string.skills_install_title),
+        onDismiss = {
+            viewModel.cancel()
+            onDismiss()
+        },
+    ) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(TetherSpace.space4),
+            modifier =
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .padding(horizontal = TetherSpace.space4),
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.skills_install_title),
-                    color = TetherTheme.colors.text,
-                )
-            }
             if (preview == null) {
                 item {
                     AreaTextField(
@@ -163,7 +162,7 @@ private fun PreviewContent(preview: SkillInstallPreview) {
             Text(stringResource(severity.labelRes()), color = TetherTheme.colors.text)
             findings.forEach { finding ->
                 Text(
-                    text = "${finding.path}:${finding.line} — ${finding.message}",
+                    text = "${finding.path}:${finding.line}: ${finding.message}",
                     color = TetherTheme.colors.text2,
                 )
             }

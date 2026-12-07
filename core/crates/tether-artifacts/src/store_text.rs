@@ -1,3 +1,4 @@
+use super::layout::{self, ArtifactMeta, RevisionIndex};
 use super::{ArtifactStore, MAX_REVISIONS, now, revision_for};
 use crate::error::ArtifactError;
 use crate::model::{Artifact, ArtifactId, ArtifactKind, Metadata, TextVersion};
@@ -5,8 +6,8 @@ use crate::payload::{ArtifactPayload, TextPayload};
 
 /// Maximum number of Text revisions retained after a save.
 const MAX_TEXT_REVISIONS: usize = 50;
-/// Maximum combined UTF-8 size of retained Text revision snapshots.
-const MAX_TEXT_HISTORY_BYTES: usize = 2 * 1024 * 1024;
+/// Maximum combined UTF-8 size of retained Text revision bodies.
+const MAX_TEXT_HISTORY_BYTES: u64 = 16 * 1024 * 1024;
 /// Minimum number of newest Text revisions retained after pruning.
 const MIN_TEXT_REVISIONS: usize = 2;
 
@@ -54,19 +55,10 @@ impl ArtifactStore {
         author: String,
         note: Option<String>,
     ) -> Result<Artifact, ArtifactError> {
-        if payload.kind() != kind {
-            return Err(ArtifactError::Invalid(
-                "The artifact kind does not match its payload.".into(),
-            ));
-        }
-        payload.validate()?;
-        if metadata.title.trim().is_empty() {
-            return Err(ArtifactError::Invalid("The title is empty.".into()));
-        }
-        let _g = super::ARTIFACT_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        validate_new_artifact(kind, &metadata, &payload)?;
+        let _guard = super::lock_artifacts();
         let now = now();
+        let revision = revision_for(1, now, &payload, author, note)?;
         let mut artifact = Artifact {
             id: ArtifactId::new(),
             kind,
@@ -75,14 +67,13 @@ impl ArtifactStore {
             revision: 1,
             created_at: now,
             updated_at: now,
-            history: Vec::new(),
+            history: vec![revision.clone()],
         };
-        artifact
-            .history
-            .push(revision_for(1, now, &artifact.payload, author, note));
-        let mut db = self.read()?;
-        db.artifacts.push(artifact.clone());
-        self.write(&db.artifacts)?;
+        let history = vec![RevisionIndex::from_revision(&revision, &artifact.payload)];
+        let snapshot = serde_json::to_string(&artifact.payload)?;
+        artifact.history[0].snapshot = snapshot;
+        layout::write_new_artifact(self, &artifact, &history)?;
+        artifact.history[0].snapshot.clear();
         Ok(artifact)
     }
 
@@ -109,15 +100,16 @@ impl ArtifactStore {
                 "The artifact is not a Text artifact.".into(),
             ));
         };
+        let payload = ArtifactPayload::Text(TextPayload {
+            format: current_text.format,
+            language: current_text.language,
+            text,
+        });
         self.save_with_revision(
             id,
             expected_revision,
             current.metadata,
-            ArtifactPayload::Text(TextPayload {
-                format: current_text.format,
-                language: current_text.language,
-                text,
-            }),
+            payload,
             author.to_owned(),
             note.map(str::to_owned),
         )
@@ -140,66 +132,63 @@ impl ArtifactStore {
         if metadata.title.trim().is_empty() {
             return Err(ArtifactError::Invalid("The title is empty.".into()));
         }
-        let _g = super::ARTIFACT_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut db = self.read()?;
-        let artifact = db
-            .artifacts
-            .iter_mut()
-            .find(|artifact| &artifact.id == id)
-            .ok_or_else(|| ArtifactError::NotFound(id.to_string()))?;
-        if artifact.revision != expected_revision {
-            return Err(ArtifactError::Conflict {
-                expected: expected_revision,
-                current: artifact.revision,
-            });
+        let _guard = super::lock_artifacts();
+        let old_meta = layout::read_meta(self, id)?;
+        check_save_revision(&old_meta, expected_revision, &payload)?;
+        let updated_at = now();
+        let revision = revision_for(old_meta.revision + 1, updated_at, &payload, author, note)?;
+        let new_index = RevisionIndex::from_revision(&revision, &payload);
+        let mut history = old_meta.history.clone();
+        history.push(new_index);
+        let dropped = retain_history(&mut history, old_meta.kind);
+        let snapshot = serde_json::to_string(&payload)?;
+        let artifact = Artifact {
+            id: old_meta.id.clone(),
+            kind: old_meta.kind,
+            metadata,
+            payload,
+            revision: revision.number,
+            created_at: old_meta.created_at,
+            updated_at,
+            history: history.iter().map(RevisionIndex::revision).collect(),
+        };
+        layout::write_revision(self, id, revision.number, &snapshot)?;
+        layout::write_payload(self, id, &artifact.payload)?;
+        let meta = ArtifactMeta::from_artifact(&artifact, history.clone());
+        layout::write_meta(self, id, &meta)?;
+        if !dropped.is_empty() {
+            layout::remove_revision_files(self, id, &history);
         }
-        if artifact.kind != payload.kind() {
-            return Err(ArtifactError::Invalid(
-                "The artifact kind cannot change.".into(),
-            ));
-        }
-        if let (ArtifactPayload::Text(old), ArtifactPayload::Text(new)) =
-            (&artifact.payload, &payload)
-            && old.format != new.format
-        {
-            return Err(ArtifactError::Invalid(
-                "The text format cannot change.".into(),
-            ));
-        }
-        artifact.metadata = metadata;
-        artifact.payload = payload;
-        artifact.revision += 1;
-        artifact.updated_at = now();
-        artifact.history.push(revision_for(
-            artifact.revision,
-            artifact.updated_at,
-            &artifact.payload,
-            author,
-            note,
-        ));
-        retain_history(artifact);
-        let output = artifact.clone();
-        self.write(&db.artifacts)?;
-        Ok(output)
+        Ok(artifact)
     }
 
-    /// Returns the Text revisions newest first with their body sizes.
+    /// Returns the Text revisions newest first with their body sizes from the history index.
     ///
     /// # Errors
     /// Returns an error for an unknown ID, another artifact kind, or invalid history.
     pub fn text_versions(&self, id: &ArtifactId) -> Result<Vec<TextVersion>, ArtifactError> {
-        let artifact = self.get(id)?;
-        if artifact.kind != ArtifactKind::Text {
+        let _guard = super::lock_artifacts();
+        let meta = layout::read_meta(self, id)?;
+        if meta.kind != ArtifactKind::Text {
             return Err(ArtifactError::Invalid(
                 "The artifact is not a Text artifact.".into(),
             ));
         }
-        artifact.history.iter().rev().map(text_version).collect()
+        Ok(meta
+            .history
+            .iter()
+            .rev()
+            .map(|revision| TextVersion {
+                number: revision.number,
+                author: revision.author.clone(),
+                note: revision.note.clone(),
+                saved_at: revision.updated_at,
+                bytes: revision.bytes.unwrap_or(0),
+            })
+            .collect())
     }
 
-    /// Loads a Text payload from a retained revision snapshot.
+    /// Loads one Text payload from one retained revision snapshot file.
     ///
     /// # Errors
     /// Returns an error when the artifact is not Text or the requested snapshot was pruned.
@@ -208,20 +197,25 @@ impl ArtifactStore {
         id: &ArtifactId,
         number: u64,
     ) -> Result<TextPayload, ArtifactError> {
-        let artifact = self.get(id)?;
-        if artifact.kind != ArtifactKind::Text {
+        let _guard = super::lock_artifacts();
+        let meta = layout::read_meta(self, id)?;
+        if meta.kind != ArtifactKind::Text {
             return Err(ArtifactError::Invalid(
                 "The artifact is not a Text artifact.".into(),
             ));
         }
-        let revision = artifact
+        if !meta
             .history
             .iter()
-            .find(|revision| revision.number == number)
-            .ok_or_else(|| {
-                ArtifactError::Invalid("The text version is no longer available.".into())
-            })?;
-        let payload: ArtifactPayload = serde_json::from_str(&revision.snapshot)?;
+            .any(|revision| revision.number == number)
+        {
+            return Err(ArtifactError::Invalid(
+                "The text version is no longer available.".into(),
+            ));
+        }
+        let payload: ArtifactPayload = serde_json::from_slice(&std::fs::read(
+            layout::revision_path(&layout::item_path(self, id), number),
+        )?)?;
         let ArtifactPayload::Text(payload) = payload else {
             return Err(ArtifactError::Invalid(
                 "The text version has an invalid snapshot.".into(),
@@ -247,42 +241,71 @@ impl ArtifactStore {
     }
 }
 
-fn text_version(revision: &crate::model::Revision) -> Result<TextVersion, ArtifactError> {
-    let payload: ArtifactPayload = serde_json::from_str(&revision.snapshot)?;
-    let ArtifactPayload::Text(payload) = payload else {
+fn validate_new_artifact(
+    kind: ArtifactKind,
+    metadata: &Metadata,
+    payload: &ArtifactPayload,
+) -> Result<(), ArtifactError> {
+    if payload.kind() != kind {
         return Err(ArtifactError::Invalid(
-            "The text version has an invalid snapshot.".into(),
+            "The artifact kind does not match its payload.".into(),
         ));
-    };
-    Ok(TextVersion {
-        number: revision.number,
-        author: revision.author.clone(),
-        note: revision.note.clone(),
-        saved_at: revision.updated_at,
-        bytes: payload.text.len() as u64,
-    })
+    }
+    payload.validate()?;
+    if metadata.title.trim().is_empty() {
+        return Err(ArtifactError::Invalid("The title is empty.".into()));
+    }
+    Ok(())
 }
 
-fn retain_history(artifact: &mut Artifact) {
-    let max_revisions = if artifact.kind == ArtifactKind::Text {
+fn check_save_revision(
+    meta: &ArtifactMeta,
+    expected_revision: u64,
+    payload: &ArtifactPayload,
+) -> Result<(), ArtifactError> {
+    if meta.revision != expected_revision {
+        return Err(ArtifactError::Conflict {
+            expected: expected_revision,
+            current: meta.revision,
+        });
+    }
+    if meta.kind != payload.kind() {
+        return Err(ArtifactError::Invalid(
+            "The artifact kind cannot change.".into(),
+        ));
+    }
+    if let (Some(format), ArtifactPayload::Text(payload)) = (meta.format, payload)
+        && format != payload.format
+    {
+        return Err(ArtifactError::Invalid(
+            "The text format cannot change.".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn retain_history(history: &mut Vec<RevisionIndex>, kind: ArtifactKind) -> Vec<RevisionIndex> {
+    let maximum = if kind == ArtifactKind::Text {
         MAX_TEXT_REVISIONS
     } else {
         MAX_REVISIONS
     };
-    if artifact.history.len() > max_revisions {
-        artifact
-            .history
-            .drain(..artifact.history.len() - max_revisions);
+    let mut dropped = Vec::new();
+    while history.len() > maximum {
+        dropped.push(history.remove(0));
     }
-    if artifact.kind == ArtifactKind::Text {
-        while artifact.history.len() > MIN_TEXT_REVISIONS
-            && snapshot_bytes(&artifact.history) > MAX_TEXT_HISTORY_BYTES
+    if kind == ArtifactKind::Text {
+        while history.len() > MIN_TEXT_REVISIONS && history_bytes(history) > MAX_TEXT_HISTORY_BYTES
         {
-            artifact.history.remove(0);
+            dropped.push(history.remove(0));
         }
     }
+    dropped
 }
 
-fn snapshot_bytes(history: &[crate::model::Revision]) -> usize {
-    history.iter().map(|revision| revision.snapshot.len()).sum()
+fn history_bytes(history: &[RevisionIndex]) -> u64 {
+    history
+        .iter()
+        .map(|revision| revision.bytes.unwrap_or(0))
+        .sum()
 }

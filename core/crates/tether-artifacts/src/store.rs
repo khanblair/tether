@@ -1,4 +1,3 @@
-use serde::{Deserialize, Serialize};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -11,93 +10,48 @@ use crate::model::{Artifact, ArtifactId, ArtifactKind, ArtifactSummary, Metadata
 use crate::payload::ArtifactPayload;
 
 const MAX_REVISIONS: usize = 10;
-const FILE_NAME: &str = "artifacts.json";
-/// Layout version written by this build. A saved file without a version is version 0.
-const SCHEMA_VERSION: u32 = 1;
 
-/// Saved library file.
-#[derive(Deserialize)]
-struct Database {
-    #[serde(default)]
-    schema_version: u32,
-    artifacts: Vec<Artifact>,
-}
-
-/// Borrowed form of the saved library, so a write does not copy every artifact.
-#[derive(Serialize)]
-struct DatabaseRef<'a> {
-    schema_version: u32,
-    artifacts: &'a [Artifact],
-}
-
-/// Reads only the schema version, so a file from a newer build is refused
-/// before its contents are parsed.
-#[derive(Deserialize)]
-struct SchemaHeader {
-    #[serde(default)]
-    schema_version: u32,
-}
-
-/// Parses saved library bytes after checking that this build can read them.
-fn read_database(bytes: &[u8]) -> Result<Database, ArtifactError> {
-    let header: SchemaHeader = serde_json::from_slice(bytes)?;
-    if header.schema_version > SCHEMA_VERSION {
-        return Err(ArtifactError::UnsupportedSchema {
-            found: header.schema_version,
-            supported: SCHEMA_VERSION,
-        });
-    }
-    Ok(serde_json::from_slice(bytes)?)
-}
-
-/// App-private artifact library backed by an atomic JSON file.
-pub struct ArtifactStore {
-    root: PathBuf,
-}
+mod layout;
+mod migration;
 
 #[path = "store_text.rs"]
 mod text;
 
 static ARTIFACT_LOCK: Mutex<()> = Mutex::new(());
 
+/// App-private artifact library stored as one folder per artifact.
+pub struct ArtifactStore {
+    root: PathBuf,
+}
+
 impl ArtifactStore {
     /// Opens or creates the library below an app-private root.
     ///
     /// # Errors
-    /// Returns an error when the directory or saved data is unavailable.
+    /// Returns an error when the directory, saved data, or migration is unavailable.
     pub fn open(root: impl AsRef<Path>) -> Result<Self, ArtifactError> {
         let root = root.as_ref().to_path_buf();
         fs::create_dir_all(&root)?;
-        let _g = ARTIFACT_LOCK
+        let _guard = ARTIFACT_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let s = Self { root };
-        if !s.path().exists() {
-            s.write(&[])?;
-            return Ok(s);
+        let store = Self { root };
+        if layout::items_path(&store).exists() {
+            migration::clean_items(&store)?;
+            remove_legacy_file(&store)?;
+            return Ok(store);
         }
-        let db = s.read()?;
-        if db.schema_version < SCHEMA_VERSION {
-            s.write(&db.artifacts)?;
+        if layout::migrating_path(&store).exists() {
+            fs::remove_dir_all(layout::migrating_path(&store))?;
         }
-        Ok(s)
+        if layout::legacy_path(&store).exists() {
+            migration::migrate(&store)?;
+        } else {
+            fs::create_dir(layout::items_path(&store))?;
+        }
+        Ok(store)
     }
-    fn path(&self) -> PathBuf {
-        self.root.join(FILE_NAME)
-    }
-    fn read(&self) -> Result<Database, ArtifactError> {
-        read_database(&fs::read(self.path())?)
-    }
-    fn write(&self, artifacts: &[Artifact]) -> Result<(), ArtifactError> {
-        let tmp = self.root.join("artifacts.json.tmp");
-        let db = DatabaseRef {
-            schema_version: SCHEMA_VERSION,
-            artifacts,
-        };
-        fs::write(&tmp, serde_json::to_vec(&db)?)?;
-        fs::rename(tmp, self.path())?;
-        Ok(())
-    }
+
     /// Creates a validated artifact at revision one.
     ///
     /// # Errors
@@ -110,20 +64,19 @@ impl ArtifactStore {
     ) -> Result<Artifact, ArtifactError> {
         self.create_with_revision(kind, metadata, payload, String::new(), None)
     }
-    /// Loads one saved artifact.
+
+    /// Loads one saved artifact without loading any revision snapshot.
+    ///
+    /// The returned history entries contain indexed metadata. Their `snapshot` fields are empty;
+    /// use the revision-specific Text methods when a body from history is needed.
     ///
     /// # Errors
     /// Returns an error for an unknown ID or storage failure.
     pub fn get(&self, id: &ArtifactId) -> Result<Artifact, ArtifactError> {
-        let _g = ARTIFACT_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.read()?
-            .artifacts
-            .into_iter()
-            .find(|a| &a.id == id)
-            .ok_or_else(|| ArtifactError::NotFound(id.to_string()))
+        let _guard = lock_artifacts();
+        layout::read_artifact(self, id)
     }
+
     /// Saves a validated revision when the editor's revision is current.
     ///
     /// # Errors
@@ -144,6 +97,7 @@ impl ArtifactStore {
             None,
         )
     }
+
     /// Saves a new title while preserving the payload.
     ///
     /// # Errors
@@ -163,6 +117,7 @@ impl ArtifactStore {
         metadata.title = title;
         self.save(id, expected_revision, metadata, current.payload)
     }
+
     /// Creates an independent copy with a new ID.
     ///
     /// # Errors
@@ -172,79 +127,62 @@ impl ArtifactStore {
         id: &ArtifactId,
         title: Option<String>,
     ) -> Result<Artifact, ArtifactError> {
-        let a = self.get(id)?;
-        let mut m = a.metadata;
-        if let Some(t) = title {
-            m.title = t;
-        } else {
-            m.title = format!("{} copy", m.title);
-        }
-        self.create(a.kind, m, a.payload)
+        let artifact = self.get(id)?;
+        let mut metadata = artifact.metadata;
+        metadata.title = title.unwrap_or_else(|| format!("{} copy", metadata.title));
+        self.create(artifact.kind, metadata, artifact.payload)
     }
-    /// Deletes one saved artifact.
+
+    /// Deletes one saved artifact and its folder.
     ///
     /// # Errors
     /// Returns an error for an unknown ID or storage failure.
     pub fn delete(&self, id: &ArtifactId) -> Result<(), ArtifactError> {
-        let _g = ARTIFACT_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut db = self.read()?;
-        let n = db.artifacts.len();
-        db.artifacts.retain(|a| &a.id != id);
-        if db.artifacts.len() == n {
+        let _guard = lock_artifacts();
+        let folder = layout::item_path(self, id);
+        if !layout::meta_path(&folder).exists() {
             return Err(ArtifactError::NotFound(id.to_string()));
         }
-        self.write(&db.artifacts)
+        fs::remove_dir_all(folder)?;
+        Ok(())
     }
-    /// Lists saved artifacts, optionally restricted to one kind.
+
+    /// Lists saved artifacts, optionally restricted to one kind, without reading payloads.
     ///
     /// # Errors
-    /// Returns an error when storage cannot be read.
+    /// Returns an error when metadata storage cannot be read.
     pub fn list(&self, kind: Option<ArtifactKind>) -> Result<Vec<ArtifactSummary>, ArtifactError> {
-        let _g = ARTIFACT_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        Ok(self
-            .read()?
-            .artifacts
+        let _guard = lock_artifacts();
+        Ok(layout::read_all_metadata(self)?
             .into_iter()
-            .filter(|a| kind.is_none_or(|k| k == a.kind))
-            .map(summary)
+            .filter_map(|meta| matches_kind(kind, meta.kind).then(|| meta.summary()))
             .collect())
     }
-    /// Searches titles, descriptions, and tags.
+
+    /// Searches metadata and current Text payloads without reading revision snapshots.
     ///
     /// # Errors
     /// Returns an error when storage cannot be read.
     pub fn search(&self, query: &str) -> Result<Vec<ArtifactSummary>, ArtifactError> {
-        let q = query.to_lowercase();
-        let _g = ARTIFACT_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        Ok(self
-            .read()?
-            .artifacts
+        let query = query.to_lowercase();
+        let _guard = lock_artifacts();
+        let summaries = layout::read_all_metadata(self)?
             .into_iter()
-            .filter(|a| {
-                a.metadata.title.to_lowercase().contains(&q)
-                    || a.metadata.description.to_lowercase().contains(&q)
-                    || a.metadata
-                        .tags
-                        .iter()
-                        .any(|t| t.to_lowercase().contains(&q))
-                    || matches!(&a.payload, ArtifactPayload::Text(payload) if payload.text.to_lowercase().contains(&q))
-            })
-            .map(summary)
+            .map(|meta| matches_query(self, &meta, &query).map(|matched| (matched, meta)))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(summaries
+            .into_iter()
+            .filter_map(|(matched, meta)| matched.then(|| meta.summary()))
             .collect())
     }
-    /// Returns the recent bounded revision history.
+
+    /// Returns the recent bounded revision index without loading snapshot files.
     ///
     /// # Errors
     /// Returns an error for an unknown ID or storage failure.
     pub fn revisions(&self, id: &ArtifactId) -> Result<Vec<Revision>, ArtifactError> {
-        let a = self.get(id)?;
-        Ok(a.history)
+        let _guard = lock_artifacts();
+        Ok(layout::read_meta(self, id)?.history())
     }
 
     fn rename_text_metadata(
@@ -256,67 +194,88 @@ impl ArtifactStore {
         if title.trim().is_empty() {
             return Err(ArtifactError::Invalid("The title is empty.".into()));
         }
-        let _g = ARTIFACT_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut db = self.read()?;
-        let artifact = db
-            .artifacts
-            .iter_mut()
-            .find(|artifact| &artifact.id == id)
-            .ok_or_else(|| ArtifactError::NotFound(id.to_string()))?;
-        if artifact.revision != expected_revision {
+        let _guard = lock_artifacts();
+        let mut meta = layout::read_meta(self, id)?;
+        if meta.revision != expected_revision {
             return Err(ArtifactError::Conflict {
                 expected: expected_revision,
-                current: artifact.revision,
+                current: meta.revision,
             });
         }
-        artifact.metadata.title = title;
-        artifact.updated_at = now();
-        let output = artifact.clone();
-        self.write(&db.artifacts)?;
-        Ok(output)
+        meta.title = title;
+        meta.updated_at = now();
+        layout::write_meta(self, id, &meta)?;
+        layout::read_artifact(self, id)
     }
 }
-fn summary(a: Artifact) -> ArtifactSummary {
-    ArtifactSummary {
-        id: a.id,
-        kind: a.kind,
-        title: a.metadata.title,
-        revision: a.revision,
-        updated_at: a.updated_at,
-        format: match a.payload {
-            ArtifactPayload::Text(payload) => Some(payload.format),
-            _ => None,
-        },
+
+fn remove_legacy_file(store: &ArtifactStore) -> Result<(), ArtifactError> {
+    if layout::legacy_path(store).exists() {
+        fs::remove_file(layout::legacy_path(store))?;
     }
+    Ok(())
 }
-fn digest(p: &ArtifactPayload) -> String {
-    blake3::hash(&serde_json::to_vec(p).unwrap_or_default())
-        .to_hex()
-        .to_string()
+
+fn matches_kind(kind: Option<ArtifactKind>, actual: ArtifactKind) -> bool {
+    kind.is_none_or(|wanted| wanted == actual)
 }
-fn revision_for(
+
+fn matches_query(
+    store: &ArtifactStore,
+    meta: &layout::ArtifactMeta,
+    query: &str,
+) -> Result<bool, ArtifactError> {
+    if meta.title.to_lowercase().contains(query)
+        || meta.description.to_lowercase().contains(query)
+        || meta
+            .tags
+            .iter()
+            .any(|tag| tag.to_lowercase().contains(query))
+    {
+        return Ok(true);
+    }
+    if meta.kind != ArtifactKind::Text {
+        return Ok(false);
+    }
+    Ok(matches!(
+        layout::read_payload(store, &meta.id)?,
+        ArtifactPayload::Text(payload) if payload.text.to_lowercase().contains(query)
+    ))
+}
+
+fn lock_artifacts() -> std::sync::MutexGuard<'static, ()> {
+    ARTIFACT_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub(super) fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+pub(super) fn payload_digest(payload: &ArtifactPayload) -> Result<String, ArtifactError> {
+    let bytes = serde_json::to_vec(payload)?;
+    Ok(blake3::hash(&bytes).to_hex().to_string())
+}
+
+pub(super) fn revision_for(
     number: u64,
     updated_at: u64,
     payload: &ArtifactPayload,
     author: String,
     note: Option<String>,
-) -> Revision {
-    Revision {
+) -> Result<Revision, ArtifactError> {
+    Ok(Revision {
         number,
         updated_at,
-        digest: digest(payload),
-        snapshot: serde_json::to_string(payload).unwrap_or_default(),
+        digest: payload_digest(payload)?,
+        snapshot: String::new(),
         author,
         note,
-    }
-}
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
+    })
 }
 
 #[cfg(test)]

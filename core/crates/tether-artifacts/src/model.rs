@@ -107,7 +107,10 @@ pub struct Artifact {
     pub created_at: u64,
     /// Last save time in Unix seconds.
     pub updated_at: u64,
-    /// Recent bounded revision snapshots.
+    /// Recent bounded revision metadata.
+    ///
+    /// Store-loaded entries leave `Revision::snapshot` empty so reading an artifact does not load
+    /// every historical body. Text callers use `ArtifactStore::text_at_revision` for one snapshot.
     #[serde(default)]
     pub history: Vec<Revision>,
 }
@@ -127,7 +130,7 @@ pub struct ArtifactSummary {
     /// Text format for a Text artifact, or none for editor artifacts.
     pub format: Option<crate::payload::TextFormat>,
 }
-/// An encoded payload snapshot for a saved revision.
+/// Indexed metadata for a saved revision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Revision {
     /// Monotonic revision number.
@@ -136,7 +139,7 @@ pub struct Revision {
     pub updated_at: u64,
     /// BLAKE3 payload digest.
     pub digest: String,
-    /// Encoded payload used for recent history.
+    /// Encoded payload when supplied by an in-memory caller; store-loaded values are empty.
     #[serde(default)]
     pub snapshot: String,
     /// Actor that saved this revision.

@@ -129,7 +129,7 @@ fn store_source_preserves_code_language_and_rejects_large_body() {
             title: "Large".into(),
             format: "document".into(),
             language: None,
-            text: "a".repeat(512 * 1024 + 1),
+            text: "a".repeat(5 * 1024 * 1024 + 1),
             project_id: "project".into(),
             session_id: "session".into(),
         })
@@ -137,7 +137,7 @@ fn store_source_preserves_code_language_and_rejects_large_body() {
     assert_eq!(
         error,
         ArtifactToolError::Invalid(
-            "The body is too large: 524289 bytes, the limit is 524288.".into()
+            "The body is too large: 5242881 bytes, the limit is 5242880.".into()
         )
     );
 }

@@ -1,6 +1,10 @@
 use std::fs::{self, File};
+use std::path::Path;
 
 use rusqlite::Connection;
+use tether_artifacts::{
+    ArtifactKind, ArtifactPayload, ArtifactStore, DocBlock, DocPayload, TextFormat, TextPayload,
+};
 use tether_backup::create::{self, BackupInput, NoProgress, ProjectInput};
 use tether_store::{Store, project_dir};
 use tether_types::{ModelRef, PermissionMode, Provider};
@@ -54,6 +58,32 @@ fn options(project_ids: Option<Vec<String>>) -> BackupOptionsView {
         include_history: true,
         passphrase: None,
     }
+}
+
+fn artifact_files(root: &Path) -> Vec<(String, Vec<u8>)> {
+    fn collect(root: &Path, current: &Path, files: &mut Vec<(String, Vec<u8>)>) {
+        for entry in fs::read_dir(current).expect("artifact directory") {
+            let entry = entry.expect("artifact entry");
+            collect_entry(root, &entry.path(), files);
+        }
+    }
+    fn collect_entry(root: &Path, path: &Path, files: &mut Vec<(String, Vec<u8>)>) {
+        if path.is_dir() {
+            collect(root, path, files);
+            return;
+        }
+        files.push((
+            path.strip_prefix(root)
+                .expect("artifact path")
+                .to_string_lossy()
+                .into_owned(),
+            fs::read(path).expect("artifact bytes"),
+        ));
+    }
+    let mut files = Vec::new();
+    collect(root, root, &mut files);
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    files
 }
 
 fn backup_with_project_path(source: &Fixture, path: &str, backup: &std::path::Path) {
@@ -200,6 +230,56 @@ fn artifacts_library_survives_backup_and_restore() {
         fs::read(data.join("artifacts/artifacts.json")).expect("restored artifacts"),
         artifact_bytes
     );
+}
+
+#[test]
+fn folder_artifacts_with_history_survive_backup_byte_for_byte() {
+    let source = fixture();
+    let artifacts = source.data.join("artifacts");
+    let store = ArtifactStore::open(&artifacts).expect("artifact store");
+    let text = store
+        .create_text(
+            "Notes",
+            TextPayload {
+                format: TextFormat::Document,
+                language: None,
+                text: "first".into(),
+            },
+            None,
+            None,
+            "agent",
+            Some("initial"),
+        )
+        .expect("text artifact");
+    store
+        .save_text(&text.id, 1, "second".into(), "you", Some("edited"))
+        .expect("text history");
+    store
+        .create(
+            ArtifactKind::Docs,
+            tether_artifacts::Metadata {
+                title: "Brief".into(),
+                ..tether_artifacts::Metadata::default()
+            },
+            ArtifactPayload::Docs(DocPayload {
+                blocks: vec![DocBlock::Paragraph {
+                    text: "body".into(),
+                }],
+            }),
+        )
+        .expect("docs artifact");
+    let before = artifact_files(&artifacts);
+    let backup = source.root.path().join("folder-artifacts.tetherbackup");
+    let runtime = BackupRuntime::new(
+        source.data.to_str().expect("data path"),
+        source.database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+    runtime
+        .create_backup(backup.to_string_lossy().into_owned(), options(None))
+        .expect("backup");
+    let (_clean, data, _database) = restore_into_clean(&backup, None);
+    assert_eq!(artifact_files(&data.join("artifacts")), before);
 }
 
 #[test]

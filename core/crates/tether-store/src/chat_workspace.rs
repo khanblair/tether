@@ -121,7 +121,11 @@ impl Store {
         }
     }
 
-    fn chat_workspace_id(&self) -> Result<Option<ProjectId>, StoreError> {
+    /// Returns the hidden chat workspace id without creating the workspace.
+    ///
+    /// # Errors
+    /// Returns an error when SQLite cannot read the workspace row.
+    pub fn chat_workspace_id(&self) -> Result<Option<ProjectId>, StoreError> {
         Ok(self
             .conn
             .query_row("SELECT id FROM projects WHERE kind = 'chat'", [], |row| {

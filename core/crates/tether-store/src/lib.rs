@@ -58,6 +58,9 @@ mod session_archive;
 #[cfg(test)]
 mod session_archive_tests;
 mod session_context;
+mod session_empty;
+#[cfg(test)]
+mod session_empty_tests;
 mod session_fts;
 mod session_load;
 mod session_move;

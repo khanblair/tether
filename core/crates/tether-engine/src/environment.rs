@@ -4,9 +4,15 @@ use tether_types::PermissionMode;
 
 use crate::project_profile::ProjectProfile;
 
+#[path = "environment_chat.rs"]
+mod environment_chat;
+#[cfg(test)]
+#[path = "environment_chat_tests.rs"]
+mod environment_chat_tests;
 #[path = "environment_text.rs"]
 mod environment_text;
 use environment_text::display_value;
+pub(crate) use environment_text::{mode_allowance, mode_label};
 
 /// The state of the local Linux mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,12 +100,17 @@ pub struct EnvironmentReport {
     pub skills: usize,
     /// The detected project stack and safe commands, when available.
     pub profile: Option<ProjectProfile>,
+    /// Whether the session is a chat. A chat has no executor, Linux, Git, or CI lines.
+    pub chat: bool,
 }
 
 impl EnvironmentReport {
     /// Returns the report's problems in stable display order.
     #[must_use]
     pub fn issues(&self) -> Vec<EnvironmentIssue> {
+        if self.chat {
+            return Vec::new();
+        }
         let mut issues = Vec::new();
         if let Some(value) = linux_issue(self.linux) {
             issues.push(value);
@@ -118,6 +129,9 @@ impl EnvironmentReport {
     /// Renders the short environment block for the system prompt.
     #[must_use]
     pub fn render_block(&self) -> String {
+        if self.chat {
+            return environment_chat::render(self);
+        }
         if !self.workspace_open {
             return format!(
                 "Project: {}\nPlatform: Android\nTools: none. The project folder could not be opened, so this is plain chat.",
@@ -242,30 +256,7 @@ impl EnvironmentSource for NoEnvironment {
             mode: PermissionMode::Ask,
             skills: 0,
             profile: None,
-        }
-    }
-}
-
-pub(crate) const fn mode_label(mode: PermissionMode) -> &'static str {
-    match mode {
-        PermissionMode::Plan => "Plan",
-        PermissionMode::Ask => "Ask",
-        PermissionMode::AcceptEdits => "Accept edits",
-        PermissionMode::Auto => "Automatic",
-        PermissionMode::Bypass => "fully automatic",
-    }
-}
-
-pub(crate) const fn mode_allowance(mode: PermissionMode) -> &'static str {
-    match mode {
-        PermissionMode::Plan => "read-only investigation; do not edit files or run commands",
-        PermissionMode::Ask => "auto-allows reads; other actions ask the user",
-        PermissionMode::AcceptEdits => "auto-allows file edits; other actions ask the user",
-        PermissionMode::Auto => {
-            "auto-allows sandbox runs and file edits; other actions ask the user"
-        }
-        PermissionMode::Bypass => {
-            "auto-allows actions except force pushes; other exceptions ask the user"
+            chat: false,
         }
     }
 }

@@ -33,6 +33,7 @@ fn report() -> EnvironmentReport {
         mode: PermissionMode::Ask,
         skills: 0,
         profile: None,
+        chat: false,
     }
 }
 

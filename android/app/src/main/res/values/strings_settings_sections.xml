@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Section headings on the main Settings page. -->
+    <string name="settings_section_models">Models</string>
+    <string name="settings_section_tools">Tools and agent</string>
+    <string name="settings_section_connections">Connections</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_privacy">Privacy and data</string>
+</resources>

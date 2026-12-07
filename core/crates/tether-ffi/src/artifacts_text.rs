@@ -140,6 +140,24 @@ impl ArtifactRuntime {
         text_view_from_artifact(artifact)
     }
 
+    /// Renames a Text artifact without creating a new body version.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid title, stale version, wrong artifact kind, or unavailable
+    /// storage.
+    pub fn rename_text(
+        &self,
+        id: String,
+        expected_version: u64,
+        title: String,
+    ) -> Result<TextArtifactView, ArtifactRuntimeError> {
+        let artifact = self
+            .store
+            .rename(&parse_id(&id)?, expected_version, title)
+            .map_err(map_error)?;
+        text_view_from_artifact(artifact)
+    }
+
     /// Lists retained Text versions newest first.
     ///
     /// # Errors
@@ -183,7 +201,9 @@ impl ArtifactRuntime {
             .iter()
             .find(|revision| revision.number == number)
             .map(|revision| revision.updated_at)
-            .ok_or(ArtifactRuntimeError::Invalid)?;
+            .ok_or(ArtifactRuntimeError::Invalid {
+                reason: "The text version is no longer available.".into(),
+            })?;
         text_view(artifact, payload, number, updated_at)
     }
 
@@ -223,7 +243,9 @@ pub(crate) fn parse_format(value: &str) -> Result<ExportFormat, ArtifactRuntimeE
         "json" => Ok(ExportFormat::Json),
         "chart_image" => Ok(ExportFormat::ChartImage),
         "txt" => Ok(ExportFormat::Text),
-        _ => Err(ArtifactRuntimeError::Invalid),
+        _ => Err(ArtifactRuntimeError::Invalid {
+            reason: "The export format is unknown.".into(),
+        }),
     }
 }
 
@@ -255,7 +277,9 @@ fn text_view_from_artifact(artifact: Artifact) -> Result<TextArtifactView, Artif
     let version = artifact.revision;
     let updated_at = artifact.updated_at;
     let ArtifactPayload::Text(payload) = artifact.payload.clone() else {
-        return Err(ArtifactRuntimeError::Invalid);
+        return Err(ArtifactRuntimeError::Invalid {
+            reason: "The artifact is not a Text artifact.".into(),
+        });
     };
     text_view(artifact, payload, version, updated_at)
 }
@@ -267,7 +291,9 @@ fn text_view(
     updated_at: u64,
 ) -> Result<TextArtifactView, ArtifactRuntimeError> {
     if artifact.kind != ArtifactKind::Text {
-        return Err(ArtifactRuntimeError::Invalid);
+        return Err(ArtifactRuntimeError::Invalid {
+            reason: "The artifact is not a Text artifact.".into(),
+        });
     }
     Ok(TextArtifactView {
         id: artifact.id.to_string(),
@@ -290,19 +316,20 @@ fn parse_id(value: &str) -> Result<ArtifactId, ArtifactRuntimeError> {
 fn parse_author(value: &str) -> Result<&str, ArtifactRuntimeError> {
     match value {
         "agent" | "you" | "restore" => Ok(value),
-        _ => Err(ArtifactRuntimeError::Invalid),
+        _ => Err(ArtifactRuntimeError::Invalid {
+            reason: "The author is not supported.".into(),
+        }),
     }
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "map_err passes the owned error"
-)]
 pub(crate) fn map_error(error: ArtifactError) -> ArtifactRuntimeError {
     match error {
         ArtifactError::NotFound(_) => ArtifactRuntimeError::NotFound,
         ArtifactError::Conflict { .. } => ArtifactRuntimeError::Conflict,
-        ArtifactError::Invalid(_) | ArtifactError::Oversize { .. } => ArtifactRuntimeError::Invalid,
+        ArtifactError::Invalid(reason) => ArtifactRuntimeError::Invalid { reason },
+        ArtifactError::Oversize { actual, maximum } => ArtifactRuntimeError::Invalid {
+            reason: format!("The artifact is too large: {actual} bytes, the limit is {maximum}."),
+        },
         ArtifactError::Io(_) | ArtifactError::Json(_) | ArtifactError::UnsupportedSchema { .. } => {
             ArtifactRuntimeError::Unavailable
         }

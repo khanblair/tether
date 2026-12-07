@@ -56,6 +56,133 @@ fn text_runtime_round_trips_versions_restore_and_conflicts() {
 }
 
 #[test]
+fn text_runtime_rename_preserves_version_history_and_conflicts_when_stale() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+    let created = runtime
+        .create_text(
+            "Notes".into(),
+            ArtifactFormatView::Document,
+            None,
+            "first".into(),
+            None,
+            None,
+            "agent".into(),
+        )
+        .unwrap();
+    let saved = runtime
+        .save_text(
+            created.id.clone(),
+            created.version,
+            "second".into(),
+            "you".into(),
+            None,
+        )
+        .unwrap();
+    let before = runtime.text_versions(created.id.clone()).unwrap();
+
+    let renamed = runtime
+        .rename_text(created.id.clone(), saved.version, "Renamed".into())
+        .unwrap();
+
+    assert_eq!(renamed.version, saved.version);
+    assert_eq!(renamed.title, "Renamed");
+    let after = runtime.text_versions(created.id.clone()).unwrap();
+    assert_eq!(after.len(), before.len());
+    assert_eq!(after[0].number, before[0].number);
+    assert_eq!(after[1].number, before[1].number);
+    assert!(matches!(
+        runtime.rename_text(created.id.clone(), saved.version - 1, "Stale".into()),
+        Err(ArtifactRuntimeError::Conflict)
+    ));
+    assert!(matches!(
+        runtime.rename_text(created.id, saved.version, "   ".into()),
+        Err(ArtifactRuntimeError::Invalid { reason }) if reason == "The title is empty."
+    ));
+}
+
+#[test]
+fn text_runtime_save_reports_oversize_body_reason() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+    let document = runtime
+        .create_text(
+            "Document".into(),
+            ArtifactFormatView::Document,
+            None,
+            "body".into(),
+            None,
+            None,
+            "agent".into(),
+        )
+        .unwrap();
+
+    let error = runtime.save_text(
+        document.id,
+        1,
+        "a".repeat(512 * 1024 + 1),
+        "agent".into(),
+        None,
+    );
+
+    assert!(matches!(
+        error,
+        Err(ArtifactRuntimeError::Invalid { reason }) if !reason.is_empty()
+    ));
+}
+
+#[test]
+fn text_runtime_save_reports_svg_script_reason() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+    let image = runtime
+        .create_text(
+            "Image".into(),
+            ArtifactFormatView::Image,
+            None,
+            "<svg />".into(),
+            None,
+            None,
+            "agent".into(),
+        )
+        .unwrap();
+
+    let error = runtime.save_text(
+        image.id,
+        1,
+        "<svg><script /></svg>".into(),
+        "agent".into(),
+        None,
+    );
+
+    assert!(matches!(
+        error,
+        Err(ArtifactRuntimeError::Invalid { reason }) if !reason.is_empty()
+    ));
+}
+
+#[test]
+fn text_runtime_save_reports_uneven_table_reason() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+    let table = runtime
+        .create_text(
+            "Table".into(),
+            ArtifactFormatView::Table,
+            None,
+            "a,b\n1,2".into(),
+            None,
+            None,
+            "agent".into(),
+        )
+        .unwrap();
+
+    let error = runtime.save_text(table.id, 1, "a,b\n1".into(), "agent".into(), None);
+
+    assert!(matches!(error, Err(ArtifactRuntimeError::Invalid { reason }) if !reason.is_empty()));
+}
+
+#[test]
 fn text_runtime_rejects_unknown_authors_and_wrong_kinds() {
     let directory = tempfile::tempdir().unwrap();
     let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
@@ -69,7 +196,7 @@ fn text_runtime_rejects_unknown_authors_and_wrong_kinds() {
             None,
             "someone".into(),
         ),
-        Err(ArtifactRuntimeError::Invalid)
+        Err(ArtifactRuntimeError::Invalid { .. })
     ));
     let old = runtime
         .create(
@@ -82,7 +209,7 @@ fn text_runtime_rejects_unknown_authors_and_wrong_kinds() {
         .unwrap();
     assert!(matches!(
         runtime.get_text(old.id),
-        Err(ArtifactRuntimeError::Invalid)
+        Err(ArtifactRuntimeError::Invalid { .. })
     ));
 }
 

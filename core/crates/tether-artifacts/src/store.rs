@@ -94,7 +94,7 @@ impl ArtifactStore {
             schema_version: SCHEMA_VERSION,
             artifacts,
         };
-        fs::write(&tmp, serde_json::to_vec_pretty(&db)?)?;
+        fs::write(&tmp, serde_json::to_vec(&db)?)?;
         fs::rename(tmp, self.path())?;
         Ok(())
     }
@@ -154,9 +154,14 @@ impl ArtifactStore {
         expected_revision: u64,
         title: impl Into<String>,
     ) -> Result<Artifact, ArtifactError> {
-        let mut a = self.get(id)?;
-        a.metadata.title = title.into();
-        self.save(id, expected_revision, a.metadata, a.payload)
+        let current = self.get(id)?;
+        let title = title.into();
+        if current.kind == ArtifactKind::Text {
+            return self.rename_text_metadata(id, expected_revision, title);
+        }
+        let mut metadata = current.metadata;
+        metadata.title = title;
+        self.save(id, expected_revision, metadata, current.payload)
     }
     /// Creates an independent copy with a new ID.
     ///
@@ -240,6 +245,37 @@ impl ArtifactStore {
     pub fn revisions(&self, id: &ArtifactId) -> Result<Vec<Revision>, ArtifactError> {
         let a = self.get(id)?;
         Ok(a.history)
+    }
+
+    fn rename_text_metadata(
+        &self,
+        id: &ArtifactId,
+        expected_revision: u64,
+        title: String,
+    ) -> Result<Artifact, ArtifactError> {
+        if title.trim().is_empty() {
+            return Err(ArtifactError::Invalid("The title is empty.".into()));
+        }
+        let _g = ARTIFACT_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut db = self.read()?;
+        let artifact = db
+            .artifacts
+            .iter_mut()
+            .find(|artifact| &artifact.id == id)
+            .ok_or_else(|| ArtifactError::NotFound(id.to_string()))?;
+        if artifact.revision != expected_revision {
+            return Err(ArtifactError::Conflict {
+                expected: expected_revision,
+                current: artifact.revision,
+            });
+        }
+        artifact.metadata.title = title;
+        artifact.updated_at = now();
+        let output = artifact.clone();
+        self.write(&db.artifacts)?;
+        Ok(output)
     }
 }
 fn summary(a: Artifact) -> ArtifactSummary {

@@ -136,6 +136,8 @@ fn store_source_preserves_code_language_and_rejects_large_body() {
         .expect_err("large body");
     assert_eq!(
         error,
-        ArtifactToolError::Invalid("body too large: 524289 bytes, the limit is 524288".into())
+        ArtifactToolError::Invalid(
+            "The body is too large: 524289 bytes, the limit is 524288.".into()
+        )
     );
 }

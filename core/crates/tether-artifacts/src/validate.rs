@@ -16,32 +16,42 @@ impl ArtifactPayload {
     pub(crate) fn validate(&self) -> Result<(), ArtifactError> {
         match self {
             Self::Docs(p) if p.blocks.is_empty() => {
-                return Err(ArtifactError::Invalid("docs must contain a block".into()));
+                return Err(ArtifactError::Invalid(
+                    "A document needs at least one block.".into(),
+                ));
             }
             Self::Slides(p) if p.slides.is_empty() => {
-                return Err(ArtifactError::Invalid("slides must contain a slide".into()));
+                return Err(ArtifactError::Invalid(
+                    "A presentation needs at least one slide.".into(),
+                ));
             }
             Self::Sheets(p) if p.sheets.is_empty() => {
-                return Err(ArtifactError::Invalid("sheets must contain a sheet".into()));
+                return Err(ArtifactError::Invalid(
+                    "A workbook needs at least one sheet.".into(),
+                ));
             }
             Self::Design(p) if p.width == 0 || p.height == 0 => {
                 return Err(ArtifactError::Invalid(
-                    "design dimensions must be positive".into(),
+                    "Design width and height must be positive.".into(),
                 ));
             }
             Self::Data(p) if p.columns.is_empty() => {
-                return Err(ArtifactError::Invalid("data must contain columns".into()));
+                return Err(ArtifactError::Invalid(
+                    "A dataset needs at least one column.".into(),
+                ));
             }
             Self::Text(p) => validate_text(p)?,
             _ => {}
         }
         if let Self::Data(p) = self {
             if !matches!(p.view.as_str(), "table" | "chart") {
-                return Err(ArtifactError::Invalid("unsupported data view".into()));
+                return Err(ArtifactError::Invalid(
+                    "The data view is not supported.".into(),
+                ));
             }
             if p.rows.iter().any(|r| r.len() != p.columns.len()) {
                 return Err(ArtifactError::Invalid(
-                    "data rows must match columns".into(),
+                    "Every data row needs the same number of columns.".into(),
                 ));
             }
             if p.table
@@ -54,7 +64,7 @@ impl ArtifactPayload {
                     .is_some_and(|column| !p.columns.contains(column))
             {
                 return Err(ArtifactError::Invalid(
-                    "table settings refer to an unknown column".into(),
+                    "Table settings refer to an unknown column.".into(),
                 ));
             }
         }
@@ -64,7 +74,7 @@ impl ArtifactPayload {
                 let mut ids = std::collections::HashSet::new();
                 for slide in &p.slides {
                     if !slide.id.is_empty() && !ids.insert(slide.id.as_str()) {
-                        return Err(ArtifactError::Invalid("duplicate slide ID".into()));
+                        return Err(ArtifactError::Invalid("Slide IDs must be unique.".into()));
                     }
                     validate_elements(&slide.elements)?;
                 }
@@ -86,27 +96,27 @@ fn validate_text(payload: &crate::payload::TextPayload) -> Result<(), ArtifactEr
     let bytes = payload.text.len();
     if bytes > MAX_TEXT_BYTES {
         return Err(ArtifactError::Invalid(format!(
-            "body too large: {bytes} bytes, the limit is {MAX_TEXT_BYTES}"
+            "The body is too large: {bytes} bytes, the limit is {MAX_TEXT_BYTES}."
         )));
     }
     if payload.text.is_empty() {
-        return Err(ArtifactError::Invalid("body is required".into()));
+        return Err(ArtifactError::Invalid("The body is empty.".into()));
     }
     if payload.language.as_ref().is_some_and(|language| {
         language.chars().count() > 32 || !matches!(payload.format, crate::payload::TextFormat::Code)
     }) {
         return Err(ArtifactError::Invalid(
-            "language is only valid for Code and must be at most 32 characters".into(),
+            "A language is only for code and can have at most 32 characters.".into(),
         ));
     }
     match payload.format {
         crate::payload::TextFormat::Image => validate_svg(&payload.text),
-        crate::payload::TextFormat::WebPage if !payload.text.contains('<') => Err(
-            ArtifactError::Invalid("web page must contain HTML tags".into()),
-        ),
-        crate::payload::TextFormat::WebPage if !payload.text.contains('>') => Err(
-            ArtifactError::Invalid("web page must contain HTML tags".into()),
-        ),
+        crate::payload::TextFormat::WebPage if !payload.text.contains('<') => {
+            Err(ArtifactError::Invalid("A web page needs HTML tags.".into()))
+        }
+        crate::payload::TextFormat::WebPage if !payload.text.contains('>') => {
+            Err(ArtifactError::Invalid("A web page needs HTML tags.".into()))
+        }
         crate::payload::TextFormat::Table => validate_csv(&payload.text),
         crate::payload::TextFormat::Document
         | crate::payload::TextFormat::Code
@@ -117,32 +127,38 @@ fn validate_text(payload: &crate::payload::TextPayload) -> Result<(), ArtifactEr
 fn validate_svg(text: &str) -> Result<(), ArtifactError> {
     if text.to_ascii_lowercase().contains("<script") {
         return Err(ArtifactError::Invalid(
-            "SVG must not contain scripts".into(),
+            "An SVG image must start with <svg and must not contain a script.".into(),
         ));
     }
     let mut body = text.trim_start();
     if body.starts_with("<?xml") {
         let Some(end) = body.find("?>") else {
-            return Err(ArtifactError::Invalid("SVG must start with <svg".into()));
+            return Err(ArtifactError::Invalid(
+                "An SVG image must start with <svg and must not contain a script.".into(),
+            ));
         };
         body = body[end + 2..].trim_start();
     }
     if body.starts_with("<svg") {
         Ok(())
     } else {
-        Err(ArtifactError::Invalid("SVG must start with <svg".into()))
+        Err(ArtifactError::Invalid(
+            "An SVG image must start with <svg and must not contain a script.".into(),
+        ))
     }
 }
 
 fn validate_csv(text: &str) -> Result<(), ArtifactError> {
-    let rows =
-        parse_csv(text).ok_or_else(|| ArtifactError::Invalid("table must be valid CSV".into()))?;
+    let rows = parse_csv(text)
+        .ok_or_else(|| ArtifactError::Invalid("The table is not valid CSV.".into()))?;
     let Some(header) = rows.first() else {
-        return Err(ArtifactError::Invalid("table must contain a row".into()));
+        return Err(ArtifactError::Invalid(
+            "A table needs at least one row.".into(),
+        ));
     };
     if rows.iter().any(|row| row.len() != header.len()) {
         return Err(ArtifactError::Invalid(
-            "table rows must have the same column count".into(),
+            "Every row of a table needs the same number of columns.".into(),
         ));
     }
     Ok(())
@@ -220,7 +236,7 @@ fn validate_elements(elements: &[DesignElement]) -> Result<(), ArtifactError> {
     for element in elements {
         validate_element(element)?;
         if !element.id.is_empty() && !ids.insert(element.id.as_str()) {
-            return Err(ArtifactError::Invalid("duplicate element ID".into()));
+            return Err(ArtifactError::Invalid("Element IDs must be unique.".into()));
         }
     }
     Ok(())
@@ -233,17 +249,21 @@ fn validate_element(element: &DesignElement) -> Result<(), ArtifactError> {
         || element.width < 0.0
         || element.height < 0.0
     {
-        return Err(ArtifactError::Invalid("invalid element geometry".into()));
+        return Err(ArtifactError::Invalid(
+            "The element geometry is invalid.".into(),
+        ));
     }
     if !matches!(
         element.kind.as_str(),
         "rect" | "ellipse" | "path" | "text" | "image"
     ) {
-        return Err(ArtifactError::Invalid("unsupported design element".into()));
+        return Err(ArtifactError::Invalid(
+            "The design element type is not supported.".into(),
+        ));
     }
     if element.kind == "path" && element.path.as_deref().is_none_or(str::is_empty) {
         return Err(ArtifactError::Invalid(
-            "path element needs path data".into(),
+            "A path element needs path data.".into(),
         ));
     }
     if let Some(source) = element.source.as_deref()
@@ -252,7 +272,7 @@ fn validate_element(element: &DesignElement) -> Result<(), ArtifactError> {
             && !source.starts_with("data:image/webp;base64,"))
     {
         return Err(ArtifactError::Invalid(
-            "image source must be an embedded image".into(),
+            "An image source must be an embedded image.".into(),
         ));
     }
     Ok(())

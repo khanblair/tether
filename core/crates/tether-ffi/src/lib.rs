@@ -1,5 +1,6 @@
 //! UniFFI surface of the core, built as `libtether_core.so`.
 
+mod app_paths;
 mod approvals;
 mod archive;
 mod artifacts;

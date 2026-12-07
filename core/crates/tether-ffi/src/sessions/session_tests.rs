@@ -52,6 +52,25 @@ fn session_list_orders_activity_and_rejects_unknown_project() {
 }
 
 #[test]
+fn session_runtime_maps_android_databases_to_the_files_memory_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("databases/tether.db");
+    Store::open(&database).unwrap();
+    let vault = SecretVault::new(
+        dir.path().join("secrets").to_string_lossy().into_owned(),
+        Arc::new(PlainPlatform),
+    );
+
+    let runtime =
+        SessionRuntime::new(database.to_str().unwrap(), vault, Arc::new(NoopSink)).unwrap();
+
+    assert_eq!(
+        runtime.files_root.join("memory"),
+        dir.path().join("files/memory")
+    );
+}
+
+#[test]
 fn global_instructions_round_trip_with_cap_and_removal() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("tether.db");

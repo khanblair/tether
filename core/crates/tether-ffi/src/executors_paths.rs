@@ -15,15 +15,6 @@ pub(super) struct ExecutorPaths {
     pub(super) rootfs_key: Option<String>,
 }
 
-pub(super) fn files_root(database_path: &Path) -> PathBuf {
-    let database_dir = database_path.parent().unwrap_or_else(|| Path::new("."));
-    if database_dir.file_name().and_then(|name| name.to_str()) == Some("db") {
-        database_dir.parent().unwrap_or(database_dir).to_owned()
-    } else {
-        database_dir.to_owned()
-    }
-}
-
 pub(super) fn validate_paths(paths: &ExecutorPathsView) -> Result<(), ExecutorRuntimeError> {
     let values = [
         paths.packs_root.as_str(),

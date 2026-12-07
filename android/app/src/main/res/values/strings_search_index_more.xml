@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Extra words a person might type to find a Settings row. Lowercase, no punctuation. -->
+    <string name="search_words_help_commands">help slash list how to use</string>
+    <string name="search_words_repo_branch">repo branch folder git project</string>
+    <string name="search_words_permission_mode">permissions approval ask plan auto mode</string>
+    <string name="search_words_schedule_filter">failed blocked problem paused</string>
+    <string name="search_words_schedule_off">paused disabled turned off</string>
+    <string name="search_words_show_welcome">setup first run tutorial onboarding</string>
+    <string name="search_words_onboarding">setup first run start new</string>
+</resources>

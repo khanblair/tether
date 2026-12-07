@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Extra words a person might type to find a Settings row. Lowercase, no punctuation. -->
+    <string name="search_words_about">version release new upgrade</string>
+    <string name="search_words_accent">colour swatch hue palette</string>
+    <string name="search_words_allow_access">storage permission manage external</string>
+    <string name="search_words_allow_notifications">permission alerts</string>
+    <string name="search_words_api_key">token secret password</string>
+    <string name="search_words_app_lock">fingerprint face pin passcode lock</string>
+    <string name="search_words_appearance">theme dark light colors text size font</string>
+    <string name="search_words_battery">power doze background optimization</string>
+    <string name="search_words_budgets">spend cost limit money dollars usage</string>
+    <string name="search_words_connectors">telegram discord google bot messages</string>
+    <string name="search_words_cost">spend usage money tokens</string>
+    <string name="search_words_daily_limit">spend money dollars cap</string>
+    <string name="search_words_database">db sqlite tables</string>
+    <string name="search_words_default_mode">permission ask auto plan accept edits</string>
+    <string name="search_words_drawer">sidebar menu hide show order</string>
+    <string name="search_words_drawer_sessions">chats history conversations</string>
+    <string name="search_words_drawer_usage">spend budget money tokens</string>
+    <string name="search_words_effort">reasoning depth level</string>
+    <string name="search_words_mcp">tool server context protocol</string>
+    <string name="search_words_models_home">llm ai brain</string>
+    <string name="search_words_permissions_home">permission ask auto plan bypass approval</string>
+    <string name="search_words_privacy">lock biometric fingerprint pin security screenshots</string>
+    <string name="search_words_profile_name">username nickname</string>
+    <string name="search_words_providers">api keys openai anthropic gemini deepseek openrouter</string>
+    <string name="search_words_quality">lint test check ci code</string>
+    <string name="search_words_review_model">code reviewer pull request</string>
+    <string name="search_words_schedules">cron routine timer automation</string>
+    <string name="search_words_screen_capture">secure flag screen recording</string>
+    <string name="search_words_secrets">keys tokens credentials</string>
+    <string name="search_words_skills">vault notes instructions rules</string>
+    <string name="search_words_storage">space disk backup restore reset cache files</string>
+    <string name="search_words_test">check verify online</string>
+    <string name="search_words_text_size">font bigger smaller scale</string>
+    <string name="search_words_workspace">directory path location storage projects</string>
+</resources>

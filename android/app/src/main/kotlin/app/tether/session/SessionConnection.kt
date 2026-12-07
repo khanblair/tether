@@ -72,8 +72,11 @@ class SessionConnection(
             throw error
         }
 
-    /** The project this session belongs to. */
+    /** The project this session belongs to. A chat's id is its hidden workspace, not a project. */
     val projectId: String = record.projectId
+
+    /** True when this session is a chat, which has no project and no shell. */
+    val isChat: Boolean = record.isChat
 
     init {
         platform?.bind(runtime)
@@ -92,7 +95,7 @@ class SessionConnection(
     internal val modelLookup = ModelLookup()
 
     /** The composer's slash commands: the command sheet and command resolution. */
-    val commands: CommandsGateway = CoreCommandsGateway(lazyOf(runtime))
+    val commands: CommandsGateway = CoreCommandsGateway(lazyOf(runtime), isChat = isChat)
 
     /** The agent-loop calls: approvals, questions, checklist, plan, budget, and interruptions. */
     val agent: AgentLoopGateway = CoreAgentLoopGateway(lazyOf(runtime))

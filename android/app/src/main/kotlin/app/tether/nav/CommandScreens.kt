@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.di.AppModule
 import app.tether.session.FirstMessage
+import app.tether.session.StartChoice
 import app.tether.session.StartResult
 import app.tether.session.compose.CommandScreen
 import kotlinx.coroutines.CancellationException
@@ -102,13 +103,15 @@ internal fun startNewSession(
     messages: StartMessages,
     draft: FirstMessage? = null,
     onNotStarted: () -> Unit = {},
+    choice: StartChoice = StartChoice(),
 ) {
     if (projectId == null) {
         module.messages.show(messages.failed)
         onNotStarted()
         return
     }
-    val request = StartRequest(draft, onNotStarted) { module.sessionStarter.start(projectId) }
+    val request =
+        StartRequest(draft, onNotStarted) { module.sessionStarter.start(projectId, choice) }
     launchStart(module, nav, scope, messages, request)
 }
 
@@ -123,8 +126,9 @@ internal fun startNewChat(
     messages: StartMessages,
     draft: FirstMessage? = null,
     onNotStarted: () -> Unit = {},
+    choice: StartChoice = StartChoice(),
 ) {
-    val request = StartRequest(draft, onNotStarted) { module.sessionStarter.startChat() }
+    val request = StartRequest(draft, onNotStarted) { module.sessionStarter.startChat(choice) }
     launchStart(module, nav, scope, messages, request)
 }
 

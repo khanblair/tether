@@ -105,6 +105,13 @@ class FakeSessionSettingsGateway(
         record("delete")
     }
 
+    override fun moveToProject(
+        sessionId: String,
+        projectId: String,
+    ) {
+        record("moveToProject:$projectId")
+    }
+
     override fun usage(sessionId: String): SessionUsage {
         record("usage")
         return usageValue

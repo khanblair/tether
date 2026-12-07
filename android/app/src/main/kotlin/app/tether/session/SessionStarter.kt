@@ -26,22 +26,38 @@ sealed interface StartResult {
     data object Failed : StartResult
 }
 
+/**
+ * What was picked on Home for the session about to start. A null part uses the saved default, and
+ * Bypass is never taken from it.
+ */
+data class StartChoice(
+    val model: DefaultModel? = null,
+    val mode: SessionMode? = null,
+)
+
 /** The model and mode shown before a new session is created. */
 data class SessionStartPreview(
     val modelId: String?,
     val mode: SessionMode,
+    val provider: ProviderView? = null,
 )
 
 /** Starts a session and describes the values it will use. */
 interface SessionStartGateway {
-    /** Resolves the model and mode without creating a session. */
-    fun preview(projectId: String): SessionStartPreview
+    /** Resolves the model and mode without creating a session. A null [projectId] is a chat. */
+    fun preview(
+        projectId: String?,
+        choice: StartChoice = StartChoice(),
+    ): SessionStartPreview
 
     /** Creates a session in [projectId]. */
-    fun start(projectId: String): StartResult
+    fun start(
+        projectId: String,
+        choice: StartChoice = StartChoice(),
+    ): StartResult
 
-    /** Creates a chat: a session with no project, with the app's defaults. */
-    fun startChat(): StartResult
+    /** Creates a chat: a session with no project, with the app's defaults unless [choice] says. */
+    fun startChat(choice: StartChoice = StartChoice()): StartResult
 }
 
 /**
@@ -59,28 +75,38 @@ class SessionStarter(
     private val appDefaults: AppDefaultSource? = null,
 ) : SessionStartGateway {
     /** Resolves the model and mode without creating a session. */
-    override fun preview(projectId: String): SessionStartPreview {
-        val resolved = resolve(projectId)
-        val choice = resolved.choice ?: firstKeyedChoice()
+    override fun preview(
+        projectId: String?,
+        choice: StartChoice,
+    ): SessionStartPreview {
+        val resolved = resolve(projectId, choice)
+        val model = resolved.choice ?: firstKeyedChoice()
         return SessionStartPreview(
-            modelId = choice?.modelId,
+            modelId = model?.modelId,
+            provider = model?.provider,
             mode = resolved.mode ?: SessionMode.ACCEPT_EDITS,
         )
     }
 
     /** Creates the session in [projectId], or says why it could not. */
-    override fun start(projectId: String): StartResult = begin(projectId)
+    override fun start(
+        projectId: String,
+        choice: StartChoice,
+    ): StartResult = begin(projectId, choice)
 
     /**
      * Creates a chat, or says why it could not. A chat has no project, so only the app's saved
-     * model, mode, and effort apply.
+     * model, mode, and effort apply, unless [choice] sets the model or mode.
      */
-    override fun startChat(): StartResult = begin(null)
+    override fun startChat(choice: StartChoice): StartResult = begin(null, choice)
 
     @Suppress("TooGenericExceptionCaught")
-    private fun begin(projectId: String?): StartResult =
+    private fun begin(
+        projectId: String?,
+        choice: StartChoice,
+    ): StartResult =
         try {
-            val resolved = resolve(projectId)
+            val resolved = resolve(projectId, choice)
             if (resolved.choice != null) {
                 createStarted(
                     projectId,
@@ -98,11 +124,17 @@ class SessionStarter(
             StartResult.Failed
         }
 
-    private fun resolve(projectId: String?): ResolvedStart {
+    private fun resolve(
+        projectId: String?,
+        choice: StartChoice,
+    ): ResolvedStart {
         val project = projectId?.let { projectDefaults?.load(it) }
         return ResolvedStart(
-            choice = savedChoice(project?.model()) ?: savedChoice(appDefaults?.defaultModel()),
-            mode = project?.mode ?: appDefaults?.savedDefaultMode(),
+            choice =
+                savedChoice(choice.model)
+                    ?: savedChoice(project?.model())
+                    ?: savedChoice(appDefaults?.defaultModel()),
+            mode = choice.mode ?: project?.mode ?: appDefaults?.savedDefaultMode(),
             effort = appDefaults?.savedDefaultEffort(),
         )
     }

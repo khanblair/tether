@@ -126,6 +126,14 @@ class FakeSessionGateway : SessionGateway {
         return nextSessionId
     }
 
+    /** The minimum ages [discardEmptySessions] was called with. */
+    val discards = mutableListOf<Long>()
+
+    override fun discardEmptySessions(minAgeMs: Long): Int {
+        discards += minAgeMs
+        return 0
+    }
+
     override fun setMode(
         sessionId: String,
         mode: PermissionModeView,

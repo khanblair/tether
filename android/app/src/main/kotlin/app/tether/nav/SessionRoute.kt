@@ -68,10 +68,17 @@ internal fun SessionRoute(
         mutableStateOf(sessionId?.let(module.startDrafts::take))
     }
     val connection = (open as? SessionOpen.Opened)?.connection
-    val projectId = connection?.projectId
+    // A chat's project id is its hidden workspace, so no project use gets it.
+    val isChat = connection?.isChat == true
+    val projectId = connection?.projectId.takeUnless { isChat }
     val reviewGateway = remember(module) { createReviewGateway(module) }
-    val loads by produceState<SessionLoads?>(null, projectId) {
-        value = projectId?.let { readLoads(module, it, sessionId) }
+    val loads by produceState<SessionLoads?>(null, isChat, projectId) {
+        value =
+            if (isChat) {
+                readChatLoads(module)
+            } else {
+                projectId?.let { readLoads(module, it, sessionId) }
+            }
     }
     val unavailable = open as? SessionOpen.Unavailable
     if (unavailable != null) {
@@ -97,7 +104,11 @@ internal fun SessionRoute(
                         }
                     },
                     newSession = {
-                        startNewSession(module, nav, projectId, scope, startMessages)
+                        if (isChat) {
+                            startNewChat(module, nav, scope, startMessages)
+                        } else {
+                            startNewSession(module, nav, projectId, scope, startMessages)
+                        }
                     },
                     openDrawer = nav::openDrawer,
                     projects = module.home.projects,
@@ -112,10 +123,16 @@ internal fun SessionRoute(
                     sessionsChanged = module.sessionChanges::notifySessionsChanged,
                     openPreview = nav.previewFile(projectId),
                     openInlinePreview = nav.previewInline(module.inlinePreviews),
+                    reopenSession = {
+                        sessionId?.let { id ->
+                            nav.back()
+                            nav.open("session/${android.net.Uri.encode(id)}")
+                        }
+                    },
                 ),
             onOpenBudgets = { nav.open(SETTINGS_BUDGETS_ROUTE) },
             onOpenBattery = { nav.open(SETTINGS_BATTERY_ROUTE) },
-            emptyState = loads?.let { found -> { SessionLoadsCard(found) } },
+            emptyState = loads?.let { found -> { SessionLoadsCard(found, isChat = isChat) } },
             initialDraft = draft,
             startDraft = startDraft,
             initialImage = image,
@@ -182,6 +199,22 @@ internal suspend fun readLoads(
                     currentSessionId,
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+/**
+ * What a chat loads: its memory entries and skills. A chat has no project, so no instructions file
+ * and no last session. Null when the read fails.
+ */
+@Suppress("TooGenericExceptionCaught")
+internal suspend fun readChatLoads(module: AppModule): SessionLoads? =
+    withContext(Dispatchers.IO) {
+        try {
+            module.sessionLoadsGateway.chatLoads()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

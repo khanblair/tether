@@ -24,6 +24,7 @@ import app.tether.session.SessionUnavailableScreen
 import app.tether.session.TranscriptScreen
 import app.tether.session.loads.SessionLoads
 import app.tether.session.loads.SessionLoadsCard
+import app.tether.session.loads.withLastSessionExcluding
 import app.tether.session.restoreArchivedSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +71,7 @@ internal fun SessionRoute(
     val projectId = connection?.projectId
     val reviewGateway = remember(module) { createReviewGateway(module) }
     val loads by produceState<SessionLoads?>(null, projectId) {
-        value = projectId?.let { readLoads(module, it) }
+        value = projectId?.let { readLoads(module, it, sessionId) }
     }
     val unavailable = open as? SessionOpen.Unavailable
     if (unavailable != null) {
@@ -160,15 +161,27 @@ private suspend fun openSession(
         }
     }
 
-/** What the project loads into a session, or null when it cannot be read. */
+/**
+ * What the project loads into a session, or null when it cannot be read. A session screen passes
+ * its own id as [currentSessionId], so the last session shown is the one before it.
+ */
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun readLoads(
     module: AppModule,
     projectId: String,
+    currentSessionId: String? = null,
 ): SessionLoads? =
     withContext(Dispatchers.IO) {
         try {
-            module.sessionLoadsGateway.loads(projectId)
+            val loads = module.sessionLoadsGateway.loads(projectId)
+            if (currentSessionId == null) {
+                loads
+            } else {
+                loads.withLastSessionExcluding(
+                    module.sessionGateway.listSessions(projectId),
+                    currentSessionId,
+                )
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

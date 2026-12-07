@@ -185,13 +185,13 @@ class CoreHomeSourcesTest {
     }
 
     @Test
-    fun git_errors_show_dash_sentinels() {
+    fun git_errors_leave_the_branch_blank() {
         val summary =
             CoreProjectsSource(projects, sessions, FakeHomeGit(failure = GitFailure.Unavailable))
                 .projects()
                 .first()
 
-        assertEquals(UNKNOWN_PROJECT_VALUE, summary.branch)
+        assertEquals("", summary.branch)
         assertEquals(-1, summary.uncommitted)
     }
 

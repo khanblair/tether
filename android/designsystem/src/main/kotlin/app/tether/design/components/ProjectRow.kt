@@ -30,7 +30,8 @@ import app.tether.design.tokens.TetherSpace
 
 /**
  * A project in the project list: a folder icon, the name, the branch, and a one-line summary.
- * An optional [badge] sits at the trailing edge. Each line truncates with an ellipsis.
+ * A blank [branch] leaves its line out, as for a folder that is not a Git repository. An optional
+ * [badge] sits at the trailing edge. Each line truncates with an ellipsis.
  */
 @Composable
 fun ProjectRow(
@@ -67,7 +68,7 @@ fun ProjectRow(
         Spacer(Modifier.width(TetherSpace.space3))
         Column(modifier = Modifier.weight(1f)) {
             SingleLine(name, MaterialTheme.typography.bodyLarge, colors.text)
-            SingleLine(branch, TetherTheme.monoSmall, colors.text2)
+            if (branch.isNotBlank()) SingleLine(branch, TetherTheme.monoSmall, colors.text2)
             SingleLine(summary, MaterialTheme.typography.bodySmall, colors.text2)
         }
         if (badge != null) {

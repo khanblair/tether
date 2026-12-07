@@ -39,7 +39,7 @@ fun SessionLoadsCard(
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space4),
     ) {
         LoadedCard(loads)
-        loads.lastSessionTitle?.let { title ->
+        loads.lastSessionTitle?.takeIf(String::isNotBlank)?.let { title ->
             LastSessionLine(title = title, updatedAtMs = loads.lastSessionUpdatedAtMs)
         }
     }

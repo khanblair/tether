@@ -9,13 +9,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
+import app.tether.artifacts.LocalArtifactOpener
 import app.tether.core.generated.MessageView
 import app.tether.core.generated.ProviderView
 import app.tether.design.TetherTheme
@@ -37,6 +41,7 @@ import app.tether.session.agent.toolCallsFromMessages
 import app.tether.session.servers.ServerBar
 import app.tether.session.servers.ServerPreviewTarget
 import app.tether.session.servers.ServerState
+import app.tether.session.tools.artifactToAutoOpen
 import kotlinx.coroutines.launch
 
 /** Lazy items use persisted IDs so rows keep their identity as text arrives. */
@@ -111,6 +116,16 @@ fun TranscriptContent(
             fullOutputStates = agent?.fullOutputStates.orEmpty(),
             onLoadFullOutput = agent?.loop?.fullOutput?.let { loader -> loader::load },
         )
+    val opener = LocalArtifactOpener.current
+    var artifactOpened by rememberSaveable { mutableStateOf(false) }
+    val liveCalls = agent?.state?.calls.orEmpty()
+    LaunchedEffect(liveCalls) {
+        val id = artifactToAutoOpen(persisted.values, liveCalls, artifactOpened)
+        if (id != null) {
+            artifactOpened = true
+            opener(id)
+        }
+    }
     LaunchedEffect(agent, messages) { agent?.loop?.onTranscript(messages) }
     Scaffold(
         containerColor = TetherTheme.colors.bg,

@@ -36,6 +36,28 @@ class ToolGroupingTest {
     }
 
     @Test
+    fun an_artifact_create_stays_a_single_row_between_reads() {
+        val rows =
+            groupCalls(
+                listOf(
+                    call("a", "read_file"),
+                    call("b", "artifact_create"),
+                    call("c", "read_file"),
+                ),
+            )
+        assertEquals(3, rows.size)
+        assertTrue(rows.all { it is CallRow.Single })
+        assertEquals(listOf("a", "b", "c"), ids(rows))
+    }
+
+    @Test
+    fun an_artifact_update_is_never_folded_into_a_group() {
+        val rows = groupCalls(listOf(call("a", "artifact_update"), call("b", "artifact_update")))
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it is CallRow.Single })
+    }
+
+    @Test
     fun a_call_awaiting_approval_breaks_a_group() {
         val rows =
             groupCalls(

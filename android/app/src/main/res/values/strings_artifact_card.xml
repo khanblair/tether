@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The artifact card in the transcript: made or updated, and the title line. -->
+    <string name="artifact_card_untitled">Untitled</string>
+    <string name="artifact_card_open">Open %1$s</string>
+    <string name="artifact_card_made">Made</string>
+    <string name="artifact_card_updated">Updated</string>
+    <string name="artifact_card_meta">%1$s · %2$s · Version %3$d</string>
+    <string name="artifact_card_meta_no_format">%1$s · Version %2$d</string>
+
+    <!-- Tool titles for the three artifact tools: make, update, and read. -->
+    <string name="artifact_tool_create_imperative">Make an artifact</string>
+    <string name="artifact_tool_create_present">Making an artifact</string>
+    <string name="artifact_tool_create_past">Made an artifact</string>
+    <string name="artifact_tool_update_imperative">Update an artifact</string>
+    <string name="artifact_tool_update_present">Updating an artifact</string>
+    <string name="artifact_tool_update_past">Updated an artifact</string>
+    <string name="artifact_tool_read_imperative">Read an artifact</string>
+    <string name="artifact_tool_read_present">Reading an artifact</string>
+    <string name="artifact_tool_read_past">Read an artifact</string>
+</resources>

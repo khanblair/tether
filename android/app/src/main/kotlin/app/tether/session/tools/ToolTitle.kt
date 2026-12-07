@@ -30,6 +30,9 @@ enum class ToolTitleKind {
     PrCreate,
     PrStatus,
     GithubApi,
+    ArtifactCreate,
+    ArtifactUpdate,
+    ArtifactRead,
     Unknown,
 }
 
@@ -78,7 +81,13 @@ private val TITLE_KINDS: Map<String, ToolTitleKind> =
         "pr_create" to ToolTitleKind.PrCreate,
         "pr_status" to ToolTitleKind.PrStatus,
         "github_api" to ToolTitleKind.GithubApi,
+        "artifact_create" to ToolTitleKind.ArtifactCreate,
+        "artifact_update" to ToolTitleKind.ArtifactUpdate,
+        "artifact_read" to ToolTitleKind.ArtifactRead,
     )
+
+/** The prefix the engine puts in front of an artifact's id or title in a call's target. */
+private const val ARTIFACT_TARGET_PREFIX = "artifact: "
 
 /** The kind of action for a core tool name. An unknown name gives [ToolTitleKind.Unknown]. */
 fun toolTitleKind(tool: String): ToolTitleKind = TITLE_KINDS[tool] ?: ToolTitleKind.Unknown
@@ -123,6 +132,10 @@ fun toolTitle(call: ToolCallUi): ToolTitle {
             ToolTitleKind.GitInit -> gitInitTarget(call.target, call.output)
             ToolTitleKind.GithubRepoCreate -> githubRepoTarget(call.target, call.output)
             ToolTitleKind.GithubApi -> githubApiTarget(call.target)
+            ToolTitleKind.ArtifactCreate,
+            ToolTitleKind.ArtifactUpdate,
+            ToolTitleKind.ArtifactRead,
+            -> call.target.removePrefix(ARTIFACT_TARGET_PREFIX)
             else -> call.target
         }
     return ToolTitle(kind, toolTense(call.status), target, call.tool)

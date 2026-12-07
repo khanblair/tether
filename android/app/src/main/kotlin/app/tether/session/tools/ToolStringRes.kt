@@ -137,6 +137,24 @@ private val VERB_TABLE: Map<ToolTitleKind, VerbRes> =
                 R.string.github_tool_api_present,
                 R.string.github_tool_api_past,
             ),
+        ToolTitleKind.ArtifactCreate to
+            VerbRes(
+                R.string.artifact_tool_create_imperative,
+                R.string.artifact_tool_create_present,
+                R.string.artifact_tool_create_past,
+            ),
+        ToolTitleKind.ArtifactUpdate to
+            VerbRes(
+                R.string.artifact_tool_update_imperative,
+                R.string.artifact_tool_update_present,
+                R.string.artifact_tool_update_past,
+            ),
+        ToolTitleKind.ArtifactRead to
+            VerbRes(
+                R.string.artifact_tool_read_imperative,
+                R.string.artifact_tool_read_present,
+                R.string.artifact_tool_read_past,
+            ),
         ToolTitleKind.Unknown to
             VerbRes(
                 R.string.tools_verb_unknown_imperative,
@@ -173,6 +191,9 @@ internal fun fixedTitleRes(kind: ToolTitleKind): Int? =
         ToolTitleKind.GitInit,
         ToolTitleKind.GithubRepoCreate,
         ToolTitleKind.GithubApi,
+        ToolTitleKind.ArtifactCreate,
+        ToolTitleKind.ArtifactUpdate,
+        ToolTitleKind.ArtifactRead,
         ToolTitleKind.Unknown,
         -> null
     }

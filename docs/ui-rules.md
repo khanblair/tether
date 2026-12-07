@@ -38,7 +38,7 @@ Compact (phone portrait), from top to bottom:
 - The system action bar is off. Every screen draws its own top bar.
 - Screen padding is `space.4` horizontally. The transcript caps at `layout.transcript-max` wide.
 - The keyboard pushes the composer and approval bar up; the transcript stays scrolled to the newest item if it was already at the bottom.
-- Every screen, sheet, and the drawer keeps its text fields above the keyboard. A sheet opens fully expanded and lifts its content by the keyboard height. A form that can be taller than the space above the keyboard scrolls.
+- Every screen, sheet, and the drawer keeps its text fields above the keyboard. A sheet taller than half the screen opens at half height, and a drag up takes it to the full screen. It goes to full height when the keyboard opens, and lifts its content by the keyboard height. A form that can be taller than the space above the keyboard scrolls.
 
 ## 3. Rules per view
 
@@ -50,7 +50,7 @@ Compact (phone portrait), from top to bottom:
   storage is the default. In the `full` flavor on Android 11 and later, Choose a folder opens the shared folder controls.
 
 ### Home
-- The app opens here. Top bar: the menu button (with the attention dot), the title "Tether", and Search. There is no greeting. The composer sits at the bottom. It is the same composer as in a session, without the mode and model chips, because no session exists yet. The plus button sits left of the field and opens Photo, Camera, and File (File says why it is off); Mention a file and Commands wait for a session. Voice input works.
+- The app opens here. Top bar: the menu button (with the attention dot), the title "Tether", and Search. There is no greeting. The composer sits at the bottom. It is the same composer as in a session: one line with the plus button, the field, voice, and send. Because no session exists yet, the plus button opens only Photo, Camera, and File (File says why it is off); Mention a file and Commands wait for a session. Voice input works.
 - Above the composer, two chips. The **project** chip names the project the session starts in: the most recently active one, or the one chosen with `ProjectPickerSheet`. The **executor** chip names that project's executor and opens Executors settings. It is hidden when the project has no executor saved.
 - Send creates the session in the chosen project through the same start path as every other way to start one, opens the real session screen, and sends the typed message and any images there once. The message does not stay in the box. With no provider key or no project, Send is off and the body says why.
 - The body, top to bottom, each part only when it has content:
@@ -98,7 +98,7 @@ Compact (phone portrait), from top to bottom:
 
 ### Starting a session
 - Every way to start a session creates it and opens the real session screen, so there is one composer with its model and mode sheets, slash commands, and mentions. These are the drawer's **New session**, **New session** on a project home, and `/new`. The drawer starts in the only project, or opens a project picker first when there are several, or opens New project when there are none. The empty transcript of a new session shows what it loads: the instructions file, memory entries, skills, and the last session. A session left with no message is deleted when its screen closes.
-- **New session** on a project home takes the first provider that has a saved key and the first model in that provider's saved list, creates the session, and opens it. The composer row shows the model name. The session opens without tools until approvals ship (P3).
+- **New session** on a project home takes the first provider that has a saved key and the first model in that provider's saved list, creates the session, and opens it. The status line shows the model name. The session opens without tools until approvals ship (P3).
 - No provider has a key: no session is created. An inline block says "No provider key yet. Add one to start a session." with **Add a key**, which opens Providers.
 - A key is saved but its model list is empty: no session is created. The block says "Test the connection in Providers so the model list is saved." with **Open Providers**.
 
@@ -227,15 +227,16 @@ Compact (phone portrait), from top to bottom:
 
 ```
 ┌──────────────────────────────────────────┐
-│ [+]  Message, / for commands, @ for files │
-│      [mode chip] [model chip]    [mic] [send] │
+│ [+]  Message, / for commands               [mic] [send] │
 └──────────────────────────────────────────┘
 ```
+
+One line, in a session and on Home alike, like the Claude app. There are no chips and no dropdowns in the composer.
 
 - Send becomes Stop (square icon) while a turn runs.
 - The plus button opens attachments, commands, and file mention.
 - Typing `/` lists the built-in commands and then one command for each installed skill, named like the skill (`/tdd`, `/caveman`). Sending `/tdd fix the login bug` sends a message that tells the agent to load that skill and follow it for the text after the name. This works like `/name` in Claude Code and Codex. A skill that is turned off does not appear.
-- Mode chip shows the mode name; accent fill only for Auto, red outline and label for Bypass.
+- The mode and the model are changed in the session menu (the three dots in the top bar), in its first group: **Permission mode** and **Model**, each showing its current value and opening its sheet. The status line also opens them when tapped.
 
 ### Status line
 
@@ -253,7 +254,7 @@ Numbered steps, files to touch, commands to run, open questions. Footer: **Run t
 
 These follow the shapes of a chat app, so a form feels the same on every screen.
 
-- **Composer.** A rounded box with a corner radius of half `size.composer-min`, so one line is a pill like the chips above it and a taller box keeps the same soft corner. Its input line turns to the accent while it has focus. With session controls the field sits above a bar of plus, chips, voice, and send. On Home, where no session exists, the field, voice, and send share one row, so an idle composer is one line and grows with the text.
+- **Composer.** A rounded box with a corner radius of half `size.composer-min`, so one line is a pill like the chips above it and a taller box keeps the same soft corner. Its input line turns to the accent while it has focus. The plus button, the field, voice, and send share one row in a session and on Home, so an idle composer is one line and grows with the text. The composer has no mode or model chip.
 - **Form fields.** `TetherTextField`: the label sits above the field and never moves, the field is a rounded outline (`radius.md`) that turns to the accent on focus, and an error shows in the danger color with text under the field. Placeholders show an example of real input. Search fields (`TetherSearchField`) are pills (`radius.full`) with a search icon.
 - **Buttons.** The primary button and the outlined test button are pills (`radius.full`). One primary button per screen, at the bottom, full width on a form. A disabled primary button shows why in the text under the field above it.
 - **Chips.** Pills (`radius.full`) with an icon on the left and a caret when they open a choice.

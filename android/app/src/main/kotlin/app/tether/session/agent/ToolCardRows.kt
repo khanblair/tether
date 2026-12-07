@@ -2,12 +2,15 @@ package app.tether.session.agent
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.tether.artifacts.ARTIFACT_UPDATE_TOOL
+import app.tether.session.tools.ArtifactCard
 import app.tether.session.tools.CallRow
 import app.tether.session.tools.FullOutputState
 import app.tether.session.tools.RUN_TOOL
 import app.tether.session.tools.RunCard
 import app.tether.session.tools.ToolCallCard
 import app.tether.session.tools.ToolGroupCard
+import app.tether.session.tools.artifactCardResult
 import app.tether.session.tools.groupCalls
 
 /** The id of the group card for [row]: "group:" plus the id of its first call. */
@@ -70,7 +73,14 @@ private fun ToolCardFor(
     val blobId = call.resultRef
     val fullOutput = blobId?.let { tools.fullOutputStates[it] } ?: FullOutputState.Idle
     val loadFullOutput = if (blobId != null) tools.onLoadFullOutput else null
-    if (call.tool == RUN_TOOL) {
+    val artifact = artifactCardResult(call)
+    if (artifact != null) {
+        ArtifactCard(
+            result = artifact,
+            updated = call.tool == ARTIFACT_UPDATE_TOOL,
+            modifier = modifier,
+        )
+    } else if (call.tool == RUN_TOOL) {
         RunCard(
             call = call,
             expanded = expanded,

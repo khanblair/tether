@@ -54,5 +54,8 @@ private val TOOL_TITLE_ICONS: Map<ToolTitleKind, ImageVector> =
         put(ToolTitleKind.GitPush, TetherIcons.Upload)
         put(ToolTitleKind.PrCreate, TetherIcons.GitPullRequest)
         put(ToolTitleKind.PrStatus, TetherIcons.GitPullRequest)
+        put(ToolTitleKind.ArtifactCreate, TetherIcons.FilePlus)
+        put(ToolTitleKind.ArtifactUpdate, TetherIcons.FilePen)
+        put(ToolTitleKind.ArtifactRead, TetherIcons.FileText)
         put(ToolTitleKind.Unknown, TetherIcons.CircleDot)
     }

@@ -147,21 +147,21 @@ class ArtifactLibraryViewModel(
         content: ArtifactContent,
         onCreated: (String) -> Unit,
     ) = mutate(onCreated) {
-        gateway.create(kind, title, content.toJson())
+        gateway.create(kind, title, content.toJson()).id
     }
 
     fun createFromTemplate(
         templateId: String,
         onCreated: (String) -> Unit,
     ) = mutate(onCreated) {
-        gateway.createFromTemplate(templateId)
+        gateway.createFromTemplate(templateId).id
     }
 
     fun duplicate(
         id: String,
         onCreated: (String) -> Unit,
     ) = mutate(onCreated) {
-        gateway.duplicate(id)
+        gateway.duplicate(id).id
     }
 
     fun rename(
@@ -170,8 +170,8 @@ class ArtifactLibraryViewModel(
     ) {
         if (title.isBlank()) return
         mutate(onCreated = {}) {
-            val record = gateway.get(id)
-            gateway.save(id, record.revision, title.trim(), record.payloadJson)
+            gateway.rename(id, title.trim())
+            id
         }
     }
 
@@ -187,12 +187,12 @@ class ArtifactLibraryViewModel(
 
     private fun mutate(
         onCreated: (String) -> Unit,
-        block: suspend () -> ArtifactRecord,
+        block: suspend () -> String,
     ) {
         viewModelScope.launch {
             mutable.update { it.copy(busy = true, actionFailed = false) }
             runCatching { block() }
-                .onSuccess { onCreated(it.id) }
+                .onSuccess { onCreated(it) }
                 .onFailure { mutable.update { it.copy(actionFailed = true) } }
             mutable.update { it.copy(busy = false) }
             refresh()

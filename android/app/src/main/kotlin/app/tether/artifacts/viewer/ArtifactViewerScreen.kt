@@ -160,7 +160,12 @@ private fun Banners(
     }
     state.refused?.let { message ->
         InlineBanner(
-            text = message.ifBlank { stringResource(R.string.artifact_viewer_refused) },
+            text =
+                if (message.isBlank()) {
+                    stringResource(R.string.artifact_viewer_refused)
+                } else {
+                    stringResource(R.string.artifact_viewer_not_saved, message)
+                },
             tone = BannerTone.Danger,
             actionLabel = stringResource(R.string.artifact_viewer_dismiss),
             onAction = handlers.onDismissRefused,

@@ -45,4 +45,5 @@
     <string name="artifact_viewer_author_you">You</string>
     <string name="artifact_viewer_author_restored">Restored</string>
     <string name="artifact_viewer_refused">This text does not fit the format, so it was not saved.</string>
+    <string name="artifact_viewer_not_saved">Not saved. %1$s</string>
 </resources>

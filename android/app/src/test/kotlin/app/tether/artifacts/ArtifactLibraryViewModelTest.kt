@@ -215,7 +215,7 @@ class ArtifactLibraryViewModelTest {
             model.rename("a", "  Q3 plan  ")
             advanceUntilIdle()
 
-            assertTrue(gateway.calls.contains("save"))
+            assertTrue(gateway.calls.contains("rename"))
             assertEquals("Q3 plan", gateway.records.first { it.id == "a" }.title)
             val renamed = model.current.artifacts.first { it.id == "a" }
             assertEquals("Q3 plan", renamed.title)
@@ -231,7 +231,7 @@ class ArtifactLibraryViewModelTest {
             model.rename("a", "   ")
             advanceUntilIdle()
 
-            assertFalse(gateway.calls.contains("save"))
+            assertFalse(gateway.calls.contains("rename"))
             assertEquals("Budget plan", gateway.records.first { it.id == "a" }.title)
         }
 

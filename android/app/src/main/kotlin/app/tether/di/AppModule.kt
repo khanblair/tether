@@ -8,6 +8,8 @@ import app.tether.appearance.AppearanceController
 import app.tether.appearance.PrefsAppearanceStore
 import app.tether.artifacts.ArtifactGateway
 import app.tether.artifacts.CoreArtifactGateway
+import app.tether.artifacts.CoreTextArtifactGateway
+import app.tether.artifacts.TextArtifactGateway
 import app.tether.core.CoreClient
 import app.tether.core.generated.ExecutorPathsView
 import app.tether.core.generated.ProjectRuntime
@@ -117,6 +119,11 @@ class AppModule(
     /** Editable local artifacts and their portable exports. */
     val artifactGateway: ArtifactGateway by lazy {
         CoreArtifactGateway(context.filesDir.resolve("artifacts").absolutePath)
+    }
+
+    /** The agent-made text artifacts, in the same folder as [artifactGateway]. */
+    val textArtifactGateway: TextArtifactGateway by lazy {
+        CoreTextArtifactGateway(context.filesDir.resolve("artifacts").absolutePath)
     }
 
     /** Scheduled definitions, run history, and Android alarm registration. */

@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,21 +32,27 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.ChipTone
 import app.tether.design.components.InlineBanner
-import app.tether.design.components.PrimaryButton
-import app.tether.design.components.SegmentedControl
 import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSearchField
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
+import app.tether.session.FirstMessage
 import app.tether.shell.BackButton
 
-/** Local artifact library and template gallery. Open and mutation callbacks use stable IDs. */
+/**
+ * The artifact library. A filter row sits under the search field, the list is below it, and a
+ * prompt box at the bottom starts an agent that makes a new artifact in the chosen format. Rows of
+ * agent-made artifacts open in the viewer ([onOpenText]); the old editor kinds open in their editor
+ * ([onOpenArtifact]).
+ */
 @Composable
 fun ArtifactLibraryScreen(
     gateway: ArtifactGateway,
     onBack: () -> Unit,
     onOpenArtifact: (String) -> Unit,
+    onOpenText: (String) -> Unit,
+    onStartArtifact: (ArtifactFormat, FirstMessage, () -> Unit) -> Unit,
 ) {
     val model: ArtifactLibraryViewModel =
         viewModel(
@@ -53,18 +60,19 @@ fun ArtifactLibraryScreen(
         )
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
-    var createOpen by remember { mutableStateOf(false) }
+    var format by rememberSaveable { mutableStateOf(ArtifactFormat.Document) }
     var sortOpen by remember { mutableStateOf(false) }
     var actionId by remember { mutableStateOf<String?>(null) }
     var renameId by remember { mutableStateOf<String?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
-    var templatePreview by remember { mutableStateOf<ArtifactTemplate?>(null) }
+    val openArtifact: (String, ArtifactKind) -> Unit = { id, kind ->
+        if (kind == ArtifactKind.Text) onOpenText(id) else onOpenArtifact(id)
+    }
     val actions =
         LibraryActions(
-            onOpen = onOpenArtifact,
+            onOpen = { artifact -> openArtifact(artifact.id, artifact.kind) },
             onSort = { sortOpen = true },
             onMore = { actionId = it },
-            onPreview = { templatePreview = it },
         )
 
     Scaffold(
@@ -76,21 +84,14 @@ fun ArtifactLibraryScreen(
             )
         },
         bottomBar = {
-            LibraryBottomBar(
-                tab = state.tab,
-                busy = state.busy,
-                onNew = { createOpen = true },
+            ArtifactPromptBox(
+                format = format,
+                onFormatChange = { format = it },
+                onStart = onStartArtifact,
             )
         },
     ) { padding ->
         LibraryColumn(padding, state, model, actions)
-    }
-    if (createOpen) {
-        NewArtifactSheet(
-            model = model,
-            onDismiss = { createOpen = false },
-            onOpenArtifact = onOpenArtifact,
-        )
     }
     if (sortOpen) {
         SortSheet(model = model, onDismiss = { sortOpen = false })
@@ -106,7 +107,7 @@ fun ArtifactLibraryScreen(
             },
             onDuplicate = {
                 actionId = null
-                model.duplicate(selected.id, onOpenArtifact)
+                model.duplicate(selected.id) { id -> openArtifact(id, selected.kind) }
             },
             onDelete = {
                 deleteId = selected.id
@@ -132,42 +133,14 @@ fun ArtifactLibraryScreen(
             },
         )
     }
-    templatePreview?.let { template ->
-        TemplatePreviewSheet(
-            template = template,
-            busy = state.busy,
-            onDismiss = { templatePreview = null },
-            onUse = {
-                templatePreview = null
-                model.createFromTemplate(template.id, onOpenArtifact)
-            },
-        )
-    }
 }
 
 /** Callbacks from the library body that open a sheet or an artifact on the screen. */
 private class LibraryActions(
-    val onOpen: (String) -> Unit,
+    val onOpen: (ArtifactSummary) -> Unit,
     val onSort: () -> Unit,
     val onMore: (String) -> Unit,
-    val onPreview: (ArtifactTemplate) -> Unit,
 )
-
-@Composable
-private fun LibraryBottomBar(
-    tab: ArtifactLibraryTab,
-    busy: Boolean,
-    onNew: () -> Unit,
-) {
-    if (tab == ArtifactLibraryTab.Yours) {
-        PrimaryButton(
-            label = stringResource(R.string.artifacts_new),
-            onClick = onNew,
-            modifier = Modifier.fillMaxWidth().padding(TetherSpace.space4),
-            enabled = !busy,
-        )
-    }
-}
 
 @Composable
 private fun LibraryColumn(
@@ -180,7 +153,6 @@ private fun LibraryColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
     ) {
-        LibraryTabs(state.tab, model::setTab)
         TetherSearchField(
             value = state.query,
             onValueChange = model::setQuery,
@@ -188,10 +160,8 @@ private fun LibraryColumn(
             clearLabel = stringResource(R.string.artifacts_clear_search),
             modifier = Modifier.padding(horizontal = TetherSpace.space4),
         )
-        KindChips(state.kind, model::setKind)
-        if (state.tab == ArtifactLibraryTab.Yours) {
-            SortChip(state.sort, actions.onSort)
-        }
+        FilterChips(state.filter, model::setFilter)
+        SortChip(state.sort, actions.onSort)
         if (state.actionFailed) {
             InlineBanner(
                 text = stringResource(R.string.artifacts_action_failed),
@@ -203,29 +173,16 @@ private fun LibraryColumn(
     }
 }
 
+/** The filter row: All, the five formats, then Editor for the old artifacts. */
 @Composable
-private fun LibraryTabs(
-    tab: ArtifactLibraryTab,
-    onSelect: (ArtifactLibraryTab) -> Unit,
+private fun FilterChips(
+    selected: LibraryFilter,
+    onSelect: (LibraryFilter) -> Unit,
 ) {
-    val yoursLabel = stringResource(R.string.artifacts_yours)
-    val templatesLabel = stringResource(R.string.artifacts_templates)
-    SegmentedControl(
-        options = ArtifactLibraryTab.entries,
-        selected = tab,
-        onSelect = onSelect,
-        label = { option ->
-            if (option == ArtifactLibraryTab.Yours) yoursLabel else templatesLabel
-        },
-        modifier = Modifier.padding(horizontal = TetherSpace.space4),
-    )
-}
-
-@Composable
-private fun KindChips(
-    selected: ArtifactKind?,
-    onSelect: (ArtifactKind?) -> Unit,
-) {
+    val filters =
+        listOf<LibraryFilter>(LibraryFilter.All) +
+            ArtifactFormat.entries.map { LibraryFilter.Format(it) } +
+            LibraryFilter.Editor
     Row(
         modifier =
             Modifier
@@ -234,13 +191,13 @@ private fun KindChips(
                 .padding(horizontal = TetherSpace.space4),
         horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2),
     ) {
-        val kinds = listOf<ArtifactKind?>(null) + ArtifactKind.entries
-        kinds.forEach { kind ->
+        filters.forEach { filter ->
+            val isSelected = filter == selected
             TetherChip(
-                label = stringResource(kind?.labelRes() ?: R.string.artifacts_all),
-                tone = if (kind == selected) ChipTone.Accent else ChipTone.Neutral,
-                leadingIcon = if (kind == selected) TetherIcons.CircleCheck else null,
-                onClick = { onSelect(kind) },
+                label = stringResource(filter.labelRes()),
+                tone = if (isSelected) ChipTone.Accent else ChipTone.Neutral,
+                leadingIcon = if (isSelected) TetherIcons.CircleCheck else null,
+                onClick = { onSelect(filter) },
             )
         }
     }
@@ -269,17 +226,7 @@ private fun ColumnScope.LibraryListSection(
         remember(state.artifacts, state.sort) {
             sortArtifacts(state.artifacts, state.sort)
         }
-    val templates =
-        remember(state.templates, state.query, state.kind) {
-            filterTemplates(state.templates, state.query, state.kind)
-        }
     when {
-        state.tab == ArtifactLibraryTab.Templates ->
-            TemplateList(
-                templates,
-                onPreview = actions.onPreview,
-                Modifier.weight(1f),
-            )
         state.loading ->
             CircularProgressIndicator(
                 modifier = Modifier.padding(TetherSpace.space4),
@@ -306,9 +253,17 @@ internal fun ArtifactKindIcon(kind: ArtifactKind) {
             ArtifactKind.Sheets -> TetherIcons.Folder
             ArtifactKind.Design -> TetherIcons.FilePen
             ArtifactKind.Data -> TetherIcons.ChartColumn
+            ArtifactKind.Text -> TetherIcons.FileText
         }
     TetherIcon(icon = icon, contentDescription = null, tint = TetherTheme.colors.text2)
 }
+
+private fun LibraryFilter.labelRes(): Int =
+    when (this) {
+        LibraryFilter.All -> R.string.artifacts_all
+        is LibraryFilter.Format -> format.labelRes()
+        LibraryFilter.Editor -> R.string.artifact_agent_filter_editor
+    }
 
 internal fun ArtifactKind.labelRes(): Int =
     when (this) {
@@ -317,6 +272,7 @@ internal fun ArtifactKind.labelRes(): Int =
         ArtifactKind.Sheets -> R.string.artifacts_sheets
         ArtifactKind.Design -> R.string.artifacts_design
         ArtifactKind.Data -> R.string.artifacts_data
+        ArtifactKind.Text -> R.string.artifacts_text
     }
 
 internal fun ArtifactKind.newTitleRes(): Int =
@@ -326,4 +282,5 @@ internal fun ArtifactKind.newTitleRes(): Int =
         ArtifactKind.Sheets -> R.string.artifacts_new_sheets
         ArtifactKind.Design -> R.string.artifacts_new_design
         ArtifactKind.Data -> R.string.artifacts_new_data
+        ArtifactKind.Text -> R.string.artifacts_new_docs
     }

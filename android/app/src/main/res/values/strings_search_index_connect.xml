@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Extra words a person might type to find a Settings row. Lowercase, no punctuation. -->
+    <string name="search_words_connect_hub">bot telegram discord google chat messages</string>
+    <string name="search_words_telegram_screen">bot chat messages token pair</string>
+    <string name="search_words_discord_screen">bot server chat messages token pair</string>
+    <string name="search_words_google_screen">gmail drive sheets account login sign in</string>
+    <string name="search_words_connectors_token">secret key api password</string>
+    <string name="search_words_connectors_pair">link code chat connect</string>
+    <string name="search_words_connectors_service">start stop on off enable turn</string>
+    <string name="search_words_connectors_remove">delete unlink forget uninstall</string>
+    <string name="search_words_google_sign_in">login log account connect</string>
+    <string name="search_words_google_disconnect">logout log out sign out unlink</string>
+    <string name="search_words_knowledge">approve permission ask confirm</string>
+    <string name="search_words_skills_screen">add install github zip sample</string>
+    <string name="search_words_skills_url">git repo link address</string>
+    <string name="search_words_skills_zip">file upload local computer</string>
+    <string name="search_words_sample_skills">install starter examples bundled</string>
+    <string name="search_words_sources">credit attribution origin author</string>
+    <string name="search_words_memory_screen">remember notes facts recall user</string>
+    <string name="search_words_memory_draft_add">save write new</string>
+    <string name="search_words_vault">obsidian notes markdown wiki knowledge</string>
+    <string name="search_words_vault_new">create add write file</string>
+    <string name="search_words_vault_path">file name location folder</string>
+    <string name="search_words_vault_sync">import zip backup folder transfer</string>
+    <string name="search_words_vault_sync_folder">directory location watch</string>
+    <string name="search_words_vault_lint">orphan broken links unresolved repair check</string>
+    <string name="search_words_vault_map">graph links connections</string>
+    <string name="search_words_mcp_add">url address headers http remote</string>
+    <string name="search_words_mcp_header_value">secret token key auth password</string>
+    <string name="search_words_mcp_stdio">command local program process run</string>
+    <string name="search_words_mcp_command">executable npx program</string>
+    <string name="search_words_mcp_env">env variables secret</string>
+    <string name="search_words_mcp_tools">functions list capabilities</string>
+    <string name="search_words_mcp_test">check connection ping status</string>
+    <string name="search_words_mcp_remove">delete uninstall</string>
+</resources>

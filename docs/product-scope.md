@@ -335,7 +335,7 @@ Background runs use the same Linux-mode approval as other host runs. The approva
 
 **What.** Control keys, defaults, and safety.
 
-**How.** Settings groups: Providers, Models and defaults, Permissions, Executors (sandbox limits, Linux mode, CI), GitHub, MCP servers, Skills and memory (skill approval, memory write approval, vault folder sync, size caps), Quality gate, Budgets, Appearance (system, light, dark), Privacy (screen capture blocking, biometric lock), Data (export, delete project, clear caches), About. Keys are viewable only after biometric check. App lock with biometric is optional.
+**How.** Settings is one page with labeled sections, after the profile: Models (Providers, Models and defaults, Permissions, Budgets), Tools and agent (Skills and memory with skill approval, memory write approval, vault folder sync, and size caps; MCP servers; Executors with sandbox limits, Linux mode, and CI; Agent readiness; Quality gate; GitHub), Connections (Chat connectors), App (Appearance, Notifications, Keep Tether running, Edit drawer), Privacy and data (Privacy with screen capture blocking and biometric lock; Storage with export, delete project, and clear caches), then About. Keys are viewable only after biometric check. App lock with biometric is optional.
 
 **Why.** One place to see and change every rule the agent follows.
 
@@ -430,7 +430,7 @@ All connectors use one interface in the core (`Connector`) that can provide tool
 |---|---|
 | v1.0 | Everything in section 6, Android, `full` and `play` flavors |
 | v1.1 | Telegram connector; sub-agents for read-only exploration |
-| v1.2 | Discord connector; on-phone scheduled tasks that can run on battery; editable local Artifacts (Docs, Slides, Sheets, Design, Data) and 10 templates for each area |
+| v1.2 | Discord connector; on-phone scheduled tasks that can run on battery; editable local Artifacts (Docs, Slides, Sheets, Design, Data) and 10 templates for each area; agent-made artifacts (Document, Web page, Image, Code, Table) with versions, a viewer, and hand edits (P13-31). The new Create flow is a prompt to the agent; the old Create and Templates are hidden |
 | v1.3 | Google Workspace connector (Drive, Sheets, Docs) |
 | v1.4 | GitLab; tablet two-pane polish |
 | v2.0 | iOS app on the same core: sandbox in interpreter mode, no Linux mode, CI as the heavy executor |

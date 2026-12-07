@@ -30,7 +30,7 @@ Compact (phone portrait), from top to bottom:
 └──────────────────────────────┘
 ```
 
-- The navigation drawer (≡) is the only navigation: the destinations, then the pinned and recent sessions, then one bottom row. Edit drawer (in Settings) can hide optional entries and the session section. Home, New session, Settings, and Edit drawer stay reachable; hidden destinations still open from direct links. There is no bottom navigation bar; the composer owns the bottom edge.
+- The navigation drawer (≡) is the only navigation: the destinations, then the pinned and recent sessions, then one bottom row. Edit drawer (in Settings) can hide optional entries and the session section. Home, New chat, Settings, and Edit drawer stay reachable; hidden destinations still open from direct links. There is no bottom navigation bar; the composer owns the bottom edge.
 - The menu button on a top-level screen (Home, Projects, Sessions) shows an accent dot when a session needs the user, and its description says how many ("Open menu. 2 sessions need you."). A newer app version is not a session, so it does not show the dot.
 
 - Back is an arrow icon (`arrow-left`) whose content description is "Back". Never the word "Back" as a text button.
@@ -50,15 +50,15 @@ Compact (phone portrait), from top to bottom:
   storage is the default. In the `full` flavor on Android 11 and later, Choose a folder opens the shared folder controls.
 
 ### Home
-- The app opens here. Top bar: the menu button (with the attention dot), the title "Tether", and Search. There is no greeting. The composer sits at the bottom. It is the same composer as in a session: one line with the plus button, the field, voice, and send. Because no session exists yet, the plus button opens only Photo, Camera, and File (File says why it is off); Mention a file and Commands wait for a session. Voice input works.
-- Above the composer, two chips. The **project** chip names the project the session starts in: the most recently active one, or the one chosen with `ProjectPickerSheet`. The **executor** chip names that project's executor and opens Executors settings. It is hidden when the project has no executor saved.
-- Send creates the session in the chosen project through the same start path as every other way to start one, opens the real session screen, and sends the typed message and any images there once. The message does not stay in the box. With no provider key or no project, Send is off and the body says why.
+- The app opens here, and Home is Chat (decision D81). Top bar: the menu button (with the attention dot), the title "Tether", Search, and a 3-dots menu. The 3-dots menu has two rows, Permission mode and Model, each showing its current value and opening the same sheet as in a session (Bypass is not offered here). A pick applies to the next chat or project session only, is not saved as a default, and clears when the message is sent. The rows start at the defaults from Settings. There is no greeting. The composer sits at the bottom. It is the same composer as in a session: one line with the plus button, the field, voice, and send. The placeholder is "Ask anything" in a chat. Because no session exists yet, the plus button opens only Photo, Camera, and File (File says why it is off); Mention a file and Commands wait for a session. Voice input works.
+- Above the composer, one chip. In a chat it reads **Start in a project**. It opens `ProjectPickerSheet`, or New project when there are no projects. The picker's first row is **Chat** (no project; files and web only, no commands), with a check when it is the choice. After a project is picked, the chip names that project, still opens the picker, and an **executor** chip appears next to it. The executor chip names the project's executor and opens Executors settings. It is hidden when the project has no executor saved.
+- Send starts a **chat** when no project is chosen, and a project session in the chosen project otherwise. Either way it goes through the same start path as every other way to start a session, opens the real session screen, and sends the typed message and any images there once. The message does not stay in the box. With no provider key, Send is off and the body says why. A chat needs no project.
 - The body, top to bottom, each part only when it has content:
   1. **Restore banner**, after a backup restore.
-  2. **What is missing.** No provider key: "No provider key yet. Add one to start a session." with **Add a key**. No project: "Create a project before starting a session." with **New project**.
+  2. **What is missing.** No provider key: "No provider key yet. Add one to start a session." with **Add a key**.
   3. **Needs you now.** Up to three Needs you items, then the sessions running now. **See all** opens Sessions.
-  4. **Continue.** The latest session, with its project and state.
-  5. **What a new session loads** for the chosen project: the instructions file, memory entries, skills, and the last session.
+  4. **Continue.** The latest session, with its project (or "Chat") and state.
+  5. **What a new session loads**: for a chat, memory entries and skills; for a project, also the instructions file and the last session.
 - Home has no cards for usage, today, recent projects, or providers. Usage and cost is a drawer destination, providers are in Settings, and projects are in Projects.
 - Every build shows only real data, never sample numbers.
 
@@ -66,7 +66,7 @@ Compact (phone portrait), from top to bottom:
 - Header: the logo and "Tether". Tapping it opens Home. The theme choice is not here; it lives in Settings, Appearance.
 - Destinations, current one highlighted with `tonal`: **Projects**, **Sessions** (with the count of sessions that need the user when it is not zero), **Runs**, **Usage and cost**, **Artifacts**, **Scheduled tasks**, and **Skills and memory**. Edit drawer can hide the optional ones. Usage and cost and Skills and memory leave the drawer when the Usage screen and the Settings regroup ship (brief steps R6).
 - Then a **Pinned** group, which collapses, and **Recents**: one flat list of sessions, newest first, with the project name and the state as the subtitle ("tether · Needs approval"). Recents show the 20 newest unpinned sessions, then "See all sessions" with the count that is left, which opens Sessions. A pin never counts against the 20. Long press renames a session; Sessions has the same action in a visible menu.
-- One bottom row, always in the same place: **Settings** (round), **Search** (wide, opens message search), and **New session** (round, the accent). Edit drawer is in Settings.
+- One bottom row, always in the same place: **Settings** (round), **Search** (wide, opens message search), and **New chat** (round, the accent, opens Home as an empty chat). All three are as tall as a text field (`size.composer-min`), and Search has a field's fill, icon, and text. Edit drawer is in Settings.
 - Choosing a destination clears the screens above Home, so Back from any of them goes Home. The drawer opens by swipe only on Home, Projects, and Sessions. On every screen an open drawer closes when the dimmed area is tapped, when it is swiped away, or with Back.
 
 ### Theme choice
@@ -82,7 +82,7 @@ Compact (phone portrait), from top to bottom:
 ### Sessions
 - A drawer destination. Large title, the menu button (with the attention dot), Search, and Filter. The round **New session** button sits bottom right.
 - Three groups, each only when it has rows: **Needs you** (sessions that wait for approval, then sessions that failed, newest first, then a newer app version, which opens About), **Running**, and **Earlier**. Each row has a status mark, the title, and the project and state. A row has a visible overflow menu: Select, Pin or Unpin, Rename, Archive.
-- Filter menu: All, Pinned, Archived. Archived rows offer Restore. A filter that is not All puts a dot on the Filter button.
+- Filter menu: All, Pinned, Chats, Archived. A chat row shows "Chat" where a project row shows its project name. Archived rows offer Restore. A filter that is not All puts a dot on the Filter button.
 - Search turns the top bar into a field in place and filters by title or project. Closing it clears the text.
 - Selection: a long press or the Select item starts it. The top bar becomes "N selected" with Pin or Unpin and Archive or Restore for all selected rows. Back or the close button ends it. Delete stays in the session menu, because a batch delete needs a confirmation that names each session.
 - Empty: one sentence, and "Start one from Home or from a project." for a new install.
@@ -97,10 +97,15 @@ Compact (phone portrait), from top to bottom:
 - A name that is too long or has a control character shows the reason in `danger` under the field as the user types. Create opens the new project's home. A failure to create the folder shows an inline block with **Try again** and creates nothing.
 
 ### Starting a session
-- Every way to start a session creates it and opens the real session screen, so there is one composer with its model and mode sheets, slash commands, and mentions. These are the drawer's **New session**, **New session** on a project home, and `/new`. The drawer starts in the only project, or opens a project picker first when there are several, or opens New project when there are none. The empty transcript of a new session shows what it loads: the instructions file, memory entries, skills, and the last session. A session left with no message is deleted when its screen closes.
+- Every way to start a session creates it and opens the real session screen, so there is one composer with its model and mode sheets, slash commands, and mentions. Home starts a **chat**. The drawer's **New chat** opens Home with an empty composer, and no session exists until Send. **New session** on a project home, **New session** on Sessions, and `/new` in a project session start a **project session**; `/new` in a chat starts another chat. Sessions' button starts in the only project, or opens a project picker first when there are several, or opens New project when there are none. The empty transcript of a new session shows what it loads: the instructions file, memory entries, skills, and the last session. A session left with no message is deleted when its screen closes. Starting a session also reuses an unused empty session in the same place (a chat for a chat, the project for a project session), so two taps never leave two empty rows. When the app starts, it deletes empty sessions older than one minute, which covers a screen that was open when the app was killed.
 - **New session** on a project home takes the first provider that has a saved key and the first model in that provider's saved list, creates the session, and opens it. The status line shows the model name. The session opens without tools until approvals ship (P3).
 - No provider has a key: no session is created. An inline block says "No provider key yet. Add one to start a session." with **Add a key**, which opens Providers.
 - A key is saved but its model list is empty: no session is created. The block says "Test the connection in Providers so the model list is saved." with **Open Providers**.
+
+### Chat
+- A chat is a session with no project (decision D81, `docs/specs/chat-and-project-sessions.md`). It works in its own private folder and can write files, search the web, and use memory and skills. It has no shell, Git, CI, MCP, or Linux.
+- The session screen reads as a chat: the top bar subtitle is "Chat" with no branch, there is no Review changes action, the plus sheet has no Mention a file row, and the `/` list leaves out diff, commit, push, pr, run, linux, ci, review, doctor, and init. A typed `/run` reads as an unknown command. The empty transcript loads card shows memory and skills only.
+- The session menu has **Move to project**, which opens a sheet that lists the projects (most recent first) with the hint that the files are copied into a new folder and that checkpoints made before the move are removed. Picking a project moves the chat, says "Moved to <project>", and reopens the screen as a project session. A busy chat or an archived project shows a banner and the sheet stays open. A chat's menu has no Preview row.
 
 ### Session
 - The transcript reads like a chat, with no "You" or "Agent" labels: the side says who wrote it (decision D39, which replaces the prototype's inset user message).
@@ -160,7 +165,7 @@ Compact (phone portrait), from top to bottom:
 - Long press copies the visible terminal rows. The shell has no horizontal scrolling.
 
 ### Settings
-- Grouped list matching product-scope.md F19. Each group is one screen.
+- Grouped list matching product-scope.md F19. The page has labeled sections, in this order: the profile card (no heading); **Models** (Model providers, Models and defaults, Permissions, Budgets); **Tools and agent** (Skills and memory, MCP servers, Executors, Agent readiness, Quality gate, GitHub); **Connections** (Chat connectors); **App** (Appearance, Notifications, Keep Tether running, Edit drawer); **Privacy and data** (Privacy, Storage); and About and updates (no heading). Each section is one list group under its heading, and each row opens its own screen.
 - Appearance replaces the inline theme control on the main Settings list. It contains the live
   preview, theme, interface size, text size, accent color, custom color picker, and reset actions.
 - The accent picker is not in the prototype; added by decision D41.
@@ -187,7 +192,10 @@ Compact (phone portrait), from top to bottom:
 
 ### Artifacts and scheduled tasks
 
-- The Artifacts library has Yours and Templates views, search, type filters, and create. All five types open an editor; export goes through the system picker. Session output opens a review sheet with type, title, and content before it is saved.
+- Artifacts are made by the agent (`docs/specs/agent-artifacts.md`). The Artifacts screen lists them with search, a format filter (All, Document, Web page, Image, Code, Table, Editor), and a sort chip. At the bottom sits a prompt box: a format chip above the real session composer, laid out like Home's start chips. The format can change until the first message is sent; Send starts a chat the way Home does, with the format named in the first message. There is no Create button and no Templates view.
+- A successful `artifact_create` or `artifact_update` shows an artifact card in the transcript (format icon, title, "Made" or "Updated", format and version). Tapping it opens the viewer. The viewer also opens by itself once, for the first artifact of a chat.
+- The viewer has Preview and Source tabs, and a menu with Copy, Export, Versions, Edit, and Open session. A web page preview may run script and has no network; a picture never runs script. The person edits the Source text by hand. A save that finds a newer agent version keeps the draft and offers a reload. An old version is read only, with a Restore action.
+- Artifacts made before this change (Docs, Slides, Sheets, Design, Data) stay in the list under the Editor filter and open in their old editors; export goes through the system picker. A session reply can still be saved from the message menu, which opens a review sheet.
 - Scheduled tasks has Yours and Templates views, task editor, detail, and run history. Show next run and last result separately. Keep the enable switch distinct from Stop for a running task. Templates begin disabled and show missing capabilities before enable.
 - At 200% text scale, list rows, forms, and sheets must scroll without hiding controls. Use generated tokens and resource strings; the canvas also has visible actions for moving and resizing elements.
 
@@ -254,8 +262,8 @@ Numbered steps, files to touch, commands to run, open questions. Footer: **Run t
 
 These follow the shapes of a chat app, so a form feels the same on every screen.
 
-- **Composer.** A rounded box with a corner radius of half `size.composer-min`, so one line is a pill like the chips above it and a taller box keeps the same soft corner. Its input line turns to the accent while it has focus. The plus button, the field, voice, and send share one row in a session and on Home, so an idle composer is one line and grows with the text. The composer has no mode or model chip.
-- **Form fields.** `TetherTextField`: the label sits above the field and never moves, the field is a rounded outline (`radius.md`) that turns to the accent on focus, and an error shows in the danger color with text under the field. Placeholders show an example of real input. Search fields (`TetherSearchField`) are pills (`radius.full`) with a search icon.
+- **Composer.** A rounded box with a corner radius of half `size.composer-min`, so one line is a pill like the chips above it and a taller box keeps the same soft corner. It has the sunken fill of the drawer's search pill, no line at rest, and an accent line while it has focus. The plus button, the field, voice, and send share one row in a session and on Home, so an idle composer is one line and grows with the text. The composer has no mode or model chip.
+- **Form fields.** `TetherTextField`: the label sits above the field and never moves, the field is a pill with the sunken fill of the drawer's search pill and no line at rest, an accent line shows on focus, and an error shows in the danger color with text under the field. Placeholders show an example of real input. Search fields (`TetherSearchField`) are pills (`radius.full`) with a search icon.
 - **Buttons.** The primary button and the outlined test button are pills (`radius.full`). One primary button per screen, at the bottom, full width on a form. A disabled primary button shows why in the text under the field above it.
 - **Chips.** Pills (`radius.full`) with an icon on the left and a caret when they open a choice.
 - **Menus and choices.** A short list of actions or one choice opens a popover at its button, with the destructive item last. A choice that needs a sentence of explanation, or a form, opens a sheet.

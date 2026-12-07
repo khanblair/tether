@@ -47,6 +47,8 @@ internal class AgentLoopFullOutputGateway(
         modelId: String,
     ): String = unsupported()
 
+    override fun discardEmptySessions(minAgeMs: Long): Int = unsupported()
+
     override fun setMode(
         sessionId: String,
         mode: PermissionModeView,

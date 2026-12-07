@@ -59,11 +59,17 @@ interface CommandsGateway {
  */
 class CoreCommandsGateway(
     private val runtime: Lazy<SessionRuntime>,
+    private val isChat: Boolean = false,
 ) : CommandsGateway {
     override fun commands(): List<ComposerCommand> =
-        runtime.value.commandSheet().map { it.toCommand() }
+        commandsFor(runtime.value.commandSheet().map { it.toCommand() }, isChat)
 
-    override fun resolve(input: String): CommandResolution =
+    override fun resolve(input: String): CommandResolution {
+        chatBlockedName(input, isChat)?.let { return CommandResolution.Unknown(it, emptyList()) }
+        return resolveWithCore(input)
+    }
+
+    private fun resolveWithCore(input: String): CommandResolution =
         try {
             runtime.value.resolveCommand(input).let { view ->
                 CommandResolution.Resolved(
@@ -76,6 +82,52 @@ class CoreCommandsGateway(
         } catch (error: CommandRuntimeException) {
             error.toResolution()
         }
+}
+
+/**
+ * The built-in commands that need a project, a shell, Git, CI, an executor, project files, runs,
+ * or a preview. A chat has none of them, so its `/` list leaves them out.
+ */
+internal val CHAT_HIDDEN_COMMANDS: Set<String> =
+    setOf(
+        "diff",
+        "commit",
+        "push",
+        "pr",
+        "run",
+        "linux",
+        "ci",
+        "review",
+        "doctor",
+        "init",
+    )
+
+/**
+ * The commands the `/` list shows. A chat drops [CHAT_HIDDEN_COMMANDS] and keeps every other
+ * command, including installed skills. A project session keeps the whole list.
+ */
+internal fun commandsFor(
+    commands: List<ComposerCommand>,
+    isChat: Boolean,
+): List<ComposerCommand> =
+    if (isChat) commands.filterNot { it.name in CHAT_HIDDEN_COMMANDS } else commands
+
+/**
+ * The command name typed in [input] when a chat may not run it, else null. A typed `/run` in a
+ * chat then reads as an unknown command, the same as a name that is not in the `/` list.
+ */
+internal fun chatBlockedName(
+    input: String,
+    isChat: Boolean,
+): String? {
+    if (!isChat) return null
+    val name =
+        input
+            .trim()
+            .removePrefix("/")
+            .substringBefore(' ')
+            .lowercase()
+    return name.takeIf { it in CHAT_HIDDEN_COMMANDS }
 }
 
 /** The resolution a core error stands for. Each variant maps to one message. */

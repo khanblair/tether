@@ -137,6 +137,12 @@ interface SessionSettingsGateway {
     /** Deletes the session with its messages and checkpoints. Refused while a turn runs. */
     fun delete(sessionId: String)
 
+    /** Moves the chat [sessionId] into the project [projectId]. Refused while a turn runs. */
+    fun moveToProject(
+        sessionId: String,
+        projectId: String,
+    )
+
     /** Whether in-memory Bypass is on for the open session. False when the session is not open. */
     fun bypassActive(sessionId: String): Boolean
 
@@ -255,6 +261,13 @@ class CoreSessionSettingsGateway(
     ) = coreCall { runtime.value.archiveSession(sessionId, archived) }
 
     override fun delete(sessionId: String) = coreCall { runtime.value.deleteSession(sessionId) }
+
+    override fun moveToProject(
+        sessionId: String,
+        projectId: String,
+    ) {
+        coreCall { runtime.value.moveSessionToProject(sessionId, projectId) }
+    }
 
     override fun bypassActive(sessionId: String): Boolean =
         try {

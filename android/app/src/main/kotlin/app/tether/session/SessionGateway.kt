@@ -57,7 +57,10 @@ interface SessionGateway {
     /** The first model in [provider]'s saved list, or null when the list is empty. */
     fun defaultModel(provider: ProviderView): String?
 
-    /** Creates a chat, a session with no project and no way to run commands, and returns its id. */
+    /**
+     * Starts a chat, a session with no project and no way to run commands, and returns its id. An
+     * unused empty chat is reused, so starting twice never leaves two empty chats.
+     */
     fun createChatSession(
         provider: ProviderView,
         modelId: String,
@@ -73,12 +76,21 @@ interface SessionGateway {
         projectId: String,
     )
 
-    /** Creates a session in the project [projectId] and returns its id. */
+    /**
+     * Starts a session in the project [projectId] and returns its id. An unused empty session of
+     * the project is reused, so starting twice never leaves two empty sessions.
+     */
     fun createSession(
         projectId: String,
         provider: ProviderView,
         modelId: String,
     ): String
+
+    /**
+     * Deletes the sessions with no message that were last changed more than [minAgeMs] ago and are
+     * not open. Returns how many it deleted.
+     */
+    fun discardEmptySessions(minAgeMs: Long): Int
 
     /** Sets the permission mode of [sessionId]. Used right after creation, before any turn. */
     fun setMode(
@@ -178,7 +190,7 @@ class CoreSessionGateway(
     override fun createChatSession(
         provider: ProviderView,
         modelId: String,
-    ): String = runtime.createChatSession(provider, modelId).id
+    ): String = runtime.startChatSession(provider, modelId).id
 
     override fun moveToProject(
         sessionId: String,
@@ -191,7 +203,10 @@ class CoreSessionGateway(
         projectId: String,
         provider: ProviderView,
         modelId: String,
-    ): String = runtime.createSession(projectId, provider, modelId).id
+    ): String = runtime.startSession(projectId, provider, modelId).id
+
+    override fun discardEmptySessions(minAgeMs: Long): Int =
+        coreCall { runtime.discardEmptySessions(minAgeMs) }.toInt()
 
     override fun setMode(
         sessionId: String,

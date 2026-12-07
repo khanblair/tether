@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
@@ -27,10 +28,11 @@ import app.tether.design.tokens.TetherSpace
 
 /**
  * The form text field, shaped like the composer: a one-line field is a pill, and a field that
- * grows keeps a large soft corner. The [label] sits above the field and never moves while the
- * person types. The outline turns to the accent while the field has focus, and an error shows in
- * the danger color with text in [supportingText]. Placeholders show an example of real input.
- * Every text input in the app uses it; [TetherSearchField] and [SecretField] are variants.
+ * grows keeps a large soft corner. It has a sunken fill, like the drawer's search pill, and no
+ * line at rest. The [label] sits above the field and never moves while the person types. An
+ * accent line shows while the field has focus, and an error shows in the danger color with text
+ * in [supportingText]. Placeholders show an example of real input. Every text input in the app
+ * uses it; [TetherSearchField] and [SecretField] are variants.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -141,7 +143,10 @@ private fun SupportingLine(supportingText: (@Composable () -> Unit)?) {
     }
 }
 
-/** The field colors: a surface fill, an input line, and the accent line while focused. */
+/**
+ * The field colors: a sunken fill like the drawer's search pill, no line at rest, the accent line
+ * while focused, and the danger line for an error.
+ */
 @Composable
 internal fun tetherTextFieldColors() =
     OutlinedTextFieldDefaults.colors(
@@ -149,13 +154,13 @@ internal fun tetherTextFieldColors() =
         unfocusedTextColor = TetherTheme.colors.text,
         disabledTextColor = TetherTheme.colors.textDisabled,
         errorTextColor = TetherTheme.colors.text,
-        focusedContainerColor = TetherTheme.colors.surface,
-        unfocusedContainerColor = TetherTheme.colors.surface,
-        disabledContainerColor = TetherTheme.colors.surface,
-        errorContainerColor = TetherTheme.colors.surface,
+        focusedContainerColor = TetherTheme.colors.surfaceSunken,
+        unfocusedContainerColor = TetherTheme.colors.surfaceSunken,
+        disabledContainerColor = TetherTheme.colors.surfaceSunken,
+        errorContainerColor = TetherTheme.colors.surfaceSunken,
         focusedBorderColor = TetherTheme.colors.accentInk,
-        unfocusedBorderColor = TetherTheme.colors.lineInput,
-        disabledBorderColor = TetherTheme.colors.line,
+        unfocusedBorderColor = Color.Transparent,
+        disabledBorderColor = Color.Transparent,
         errorBorderColor = TetherTheme.colors.danger,
         cursorColor = TetherTheme.colors.accentInk,
         errorCursorColor = TetherTheme.colors.danger,

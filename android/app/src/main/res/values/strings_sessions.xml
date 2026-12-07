@@ -15,7 +15,7 @@
     </plurals>
     <string name="drawer_search_pill">Search</string>
     <string name="drawer_settings_action">Settings</string>
-    <string name="drawer_new_session_action">New session</string>
+    <string name="drawer_new_session_action">New chat</string>
     <string name="drawer_session_subtitle">%1$s · %2$s</string>
 
     <!-- Menu button with the attention dot -->

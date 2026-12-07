@@ -16,8 +16,5 @@ data class ProjectSummary(
     val hasRepository: Boolean = true,
 )
 
-/** The value shown when a project source could not read a fact. */
-const val UNKNOWN_PROJECT_VALUE = "—"
-
 /** The executor selected for work in a project. */
 enum class ProjectExecutor { Sandbox, Ci, Linux }

@@ -66,9 +66,9 @@ class CoreProjectsSource(
                 currentBranch(projectId).orEmpty()
             } catch (failure: GitFailureException) {
                 if (failure.failure == GitFailure.NotRepository) hasRepository = false
-                UNKNOWN_PROJECT_VALUE
+                ""
             } catch (_: RuntimeException) {
-                UNKNOWN_PROJECT_VALUE
+                ""
             }
         val uncommitted =
             try {
@@ -90,22 +90,37 @@ private data class GitFacts(
 )
 
 /**
- * The sessions of every project, from the core, each with its own last change time. Sessions keep
- * the core's order within a project.
+ * The sessions of every project, then the chats, from the core, each with its own last change
+ * time. Sessions keep the core's order within a project. A chat shows [chatLabel] where a project
+ * name goes.
  */
 class CoreSessionsSource(
     private val projects: ProjectGateway,
     private val sessions: SessionGateway,
+    /** The name a chat shows where a project name goes. */
+    private val chatLabel: String = "Chat",
 ) : SessionsSource {
     override fun sessions(): List<SessionSummary> =
         projects.list().flatMap { project ->
             sessions.listSessions(project.id).map { it.toSummary(project) }
-        }
+        } + sessions.listChatSessions().map { it.toChatSummary() }
 
     override fun archivedSessions(): List<SessionSummary> =
         projects.list().flatMap { project ->
             sessions.listArchived(project.id).map { it.toSummary(project) }
-        }
+        } + sessions.listArchivedChats().map { it.toChatSummary() }
+
+    private fun SessionInfo.toChatSummary(): SessionSummary =
+        SessionSummary(
+            id = id,
+            title = title,
+            projectName = chatLabel,
+            state = status.toSessionState(),
+            updatedAt = updatedAtMs,
+            projectId = null,
+            pinned = pinned,
+            isChat = true,
+        )
 
     private fun SessionInfo.toSummary(project: ProjectInfo): SessionSummary =
         SessionSummary(

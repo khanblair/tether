@@ -10,7 +10,8 @@ import app.tether.design.components.StatusBadge
 
 /**
  * The summary line of a project row: the uncommitted change count, or "Clean", then the time of
- * the last activity. [now] is the time the relative time is taken from.
+ * the last activity. When the changes cannot be read (no Git repository, or a Git error), the line
+ * is the time of the last activity alone. [now] is the time the relative time is taken from.
  */
 @Composable
 internal fun projectSummary(
@@ -19,7 +20,7 @@ internal fun projectSummary(
 ): String {
     val ago = relativeTime(now, project.lastActivityAt).text()
     return if (project.uncommitted < 0) {
-        UNKNOWN_PROJECT_VALUE
+        ago
     } else if (project.uncommitted > 0) {
         pluralStringResource(
             R.plurals.home_project_dirty,

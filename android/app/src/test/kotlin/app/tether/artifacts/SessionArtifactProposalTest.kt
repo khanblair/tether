@@ -113,7 +113,7 @@ class SessionArtifactProposalTest {
 
     @Test
     fun blankTextDoesNotCrashForAnyKind() {
-        ArtifactKind.entries.forEach { kind ->
+        EDITOR_KINDS.forEach { kind ->
             val draft = sessionArtifactProposal(kind, "", "   ")
 
             assertEquals(kind, draft.kind)

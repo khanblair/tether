@@ -5,7 +5,8 @@ import kotlinx.coroutines.CompletableDeferred
 /**
  * An artifact gateway in memory for the view model tests. Set [failure] to make list, get,
  * duplicate and delete throw, [saveFailure] to make save throw, and [saveGate] to hold a save
- * until the test completes it. Every call is counted by name in [calls].
+ * until the test completes it. Every call is counted by name in [calls]. [formats] gives the
+ * format of each agent-made (Text) record by id; list returns it on the summary.
  */
 class FakeArtifactGateway(
     val records: MutableList<ArtifactRecord> = mutableListOf(),
@@ -15,6 +16,7 @@ class FakeArtifactGateway(
     var saveFailure: Throwable? = null
     var saveGate: CompletableDeferred<Unit>? = null
     val calls = mutableListOf<String>()
+    val formats = mutableMapOf<String, ArtifactFormat>()
     private var nextId = 1
 
     private fun fail(name: String) {
@@ -31,7 +33,7 @@ class FakeArtifactGateway(
             .filter { record ->
                 (query == null || record.title.contains(query, ignoreCase = true)) &&
                     (kind == null || record.kind == kind)
-            }.map { it.asSummary() }
+            }.map { it.asSummary(formats[it.id]) }
     }
 
     override suspend fun get(id: String): ArtifactRecord {
@@ -136,11 +138,12 @@ class FakeArtifactGateway(
 }
 
 /** A summary view of a record, as the library list receives it. */
-fun ArtifactRecord.asSummary(): ArtifactSummary =
+fun ArtifactRecord.asSummary(format: ArtifactFormat? = null): ArtifactSummary =
     ArtifactSummary(
         id = id,
         kind = kind,
         title = title,
         revision = revision,
         updatedAtSeconds = updatedAtSeconds,
+        format = format,
     )

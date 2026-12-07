@@ -20,7 +20,7 @@ fun sessionArtifactProposal(
     if (structured?.kind == kind) return structured
     val lines = trimmed.lines().filter(String::isNotBlank)
     return when (kind) {
-        ArtifactKind.Docs -> DocContent(listOf(DocBlock("paragraph", trimmed)))
+        ArtifactKind.Docs, ArtifactKind.Text -> DocContent(listOf(DocBlock("paragraph", trimmed)))
         ArtifactKind.Slides -> SlideContent(listOf(SlideData(title, lines, "")))
         ArtifactKind.Sheets -> sheetDraft(title, lines)
         ArtifactKind.Design -> designDraft(trimmed)

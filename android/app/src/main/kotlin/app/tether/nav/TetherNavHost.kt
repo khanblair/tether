@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.tether.artifacts.LocalArtifactOpener
 import app.tether.design.components.TetherSnackbarHost
 import app.tether.design.components.TetherToastHost
 import app.tether.design.tokens.TetherSpace
@@ -120,8 +122,12 @@ fun TetherNavHost(module: AppModule) {
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
         ) {
-            NavHost(navController = navController, startDestination = start) {
-                tetherNavRoutes(module, nav, attentionState, shared)
+            CompositionLocalProvider(
+                LocalArtifactOpener provides { id -> nav.open(artifactViewPath(id)) },
+            ) {
+                NavHost(navController = navController, startDestination = start) {
+                    tetherNavRoutes(module, nav, attentionState, shared)
+                }
             }
             TetherSnackbarHost(
                 hostState = snackbars,
@@ -192,7 +198,6 @@ private fun DrawerHost(
     val drawerVisibility by module.drawerPreferences.visibility.collectAsStateWithLifecycle()
     val now = remember(drawerState.currentValue) { System.currentTimeMillis() }
     val rename = sessionRenameViewModel(module.sessionGateway)
-    val newSession = rememberNewSessionLauncher(module, nav)
     HomeDrawer(
         sessions = sessions,
         currentRoute = currentRoute,
@@ -211,9 +216,8 @@ private fun DrawerHost(
             DrawerSessionActions(
                 onOpenSession = { nav.closeThen { nav.open("session/${Uri.encode(it)}") } },
                 onRenameSession = { rename.start(it.id, it.title) },
-                onNewSession = { nav.closeThen { newSession.start() } },
+                onNewSession = { nav.closeThen { nav.newChat() } },
             ),
     )
     SessionRenameHost(rename = rename, onRenamed = { reloads.intValue++ })
-    NewSessionPicker(newSession)
 }

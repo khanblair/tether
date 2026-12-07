@@ -123,6 +123,7 @@ mod tests {
             skills: 2,
             profile: None,
             chat: false,
+            moved_chat_folder: None,
         }
     }
 

@@ -178,6 +178,7 @@ fn test_environment() -> crate::environment::EnvironmentReport {
         skills: 1,
         profile: None,
         chat: false,
+        moved_chat_folder: None,
     }
 }
 

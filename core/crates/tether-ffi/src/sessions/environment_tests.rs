@@ -7,12 +7,13 @@ use super::open::skill_catalog;
 use crate::{CoreEventView, EventSink, SecretsPlatformFailure};
 use tether_engine::EnvironmentSource;
 use tether_store::{GitIdentity, Store, project_dir};
-use tether_types::{PermissionMode, ProjectId};
+use tether_types::{PermissionMode, ProjectId, SessionId};
 
 struct Fixture {
     directory: tempfile::TempDir,
     database: PathBuf,
     project_id: ProjectId,
+    session_id: SessionId,
     workspace: PathBuf,
     mode: Arc<Mutex<PermissionMode>>,
 }
@@ -55,6 +56,7 @@ impl Fixture {
             directory,
             database,
             project_id: project.id,
+            session_id: SessionId::new("01J0SESSION"),
             workspace,
             mode: Arc::new(Mutex::new(PermissionMode::Ask)),
         }
@@ -65,6 +67,7 @@ impl Fixture {
             &self.database,
             self.directory.path(),
             self.project_id.clone(),
+            Some(self.session_id.clone()),
             workspace_open.then_some(self.workspace.as_path()),
             Arc::clone(&self.mode),
         )
@@ -189,6 +192,47 @@ fn skills_count_uses_the_same_live_catalog() {
     let catalog = skill_catalog(&store, None, fixture.directory.path(), &fixture.project_id)
         .expect("catalog");
     assert_eq!(report.skills, catalog.skills.len());
+}
+
+#[test]
+fn moved_chat_folder_is_reported_for_a_project_session() {
+    let fixture = Fixture::new();
+    let name = tether_store::chat_move_folder_name(&fixture.session_id);
+    fs::create_dir(fixture.workspace.join(&name)).expect("moved chat folder");
+
+    assert_eq!(fixture.source(true).report().moved_chat_folder, Some(name));
+}
+
+#[test]
+fn moved_chat_folder_suffix_is_reported_when_the_base_name_is_taken() {
+    let fixture = Fixture::new();
+    let name = tether_store::chat_move_folder_name(&fixture.session_id);
+    fs::create_dir(fixture.workspace.join(format!("{name}-2"))).expect("moved chat folder");
+
+    assert_eq!(
+        fixture.source(true).report().moved_chat_folder,
+        Some(format!("{name}-2"))
+    );
+}
+
+#[test]
+fn missing_moved_chat_folder_is_not_reported() {
+    let fixture = Fixture::new();
+
+    assert_eq!(fixture.source(true).report().moved_chat_folder, None);
+}
+
+#[test]
+fn chat_environment_does_not_report_a_moved_folder() {
+    let fixture = Fixture::new();
+    let source = LiveEnvironment::new_chat(
+        &fixture.database,
+        fixture.directory.path(),
+        fixture.project_id.clone(),
+        Arc::clone(&fixture.mode),
+    );
+
+    assert_eq!(source.report().moved_chat_folder, None);
 }
 
 #[test]

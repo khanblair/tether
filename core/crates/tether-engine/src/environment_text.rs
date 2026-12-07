@@ -2,6 +2,15 @@ use tether_types::PermissionMode;
 
 pub(crate) const ARTIFACT_INSTRUCTION: &str = "You can make documents, web pages, images, code files, and tables the person opens in the app: use artifact_create for them.";
 
+pub(super) fn moved_chat_line(folder: Option<&str>) -> Option<String> {
+    folder.map(|folder| {
+        format!(
+            "This session started as a chat. Files made before the move are in the project folder {}, so read older paths in the conversation with that prefix.",
+            display_value(folder, 80)
+        )
+    })
+}
+
 /// Cleans project names, pack names, branches, remotes, GitHub names, stack names, and commands
 /// before they enter the environment block.
 pub(super) fn display_value(value: &str, limit: usize) -> String {

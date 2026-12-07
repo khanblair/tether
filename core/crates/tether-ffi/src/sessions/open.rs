@@ -114,6 +114,7 @@ impl SessionRuntime {
                 Path::new(&self.database_path),
                 &self.files_root,
                 session.project_id.clone(),
+                Some(session.id.clone()),
                 None,
                 mode,
             ));
@@ -198,6 +199,7 @@ pub(super) fn session_tool_runtime(
         wiring.database_path,
         wiring.files_root,
         session.project_id.clone(),
+        Some(session.id.clone()),
         Some(&project_root),
         Arc::clone(&mode),
     ));

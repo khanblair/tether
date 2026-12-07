@@ -28,6 +28,10 @@ The separate screen (1) was a stripped-down copy of the session screen. Its mode
 - Every control that starts a session ends on the real session screen. True in the code; Blair checks the flows in the emulator.
 - Tests cover the start notices, the discard rule, and the loads detail rules. They pass in `just check`.
 
+## 3a. One composer layout (7 Dec 2026)
+
+After this, Blair found the composer drawn two ways: a one-line pill on Home, and a taller box with a row of plus, mode chip, and model chip in a session. The code was one `Composer` with a `sessionControls` switch. The switch and the stacked layout are gone. Every composer is one line (plus, field, mic, send), like the Claude app, with no chips. The mode and the model are changed from the session menu (Permission mode and Model rows), and by tapping the status line. Home keeps its project and executor chips above the composer. `Composer` takes `inSession` instead of `sessionControls`, which only picks the placeholder and the plus sheet rows.
+
 ## 4. Not done, and open
 
 - Project home still has its own start banners and a Test connection button. They work, so they stay. Merging them into the shared message path is possible later.

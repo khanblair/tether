@@ -292,7 +292,7 @@ impl SessionRuntime {
             .map_err(|_| SessionRuntimeError::Unavailable)
     }
 
-    /// Finds an exact phrase in live transcript text, at most 50 hits.
+    /// Finds a phrase in live transcript text; the last word may be a word start.
     ///
     /// # Errors
     /// Returns an error when the transcript index cannot be read.

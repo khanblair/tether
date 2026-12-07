@@ -38,7 +38,8 @@ private const val UTF_8 = "utf-8"
  * The WebView that shows a preview. Its settings and permissions follow docs/specs/preview.md
  * section 3: JavaScript is on for the pages the user chose, and no app object is exposed to them.
  * [readFile] and [networkAllowed] run on a WebView thread. [onBlocked] is called on the main
- * thread, and [onAddressBlocked] for a link the preview would not open.
+ * thread, and [onAddressBlocked] for a link the preview would not open. [javaScriptEnabled] is
+ * false for a page that must not run script, such as a picture.
  */
 @Composable
 fun PreviewWebView(
@@ -49,6 +50,7 @@ fun PreviewWebView(
     onAddressBlocked: (String) -> Unit,
     modifier: Modifier = Modifier,
     serverOrigin: ServerOrigin? = null,
+    javaScriptEnabled: Boolean = true,
 ) {
     val allowed by rememberUpdatedState(networkAllowed)
     val client =
@@ -61,7 +63,7 @@ fun PreviewWebView(
         )
     AndroidView(
         modifier = modifier.fillMaxSize(),
-        factory = { context -> newPreviewWebView(context, client, load) },
+        factory = { context -> newPreviewWebView(context, client, load, javaScriptEnabled) },
         onRelease = { view -> releasePreviewWebView(view) },
     )
 }
@@ -77,11 +79,12 @@ private fun newPreviewWebView(
     context: Context,
     client: WebViewClient,
     load: PreviewLoad,
+    javaScript: Boolean,
 ): WebView {
     WebView.setWebContentsDebuggingEnabled(false)
     return WebView(context).apply {
         settings.apply {
-            javaScriptEnabled = true
+            javaScriptEnabled = javaScript
             domStorageEnabled = true
             allowFileAccess = false
             allowContentAccess = false

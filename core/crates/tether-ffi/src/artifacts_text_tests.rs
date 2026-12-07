@@ -120,7 +120,7 @@ fn text_runtime_save_reports_oversize_body_reason() {
     let error = runtime.save_text(
         document.id,
         1,
-        "a".repeat(512 * 1024 + 1),
+        "a".repeat(5 * 1024 * 1024 + 1),
         "agent".into(),
         None,
     );

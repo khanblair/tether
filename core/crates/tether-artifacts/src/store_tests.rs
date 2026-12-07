@@ -210,111 +210,150 @@ fn paragraph(text: impl Into<String>) -> ArtifactPayload {
     })
 }
 
-/// Path of the saved library file below a store root.
-fn library_file(root: &Path) -> PathBuf {
-    root.join(FILE_NAME)
+fn items_dir(root: &Path) -> PathBuf {
+    root.join("items")
 }
 
-/// Reads the saved library file as generic JSON.
-fn saved_json(root: &Path) -> serde_json::Value {
-    serde_json::from_slice(&std::fs::read(library_file(root)).unwrap()).unwrap()
+fn legacy_file(root: &Path) -> PathBuf {
+    root.join("artifacts.json")
 }
 
-#[test]
-fn fresh_library_writes_schema_version_one() {
-    let dir = tempdir().unwrap();
-    let _store = ArtifactStore::open(dir.path()).unwrap();
-    assert_eq!(saved_json(dir.path())["schema_version"], 1);
-}
-
-#[test]
-fn old_format_library_opens_and_is_upgraded_in_place() {
-    let dir = tempdir().unwrap();
-    let store = ArtifactStore::open(dir.path()).unwrap();
-    let docs = store
-        .create(ArtifactKind::Docs, meta("Brief"), paragraph("first"))
-        .unwrap();
-    let sheet = store
-        .create(
-            ArtifactKind::Sheets,
-            meta("Budget"),
-            ArtifactPayload::Sheets(SheetsPayload {
-                sheets: vec![Sheet {
-                    name: "S".into(),
-                    rows: vec![vec!["a".into()]],
-                    formulas: vec![],
-                    cell_formats: vec![],
-                }],
-            }),
-        )
-        .unwrap();
-    let saved = (store.get(&docs.id).unwrap(), store.get(&sheet.id).unwrap());
-    drop(store);
-
-    // Remove the version field so the file looks like one written before versioning.
-    let mut json = saved_json(dir.path());
-    let artifacts_before = json["artifacts"].clone();
-    json.as_object_mut().unwrap().remove("schema_version");
+fn write_legacy(root: &Path, artifacts: &[Artifact]) {
+    let value = serde_json::json!({"schema_version": 1, "artifacts": artifacts});
     std::fs::write(
-        library_file(dir.path()),
-        serde_json::to_vec_pretty(&json).unwrap(),
+        legacy_file(root),
+        serde_json::to_vec_pretty(&value).unwrap(),
     )
     .unwrap();
+}
 
-    let store = ArtifactStore::open(dir.path()).unwrap();
-    assert_eq!(store.get(&docs.id).unwrap(), saved.0);
-    assert_eq!(store.get(&sheet.id).unwrap(), saved.1);
-    assert_eq!(store.list(None).unwrap().len(), 2);
-    let upgraded = saved_json(dir.path());
-    assert_eq!(upgraded["schema_version"], 1);
-    assert_eq!(upgraded["artifacts"], artifacts_before);
+fn legacy_text_artifact(id: ArtifactId, title: &str, bodies: &[&str]) -> Artifact {
+    let payload = ArtifactPayload::Text(TextPayload {
+        format: TextFormat::Document,
+        language: None,
+        text: bodies.last().unwrap().to_string(),
+    });
+    let history = bodies
+        .iter()
+        .enumerate()
+        .map(|(index, body)| {
+            let payload = ArtifactPayload::Text(TextPayload {
+                format: TextFormat::Document,
+                language: None,
+                text: (*body).to_owned(),
+            });
+            Revision {
+                number: index as u64 + 1,
+                updated_at: index as u64 + 10,
+                digest: blake3::hash(&serde_json::to_vec(&payload).unwrap())
+                    .to_hex()
+                    .to_string(),
+                snapshot: serde_json::to_string(&payload).unwrap(),
+                author: if index == 0 { "agent" } else { "you" }.into(),
+                note: Some(format!("note {index}")),
+            }
+        })
+        .collect::<Vec<_>>();
+    Artifact {
+        id,
+        kind: ArtifactKind::Text,
+        metadata: meta(title),
+        payload,
+        revision: bodies.len() as u64,
+        created_at: 10,
+        updated_at: bodies.len() as u64 + 9,
+        history,
+    }
 }
 
 #[test]
-fn pretty_printed_library_opens_and_compact_write_round_trips() {
+fn migrates_text_history_and_old_artifact_kinds() {
     let dir = tempdir().unwrap();
-    let store = ArtifactStore::open(dir.path()).unwrap();
-    let created = store
-        .create(ArtifactKind::Docs, meta("Brief"), paragraph("first"))
-        .unwrap();
-    let pretty = serde_json::to_vec_pretty(&saved_json(dir.path())).unwrap();
-    std::fs::write(library_file(dir.path()), pretty).unwrap();
-    drop(store);
+    let text = legacy_text_artifact(
+        ArtifactId::new(),
+        "Notes",
+        &["one", "two", "three", "four", "five"],
+    );
+    let docs = Artifact {
+        id: ArtifactId::new(),
+        kind: ArtifactKind::Docs,
+        metadata: meta("Brief"),
+        payload: paragraph("body"),
+        revision: 1,
+        created_at: 20,
+        updated_at: 20,
+        history: vec![Revision {
+            number: 1,
+            updated_at: 20,
+            digest: "docs-digest".into(),
+            snapshot: serde_json::to_string(&paragraph("body")).unwrap(),
+            author: "agent".into(),
+            note: None,
+        }],
+    };
+    write_legacy(dir.path(), &[text.clone(), docs.clone()]);
 
     let store = ArtifactStore::open(dir.path()).unwrap();
-    let saved = store
-        .save(&created.id, 1, meta("Brief"), paragraph("second"))
-        .unwrap();
-    let compact = std::fs::read(library_file(dir.path())).unwrap();
-
-    assert!(!compact.contains(&b'\n'));
+    let migrated = store.get(&text.id).unwrap();
+    assert_eq!(migrated.payload, text.payload);
+    assert_eq!(migrated.revision, text.revision);
+    assert_eq!(store.text_at_revision(&text.id, 3).unwrap().text, "three");
+    assert_eq!(store.revisions(&text.id).unwrap()[2].author, "you");
     assert_eq!(
-        ArtifactStore::open(dir.path())
-            .unwrap()
-            .get(&created.id)
-            .unwrap(),
-        saved
+        store.revisions(&text.id).unwrap()[2].note.as_deref(),
+        Some("note 2")
+    );
+    assert!(items_dir(dir.path()).exists());
+    assert!(!legacy_file(dir.path()).exists());
+    let before = std::fs::read_dir(items_dir(dir.path())).unwrap().count();
+    drop(store);
+    ArtifactStore::open(dir.path()).unwrap();
+    assert_eq!(
+        std::fs::read_dir(items_dir(dir.path())).unwrap().count(),
+        before
     );
 }
 
 #[test]
-fn library_from_a_newer_build_is_refused_and_left_unchanged() {
+fn failed_migration_leaves_legacy_file_and_removes_staging() {
     let dir = tempdir().unwrap();
-    drop(ArtifactStore::open(dir.path()).unwrap());
-    let mut json = saved_json(dir.path());
-    json["schema_version"] = serde_json::json!(99);
-    let newer = serde_json::to_vec_pretty(&json).unwrap();
-    std::fs::write(library_file(dir.path()), &newer).unwrap();
+    let value = serde_json::json!({
+        "schema_version": 1,
+        "artifacts": [{"id": "bad", "kind": "text", "metadata": {}, "payload": null}]
+    });
+    std::fs::write(legacy_file(dir.path()), serde_json::to_vec(&value).unwrap()).unwrap();
+    assert!(ArtifactStore::open(dir.path()).is_err());
+    assert!(legacy_file(dir.path()).exists());
+    assert!(!dir.path().join("items.migrating").exists());
+}
 
-    let refused = ArtifactStore::open(dir.path());
+#[test]
+fn existing_items_win_and_stale_legacy_file_is_deleted() {
+    let dir = tempdir().unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let artifact = store
+        .create(ArtifactKind::Docs, meta("Brief"), paragraph("body"))
+        .unwrap();
+    drop(store);
+    std::fs::write(legacy_file(dir.path()), b"not used").unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    assert_eq!(store.get(&artifact.id).unwrap().metadata.title, "Brief");
+    assert!(!legacy_file(dir.path()).exists());
+}
+
+#[test]
+fn newer_legacy_schema_is_refused_and_left_unchanged() {
+    let dir = tempdir().unwrap();
+    let newer = br#"{"schema_version":99,"artifacts":[]}"#;
+    std::fs::write(legacy_file(dir.path()), newer).unwrap();
     assert!(matches!(
-        refused,
+        ArtifactStore::open(dir.path()),
         Err(ArtifactError::UnsupportedSchema {
             found: 99,
             supported: 1
         })
     ));
-    assert_eq!(std::fs::read(library_file(dir.path())).unwrap(), newer);
+    assert_eq!(std::fs::read(legacy_file(dir.path())).unwrap(), newer);
 }
 
 #[test]
@@ -377,6 +416,131 @@ fn separate_store_handles_keep_concurrent_writes() {
     }
 
     assert_eq!(first.list(None).unwrap().len(), 80);
+}
+
+#[test]
+fn list_ignores_missing_or_corrupt_payload() {
+    let dir = tempdir().unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let artifact = store
+        .create(ArtifactKind::Docs, meta("Brief"), paragraph("body"))
+        .unwrap();
+    let payload = items_dir(dir.path())
+        .join(artifact.id.as_str())
+        .join("payload.json");
+    std::fs::remove_file(payload).unwrap();
+    assert_eq!(store.list(None).unwrap()[0].title, "Brief");
+    std::fs::write(
+        items_dir(dir.path())
+            .join(artifact.id.as_str())
+            .join("payload.json"),
+        b"corrupt",
+    )
+    .unwrap();
+    assert_eq!(store.list(None).unwrap()[0].title, "Brief");
+}
+
+#[test]
+fn text_versions_use_only_the_history_index() {
+    let dir = tempdir().unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let artifact = store
+        .create_text(
+            "Notes",
+            TextPayload {
+                format: TextFormat::Document,
+                language: None,
+                text: "body".into(),
+            },
+            None,
+            None,
+            "agent",
+            None,
+        )
+        .unwrap();
+    let revisions = dir
+        .path()
+        .join("items")
+        .join(artifact.id.as_str())
+        .join("revisions");
+    for entry in std::fs::read_dir(&revisions).unwrap() {
+        std::fs::remove_file(entry.unwrap().path()).unwrap();
+    }
+    assert_eq!(store.text_versions(&artifact.id).unwrap()[0].bytes, 4);
+}
+
+#[test]
+fn saving_one_artifact_does_not_touch_another_folder() {
+    let dir = tempdir().unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let first = store
+        .create(ArtifactKind::Docs, meta("A"), paragraph("one"))
+        .unwrap();
+    let second = store
+        .create(ArtifactKind::Docs, meta("B"), paragraph("two"))
+        .unwrap();
+    let second_folder = items_dir(dir.path()).join(second.id.as_str());
+    let before = snapshot_folder(&second_folder);
+    store
+        .save(&first.id, 1, meta("A"), paragraph("updated"))
+        .unwrap();
+    assert_eq!(snapshot_folder(&second_folder), before);
+}
+
+#[test]
+fn delete_removes_the_artifact_folder() {
+    let dir = tempdir().unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let artifact = store
+        .create(ArtifactKind::Docs, meta("A"), paragraph("one"))
+        .unwrap();
+    let folder = items_dir(dir.path()).join(artifact.id.as_str());
+    store.delete(&artifact.id).unwrap();
+    assert!(!folder.exists());
+}
+
+#[test]
+fn open_removes_incomplete_items_and_orphan_revisions() {
+    let dir = tempdir().unwrap();
+    let items = items_dir(dir.path());
+    std::fs::create_dir_all(items.join("crashed")).unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let artifact = store
+        .create(ArtifactKind::Docs, meta("A"), paragraph("one"))
+        .unwrap();
+    drop(store);
+    let revisions = items.join(artifact.id.as_str()).join("revisions");
+    std::fs::write(revisions.join("999.json"), b"orphan").unwrap();
+    ArtifactStore::open(dir.path()).unwrap();
+    assert!(!items.join("crashed").exists());
+    assert!(!revisions.join("999.json").exists());
+}
+
+fn snapshot_folder(folder: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
+    let mut files = Vec::new();
+    collect_files(folder, folder, &mut files);
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    files
+}
+
+fn collect_files(
+    root: &Path,
+    current: &Path,
+    files: &mut Vec<(PathBuf, Vec<u8>, std::time::SystemTime)>,
+) {
+    for entry in std::fs::read_dir(current).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files(root, &path, files);
+        } else {
+            files.push((
+                path.strip_prefix(root).unwrap().to_path_buf(),
+                std::fs::read(&path).unwrap(),
+                std::fs::metadata(&path).unwrap().modified().unwrap(),
+            ));
+        }
+    }
 }
 
 fn spawn_artifact_writer(

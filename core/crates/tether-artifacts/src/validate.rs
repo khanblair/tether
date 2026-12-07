@@ -2,7 +2,7 @@ use crate::error::ArtifactError;
 use crate::payload::{ArtifactPayload, DesignElement};
 
 pub(crate) const MAX_BYTES: usize = 5 * 1024 * 1024;
-pub(crate) const MAX_TEXT_BYTES: usize = 512 * 1024;
+pub(crate) const MAX_TEXT_BYTES: usize = 5 * 1024 * 1024;
 
 impl ArtifactPayload {
     #[expect(
@@ -81,12 +81,14 @@ impl ArtifactPayload {
             }
             _ => {}
         }
-        let size = serde_json::to_vec(self)?.len();
-        if size > MAX_BYTES {
-            return Err(ArtifactError::Oversize {
-                actual: size,
-                maximum: MAX_BYTES,
-            });
+        if !matches!(self, Self::Text(_)) {
+            let size = serde_json::to_vec(self)?.len();
+            if size > MAX_BYTES {
+                return Err(ArtifactError::Oversize {
+                    actual: size,
+                    maximum: MAX_BYTES,
+                });
+            }
         }
         Ok(())
     }

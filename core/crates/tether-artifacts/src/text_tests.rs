@@ -148,7 +148,7 @@ fn text_history_is_bounded_by_snapshot_bytes_and_keeps_newest_two() {
             .save_text(
                 &created.id,
                 revision,
-                format!("{number}:{}", "a".repeat(300 * 1024)),
+                format!("{number}:{}", "a".repeat(3 * 1024 * 1024)),
                 "agent",
                 None,
             )
@@ -157,9 +157,14 @@ fn text_history_is_bounded_by_snapshot_bytes_and_keeps_newest_two() {
     }
 
     let history = store.revisions(&created.id).unwrap();
-    let snapshot_bytes: usize = history.iter().map(|item| item.snapshot.len()).sum();
-    assert!(history.len() <= 7);
-    assert!(snapshot_bytes <= 2 * 1024 * 1024);
+    let snapshot_bytes: u64 = store
+        .text_versions(&created.id)
+        .unwrap()
+        .iter()
+        .map(|item| item.bytes)
+        .sum();
+    assert!(history.len() <= 6);
+    assert!(snapshot_bytes <= 16 * 1024 * 1024);
     assert_eq!(history[history.len() - 1].number, 21);
     assert_eq!(history[history.len() - 2].number, 20);
 }
@@ -250,11 +255,38 @@ fn text_validation_rejects_large_and_empty_bodies() {
     assert!(matches!(
         oversized,
         Err(ArtifactError::Invalid(message))
-            if message == format!("The body is too large: {} bytes, the limit is 524288.", MAX_TEXT_BYTES + 1)
+            if message == format!("The body is too large: {} bytes, the limit is 5242880.", MAX_TEXT_BYTES + 1)
     ));
     assert!(matches!(
         store.create_text("Empty", text(TextFormat::Document, ""), None, None, "agent", None),
         Err(ArtifactError::Invalid(message)) if message == "The body is empty."
+    ));
+}
+
+#[test]
+fn text_body_at_five_mib_is_accepted_and_one_byte_more_is_rejected() {
+    let store = store();
+    let body = "a".repeat(MAX_TEXT_BYTES);
+    let created = store.create_text(
+        "Five MiB",
+        text(TextFormat::Document, &body),
+        None,
+        None,
+        "agent",
+        None,
+    );
+    assert!(created.is_ok());
+    assert!(matches!(
+        store.create_text(
+            "Too large",
+            text(TextFormat::Document, &format!("{body}a")),
+            None,
+            None,
+            "agent",
+            None,
+        ),
+        Err(ArtifactError::Invalid(message))
+            if message == "The body is too large: 5242881 bytes, the limit is 5242880."
     ));
 }
 
@@ -401,7 +433,7 @@ fn text_format_cannot_change_on_save() {
 }
 
 #[test]
-fn old_revision_rows_load_with_default_attribution() {
+fn revision_index_rows_load_with_default_attribution() {
     let directory = tempdir().unwrap();
     let store = ArtifactStore::open(directory.path()).unwrap();
     let created = store
@@ -419,10 +451,14 @@ fn old_revision_rows_load_with_default_attribution() {
         )
         .unwrap();
     drop(store);
-    let path = directory.path().join("artifacts.json");
+    let path = directory
+        .path()
+        .join("items")
+        .join(created.id.as_str())
+        .join("meta.json");
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    let revision = &mut json["artifacts"][0]["history"][0];
+    let revision = &mut json["history"][0];
     revision.as_object_mut().unwrap().remove("author");
     revision.as_object_mut().unwrap().remove("note");
     std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();

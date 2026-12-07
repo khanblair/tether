@@ -130,6 +130,113 @@ fn text_history_keeps_fifty_revisions() {
 }
 
 #[test]
+fn text_history_is_bounded_by_snapshot_bytes_and_keeps_newest_two() {
+    let store = store();
+    let created = store
+        .create_text(
+            "Notes",
+            text(TextFormat::Document, "one"),
+            None,
+            None,
+            "agent",
+            None,
+        )
+        .unwrap();
+    let mut revision = created.revision;
+    for number in 2..=21 {
+        revision = store
+            .save_text(
+                &created.id,
+                revision,
+                format!("{number}:{}", "a".repeat(300 * 1024)),
+                "agent",
+                None,
+            )
+            .unwrap()
+            .revision;
+    }
+
+    let history = store.revisions(&created.id).unwrap();
+    let snapshot_bytes: usize = history.iter().map(|item| item.snapshot.len()).sum();
+    assert!(history.len() <= 7);
+    assert!(snapshot_bytes <= 2 * 1024 * 1024);
+    assert_eq!(history[history.len() - 1].number, 21);
+    assert_eq!(history[history.len() - 2].number, 20);
+}
+
+#[test]
+fn restoring_a_retained_text_version_still_works_after_pruning() {
+    let store = store();
+    let created = store
+        .create_text(
+            "Notes",
+            text(TextFormat::Document, "one"),
+            None,
+            None,
+            "agent",
+            None,
+        )
+        .unwrap();
+    let mut revision = created.revision;
+    for number in 2..=10 {
+        revision = store
+            .save_text(&created.id, revision, number.to_string(), "agent", None)
+            .unwrap()
+            .revision;
+    }
+    let retained = store
+        .text_versions(&created.id)
+        .unwrap()
+        .last()
+        .unwrap()
+        .number;
+
+    let restored = store.restore_text(&created.id, retained, revision).unwrap();
+
+    assert_eq!(restored.revision, 11);
+    assert_eq!(
+        restored.payload,
+        ArtifactPayload::Text(text(TextFormat::Document, "one"))
+    );
+}
+
+#[test]
+fn renaming_text_changes_only_metadata() {
+    let store = store();
+    let created = store
+        .create_text(
+            "Notes",
+            text(TextFormat::Document, "body"),
+            None,
+            None,
+            "agent",
+            None,
+        )
+        .unwrap();
+    let saved = store
+        .save_text(&created.id, created.revision, "edited".into(), "you", None)
+        .unwrap();
+    let history = store.revisions(&created.id).unwrap();
+
+    let renamed = store
+        .rename(&created.id, saved.revision, "Renamed")
+        .unwrap();
+
+    assert_eq!(renamed.revision, saved.revision);
+    assert_eq!(renamed.metadata.title, "Renamed");
+    assert_eq!(renamed.payload, saved.payload);
+    assert_eq!(renamed.history, history);
+    assert!(matches!(
+        store.rename(&created.id, saved.revision - 1, "Stale"),
+        Err(ArtifactError::Conflict { .. })
+    ));
+    assert!(matches!(
+        store.rename(&created.id, saved.revision, "   "),
+        Err(ArtifactError::Invalid(message)) if message == "The title is empty."
+    ));
+}
+
+#[test]
 fn text_validation_rejects_large_and_empty_bodies() {
     let store = store();
     let oversized = store.create_text(
@@ -143,11 +250,11 @@ fn text_validation_rejects_large_and_empty_bodies() {
     assert!(matches!(
         oversized,
         Err(ArtifactError::Invalid(message))
-            if message == format!("body too large: {} bytes, the limit is 524288", MAX_TEXT_BYTES + 1)
+            if message == format!("The body is too large: {} bytes, the limit is 524288.", MAX_TEXT_BYTES + 1)
     ));
     assert!(matches!(
         store.create_text("Empty", text(TextFormat::Document, ""), None, None, "agent", None),
-        Err(ArtifactError::Invalid(message)) if message == "body is required"
+        Err(ArtifactError::Invalid(message)) if message == "The body is empty."
     ));
 }
 
@@ -289,7 +396,7 @@ fn text_format_cannot_change_on_save() {
         ArtifactPayload::Text(text(TextFormat::Code, "two")),
     );
     assert!(
-        matches!(changed, Err(ArtifactError::Invalid(message)) if message == "text format cannot change")
+        matches!(changed, Err(ArtifactError::Invalid(message)) if message == "The text format cannot change.")
     );
 }
 

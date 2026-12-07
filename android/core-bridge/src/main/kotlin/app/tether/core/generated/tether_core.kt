@@ -995,6 +995,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_artifactruntime_get_text_version(
     ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_rename_text(
+    ): Int
     external fun uniffi_tether_core_checksum_method_artifactruntime_restore_text_version(
     ): Int
     external fun uniffi_tether_core_checksum_method_artifactruntime_save_text(
@@ -1726,6 +1728,8 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_artifactruntime_get_text(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_artifactruntime_get_text_version(`ptr`: Long,`id`: RustBuffer.ByValue,`number`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_rename_text(`ptr`: Long,`id`: RustBuffer.ByValue,`expectedVersion`: Long,`title`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_artifactruntime_restore_text_version(`ptr`: Long,`id`: RustBuffer.ByValue,`number`: Long,`expectedVersion`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2737,6 +2741,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_artifactruntime_get_text_version() and 0xFFFF) != 64519) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_rename_text() and 0xFFFF) != 4340) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_artifactruntime_restore_text_version() and 0xFFFF) != 46787) {
@@ -4379,6 +4386,15 @@ public interface ArtifactRuntimeInterface {
     fun `getTextVersion`(`id`: kotlin.String, `number`: kotlin.ULong): TextArtifactView
     
     /**
+     * Renames a Text artifact without creating a new body version.
+     *
+     * # Errors
+     * Returns an error for an invalid title, stale version, wrong artifact kind, or unavailable
+     * storage.
+     */
+    fun `renameText`(`id`: kotlin.String, `expectedVersion`: kotlin.ULong, `title`: kotlin.String): TextArtifactView
+    
+    /**
      * Restores a retained Text version as a new version.
      *
      * # Errors
@@ -4849,6 +4865,30 @@ open class ArtifactRuntime: Disposable, AutoCloseable, ArtifactRuntimeInterface
         
         FfiConverterString.lower(`id`),
         FfiConverterULong.lower(`number`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Renames a Text artifact without creating a new body version.
+     *
+     * # Errors
+     * Returns an error for an invalid title, stale version, wrong artifact kind, or unavailable
+     * storage.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `renameText`(`id`: kotlin.String, `expectedVersion`: kotlin.ULong, `title`: kotlin.String): TextArtifactView {
+            return FfiConverterTypeTextArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_rename_text(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterULong.lower(`expectedVersion`),
+        FfiConverterString.lower(`title`),_status)
 }
     }
     )
@@ -32525,9 +32565,14 @@ sealed class ArtifactRuntimeException: kotlin.Exception() {
      * Input or export format was invalid.
      */
     class Invalid(
+        
+        /**
+         * Human-readable reason for rejecting the input.
+         */
+        val `reason`: kotlin.String
         ) : ArtifactRuntimeException() {
         override val message
-            get() = ""
+            get() = "reason=${ `reason` }"
     }
     
     /**
@@ -32576,7 +32621,9 @@ public object FfiConverterTypeArtifactRuntimeError : FfiConverterRustBuffer<Arti
         
 
         return when(buf.getInt()) {
-            1 -> ArtifactRuntimeException.Invalid()
+            1 -> ArtifactRuntimeException.Invalid(
+                FfiConverterString.read(buf),
+                )
             2 -> ArtifactRuntimeException.NotFound()
             3 -> ArtifactRuntimeException.Conflict()
             4 -> ArtifactRuntimeException.Unavailable()
@@ -32589,6 +32636,7 @@ public object FfiConverterTypeArtifactRuntimeError : FfiConverterRustBuffer<Arti
             is ArtifactRuntimeException.Invalid -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
+                + FfiConverterString.allocationSize(value.`reason`)
             )
             is ArtifactRuntimeException.NotFound -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -32609,6 +32657,7 @@ public object FfiConverterTypeArtifactRuntimeError : FfiConverterRustBuffer<Arti
         when(value) {
             is ArtifactRuntimeException.Invalid -> {
                 buf.putInt(1)
+                FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
             is ArtifactRuntimeException.NotFound -> {

@@ -74,7 +74,9 @@ impl ArtifactSource for StoreArtifactSource {
             .map_err(map_error)?;
         let info = info_from_artifact(&artifact)?;
         let ArtifactPayload::Text(payload) = artifact.payload else {
-            return Err(ArtifactToolError::Invalid("artifact is not Text".into()));
+            return Err(ArtifactToolError::Invalid(
+                "The artifact is not a Text artifact.".into(),
+            ));
         };
         Ok(ArtifactText {
             info,
@@ -118,7 +120,11 @@ fn text_format(value: &str) -> Result<TextFormat, ArtifactToolError> {
 fn info_from_artifact(artifact: &Artifact) -> Result<ArtifactInfo, ArtifactToolError> {
     let format = match &artifact.payload {
         ArtifactPayload::Text(payload) => format_name(payload.format),
-        _ => return Err(ArtifactToolError::Invalid("artifact is not Text".into())),
+        _ => {
+            return Err(ArtifactToolError::Invalid(
+                "The artifact is not a Text artifact.".into(),
+            ));
+        }
     };
     Ok(ArtifactInfo {
         id: artifact.id.to_string(),
@@ -149,7 +155,7 @@ fn map_error(error: ArtifactError) -> ArtifactToolError {
             ArtifactToolError::Unavailable
         }
         ArtifactError::Oversize { actual, maximum } => ArtifactToolError::Invalid(format!(
-            "artifact is too large ({actual} bytes; maximum is {maximum})"
+            "The artifact is too large: {actual} bytes, the limit is {maximum}."
         )),
     }
 }

@@ -72,8 +72,11 @@ pub struct ArtifactTemplateView {
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum ArtifactRuntimeError {
     /// Input or export format was invalid.
-    #[error("invalid artifact input")]
-    Invalid,
+    #[error("invalid artifact input: {reason}")]
+    Invalid {
+        /// Human-readable reason for rejecting the input.
+        reason: String,
+    },
     /// No artifact has the supplied ID.
     #[error("artifact not found")]
     NotFound,
@@ -244,7 +247,9 @@ impl ArtifactRuntime {
         let artifact = self.store.get(&parse_id(&id)?).map_err(map_error)?;
         export_csv_sheet(
             &artifact,
-            usize::try_from(sheet_index).map_err(|_| ArtifactRuntimeError::Invalid)?,
+            usize::try_from(sheet_index).map_err(|_| ArtifactRuntimeError::Invalid {
+                reason: "The sheet index is out of range.".into(),
+            })?,
         )
         .map_err(map_error)
     }
@@ -291,13 +296,19 @@ impl ArtifactRuntime {
     ) -> Result<String, ArtifactRuntimeError> {
         let artifact = self.store.get(&parse_id(&id)?).map_err(map_error)?;
         let ArtifactPayload::Sheets(payload) = artifact.payload else {
-            return Err(ArtifactRuntimeError::Invalid);
+            return Err(ArtifactRuntimeError::Invalid {
+                reason: "The artifact is not a Sheets artifact.".into(),
+            });
         };
-        let index = usize::try_from(sheet_index).map_err(|_| ArtifactRuntimeError::Invalid)?;
+        let index = usize::try_from(sheet_index).map_err(|_| ArtifactRuntimeError::Invalid {
+            reason: "The sheet index is out of range.".into(),
+        })?;
         let sheet = payload
             .sheets
             .get(index)
-            .ok_or(ArtifactRuntimeError::Invalid)?;
+            .ok_or(ArtifactRuntimeError::Invalid {
+                reason: "The sheet index is out of range.".into(),
+            })?;
         let cells = evaluate_sheet(sheet).map_err(map_error)?;
         serde_json::to_string(&cells).map_err(|_| ArtifactRuntimeError::Unavailable)
     }
@@ -314,9 +325,13 @@ impl ArtifactRuntime {
     ) -> Result<String, ArtifactRuntimeError> {
         let artifact = self.store.get(&parse_id(&id)?).map_err(map_error)?;
         let ArtifactPayload::Data(payload) = artifact.payload else {
-            return Err(ArtifactRuntimeError::Invalid);
+            return Err(ArtifactRuntimeError::Invalid {
+                reason: "The artifact is not a Data artifact.".into(),
+            });
         };
-        let limit = usize::try_from(limit).map_err(|_| ArtifactRuntimeError::Invalid)?;
+        let limit = usize::try_from(limit).map_err(|_| ArtifactRuntimeError::Invalid {
+            reason: "The result limit is out of range.".into(),
+        })?;
         let filtered = filter_data(&payload, &query, limit).map_err(map_error)?;
         serde_json::to_string(&ArtifactPayload::Data(filtered))
             .map_err(|_| ArtifactRuntimeError::Unavailable)
@@ -344,7 +359,9 @@ fn parse_id(value: &str) -> Result<ArtifactId, ArtifactRuntimeError> {
 }
 
 fn parse_payload(value: &str) -> Result<ArtifactPayload, ArtifactRuntimeError> {
-    serde_json::from_str(value).map_err(|_| ArtifactRuntimeError::Invalid)
+    serde_json::from_str(value).map_err(|_| ArtifactRuntimeError::Invalid {
+        reason: "The payload is not valid JSON.".into(),
+    })
 }
 
 fn parse_kind(value: &str) -> Result<ArtifactKind, ArtifactRuntimeError> {
@@ -355,7 +372,9 @@ fn parse_kind(value: &str) -> Result<ArtifactKind, ArtifactRuntimeError> {
         "design" => Ok(ArtifactKind::Design),
         "data" => Ok(ArtifactKind::Data),
         "text" => Ok(ArtifactKind::Text),
-        _ => Err(ArtifactRuntimeError::Invalid),
+        _ => Err(ArtifactRuntimeError::Invalid {
+            reason: "The artifact kind is unknown.".into(),
+        }),
     }
 }
 
@@ -458,5 +477,36 @@ mod tests {
             ));
             assert_eq!(reopened.get(copy.id).unwrap().revision, 1);
         }
+    }
+
+    #[test]
+    fn artifact_runtime_rename_of_old_kind_adds_a_revision() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = ArtifactRuntime::new(dir.path().to_str().unwrap()).unwrap();
+        let template = runtime
+            .templates()
+            .into_iter()
+            .find(|item| item.kind == "docs")
+            .unwrap();
+        let created = runtime
+            .create(
+                "docs".into(),
+                "Original".into(),
+                template.payload_json,
+                None,
+                None,
+            )
+            .unwrap();
+
+        let renamed = runtime
+            .store
+            .rename(
+                &ArtifactId::parse(&created.id).unwrap(),
+                created.revision,
+                "Renamed",
+            )
+            .unwrap();
+
+        assert_eq!(renamed.revision, created.revision + 1);
     }
 }

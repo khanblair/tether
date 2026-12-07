@@ -271,6 +271,33 @@ fn old_format_library_opens_and_is_upgraded_in_place() {
 }
 
 #[test]
+fn pretty_printed_library_opens_and_compact_write_round_trips() {
+    let dir = tempdir().unwrap();
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let created = store
+        .create(ArtifactKind::Docs, meta("Brief"), paragraph("first"))
+        .unwrap();
+    let pretty = serde_json::to_vec_pretty(&saved_json(dir.path())).unwrap();
+    std::fs::write(library_file(dir.path()), pretty).unwrap();
+    drop(store);
+
+    let store = ArtifactStore::open(dir.path()).unwrap();
+    let saved = store
+        .save(&created.id, 1, meta("Brief"), paragraph("second"))
+        .unwrap();
+    let compact = std::fs::read(library_file(dir.path())).unwrap();
+
+    assert!(!compact.contains(&b'\n'));
+    assert_eq!(
+        ArtifactStore::open(dir.path())
+            .unwrap()
+            .get(&created.id)
+            .unwrap(),
+        saved
+    );
+}
+
+#[test]
 fn library_from_a_newer_build_is_refused_and_left_unchanged() {
     let dir = tempdir().unwrap();
     drop(ArtifactStore::open(dir.path()).unwrap());
@@ -296,7 +323,7 @@ fn empty_title_is_rejected_on_create_and_save() {
     let blank = store.create(ArtifactKind::Docs, meta("   "), paragraph("hi"));
     assert!(matches!(
         blank,
-        Err(ArtifactError::Invalid(ref message)) if message == "title is required"
+        Err(ArtifactError::Invalid(ref message)) if message == "The title is empty."
     ));
     let saved = store
         .create(ArtifactKind::Docs, meta("Brief"), paragraph("hi"))
@@ -304,7 +331,7 @@ fn empty_title_is_rejected_on_create_and_save() {
     let blank = store.save(&saved.id, saved.revision, meta(""), paragraph("edited"));
     assert!(matches!(
         blank,
-        Err(ArtifactError::Invalid(ref message)) if message == "title is required"
+        Err(ArtifactError::Invalid(ref message)) if message == "The title is empty."
     ));
     assert_eq!(store.get(&saved.id).unwrap().revision, 1);
 }

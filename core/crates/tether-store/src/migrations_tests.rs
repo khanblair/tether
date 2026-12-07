@@ -3,7 +3,7 @@ use std::path::Path;
 use rusqlite::Connection;
 
 use crate::Store;
-use crate::migrations::{MIGRATIONS, apply, latest};
+use crate::migrations::{MIGRATIONS, apply, current_version, latest};
 
 #[test]
 fn migration_eighteen_adds_pruned_and_keeps_existing_rows_live() {
@@ -129,4 +129,33 @@ fn migration_twenty_three_preserves_existing_http_servers() {
         )
         .unwrap();
     assert_eq!(env_table, 1);
+}
+
+#[test]
+fn migration_twenty_seven_keeps_existing_projects_as_projects() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    apply(&mut connection, &MIGRATIONS[..26]).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO projects (id, name, path, created_at) VALUES ('p', 'p', 'p', 1);
+             INSERT INTO sessions (id, project_id, provider, model_id, mode, status, created_at, updated_at)
+             VALUES ('s', 'p', 'openai', 'm', 'ask', 'idle', 1, 1);",
+        )
+        .unwrap();
+    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 27);
+    assert_eq!(current_version(&connection).unwrap(), 27);
+    let kind: String = connection
+        .query_row("SELECT kind FROM projects WHERE id = 'p'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(kind, "project");
+    let sessions: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM sessions WHERE project_id = 'p'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(sessions, 1);
 }

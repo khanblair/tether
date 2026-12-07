@@ -161,4 +161,16 @@ pub enum StoreError {
     /// A project has a session in an active turn or approval.
     #[error("project has a running session")]
     ProjectBusy,
+    /// The chat workspace is internal and cannot be deleted, archived, renamed, or given defaults.
+    #[error("the chat workspace cannot be changed this way")]
+    ChatWorkspaceProtected,
+    /// The session is a project session, so it cannot be moved into a project.
+    #[error("session is not a chat")]
+    SessionNotChat,
+    /// The chat is archived and cannot be moved until it is restored.
+    #[error("session is archived")]
+    SessionArchived,
+    /// The target project is archived to a file and cannot receive a chat.
+    #[error("project is archived")]
+    ProjectArchived,
 }

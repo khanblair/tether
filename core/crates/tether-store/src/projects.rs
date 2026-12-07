@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 use tether_types::{ModelRef, PermissionMode, ProjectId, Provider};
 use ulid::Ulid;
 
+use crate::chat_workspace::ProjectKind;
 use crate::{Store, StoreError};
 
 const PROJECT_COLUMNS: &str = "SELECT p.id, p.name, p.path, p.root, p.created_at,
     COALESCE(MAX(s.updated_at), p.created_at), COUNT(s.id),
     p.default_provider, p.default_model_id, p.default_mode,
-    p.archived_at, p.archive_name, p.archive_sha256, p.archive_bytes, p.pinned
+    p.archived_at, p.archive_name, p.archive_sha256, p.archive_bytes, p.pinned, p.kind
     FROM projects p LEFT JOIN sessions s ON s.project_id = p.id AND s.archived = 0";
 
 /// A saved project and its current session activity.
@@ -40,6 +41,8 @@ pub struct ProjectRecord {
     pub archive: Option<ProjectArchive>,
     /// Whether the project is pinned.
     pub pinned: bool,
+    /// Whether this is a user project or the hidden chat workspace.
+    pub kind: ProjectKind,
 }
 
 /// Saved metadata for an archived project.
@@ -80,6 +83,7 @@ type ProjectRow = (
     Option<String>,
     Option<i64>,
     bool,
+    String,
 );
 
 impl Store {
@@ -151,6 +155,7 @@ impl Store {
             default_mode: None,
             archive: None,
             pinned: false,
+            kind: ProjectKind::Project,
         })
     }
 
@@ -159,7 +164,9 @@ impl Store {
     /// # Errors
     /// Returns an error when the database cannot be read or a count overflows.
     pub fn list_projects(&self) -> Result<Vec<ProjectRecord>, StoreError> {
-        let sql = format!("{PROJECT_COLUMNS} GROUP BY p.id ORDER BY 6 DESC, p.id DESC");
+        let sql = format!(
+            "{PROJECT_COLUMNS} WHERE p.kind = 'project' GROUP BY p.id ORDER BY 6 DESC, p.id DESC"
+        );
         let mut statement = self.conn.prepare(&sql)?;
         let rows = statement.query_map([], project_row)?;
         rows.map(|row| row.map_err(StoreError::from).and_then(decode_project))
@@ -195,6 +202,7 @@ impl Store {
         let (provider, model_id) = model.map_or((None, None), |value| {
             (Some(value.provider), Some(value.model_id))
         });
+        crate::chat_workspace::refuse_chat_workspace(&self.conn, id)?;
         let changed = self.conn.execute(
             "UPDATE projects SET default_provider = ?2, default_model_id = ?3, default_mode = ?4 WHERE id = ?1",
             params![
@@ -242,6 +250,7 @@ impl Store {
         sha256: &str,
         bytes: u64,
     ) -> Result<(), StoreError> {
+        crate::chat_workspace::refuse_chat_workspace(&self.conn, id)?;
         let bytes = i64::try_from(bytes).map_err(|_| StoreError::SessionCounterOverflow)?;
         let changed = self.conn.execute(
             "UPDATE projects SET archived_at = ?2, archive_name = ?3,
@@ -258,6 +267,7 @@ impl Store {
     /// # Errors
     /// Returns `MissingProject` for an unknown id, or a database error.
     pub fn clear_project_archive(&self, id: &ProjectId) -> Result<(), StoreError> {
+        crate::chat_workspace::refuse_chat_workspace(&self.conn, id)?;
         let changed = self.conn.execute(
             "UPDATE projects SET archived_at = NULL, archive_name = NULL,
              archive_sha256 = NULL, archive_bytes = NULL WHERE id = ?1",
@@ -273,6 +283,7 @@ impl Store {
     /// # Errors
     /// Returns an error when the database cannot remove the row.
     pub fn delete_project(&mut self, id: &ProjectId) -> Result<(), StoreError> {
+        crate::chat_workspace::refuse_chat_workspace(&self.conn, id)?;
         self.conn
             .execute("DELETE FROM projects WHERE id = ?1", [id.as_str()])?;
         Ok(())
@@ -296,6 +307,7 @@ fn project_row(row: &Row<'_>) -> rusqlite::Result<ProjectRow> {
         row.get(12)?,
         row.get(13)?,
         row.get(14)?,
+        row.get(15)?,
     ))
 }
 
@@ -330,6 +342,7 @@ fn decode_project(row: ProjectRow) -> Result<ProjectRecord, StoreError> {
             })
             .transpose()?,
         pinned: row.14,
+        kind: crate::sessions::parse_enum("kind", row.15)?,
     })
 }
 

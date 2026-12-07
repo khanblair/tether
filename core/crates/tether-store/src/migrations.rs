@@ -117,6 +117,10 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         version: 26,
         sql: include_str!("../migrations/0026_connector_links.sql"),
     },
+    Migration {
+        version: 27,
+        sql: include_str!("../migrations/0027_project_kind.sql"),
+    },
 ];
 
 /// The schema version kept in `PRAGMA user_version`. A new database reports 0.

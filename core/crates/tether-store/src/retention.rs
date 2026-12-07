@@ -2,6 +2,8 @@
 
 use rusqlite::{OptionalExtension, params};
 
+use tether_types::SessionId;
+
 use crate::{Store, StoreError};
 
 const CHECKPOINT_KEY: &str = "checkpoint_retention_days";
@@ -89,6 +91,25 @@ impl Store {
         );
         let changed = self.conn.execute(&sql, [cutoff_ms])?;
         u64::try_from(changed).map_err(|_| StoreError::SessionCounterOverflow)
+    }
+
+    /// Lists the chat sessions that `delete_sessions_older_than` deletes at the same cutoff.
+    /// Call it before the delete, so the caller can remove their chat folders.
+    ///
+    /// # Errors
+    /// Returns an error when SQLite cannot read the session rows.
+    pub fn chat_session_ids_older_than(
+        &self,
+        cutoff_ms: i64,
+    ) -> Result<Vec<SessionId>, StoreError> {
+        let sql = format!(
+            "SELECT s.id FROM sessions s
+             JOIN projects p ON p.id = s.project_id
+             WHERE p.kind = 'chat' AND s.updated_at < ?1 AND s.status NOT IN ({RUNNING_STATUSES})"
+        );
+        let mut statement = self.conn.prepare(&sql)?;
+        let ids = statement.query_map([cutoff_ms], |row| row.get::<_, String>(0))?;
+        ids.map(|id| Ok(SessionId::new(id?))).collect()
     }
 
     fn read_days(&self, key: &str, default: u32, allowed: &[u32]) -> Result<u32, StoreError> {

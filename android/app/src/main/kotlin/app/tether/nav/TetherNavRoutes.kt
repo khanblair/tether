@@ -45,11 +45,7 @@ private fun NavGraphBuilder.registerPrimaryRoutes(
     settingsRoutes(module = module, nav = nav)
     projectArchiveRoutes(module = module, nav = nav)
     gitRoutes(module = module, nav = nav)
-    sessionSheetRoutes(
-        settings = module.sessionSettings,
-        onBack = nav::back,
-        onOpenSession = { nav.open("session/${Uri.encode(it)}") },
-    )
+    searchRoutes(module = module, nav = nav)
     placeholderRoutes(nav = nav)
     memoryRoutes(gateways = module.memoryArea, nav = nav)
     filesRoutes(gateway = module.filesGateway, messages = module.messages, nav = nav)

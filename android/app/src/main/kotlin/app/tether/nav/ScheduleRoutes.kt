@@ -58,4 +58,4 @@ internal fun NavGraphBuilder.scheduleRoutes(
     }
 }
 
-private fun schedulePath(id: String): String = "schedules/${Uri.encode(id)}"
+internal fun schedulePath(id: String): String = "schedules/${Uri.encode(id)}"

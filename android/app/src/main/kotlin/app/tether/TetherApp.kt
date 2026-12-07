@@ -21,6 +21,9 @@ import app.tether.storage.projects.StorageStartup
 
 private const val TEMP_FOLDER_VARIABLE = "TMPDIR"
 
+/** An empty session must be at least this old before app start deletes it. */
+private const val EMPTY_SESSION_MIN_AGE_MS = 60_000L
+
 /** Application class. Starts the Rust core once per process. */
 class TetherApp : Application() {
     lateinit var module: AppModule
@@ -79,6 +82,7 @@ class TetherApp : Application() {
             module.updates.restore()
             module.updates.checkIfDue()
         }
+        module.launchInBackground { discardEmptySessions() }
         module.launchInBackground {
             StorageStartup.run(module.storageGateway, System.currentTimeMillis()) {
                 Log.w("Tether", "Storage cleanup failed: ${it.javaClass.simpleName}")
@@ -94,6 +98,21 @@ class TetherApp : Application() {
     private fun configureTempFolder() {
         runQuietly({ Os.setenv(TEMP_FOLDER_VARIABLE, cacheDir.absolutePath, true) }) {
             Log.w("Tether", "could not set the temp folder: ${it.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * Deletes the empty sessions an earlier process left behind, such as one whose screen was open
+     * when the app was killed. A session younger than a minute stays, so a start that is still
+     * under way is never cut off. Home and the lists reload when any were deleted.
+     */
+    private fun discardEmptySessions() {
+        runQuietly({
+            if (module.sessionGateway.discardEmptySessions(EMPTY_SESSION_MIN_AGE_MS) > 0) {
+                module.sessionChanges.notifySessionsChanged()
+            }
+        }) {
+            Log.w("Tether", "empty session cleanup failed: ${it.javaClass.simpleName}")
         }
     }
 

@@ -17,6 +17,7 @@ import app.tether.R
 import app.tether.artifacts.ArtifactGateway
 import app.tether.artifacts.ArtifactKind
 import app.tether.artifacts.ArtifactTextField
+import app.tether.artifacts.EDITOR_KINDS
 import app.tether.artifacts.sessionArtifactProposal
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
@@ -103,7 +104,7 @@ private fun ProposalKindRows(
     selected: ArtifactKind,
     onSelect: (ArtifactKind) -> Unit,
 ) {
-    ArtifactKind.entries.forEach { candidate ->
+    EDITOR_KINDS.forEach { candidate ->
         ListRow(
             title = stringResource(kindLabel(candidate)),
             subtitle =
@@ -124,6 +125,7 @@ private fun kindLabel(kind: ArtifactKind): Int =
         ArtifactKind.Sheets -> R.string.artifacts_sheets
         ArtifactKind.Design -> R.string.artifacts_design
         ArtifactKind.Data -> R.string.artifacts_data
+        ArtifactKind.Text -> R.string.artifacts_text
     }
 
 /** The first line of the reply, cut short, or "Untitled" when that line is blank. */

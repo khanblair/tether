@@ -92,17 +92,77 @@ class ArtifactLibraryViewModelTest {
             assertEquals(listOf("a"), model.current.artifacts.map { it.id })
         }
 
+    /** The four editor artifacts, plus two agent-made ones: a document and an image. */
+    private fun libraryWithAgentArtifacts(): FakeArtifactGateway {
+        val gateway = library()
+        gateway.records += record("e", ArtifactKind.Text, "Trip notes", 400L)
+        gateway.records += record("f", ArtifactKind.Text, "Logo", 350L)
+        gateway.formats["e"] = ArtifactFormat.Document
+        gateway.formats["f"] = ArtifactFormat.Image
+        return gateway
+    }
+
     @Test
-    fun typeFilterNarrowsTheList() =
+    fun allFilterListsEveryArtifact() =
         runTest(dispatcher) {
-            val model = ArtifactLibraryViewModel(library())
+            val model = ArtifactLibraryViewModel(libraryWithAgentArtifacts())
             advanceUntilIdle()
 
-            model.setKind(ArtifactKind.Docs)
+            model.setFilter(LibraryFilter.All)
             advanceUntilIdle()
 
-            assertEquals(listOf("a", "c"), model.current.artifacts.map { it.id })
-            assertEquals(ArtifactKind.Docs, model.current.kind)
+            assertEquals(LibraryFilter.All, model.current.filter)
+            assertEquals(
+                listOf("a", "b", "c", "d", "e", "f"),
+                model.current.artifacts.map { it.id },
+            )
+        }
+
+    @Test
+    fun formatFilterShowsOnlyAgentArtifactsOfThatFormat() =
+        runTest(dispatcher) {
+            val model = ArtifactLibraryViewModel(libraryWithAgentArtifacts())
+            advanceUntilIdle()
+
+            model.setFilter(LibraryFilter.Format(ArtifactFormat.Document))
+            advanceUntilIdle()
+            assertEquals(listOf("e"), model.current.artifacts.map { it.id })
+
+            model.setFilter(LibraryFilter.Format(ArtifactFormat.Image))
+            advanceUntilIdle()
+            assertEquals(listOf("f"), model.current.artifacts.map { it.id })
+
+            model.setFilter(LibraryFilter.Format(ArtifactFormat.Table))
+            advanceUntilIdle()
+            assertEquals(emptyList<String>(), model.current.artifacts.map { it.id })
+        }
+
+    @Test
+    fun editorFilterHidesAgentArtifacts() =
+        runTest(dispatcher) {
+            val model = ArtifactLibraryViewModel(libraryWithAgentArtifacts())
+            advanceUntilIdle()
+
+            model.setFilter(LibraryFilter.Editor)
+            advanceUntilIdle()
+
+            assertEquals(LibraryFilter.Editor, model.current.filter)
+            assertEquals(listOf("a", "b", "c", "d"), model.current.artifacts.map { it.id })
+        }
+
+    @Test
+    fun agentArtifactSummaryCarriesItsFormat() =
+        runTest(dispatcher) {
+            val model = ArtifactLibraryViewModel(libraryWithAgentArtifacts())
+            advanceUntilIdle()
+
+            model.setFilter(LibraryFilter.All)
+            advanceUntilIdle()
+
+            val byId = model.current.artifacts.associateBy { it.id }
+            assertEquals(ArtifactFormat.Document, byId.getValue("e").format)
+            assertEquals(ArtifactFormat.Image, byId.getValue("f").format)
+            assertEquals(null, byId.getValue("a").format)
         }
 
     @Test

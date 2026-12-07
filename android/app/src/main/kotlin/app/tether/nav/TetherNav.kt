@@ -52,6 +52,16 @@ internal class TetherNav(
         }
     }
 
+    /**
+     * Opens Home as a new chat: an empty composer with no project chosen and no draft. Home is
+     * rebuilt, so what was typed or picked there is dropped. Back from it leaves the app.
+     */
+    fun newChat() {
+        controller.navigate(Route.Home.path) {
+            popUpTo(controller.graph.startDestinationId) { inclusive = true }
+        }
+    }
+
     /** Opens [path] and removes [removing] from the back stack, so Back skips it. */
     fun replace(
         path: String,

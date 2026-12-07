@@ -209,5 +209,6 @@ fn report() -> EnvironmentReport {
         skills: 0,
         profile: None,
         chat: false,
+        moved_chat_folder: None,
     }
 }

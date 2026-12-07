@@ -12,8 +12,8 @@ use tether_engine::project_profile::detect as detect_project_profile;
 use tether_linux::{RootfsManager, RootfsStatus};
 use tether_sandbox::installed_programs;
 use tether_store::Store;
-use tether_store::project_dir;
-use tether_types::{PermissionMode, ProjectId};
+use tether_store::{chat_move_folder_name, project_dir};
+use tether_types::{PermissionMode, ProjectId, SessionId};
 
 use crate::EnvironmentReportView;
 use crate::git::current_project_remote;
@@ -46,6 +46,7 @@ impl SessionRuntime {
             Path::new(&self.database_path),
             &self.files_root,
             id,
+            None,
             workspace_open.then_some(root.as_path()),
             mode,
         );
@@ -58,6 +59,7 @@ pub(super) struct LiveEnvironment {
     database_path: PathBuf,
     files_root: PathBuf,
     project_id: ProjectId,
+    session_id: Option<SessionId>,
     project_root: Option<PathBuf>,
     mode: Arc<Mutex<PermissionMode>>,
     chat: bool,
@@ -74,15 +76,20 @@ impl LiveEnvironment {
     ) -> Self {
         Self {
             chat: true,
-            ..Self::new(database_path, files_root, project_id, None, mode)
+            ..Self::new(database_path, files_root, project_id, None, None, mode)
         }
     }
 
     /// Creates a source whose reads are repeated for every report.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The environment constructor keeps each session input explicit."
+    )]
     pub(super) fn new(
         database_path: &Path,
         files_root: &Path,
         project_id: ProjectId,
+        session_id: Option<SessionId>,
         project_root: Option<&Path>,
         mode: Arc<Mutex<PermissionMode>>,
     ) -> Self {
@@ -90,6 +97,7 @@ impl LiveEnvironment {
             database_path: database_path.to_owned(),
             files_root: files_root.to_owned(),
             project_id,
+            session_id,
             project_root: project_root.map(Path::to_owned),
             mode,
             chat: false,
@@ -98,6 +106,10 @@ impl LiveEnvironment {
 }
 
 impl EnvironmentSource for LiveEnvironment {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "The report gathers each live environment capability in one snapshot."
+    )]
     fn report(&self) -> EnvironmentReport {
         if self.chat {
             return self.chat_report();
@@ -133,6 +145,10 @@ impl EnvironmentSource for LiveEnvironment {
             .as_deref()
             .filter(|root| root.is_dir())
             .and_then(detect_project_profile);
+        let moved_chat_folder = self
+            .project_root
+            .as_deref()
+            .and_then(|root| moved_chat_folder(root, self.session_id.as_ref()));
         EnvironmentReport {
             project_name,
             workspace_open: self.project_root.is_some(),
@@ -145,6 +161,7 @@ impl EnvironmentSource for LiveEnvironment {
             skills,
             profile,
             chat: false,
+            moved_chat_folder,
         }
     }
 }
@@ -185,8 +202,29 @@ impl LiveEnvironment {
             skills,
             profile: None,
             chat: true,
+            moved_chat_folder: None,
         }
     }
+}
+
+fn moved_chat_folder(root: &Path, session_id: Option<&SessionId>) -> Option<String> {
+    let session_id = session_id?;
+    let base = chat_move_folder_name(session_id);
+    if root.join(&base).is_dir() {
+        return Some(base);
+    }
+    let prefix = format!("{base}-");
+    fs::read_dir(root)
+        .ok()?
+        .filter_map(Result::ok)
+        .find_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let suffix = name.strip_prefix(&prefix)?.parse::<u32>().ok()?;
+            if !(2..1000).contains(&suffix) || !entry.file_type().ok()?.is_dir() {
+                return None;
+            }
+            Some(name)
+        })
 }
 
 fn sandbox_programs(files_root: &Path) -> Vec<String> {

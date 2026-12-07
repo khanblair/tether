@@ -162,6 +162,7 @@ mod tests {
             skills: 3,
             profile: None,
             chat: false,
+            moved_chat_folder: None,
         }
     }
 

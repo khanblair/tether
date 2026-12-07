@@ -180,6 +180,7 @@ fn assert_prompt_is_safe(memory_block: &str, vault_block: &str, skills_block: &s
             skills: 1,
             profile: None,
             chat: false,
+            moved_chat_folder: None,
         },
         mode: PermissionMode::Ask,
         tool_specs: &[],

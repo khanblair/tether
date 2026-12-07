@@ -11,7 +11,7 @@ mod environment_chat;
 mod environment_chat_tests;
 #[path = "environment_text.rs"]
 mod environment_text;
-use environment_text::{ARTIFACT_INSTRUCTION, display_value};
+use environment_text::{ARTIFACT_INSTRUCTION, display_value, moved_chat_line};
 pub(crate) use environment_text::{mode_allowance, mode_label};
 
 /// The state of the local Linux mode.
@@ -102,6 +102,8 @@ pub struct EnvironmentReport {
     pub profile: Option<ProjectProfile>,
     /// Whether the session is a chat. A chat has no executor, Linux, Git, or CI lines.
     pub chat: bool,
+    /// The project folder containing files made before this session moved from chat, if present.
+    pub moved_chat_folder: Option<String>,
 }
 
 impl EnvironmentReport {
@@ -167,6 +169,9 @@ impl EnvironmentReport {
             self.linux_network,
             self.profile.as_ref(),
         );
+        if let Some(line) = moved_chat_line(self.moved_chat_folder.as_deref()) {
+            lines.push(line);
+        }
         lines.join("\n")
     }
 }
@@ -258,6 +263,7 @@ impl EnvironmentSource for NoEnvironment {
             skills: 0,
             profile: None,
             chat: false,
+            moved_chat_folder: None,
         }
     }
 }

@@ -21,6 +21,7 @@ fn chat_report() -> EnvironmentReport {
         skills: 2,
         profile: None,
         chat: true,
+        moved_chat_folder: None,
     }
 }
 
@@ -91,4 +92,16 @@ fn project_block_keeps_the_run_and_git_lines() {
     let text = project_report().render_block();
     assert!(text.contains("\nRun: sandbox packs"), "{text}");
     assert!(text.contains("\nGit: "), "{text}");
+}
+
+#[test]
+fn project_block_explains_files_from_a_moved_chat() {
+    let mut report = project_report();
+    report.moved_chat_folder = Some("from-chat-01j0abcd-2".into());
+
+    assert!(report.render_block().contains(
+        "This session started as a chat. Files made before the move are in the project folder \"from-chat-01j0abcd-2\", so read older paths in the conversation with that prefix."
+    ));
+    report.moved_chat_folder = None;
+    assert!(!report.render_block().contains("started as a chat"));
 }

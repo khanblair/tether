@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_extras_label_mcp_server">MCP server</string>
+    <string name="search_extras_label_provider">Provider</string>
+    <string name="search_extras_label_help">Help</string>
+    <string name="search_settings_path">Settings &gt; %1$s</string>
+</resources>

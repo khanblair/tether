@@ -32,6 +32,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import app.tether.R
@@ -46,22 +47,19 @@ import app.tether.session.voice.rememberVoiceSheet
 import java.io.File
 
 /**
- * The session input. The field grows with text, capped at 40% of the display height. While
- * [sendBlocked] is true, Send is off: a message cannot go out while an approval waits. The plus
- * sheet holds photo, file, mention and command entries. [supportsImages] turns image input on.
- * [sessionControls] false leaves out the plus button and the mode and model chips, for Home,
- * where no session exists yet.
+ * The session input, one line like the Claude app: plus, field, voice, and send. The field grows
+ * with text, capped at 40% of the display height. While [sendBlocked] is true, Send is off: a
+ * message cannot go out while an approval waits. The plus sheet holds photo, file, mention and
+ * command entries. [supportsImages] turns image input on. [inSession] false is Home, where no
+ * session exists yet, so the plus sheet and the hint offer only what works there. The mode and the
+ * model are changed in the session menu, so this composer has no chips.
  */
 @Composable
 fun Composer(
-    modelLabel: String,
-    mode: SessionMode,
     running: Boolean,
     onSend: (String) -> Unit,
     onSendImages: ((String, List<ImageDraft>) -> Unit)? = null,
     onStop: () -> Unit,
-    onOpenModel: (() -> Unit)? = null,
-    onOpenMode: (() -> Unit)? = null,
     supportsImages: Boolean = false,
     webSearchSupported: Boolean = false,
     webSearch: Boolean = false,
@@ -70,7 +68,7 @@ fun Composer(
     assist: ComposeAssistDeps? = null,
     initialDraft: String? = null,
     initialImage: String? = null,
-    sessionControls: Boolean = true,
+    inSession: Boolean = true,
 ) {
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val draft = initialDraft.orEmpty()
@@ -123,21 +121,18 @@ fun Composer(
                 images = images - uri
             })
             ComposerRows(
-                sessionControls = sessionControls,
                 plus = { PlusButton(onClick = { plusOpen = true }) },
                 field = { rowModifier ->
                     ComposerField(
                         value = field,
                         onValueChange = { field = it },
                         maxHeight = maximum,
-                        hint = stringResource(composerHintRes(sessionControls)),
+                        hint = stringResource(composerHintRes(inSession)),
                         modifier = rowModifier.onFocusChanged { focused = it.isFocused },
                     )
                 },
                 bar = { rowModifier ->
                     ComposerBar(
-                        mode = mode,
-                        modelLabel = modelLabel,
                         running = running,
                         canSend =
                             composerCanSend(
@@ -146,12 +141,8 @@ fun Composer(
                                 sendBlocked,
                                 supportsImages,
                             ),
-                        onPlus = { plusOpen = true },
-                        onOpenMode = onOpenMode,
-                        onOpenModel = onOpenModel,
                         onVoice = openVoice,
                         onStop = onStop,
-                        sessionControls = sessionControls,
                         onSend = {
                             val targets =
                                 ComposerSendTargets(
@@ -186,7 +177,7 @@ fun Composer(
             },
             onDismiss = { plusOpen = false },
             onPick = onPick,
-            rows = plusRowsFor(sessionControls),
+            rows = plusRowsFor(inSession),
         )
     }
 }
@@ -262,6 +253,8 @@ internal fun ComposerField(
                             text = hint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.text3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     inner()

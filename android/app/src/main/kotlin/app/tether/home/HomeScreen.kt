@@ -35,7 +35,6 @@ import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.Composer
 import app.tether.session.FirstMessage
-import app.tether.session.SessionMode
 import app.tether.session.loads.SessionLoads
 import app.tether.session.loads.SessionLoadsCard
 import app.tether.session.sessionTitleText
@@ -121,8 +120,6 @@ internal fun HomeScreen(
                 )
                 key(givenBack.version) {
                     Composer(
-                        modelLabel = "",
-                        mode = SessionMode.ASK,
                         running = false,
                         onSend = { text -> sendFirst(project, FirstMessage(text)) },
                         onSendImages = { text, images ->
@@ -132,7 +129,7 @@ internal fun HomeScreen(
                         onStop = {},
                         sendBlocked = project == null || !hasKey,
                         initialDraft = givenBack.text.ifEmpty { null },
-                        sessionControls = false,
+                        inSession = false,
                     )
                 }
             }

@@ -1,20 +1,10 @@
 package app.tether.session
 
-import app.tether.design.components.ChipTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ComposerRulesTest {
-    @Test
-    fun autoIsAccentBypassIsDangerAndOtherModesAreNeutral() {
-        assertEquals(ChipTone.Accent, modeChipTone(SessionMode.AUTO))
-        assertEquals(ChipTone.Danger, modeChipTone(SessionMode.BYPASS))
-        assertEquals(ChipTone.Neutral, modeChipTone(SessionMode.PLAN))
-        assertEquals(ChipTone.Neutral, modeChipTone(SessionMode.ASK))
-        assertEquals(ChipTone.Neutral, modeChipTone(SessionMode.ACCEPT_EDITS))
-    }
-
     @Test
     fun photoNeedsAVisionModel() {
         assertEquals(PlusBlock.NO_VISION, plusRowBlock(PlusRow.PHOTO, false, ""))

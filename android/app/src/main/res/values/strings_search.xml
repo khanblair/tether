@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Global search screen: the top bar, the field, and the empty states. -->
+    <string name="search_title">Search</string>
+    <string name="search_placeholder">Search sessions, files, and settings</string>
+    <string name="search_hint">Search sessions, files, artifacts, notes, and settings.</string>
+    <string name="search_nothing_found">Nothing found for \'%1$s\'</string>
+    <string name="search_nothing_detail">Searched sessions, projects, files, artifacts, notes, schedules, and settings.</string>
+
+    <!-- Scope and filter chips. -->
+    <string name="search_scope_project">This project</string>
+    <string name="search_scope_all">All projects</string>
+    <string name="search_chip_all">All</string>
+    <string name="search_chip_count">%1$s %2$d</string>
+
+    <!-- Group names, used for the chips and the headings. -->
+    <string name="search_group_sessions">Sessions</string>
+    <string name="search_group_projects">Projects</string>
+    <string name="search_group_files">Files</string>
+    <string name="search_group_artifacts">Artifacts</string>
+    <string name="search_group_notes">Notes and skills</string>
+    <string name="search_group_schedules">Schedules</string>
+    <string name="search_group_settings">Settings</string>
+
+    <!-- Section states and rows. -->
+    <string name="search_loading">Searching</string>
+    <string name="search_failed">Could not finish</string>
+    <string name="search_show_more">Show more (%1$d)</string>
+
+    <!-- Recent searches. -->
+    <string name="search_recent_title">Recent searches</string>
+    <string name="search_recent_clear_all">Clear all</string>
+    <string name="search_recent_remove">Remove %1$s from recent searches</string>
+</resources>

@@ -73,6 +73,15 @@ enum class SessionFailure {
 
     /** A file rewind needs files that retention removed to free space. */
     CHECKPOINT_UNAVAILABLE,
+
+    /** A move to a project was asked for a session that is not a chat. */
+    NOT_A_CHAT,
+
+    /** The chat to move is archived. */
+    SESSION_ARCHIVED,
+
+    /** The project to move into is archived to a file. */
+    PROJECT_ARCHIVED,
     OTHER,
 }
 
@@ -348,6 +357,9 @@ internal fun SessionRuntimeException.failure(): SessionFailure =
         is SessionRuntimeException.CorruptSnapshot -> SessionFailure.CORRUPT_SNAPSHOT
         is SessionRuntimeException.InvalidPath -> SessionFailure.INVALID_PATH
         is SessionRuntimeException.CheckpointUnavailable -> SessionFailure.CHECKPOINT_UNAVAILABLE
+        is SessionRuntimeException.NotAChat -> SessionFailure.NOT_A_CHAT
+        is SessionRuntimeException.SessionArchived -> SessionFailure.SESSION_ARCHIVED
+        is SessionRuntimeException.ProjectArchived -> SessionFailure.PROJECT_ARCHIVED
         is SessionRuntimeException.MissingKey, is SessionRuntimeException.Unavailable ->
             SessionFailure.UNAVAILABLE
         // These come from the plan, bypass, and instructions calls, which have no screen yet.

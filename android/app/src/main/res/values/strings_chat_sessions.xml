@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_hint_chat">Ask anything</string>
+    <string name="home_chip_start_in_project">Start in a project</string>
+    <string name="project_picker_chat">Chat</string>
+    <string name="project_picker_chat_hint">No project. Files and web only, no commands.</string>
+    <string name="chat_row_label">Chat</string>
+    <string name="sessions_filter_chats">Chats</string>
+    <string name="session_menu_move_to_project">Move to project</string>
+    <string name="session_move_title">Move to a project</string>
+    <string name="session_move_hint">Files from this chat are copied into a new folder in the project. The agent can run code there. Checkpoints made before the move are removed.</string>
+    <string name="session_move_done">Moved to %1$s</string>
+    <string name="session_move_failed">Could not move this chat</string>
+    <string name="session_move_busy">Wait for the reply to finish, then try again</string>
+    <string name="session_move_archived_project">That project is archived to a file</string>
+</resources>

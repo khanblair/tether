@@ -14,4 +14,6 @@ data class SessionSummary(
     val pullRequest: Int? = null,
     val projectId: String? = null,
     val pinned: Boolean = false,
+    /** True for a chat. Its [projectName] is the chat label and its [projectId] is null. */
+    val isChat: Boolean = false,
 )

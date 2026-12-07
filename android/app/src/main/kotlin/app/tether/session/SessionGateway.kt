@@ -15,6 +15,8 @@ data class SessionInfo(
     val status: SessionStatusView,
     val updatedAtMs: Long,
     val pinned: Boolean = false,
+    /** True for a chat, which belongs to no visible project. */
+    val isChat: Boolean = false,
 )
 
 /** The full text of one offloaded tool result. [truncated] is true when it passed the 4 MiB cap. */
@@ -46,10 +48,32 @@ interface SessionGateway {
         pinned: Boolean,
     )
 
+    /** The chat sessions, newest first. A chat belongs to no visible project. */
+    fun listChatSessions(): List<SessionInfo>
+
+    /** The archived chat sessions, newest first. */
+    fun listArchivedChats(): List<SessionInfo>
+
     /** The first model in [provider]'s saved list, or null when the list is empty. */
     fun defaultModel(provider: ProviderView): String?
 
-    /** Creates a plain chat session in [projectId] and returns its id. */
+    /** Creates a chat, a session with no project and no way to run commands, and returns its id. */
+    fun createChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String
+
+    /**
+     * Moves the chat [sessionId] into the project [projectId]. The chat's files are copied into the
+     * project, and the session becomes a project session. A refusal arrives as a
+     * [SessionSettingsException].
+     */
+    fun moveToProject(
+        sessionId: String,
+        projectId: String,
+    )
+
+    /** Creates a session in the project [projectId] and returns its id. */
     fun createSession(
         projectId: String,
         provider: ProviderView,
@@ -125,7 +149,43 @@ class CoreSessionGateway(
         pinned: Boolean,
     ) = coreCall { runtime.pinSession(sessionId, pinned) }
 
+    override fun listChatSessions(): List<SessionInfo> =
+        runtime.listChatSessions().map { record ->
+            SessionInfo(
+                id = record.id,
+                title = record.title,
+                status = record.status,
+                updatedAtMs = record.updatedAtMs,
+                pinned = record.pinned,
+                isChat = true,
+            )
+        }
+
+    override fun listArchivedChats(): List<SessionInfo> =
+        runtime.listArchivedChatSessions().map { record ->
+            SessionInfo(
+                id = record.id,
+                title = record.title,
+                status = record.status,
+                updatedAtMs = record.updatedAtMs,
+                pinned = record.pinned,
+                isChat = true,
+            )
+        }
+
     override fun defaultModel(provider: ProviderView): String? = runtime.defaultModel(provider)
+
+    override fun createChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String = runtime.createChatSession(provider, modelId).id
+
+    override fun moveToProject(
+        sessionId: String,
+        projectId: String,
+    ) {
+        coreCall { runtime.moveSessionToProject(sessionId, projectId) }
+    }
 
     override fun createSession(
         projectId: String,

@@ -222,5 +222,8 @@ private fun SessionRuntimeException.agentFailure(): AgentLoopFailure =
         is SessionRuntimeException.UnsupportedImageType,
         is SessionRuntimeException.ImageTooLarge,
         is SessionRuntimeException.AttachmentUnavailable,
+        is SessionRuntimeException.NotAChat,
+        is SessionRuntimeException.SessionArchived,
+        is SessionRuntimeException.ProjectArchived,
         -> AgentLoopFailure.Other
     }

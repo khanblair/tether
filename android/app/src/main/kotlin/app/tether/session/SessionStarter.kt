@@ -39,6 +39,9 @@ interface SessionStartGateway {
 
     /** Creates a session in [projectId]. */
     fun start(projectId: String): StartResult
+
+    /** Creates a chat: a session with no project, with the app's defaults. */
+    fun startChat(): StartResult
 }
 
 /**
@@ -66,8 +69,16 @@ class SessionStarter(
     }
 
     /** Creates the session in [projectId], or says why it could not. */
+    override fun start(projectId: String): StartResult = begin(projectId)
+
+    /**
+     * Creates a chat, or says why it could not. A chat has no project, so only the app's saved
+     * model, mode, and effort apply.
+     */
+    override fun startChat(): StartResult = begin(null)
+
     @Suppress("TooGenericExceptionCaught")
-    override fun start(projectId: String): StartResult =
+    private fun begin(projectId: String?): StartResult =
         try {
             val resolved = resolve(projectId)
             if (resolved.choice != null) {
@@ -87,8 +98,8 @@ class SessionStarter(
             StartResult.Failed
         }
 
-    private fun resolve(projectId: String): ResolvedStart {
-        val project = projectDefaults?.load(projectId)
+    private fun resolve(projectId: String?): ResolvedStart {
+        val project = projectId?.let { projectDefaults?.load(it) }
         return ResolvedStart(
             choice = savedChoice(project?.model()) ?: savedChoice(appDefaults?.defaultModel()),
             mode = project?.mode ?: appDefaults?.savedDefaultMode(),
@@ -97,7 +108,7 @@ class SessionStarter(
     }
 
     private fun firstKeyedStart(
-        projectId: String,
+        projectId: String?,
         mode: SessionMode?,
         effort: ThinkingEffort?,
     ): StartResult {
@@ -124,13 +135,18 @@ class SessionStarter(
      * call. A refused mode or effort call does not fail the start: the session still exists.
      */
     private fun createStarted(
-        projectId: String,
+        projectId: String?,
         provider: ProviderView,
         modelId: String,
         mode: SessionMode?,
         effort: ThinkingEffort?,
     ): StartResult {
-        val sessionId = sessions.createSession(projectId, provider, modelId)
+        val sessionId =
+            if (projectId == null) {
+                sessions.createChatSession(provider, modelId)
+            } else {
+                sessions.createSession(projectId, provider, modelId)
+            }
         if (mode != null && mode != SessionMode.BYPASS) applyMode(sessionId, mode)
         if (effort != null) applyEffort(sessionId, effort)
         return StartResult.Started(sessionId)

@@ -108,14 +108,48 @@ internal fun startNewSession(
         onNotStarted()
         return
     }
+    val request = StartRequest(draft, onNotStarted) { module.sessionStarter.start(projectId) }
+    launchStart(module, nav, scope, messages, request)
+}
+
+/**
+ * Starts a chat, a session with no project, and opens it. The first message works as in
+ * [startNewSession].
+ */
+internal fun startNewChat(
+    module: AppModule,
+    nav: TetherNav,
+    scope: CoroutineScope,
+    messages: StartMessages,
+    draft: FirstMessage? = null,
+    onNotStarted: () -> Unit = {},
+) {
+    val request = StartRequest(draft, onNotStarted) { module.sessionStarter.startChat() }
+    launchStart(module, nav, scope, messages, request)
+}
+
+/** One start: the first message, what to do when no session started, and how to start. */
+private class StartRequest(
+    val draft: FirstMessage?,
+    val onNotStarted: () -> Unit,
+    val start: () -> StartResult,
+)
+
+private fun launchStart(
+    module: AppModule,
+    nav: TetherNav,
+    scope: CoroutineScope,
+    messages: StartMessages,
+    request: StartRequest,
+) {
     scope.launch {
-        val result = startSafely(module, projectId)
+        val result = startSafely(request.start)
         val notice = messages.noticeFor(result)
         if (result is StartResult.Started) {
-            draft?.let { module.startDrafts.put(result.sessionId, it) }
+            request.draft?.let { module.startDrafts.put(result.sessionId, it) }
             nav.open("session/${Uri.encode(result.sessionId)}")
         } else if (notice != null) {
-            onNotStarted()
+            request.onNotStarted()
             module.messages.show(
                 text = notice.text,
                 actionLabel = notice.actionLabel,
@@ -126,13 +160,10 @@ internal fun startNewSession(
 }
 
 @Suppress("TooGenericExceptionCaught")
-private suspend fun startSafely(
-    module: AppModule,
-    projectId: String,
-): StartResult =
+private suspend fun startSafely(start: () -> StartResult): StartResult =
     withContext(Dispatchers.IO) {
         try {
-            module.sessionStarter.start(projectId)
+            start()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

@@ -47,6 +47,11 @@ mod recovery;
 mod rewind_message;
 mod runner_turns;
 mod runs;
+#[path = "sessions/start.rs"]
+mod start;
+#[cfg(test)]
+#[path = "sessions/start_tests.rs"]
+mod start_tests;
 #[path = "sessions/tool_results.rs"]
 mod tool_results;
 mod types;

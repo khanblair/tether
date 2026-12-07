@@ -50,9 +50,9 @@ import app.tether.design.tokens.TetherSpace
 
 /**
  * Sessions: every session in one list, in three groups: Needs you, Running, and Earlier. The
- * filter chooses All, Pinned, or Archived. Search filters in place. A long press or the Select
- * item of a row menu starts selection, and the top bar then offers Pin and Archive for the whole
- * selection. [attentionCount] puts the dot on the menu button.
+ * filter chooses All, Pinned, Chats, or Archived. Search filters in place. A long press or the
+ * Select item of a row menu starts selection, and the top bar then offers Pin and Archive for the
+ * whole selection. [attentionCount] puts the dot on the menu button.
  */
 @Composable
 internal fun SessionsScreen(
@@ -153,6 +153,7 @@ private fun SessionsFilter.label(): Int =
     when (this) {
         SessionsFilter.All -> R.string.sessions_filter_all
         SessionsFilter.Pinned -> R.string.sessions_filter_pinned
+        SessionsFilter.Chats -> R.string.sessions_filter_chats
         SessionsFilter.Archived -> R.string.sessions_filter_archived
     }
 

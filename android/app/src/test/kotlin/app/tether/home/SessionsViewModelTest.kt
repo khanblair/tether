@@ -252,6 +252,29 @@ class SessionsViewModelTest {
     }
 
     @Test
+    fun the_chats_filter_exposes_only_chats() {
+        val chat =
+            SessionSummary(
+                id = "chat",
+                title = "Ideas",
+                projectName = "Chat",
+                state = SessionState.Done,
+                updatedAt = 200L,
+                isChat = true,
+            )
+        val h = harness(listOf(session("a"), chat))
+        assertEquals(2, h.model.state.value.totalCount)
+
+        h.model.setFilter(SessionsFilter.Chats)
+        dispatcher.scheduler.advanceUntilIdle()
+        val state = h.model.state.value
+        assertEquals(SessionsFilter.Chats, state.filter)
+        assertEquals(listOf("chat"), state.groups.earlier.map { it.id })
+        // The total counts the sessions the list holds, not only the ones the filter shows.
+        assertEquals(2, state.totalCount)
+    }
+
+    @Test
     fun a_batch_action_changes_only_the_rows_that_show() {
         val h =
             harness(

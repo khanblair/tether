@@ -32,8 +32,9 @@ import app.tether.design.tokens.TetherSpace
 
 /**
  * The drawer's bottom row, always in the same place: Settings on the left, a wide Search button
- * that opens message search, and New session on the right. New session is the primary action, so
- * it is the one round button in the accent.
+ * that opens message search, and New chat on the right. New chat is the primary action, so it is
+ * the one round button in the accent. All three are as tall as a text field, and the Search button
+ * has a field's fill, icon, and text, so the row reads as one control.
  */
 @Composable
 internal fun DrawerFooter(
@@ -52,7 +53,7 @@ internal fun DrawerFooter(
     ) {
         FilledIconButton(
             onClick = onOpenSettings,
-            modifier = Modifier.size(TetherSize.touchMin),
+            modifier = Modifier.size(TetherSize.composerMin),
             colors =
                 IconButtonDefaults.filledIconButtonColors(
                     containerColor = TetherTheme.colors.surfaceSunken,
@@ -68,7 +69,7 @@ internal fun DrawerFooter(
         SearchPill(onClick = onOpenSearch, modifier = Modifier.weight(1f))
         FilledIconButton(
             onClick = onNewSession,
-            modifier = Modifier.size(TetherSize.touchMin),
+            modifier = Modifier.size(TetherSize.composerMin),
             colors =
                 IconButtonDefaults.filledIconButtonColors(
                     containerColor = TetherTheme.colors.accent,
@@ -92,18 +93,18 @@ private fun SearchPill(
     Row(
         modifier =
             modifier
-                .heightIn(min = TetherSize.touchMin)
+                .heightIn(min = TetherSize.composerMin)
                 .clip(CircleShape)
                 .background(TetherTheme.colors.surfaceSunken)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = TetherSpace.space4),
+                .padding(horizontal = TetherSpace.space5),
         horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TetherIcon(
             icon = TetherIcons.Search,
             contentDescription = null,
-            tint = TetherTheme.colors.text3,
+            tint = TetherTheme.colors.text2,
         )
         Text(
             text = stringResource(R.string.drawer_search_pill),

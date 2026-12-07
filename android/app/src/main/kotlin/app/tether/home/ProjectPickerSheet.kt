@@ -21,19 +21,24 @@ import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSheet
 import app.tether.design.tokens.TetherSpace
 
-/** A generic project picker used by screens that need a project without changing it. */
+/**
+ * A generic project picker used by screens that need a project without changing it. With
+ * [showChat], a first row picks no project: a chat. That row shows even when there are no projects.
+ */
 @Composable
 fun ProjectPickerSheet(
     projects: List<ProjectSummary>,
     selectedId: String?,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    showChat: Boolean = false,
+    onSelectChat: () -> Unit = {},
 ) {
     TetherSheet(
         title = stringResource(R.string.project_picker_title),
         onDismiss = onDismiss,
     ) {
-        if (projects.isEmpty()) {
+        if (projects.isEmpty() && !showChat) {
             Column(
                 modifier = Modifier.padding(TetherSpace.space4),
                 verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
@@ -45,36 +50,76 @@ fun ProjectPickerSheet(
                 )
             }
         } else {
-            val now = remember { System.currentTimeMillis() }
-            LazyColumn {
-                items(projects, key = ProjectSummary::id) { project ->
-                    val selected = project.id == selectedId
-                    ListRow(
-                        title = project.name,
-                        subtitle = projectLastActivity(project, now),
-                        leading = {
-                            TetherIcon(
-                                icon = TetherIcons.Folder,
-                                contentDescription = null,
-                                tint = TetherTheme.colors.text2,
-                            )
-                        },
-                        trailing = {
-                            if (selected) {
-                                TetherIcon(
-                                    icon = TetherIcons.CircleCheck,
-                                    contentDescription =
-                                        stringResource(R.string.project_picker_selected),
-                                    tint = TetherTheme.colors.accent,
-                                )
-                            }
-                        },
-                        onClick = { onSelect(project.id) },
-                        modifier = Modifier.semantics { this.selected = selected },
-                    )
-                }
+            PickerRows(projects, selectedId, showChat, onSelect, onSelectChat)
+        }
+    }
+}
+
+@Composable
+private fun PickerRows(
+    projects: List<ProjectSummary>,
+    selectedId: String?,
+    showChat: Boolean,
+    onSelect: (String) -> Unit,
+    onSelectChat: () -> Unit,
+) {
+    val now = remember { System.currentTimeMillis() }
+    LazyColumn {
+        if (showChat) {
+            item {
+                PickerChatRow(selected = selectedId == null, onClick = onSelectChat)
             }
         }
+        items(projects, key = ProjectSummary::id) { project ->
+            val selected = project.id == selectedId
+            ListRow(
+                title = project.name,
+                subtitle = projectLastActivity(project, now),
+                leading = {
+                    TetherIcon(
+                        icon = TetherIcons.Folder,
+                        contentDescription = null,
+                        tint = TetherTheme.colors.text2,
+                    )
+                },
+                trailing = { PickerSelectedMark(selected) },
+                onClick = { onSelect(project.id) },
+                modifier = Modifier.semantics { this.selected = selected },
+            )
+        }
+    }
+}
+
+/** The first row of the picker: a chat, which has no project. */
+@Composable
+private fun PickerChatRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    ListRow(
+        title = stringResource(R.string.project_picker_chat),
+        subtitle = stringResource(R.string.project_picker_chat_hint),
+        leading = {
+            TetherIcon(
+                icon = TetherIcons.FileText,
+                contentDescription = null,
+                tint = TetherTheme.colors.text2,
+            )
+        },
+        trailing = { PickerSelectedMark(selected) },
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected },
+    )
+}
+
+@Composable
+private fun PickerSelectedMark(selected: Boolean) {
+    if (selected) {
+        TetherIcon(
+            icon = TetherIcons.CircleCheck,
+            contentDescription = stringResource(R.string.project_picker_selected),
+            tint = TetherTheme.colors.accent,
+        )
     }
 }
 

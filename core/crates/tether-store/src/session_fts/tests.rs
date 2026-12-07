@@ -71,3 +71,73 @@ fn migration_indexes_existing_messages() {
         .unwrap();
     assert_eq!(count, 1);
 }
+
+#[test]
+fn search_matches_the_last_word_as_a_prefix() {
+    let mut store = Store::open_in_memory().unwrap();
+    let project = seed_project(&store);
+    let session = store
+        .create_session(
+            &project,
+            &ModelRef {
+                provider: Provider::Anthropic,
+                model_id: "test".into(),
+            },
+            PermissionMode::Ask,
+            1,
+        )
+        .unwrap();
+    store
+        .begin_turn(&session.id, "The battery is low", 2)
+        .unwrap();
+    store
+        .begin_turn(&session.id, "The combat log is ready", 3)
+        .unwrap();
+    store
+        .begin_turn(&session.id, "The low battery is old", 4)
+        .unwrap();
+    store
+        .begin_turn(&session.id, "The battery low warning", 5)
+        .unwrap();
+
+    let batt = store.session_search("batt", 10).unwrap();
+    assert_eq!(batt.len(), 3);
+    assert!(batt.iter().all(|hit| hit.text.contains("battery")));
+    assert!(
+        store
+            .session_search("bat", 10)
+            .unwrap()
+            .iter()
+            .all(|hit| !hit.text.contains("combat"))
+    );
+    let low_batt = store.session_search("low batt", 10).unwrap();
+    assert_eq!(low_batt.len(), 1);
+    assert!(low_batt[0].text.contains("low battery"));
+}
+
+#[test]
+fn search_quotes_and_fts_operators_are_literal() {
+    let mut store = Store::open_in_memory().unwrap();
+    let project = seed_project(&store);
+    let session = store
+        .create_session(
+            &project,
+            &ModelRef {
+                provider: Provider::Anthropic,
+                model_id: "test".into(),
+            },
+            PermissionMode::Ask,
+            1,
+        )
+        .unwrap();
+    store
+        .begin_turn(&session.id, "Operators are data", 2)
+        .unwrap();
+    for phrase in ["\"", "*", "NEAR", "-"] {
+        assert!(store.session_search(phrase, 10).is_ok(), "{phrase:?}");
+    }
+    assert_eq!(
+        store.session_search("   ", 10).unwrap(),
+        Vec::<SessionSearchHit>::new()
+    );
+}

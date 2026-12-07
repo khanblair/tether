@@ -3448,7 +3448,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_search_sessions() and 0xFFFF) != 63826) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_search_transcripts() and 0xFFFF) != 30790) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_search_transcripts() and 0xFFFF) != 13239) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_session_usage() and 0xFFFF) != 24758) {
@@ -17394,7 +17394,7 @@ public interface SessionRuntimeInterface {
     fun `searchSessions`(`projectId`: kotlin.String, `query`: kotlin.String): List<SessionRecordView>
     
     /**
-     * Finds an exact phrase in live transcript text, at most 50 hits.
+     * Finds a phrase in live transcript text; the last word may be a word start.
      *
      * # Errors
      * Returns an error when the transcript index cannot be read.
@@ -19334,7 +19334,7 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
 
     
     /**
-     * Finds an exact phrase in live transcript text, at most 50 hits.
+     * Finds a phrase in live transcript text; the last word may be a word start.
      *
      * # Errors
      * Returns an error when the transcript index cannot be read.

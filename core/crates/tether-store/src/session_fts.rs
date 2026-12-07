@@ -49,7 +49,7 @@ impl Store {
         if phrase.is_empty() || limit == 0 {
             return Ok(Vec::new());
         }
-        let literal = format!("\"{}\"", phrase.replace('"', "\"\""));
+        let literal = format!("\"{}\"*", phrase.replace('"', "\"\""));
         let mut statement = self.conn.prepare(
             "SELECT m.id, m.session_id, s.title, m.created_at, m.role, message_fts.body \
              FROM message_fts JOIN messages m ON m.id = message_fts.message_id \

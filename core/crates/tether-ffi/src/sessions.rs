@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+use crate::app_paths::files_root;
 use crate::approvals::ApprovalBroker;
 use crate::{CheckpointView, EventSink, MessageView, ProviderView, SecretVault, SessionRecordView};
 use tether_engine::SessionHandle;
@@ -104,7 +105,7 @@ impl SessionRuntime {
             .enable_all()
             .build()
             .map_err(|_| SessionRuntimeError::Unavailable)?;
-        let files_root = prompt::files_root(Path::new(database_path));
+        let files_root = files_root(Path::new(database_path));
         Ok(Arc::new(Self {
             database_path: database_path.into(),
             vault,

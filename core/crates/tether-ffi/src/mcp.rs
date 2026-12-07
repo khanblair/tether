@@ -10,6 +10,7 @@ use tether_store::Store;
 use tokio_util::sync::CancellationToken;
 
 use crate::SecretVault;
+use crate::app_paths::files_root;
 use crate::mcp_types::{
     McpEnvEntryInput, McpHeaderInput, McpRuntimeError, McpServerView, McpTestView,
 };
@@ -20,7 +21,7 @@ mod helpers;
 mod ops;
 #[path = "mcp_support.rs"]
 mod support;
-use helpers::{files_root, now_ms};
+use helpers::now_ms;
 #[cfg(test)]
 use ops::{MAX_HEADER_VALUE_BYTES, MAX_HEADERS};
 use ops::{
@@ -97,7 +98,7 @@ impl McpRuntime {
                 support::manager_from_store_for_workspace(
                     &store,
                     &vault,
-                    &files_root(database_path),
+                    &files_root(Path::new(database_path)),
                     workspace,
                     network,
                 )

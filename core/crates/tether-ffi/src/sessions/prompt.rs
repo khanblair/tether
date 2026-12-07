@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use tether_engine::ToolLoop;
 use tether_engine::prompt::{
@@ -121,15 +121,6 @@ fn project_root_of(
         .map_err(|_| SessionRuntimeError::Unavailable)?
         .get(id)
         .cloned())
-}
-
-pub(super) fn files_root(database_path: &Path) -> PathBuf {
-    let database_dir = database_path.parent().unwrap_or_else(|| Path::new("."));
-    if database_dir.file_name().and_then(|name| name.to_str()) == Some("db") {
-        database_dir.parent().unwrap_or(database_dir).to_owned()
-    } else {
-        database_dir.to_owned()
-    }
 }
 
 fn snapshot_for(

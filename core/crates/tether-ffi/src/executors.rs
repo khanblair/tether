@@ -16,6 +16,7 @@ use tether_types::{ProjectId, SessionId};
 use tether_vcs::Identity;
 
 use crate::SecretVault;
+use crate::app_paths::files_root;
 use crate::{LinuxShellSession, LinuxShellSink, SessionRuntime};
 
 static GIT_CREDENTIAL_PROVIDERS: OnceLock<Mutex<HashMap<PathBuf, Arc<dyn GitCredentialProvider>>>> =
@@ -64,7 +65,7 @@ pub use downloads::{ExecutorProgress, RuntimePackView};
 
 #[path = "executors_paths.rs"]
 mod paths;
-use paths::{ExecutorPaths, files_root, read_paths, validate_paths};
+use paths::{ExecutorPaths, read_paths, validate_paths};
 
 #[path = "executors_linux.rs"]
 mod linux_runners;

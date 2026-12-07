@@ -7,6 +7,7 @@ use tether_store::{BlobStore, Store};
 use tether_types::ProjectId;
 use tether_workspace::{Hunk, HunkLine, RevertError, revert_hunk};
 
+use crate::app_paths::files_root;
 use crate::files::FilesRuntime;
 
 /// One line in a hunk supplied by the platform UI.
@@ -139,15 +140,6 @@ fn map_revert_error(error: &RevertError) -> WorkspaceEditRuntimeError {
         RevertError::InvalidHunk => WorkspaceEditRuntimeError::InvalidHunk,
         RevertError::HunkDoesNotMatch => WorkspaceEditRuntimeError::HunkDoesNotMatch,
         RevertError::Binary | RevertError::Io(_) => WorkspaceEditRuntimeError::Unavailable,
-    }
-}
-
-fn files_root(database_path: &Path) -> PathBuf {
-    let directory = database_path.parent().unwrap_or_else(|| Path::new("."));
-    if directory.file_name().and_then(|name| name.to_str()) == Some("db") {
-        directory.parent().unwrap_or(directory).to_owned()
-    } else {
-        directory.to_owned()
     }
 }
 

@@ -11,7 +11,7 @@ mod environment_chat;
 mod environment_chat_tests;
 #[path = "environment_text.rs"]
 mod environment_text;
-use environment_text::display_value;
+use environment_text::{ARTIFACT_INSTRUCTION, display_value};
 pub(crate) use environment_text::{mode_allowance, mode_label};
 
 /// The state of the local Linux mode.
@@ -144,6 +144,7 @@ impl EnvironmentReport {
                 display_value(&self.project_name, 80)
             ),
             "Platform: Android".to_owned(),
+            ARTIFACT_INSTRUCTION.to_owned(),
             run_line(&self.sandbox_programs, self.linux, self.ci),
             format!(
                 "Network for Linux mode: {}",

@@ -1,12 +1,15 @@
 //! The environment block for a chat. A chat has a private folder and no commands, so this block
 //! leaves out the executor, Linux, Git, and CI lines.
 
-use super::{EnvironmentReport, mode_allowance, mode_label};
+use super::{
+    EnvironmentReport, environment_text::ARTIFACT_INSTRUCTION, mode_allowance, mode_label,
+};
 
 /// Renders the chat environment block from the report's mode and skill count.
 pub(super) fn render(report: &EnvironmentReport) -> String {
     [
         "Platform: Android".to_owned(),
+        ARTIFACT_INSTRUCTION.to_owned(),
         "This is a chat with a private folder. You can create and edit files in that folder, search the web, and use memory and skills. You cannot run commands or code, and you have no Git or GitHub. The user can move this chat to a project to run code.".to_owned(),
         format!(
             "Mode: {} ({})",

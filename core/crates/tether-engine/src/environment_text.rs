@@ -1,5 +1,7 @@
 use tether_types::PermissionMode;
 
+pub(crate) const ARTIFACT_INSTRUCTION: &str = "You can make documents, web pages, images, code files, and tables the person opens in the app: use artifact_create for them.";
+
 /// Cleans project names, pack names, branches, remotes, GitHub names, stack names, and commands
 /// before they enter the environment block.
 pub(super) fn display_value(value: &str, limit: usize) -> String {

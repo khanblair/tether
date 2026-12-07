@@ -153,9 +153,12 @@ impl ArtifactStore {
             history: history.iter().map(RevisionIndex::revision).collect(),
         };
         layout::write_revision(self, id, revision.number, &snapshot)?;
-        layout::write_payload(self, id, &artifact.payload)?;
         let meta = ArtifactMeta::from_artifact(&artifact, history.clone());
         layout::write_meta(self, id, &meta)?;
+        if let Err(error) = layout::write_payload(self, id, &artifact.payload) {
+            drop(layout::write_meta(self, id, &old_meta));
+            return Err(error);
+        }
         if !dropped.is_empty() {
             layout::remove_revision_files(self, id, &history);
         }

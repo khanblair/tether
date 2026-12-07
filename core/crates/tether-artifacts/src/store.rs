@@ -281,3 +281,7 @@ pub(super) fn revision_for(
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "store_commit_tests.rs"]
+mod commit_tests;

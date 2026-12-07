@@ -1,3 +1,5 @@
+use tether_types::PermissionMode;
+
 /// Cleans project names, pack names, branches, remotes, GitHub names, stack names, and commands
 /// before they enter the environment block.
 pub(super) fn display_value(value: &str, limit: usize) -> String {
@@ -48,4 +50,28 @@ fn is_format(character: char) -> bool {
             | '\u{E0001}'
             | '\u{E0020}'..='\u{E007F}'
     )
+}
+
+pub(crate) const fn mode_label(mode: PermissionMode) -> &'static str {
+    match mode {
+        PermissionMode::Plan => "Plan",
+        PermissionMode::Ask => "Ask",
+        PermissionMode::AcceptEdits => "Accept edits",
+        PermissionMode::Auto => "Automatic",
+        PermissionMode::Bypass => "fully automatic",
+    }
+}
+
+pub(crate) const fn mode_allowance(mode: PermissionMode) -> &'static str {
+    match mode {
+        PermissionMode::Plan => "read-only investigation; do not edit files or run commands",
+        PermissionMode::Ask => "auto-allows reads; other actions ask the user",
+        PermissionMode::AcceptEdits => "auto-allows file edits; other actions ask the user",
+        PermissionMode::Auto => {
+            "auto-allows sandbox runs and file edits; other actions ask the user"
+        }
+        PermissionMode::Bypass => {
+            "auto-allows actions except force pushes; other exceptions ask the user"
+        }
+    }
 }

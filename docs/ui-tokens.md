@@ -143,7 +143,7 @@ Syntax colors are the one place a second hue family appears; they never appear o
 
 Rules:
 1. Body text and icons that carry meaning meet 4.5:1. Large text (18 sp regular or 14 sp semibold and up) meets 3:1.
-2. Control boundaries and focus indicators meet 3:1 against their background.
+2. Control boundaries and focus indicators meet 3:1 against their background. Text fields and the composer are the exception at rest: their sunken fill is the only boundary, and the focus line (`accent-ink`) and the error line (`danger`) meet 3:1.
 3. `color.tonal` and `color.accent-soft` are quiet fills. In the light theme they are only 1.31:1 and 1.17:1 against `bg`, so they never carry a state alone. A selected chip also shows a check icon and a label.
 4. `text-3` is the lightest text allowed on any surface. `text-disabled` is only for disabled controls.
 5. A new color pair is added to the `contrast` array in `tokens.json` before it is used. The check then measures it and this table gets a row.
@@ -217,7 +217,7 @@ Defaults: screen horizontal padding `space.4`; gap between transcript blocks `sp
 | Token | Value | Use |
 |---|---|---|
 | `border.hairline` | 1 dp `color.line` | Dividers between list rows |
-| `border.input` | 1 dp `color.line-input` | Text fields, unselected chips |
+| `border.input` | 1 dp `color.line-input` | Unselected chips and controls. Text fields and the composer have no line at rest: they use `color.surface-sunken` |
 | `border.input-focus` | 2 dp `color.accent-ink` | Focused input |
 | no shadow (not a token) | none | Most surfaces; separation by tone |
 | `elevation.1` | `0 1 2 rgba(31,16,32,0.06)`; dark: none, use `surface-raised` | Cards on `bg` |

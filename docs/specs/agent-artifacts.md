@@ -38,7 +38,7 @@ Out of scope: React, Mermaid, slides, spreadsheets with formulas, and any binary
 
 ## 4. Data
 
-Reuse the library in `tether-artifacts` (ids, metadata with the source project and session, revision history, and the revision conflict check). Add one payload family for the formats above: `format`, an optional `language`, and `text`. Old artifacts keep their `ArtifactKind` payloads. The format is checked on every save: SVG and HTML are stored as text and are never run outside the sandbox. Before writing the task, read `store.rs` and `payload.rs` and confirm that history, backup, and restore handle a new payload family; if they do not, that is part of the task.
+Reuse the library in `tether-artifacts` (ids, metadata with the source project and session, revision history, and the revision conflict check). Add one payload family for the formats above: `format`, an optional `language`, and `text`. Old artifacts keep their `ArtifactKind` payloads. The format is checked on every save: SVG and HTML are stored as text and are never run outside the sandbox. A Text artifact keeps up to 50 versions, and the stored history is also capped at 2 MiB of version text: the oldest versions are dropped first, and the newest two always stay. The library file is written compactly. Renaming a Text artifact changes only its title: the version number and the history do not change. A refused body comes back with a short reason, which the viewer and the agent both show. Backup and restore include the artifacts folder (`artifacts/artifacts.json`), the same as memory and skills.
 
 ## 5. Agent tools
 

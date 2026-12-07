@@ -51,6 +51,15 @@ pub enum SessionRuntimeError {
     /// The attachment could not be written or read.
     #[error("image attachment is unavailable")]
     AttachmentUnavailable,
+    /// The session is a project session, so it cannot be moved into a project.
+    #[error("session is not a chat")]
+    NotAChat,
+    /// The chat is archived, so it cannot be moved until it is restored.
+    #[error("session is archived")]
+    SessionArchived,
+    /// The target project is archived to a file and cannot receive a chat.
+    #[error("project is archived")]
+    ProjectArchived,
 }
 
 /// Image bytes supplied for one user turn.

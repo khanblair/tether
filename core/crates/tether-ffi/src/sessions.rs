@@ -5,10 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use crate::approvals::ApprovalBroker;
-use crate::{
-    CheckpointView, EventSink, MessagePartView, MessageView, ProviderView, SecretVault,
-    SessionRecordView,
-};
+use crate::{CheckpointView, EventSink, MessageView, ProviderView, SecretVault, SessionRecordView};
 use tether_engine::SessionHandle;
 use tether_engine::prompt::PromptSources;
 use tether_store::SessionRecord;
@@ -20,14 +17,23 @@ use tether_types::{ModelRef, PermissionMode, ProjectId, SessionId};
 #[path = "sessions/provider.rs"]
 mod provider;
 use provider::{provider_key, session_provider_factory};
+mod chat;
+#[cfg(test)]
+mod chat_tests;
+mod chat_tools;
 #[path = "sessions/environment.rs"]
 mod environment;
 #[cfg(test)]
 #[path = "sessions/environment_tests.rs"]
 mod environment_tests;
+#[path = "sessions/image_paths.rs"]
+mod image_paths;
 #[cfg(test)]
 #[path = "sessions/live_tests.rs"]
 mod live_tests;
+mod move_to_project;
+#[cfg(test)]
+mod move_to_project_tests;
 #[path = "sessions/new_session.rs"]
 mod new_session;
 #[path = "sessions/open.rs"]
@@ -48,6 +54,7 @@ mod types;
 mod user_runs;
 #[path = "sessions/ux.rs"]
 mod ux;
+use image_paths::with_image_paths;
 pub use recovery::recover_interrupted_sessions;
 pub use types::{ImageInput, SessionRuntimeError};
 use ux::now_ms;
@@ -132,12 +139,7 @@ impl SessionRuntime {
                 now_ms(),
             )
             .map_err(|_| SessionRuntimeError::Unavailable)?;
-        if !tether_engine::model_supports_native_web_search(session.provider, &session.model_id) {
-            store
-                .set_session_web_search(&session.id, false, now_ms())
-                .map_err(|_| SessionRuntimeError::Unavailable)?;
-            session.web_search = false;
-        }
+        chat::settle_native_search(&store, &mut session)?;
         Ok(Self::session_view(&session))
     }
 
@@ -147,11 +149,13 @@ impl SessionRuntime {
     /// Returns an error when the session is absent or unreadable.
     pub fn load_session(&self, session_id: &str) -> Result<SessionRecordView, SessionRuntimeError> {
         let store = self.store()?;
-        store
+        let session = store
             .load_session(&SessionId::new(session_id))
             .map_err(|_| SessionRuntimeError::Unavailable)?
-            .map(|session| Self::session_view(&session))
-            .ok_or(SessionRuntimeError::NotFound)
+            .ok_or(SessionRuntimeError::NotFound)?;
+        let mut view = Self::session_view(&session);
+        view.is_chat = Self::is_chat_session(&store, &session)?;
+        Ok(view)
     }
 
     /// Reports whether the selected model accepts image input.
@@ -358,23 +362,6 @@ impl Drop for SessionRunner {
     fn drop(&mut self) {
         self.shutdown_background();
     }
-}
-
-/// Points each stored image part at its attachment file for this session.
-fn with_image_paths(mut view: MessageView, attachments: &Path, session_id: &str) -> MessageView {
-    for part in &mut view.parts {
-        if let MessagePartView::ImageRef {
-            blob_hash,
-            media_type,
-            path,
-        } = part
-        {
-            *path = crate::attachments::path(attachments, session_id, blob_hash, media_type)
-                .to_string_lossy()
-                .into_owned();
-        }
-    }
-    view
 }
 
 #[cfg(test)]

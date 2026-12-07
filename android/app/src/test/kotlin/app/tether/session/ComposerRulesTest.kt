@@ -60,4 +60,26 @@ class ComposerRulesTest {
         assertEquals(DraftEdit("/", 1), commandEdit(""))
         assertNull(commandEdit("fix"))
     }
+
+    @Test
+    fun aChatDropsTheMentionRowButKeepsTheRest() {
+        val chat = plusRowsFor(inSession = true, isChat = true)
+        assertEquals(
+            listOf(PlusRow.PHOTO, PlusRow.CAMERA, PlusRow.FILE, PlusRow.COMMANDS),
+            chat,
+        )
+    }
+
+    @Test
+    fun aProjectSessionKeepsEveryRow() {
+        assertEquals(PlusRow.entries, plusRowsFor(inSession = true, isChat = false))
+        assertEquals(PlusRow.entries, plusRowsFor(inSession = true))
+    }
+
+    @Test
+    fun homeIgnoresTheChatFlag() {
+        val home = listOf(PlusRow.PHOTO, PlusRow.CAMERA, PlusRow.FILE)
+        assertEquals(home, plusRowsFor(inSession = false))
+        assertEquals(home, plusRowsFor(inSession = false, isChat = true))
+    }
 }

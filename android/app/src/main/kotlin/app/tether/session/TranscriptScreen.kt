@@ -66,7 +66,10 @@ fun TranscriptScreen(
     val messages = snapshot?.messages.orEmpty()
     val agent = rememberAgentLoop(connection)
     val agentUi = rememberAgentScreen(agent)
-    val project = rememberProjectSummary(sheets?.projects, connection?.projectId)
+    // A chat has no project: its hidden workspace id is never read as a project.
+    val isChat = connection?.isChat == true
+    val project =
+        rememberProjectSummary(sheets?.projects, connection?.projectId.takeUnless { isChat })
     val serverState = remember(connection) { ServerStateHolder() }
     val servers by serverState.state.collectAsStateWithLifecycle()
     var serverPreview by remember(connection) { mutableStateOf<ServerPreviewTarget?>(null) }
@@ -179,12 +182,7 @@ fun TranscriptScreen(
         messages = messages,
         failed = failed,
         title = topBarTitle(snapshot?.details?.title),
-        subtitle =
-            sessionSubtitle(
-                projectName = project?.name,
-                branch = project?.branch.orEmpty(),
-                format = stringResource(R.string.session_subtitle_branch),
-            ),
+        subtitle = transcriptSubtitle(isChat, project),
         status = snapshot?.let { it.status.shownWith(it.bypass) },
         modelName = snapshot?.modelName,
         usage = snapshot?.usage,
@@ -193,7 +191,7 @@ fun TranscriptScreen(
         offline = offline,
         onBack = onBack,
         onOpenDrawer = sheets?.openDrawer,
-        onReviewChanges = screenOpener(sheets, CommandScreen.Diff),
+        onReviewChanges = reviewOpener(sheets, isChat),
         onOpenCost = screenOpener(sheets, CommandScreen.Cost),
         onModelClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Model),
         onModeClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Mode),
@@ -274,6 +272,7 @@ fun TranscriptScreen(
         isRunning = { turn.running },
         mode = composerMode(snapshot),
         modelLabel = snapshot?.modelName.orEmpty(),
+        isChat = isChat,
     )
     if (showBatteryOffer) {
         AlertDialog(
@@ -327,7 +326,7 @@ private fun ArtifactProposalSlot(
     SessionArtifactProposalSheet(
         gateway = gateway,
         text = plainText(proposal),
-        sourceProjectId = connection.projectId,
+        sourceProjectId = connection.projectId.takeUnless { connection.isChat },
         sourceSessionId = connection.sessionId,
         onDismiss = onDone,
         onSaved = { id ->

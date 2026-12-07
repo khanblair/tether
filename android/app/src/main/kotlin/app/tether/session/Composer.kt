@@ -51,8 +51,9 @@ import java.io.File
  * with text, capped at 40% of the display height. While [sendBlocked] is true, Send is off: a
  * message cannot go out while an approval waits. The plus sheet holds photo, file, mention and
  * command entries. [supportsImages] turns image input on. [inSession] false is Home, where no
- * session exists yet, so the plus sheet and the hint offer only what works there. The mode and the
- * model are changed in the session menu, so this composer has no chips.
+ * session exists yet, so the plus sheet and the hint offer only what works there. [hintRes]
+ * replaces the hint that [inSession] gives, when a screen needs its own. The mode and the model
+ * are changed in the session menu, so this composer has no chips.
  */
 @Composable
 fun Composer(
@@ -69,6 +70,8 @@ fun Composer(
     initialDraft: String? = null,
     initialImage: String? = null,
     inSession: Boolean = true,
+    hintRes: Int? = null,
+    isChat: Boolean = false,
 ) {
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val draft = initialDraft.orEmpty()
@@ -127,7 +130,7 @@ fun Composer(
                         value = field,
                         onValueChange = { field = it },
                         maxHeight = maximum,
-                        hint = stringResource(composerHintRes(inSession)),
+                        hint = stringResource(hintRes ?: composerHintRes(inSession)),
                         modifier = rowModifier.onFocusChanged { focused = it.isFocused },
                     )
                 },
@@ -177,7 +180,7 @@ fun Composer(
             },
             onDismiss = { plusOpen = false },
             onPick = onPick,
-            rows = plusRowsFor(inSession),
+            rows = plusRowsFor(inSession, isChat),
         )
     }
 }

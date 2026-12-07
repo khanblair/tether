@@ -35,7 +35,8 @@ import app.tether.design.tokens.TetherSpace
 
 /**
  * The permission mode picker. Bypass opens a confirmation first, and the biometric check runs
- * from the confirmation's button, not from the list.
+ * from the confirmation's button, not from the list. [showBypass] false leaves Bypass out of the
+ * list, and [scopeRes] is the note under the list.
  */
 @Composable
 fun ModeSheet(
@@ -45,6 +46,8 @@ fun ModeSheet(
     onConfirmBypass: () -> Unit,
     onCancelBypass: () -> Unit,
     onDismiss: () -> Unit,
+    showBypass: Boolean = true,
+    scopeRes: Int = R.string.session_mode_scope,
 ) {
     val title =
         if (state.confirming) {
@@ -53,33 +56,14 @@ fun ModeSheet(
             stringResource(R.string.session_mode_title)
         }
     TetherSheet(title = title, onDismiss = onDismiss) {
-        if (running) {
-            InlineBanner(
-                text = stringResource(R.string.session_busy_reason),
-                tone = BannerTone.Info,
-                modifier = Modifier.padding(horizontal = TetherSpace.space4),
-            )
-        }
-        if (state.failure != null || state.bypassFailed) {
-            InlineBanner(
-                text =
-                    stringResource(
-                        if (state.bypassFailed) {
-                            R.string.session_bypass_failed
-                        } else {
-                            R.string.session_error_settings
-                        },
-                    ),
-                tone = BannerTone.Danger,
-                modifier = Modifier.padding(horizontal = TetherSpace.space4),
-            )
-        }
+        ModeSheetBanners(state, running)
         if (state.confirming) {
             BypassConfirmation(state, onConfirmBypass, onCancelBypass)
         } else {
             val enabled = !running && !state.saving
+            val modes = SessionMode.entries.filter { showBypass || it != SessionMode.BYPASS }
             Column(modifier = Modifier.padding(horizontal = TetherSpace.space4)) {
-                SessionMode.entries.forEach { mode ->
+                modes.forEach { mode ->
                     ModeRow(
                         mode = mode,
                         selected = state.current == mode,
@@ -88,13 +72,42 @@ fun ModeSheet(
                     )
                 }
                 Text(
-                    text = stringResource(R.string.session_mode_scope),
+                    text = stringResource(scopeRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = TetherTheme.colors.text3,
                     modifier = Modifier.padding(top = TetherSpace.space2),
                 )
             }
         }
+    }
+}
+
+/** The notes above the list: a turn is running, or the last change failed. */
+@Composable
+private fun ModeSheetBanners(
+    state: ModeSheetState,
+    running: Boolean,
+) {
+    if (running) {
+        InlineBanner(
+            text = stringResource(R.string.session_busy_reason),
+            tone = BannerTone.Info,
+            modifier = Modifier.padding(horizontal = TetherSpace.space4),
+        )
+    }
+    if (state.failure != null || state.bypassFailed) {
+        InlineBanner(
+            text =
+                stringResource(
+                    if (state.bypassFailed) {
+                        R.string.session_bypass_failed
+                    } else {
+                        R.string.session_error_settings
+                    },
+                ),
+            tone = BannerTone.Danger,
+            modifier = Modifier.padding(horizontal = TetherSpace.space4),
+        )
     }
 }
 

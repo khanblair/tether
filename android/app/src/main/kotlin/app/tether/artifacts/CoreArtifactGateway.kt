@@ -59,6 +59,19 @@ class CoreArtifactGateway(
             runtime.duplicate(id).toRecord()
         }
 
+    override suspend fun rename(
+        id: String,
+        title: String,
+    ): Unit =
+        withContext(Dispatchers.IO) {
+            val record = runtime.get(id)
+            if (kindFromRust(record.kind) == ArtifactKind.Text) {
+                runtime.renameText(id, record.revision, title)
+            } else {
+                runtime.save(id, record.revision, title, record.payloadJson)
+            }
+        }
+
     override suspend fun delete(id: String): Unit =
         withContext(Dispatchers.IO) {
             runtime.delete(id)

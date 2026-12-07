@@ -81,6 +81,16 @@ class FakeArtifactGateway(
         return add(source.kind, "${source.title} copy", source.payloadJson)
     }
 
+    override suspend fun rename(
+        id: String,
+        title: String,
+    ) {
+        calls += "rename"
+        saveFailure?.let { throw it }
+        val index = records.indexOfFirst { it.id == id }
+        records[index] = records[index].copy(title = title)
+    }
+
     override suspend fun delete(id: String) {
         fail("delete")
         records.removeAll { it.id == id }

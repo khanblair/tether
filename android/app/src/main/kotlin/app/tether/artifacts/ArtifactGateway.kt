@@ -82,6 +82,15 @@ interface ArtifactGateway {
 
     suspend fun duplicate(id: String): ArtifactRecord
 
+    /**
+     * Gives the artifact a new title. A text artifact keeps its version, and an artifact saved
+     * before agent-made artifacts saves a new revision.
+     */
+    suspend fun rename(
+        id: String,
+        title: String,
+    )
+
     suspend fun delete(id: String)
 
     suspend fun templates(): List<ArtifactTemplate>

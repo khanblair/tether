@@ -17,7 +17,7 @@
     <string name="artifact_agent_intent_table">"Make a table (CSV): "</string>
 
     <!-- Artifact library: filter and empty state -->
-    <string name="artifact_agent_filter_editor">Editor</string>
+    <string name="artifact_agent_filter_editor">Old</string>
     <string name="artifact_agent_empty_title">Nothing here yet</string>
     <string name="artifact_agent_empty_body">Describe what you want below. The agent writes it and it shows up here.</string>
 </resources>

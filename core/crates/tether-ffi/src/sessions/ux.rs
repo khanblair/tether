@@ -209,9 +209,13 @@ impl SessionRuntime {
     /// Returns an error for an absent or busy session, or store failure.
     pub fn delete_session(&self, session_id: &str) -> Result<(), SessionRuntimeError> {
         let store = self.store()?;
+        let chat_folder = self.chat_folder_of(&store, &SessionId::new(session_id))?;
         store
             .delete_session(&SessionId::new(session_id))
             .map_err(|error| settings_error(&error))?;
+        if let Some(folder) = chat_folder {
+            drop(std::fs::remove_dir_all(folder));
+        }
         self.forget_runner(session_id)?;
         self.project_roots
             .lock()
@@ -305,7 +309,7 @@ impl SessionRuntime {
 }
 
 impl SessionRuntime {
-    fn forget_runner(&self, session_id: &str) -> Result<(), SessionRuntimeError> {
+    pub(super) fn forget_runner(&self, session_id: &str) -> Result<(), SessionRuntimeError> {
         if let Some(runner) = self
             .runners
             .lock()

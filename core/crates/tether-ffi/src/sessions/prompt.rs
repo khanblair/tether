@@ -6,7 +6,7 @@ use tether_engine::prompt::{
     PromptBuilder, PromptInputs, PromptSources, capture_snapshot, load_instructions,
 };
 use tether_engine::{EnvironmentSource, NoEnvironment};
-use tether_store::Store;
+use tether_store::{ProjectKind, Store};
 use tether_types::SessionId;
 use tether_workspace::PathGuard;
 
@@ -68,7 +68,12 @@ impl SessionRuntime {
             .load_project(&session.project_id)
             .map_err(|_| SessionRuntimeError::Unavailable)?
             .ok_or(SessionRuntimeError::Unavailable)?;
-        let project_root = project_root_of(self, &id)?;
+        // A chat folder holds only files the model wrote, so it is not a project root here.
+        let project_root = if project.kind == ProjectKind::Chat {
+            None
+        } else {
+            project_root_of(self, &id)?
+        };
         let sources = self.prompt_sources(&project.name, project_root.clone(), None);
         let snapshot = snapshot_for(&store, &id, &sources)?;
         let instructions = load_instructions(

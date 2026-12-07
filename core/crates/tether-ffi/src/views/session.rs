@@ -188,6 +188,10 @@ impl From<ReasoningEffortView> for ReasoningEffort {
 }
 
 /// Saved session settings and status for the platform.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each saved session switch is independently optional"
+)]
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct SessionRecordView {
     /// Session id.
@@ -216,6 +220,8 @@ pub struct SessionRecordView {
     pub pinned: bool,
     /// Whether the selected model supports native web search.
     pub web_search_supported: bool,
+    /// Whether the session is a chat in the hidden chat workspace, not a project session.
+    pub is_chat: bool,
 }
 
 impl From<SessionRecord> for SessionRecordView {
@@ -234,6 +240,7 @@ impl From<SessionRecord> for SessionRecordView {
             web_search: session.web_search,
             pinned: session.pinned,
             web_search_supported: false,
+            is_chat: false,
         }
     }
 }

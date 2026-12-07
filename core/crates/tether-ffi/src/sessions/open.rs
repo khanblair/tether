@@ -4,10 +4,11 @@ use std::sync::{Arc, Mutex};
 
 use tether_engine::{SessionActor, SessionActorOptions, SkillCatalogSource, ToolRuntime};
 use tether_skills::{DiscoverInput, SkillsCatalog, skills_index};
-use tether_store::{BlobStore, SessionRecord, Store, project_dir};
+use tether_store::{BlobStore, ProjectKind, SessionRecord, Store};
 use tether_types::SessionId;
 use tether_workspace::PathGuard;
 
+use super::chat_tools::{chat_tool_runtime, session_root};
 use super::environment::LiveEnvironment;
 use super::{
     ApprovalBroker, SessionRunner, SessionRuntime, SessionRuntimeError, provider_key,
@@ -66,15 +67,19 @@ impl SessionRuntime {
                 .load_project(&session.project_id)
                 .map_err(|_| SessionRuntimeError::Unavailable)?
                 .ok_or(SessionRuntimeError::Unavailable)?;
+            // A chat's folder holds only files the model wrote, so its instruction and skill
+            // files are not read. The guard root is still the folder for the file tools.
+            let instruction_root =
+                (project.kind == ProjectKind::Project).then(|| tools.guard.root());
             let catalog = skill_catalog(
                 &store,
-                Some(tools.guard.root()),
+                instruction_root,
                 &self.files_root,
                 &session.project_id,
             )?;
             let sources = self.prompt_sources(
                 &project.name,
-                Some(tools.guard.root().to_owned()),
+                instruction_root.map(Path::to_owned),
                 Some(skills_index(&catalog, 6_000)),
             );
             self.project_roots
@@ -161,7 +166,7 @@ pub(super) struct ToolWiring<'a> {
     pub(super) sink: Arc<dyn tether_engine::EventSink>,
 }
 
-type SessionToolRuntime = (
+pub(super) type SessionToolRuntime = (
     ToolRuntime,
     Arc<tether_engine::BackgroundProcesses>,
     Arc<dyn tether_engine::EnvironmentSource>,
@@ -176,12 +181,15 @@ pub(super) fn session_tool_runtime(
     session: &SessionRecord,
     wiring: ToolWiring<'_>,
 ) -> Result<SessionToolRuntime, SessionRuntimeError> {
-    let root = wiring.root;
     let project = store
         .load_project(&session.project_id)
         .map_err(|_| SessionRuntimeError::Unavailable)?
         .ok_or(SessionRuntimeError::Unavailable)?;
-    let project_root = project_dir(root, &project);
+    let project_root = session_root(wiring.root, store, session)?;
+    if project.kind == ProjectKind::Chat {
+        return chat_tool_runtime(session, wiring, project_root);
+    }
+    let root = wiring.root;
     let guard =
         PathGuard::new(project_root.clone()).map_err(|_| SessionRuntimeError::Unavailable)?;
     let mode = Arc::new(Mutex::new(session.mode));

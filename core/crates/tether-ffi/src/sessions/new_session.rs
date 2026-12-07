@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use tether_engine::prompt::{ProjectInstructionRead, load_project_instructions};
 use tether_memory::{MemoryStore, MemoryTarget};
 use tether_store::{SessionRecord, project_dir};
@@ -26,15 +28,7 @@ impl SessionRuntime {
         let workspace = project_dir(&self.files_root.join("workspaces"), &project);
         let (instructions_file, instructions_lines) =
             instruction_preview(load_project_instructions(&workspace));
-        let memory = MemoryStore::new(self.files_root.join("memory"));
-        let memory_entries = memory
-            .count(MemoryTarget::Memory)
-            .and_then(|memory_count| {
-                memory
-                    .count(MemoryTarget::User)
-                    .map(|user_count| memory_count.saturating_add(user_count))
-            })
-            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        let memory_entries = memory_entries(&self.files_root)?;
         let catalog = super::open::skill_catalog(&store, Some(&workspace), &self.files_root, &id)?;
         let last_session = newest_session(
             store
@@ -50,6 +44,22 @@ impl SessionRuntime {
             last_session_updated_at_ms: last_session.map(|value| value.updated_at),
         })
     }
+}
+
+/// Counts the saved memory and user entries under the files root.
+///
+/// # Errors
+/// Returns `Unavailable` when the memory files cannot be read.
+pub(super) fn memory_entries(files_root: &Path) -> Result<u32, SessionRuntimeError> {
+    let memory = MemoryStore::new(files_root.join("memory"));
+    memory
+        .count(MemoryTarget::Memory)
+        .and_then(|memory_count| {
+            memory
+                .count(MemoryTarget::User)
+                .map(|user_count| memory_count.saturating_add(user_count))
+        })
+        .map_err(|_| SessionRuntimeError::Unavailable)
 }
 
 /// Returns the file name and line count to preview. A skipped file is not shown, because the

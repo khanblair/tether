@@ -60,9 +60,24 @@ pub(super) struct LiveEnvironment {
     project_id: ProjectId,
     project_root: Option<PathBuf>,
     mode: Arc<Mutex<PermissionMode>>,
+    chat: bool,
 }
 
 impl LiveEnvironment {
+    /// Creates the environment for a chat. It reads no executor, Git, or CI state, because a
+    /// chat has none of them.
+    pub(super) fn new_chat(
+        database_path: &Path,
+        files_root: &Path,
+        project_id: ProjectId,
+        mode: Arc<Mutex<PermissionMode>>,
+    ) -> Self {
+        Self {
+            chat: true,
+            ..Self::new(database_path, files_root, project_id, None, mode)
+        }
+    }
+
     /// Creates a source whose reads are repeated for every report.
     pub(super) fn new(
         database_path: &Path,
@@ -77,20 +92,18 @@ impl LiveEnvironment {
             project_id,
             project_root: project_root.map(Path::to_owned),
             mode,
+            chat: false,
         }
     }
 }
 
 impl EnvironmentSource for LiveEnvironment {
     fn report(&self) -> EnvironmentReport {
+        if self.chat {
+            return self.chat_report();
+        }
         let store = Store::open(&self.database_path).ok();
-        let project_name = store
-            .as_ref()
-            .and_then(|store| store.load_project(&self.project_id).ok().flatten())
-            .map_or_else(
-                || self.project_id.as_str().to_owned(),
-                |project| project.name,
-            );
+        let project_name = self.project_name(store.as_ref());
         let linux_network = store
             .as_ref()
             .and_then(|store| store.project_network_state(&self.project_id).ok().flatten());
@@ -131,6 +144,47 @@ impl EnvironmentSource for LiveEnvironment {
             mode: self.mode.lock().map_or(PermissionMode::Ask, |mode| *mode),
             skills,
             profile,
+            chat: false,
+        }
+    }
+}
+
+impl LiveEnvironment {
+    /// The saved project name, or the project id when the store cannot be read.
+    fn project_name(&self, store: Option<&Store>) -> String {
+        store
+            .and_then(|store| store.load_project(&self.project_id).ok().flatten())
+            .map_or_else(
+                || self.project_id.as_str().to_owned(),
+                |project| project.name,
+            )
+    }
+
+    /// The chat report: the mode and skill count only, so no setup notice can name Linux mode,
+    /// Git, or GitHub.
+    fn chat_report(&self) -> EnvironmentReport {
+        let skills = Store::open(&self.database_path).map_or(0, |store| {
+            skill_catalog(&store, None, &self.files_root, &self.project_id)
+                .map_or(0, |catalog| catalog.skills.len())
+        });
+        EnvironmentReport {
+            project_name: String::new(),
+            workspace_open: false,
+            sandbox_programs: Vec::new(),
+            linux: LinuxState::NotSetUp,
+            ci: CiState::NotConfigured,
+            linux_network: None,
+            git: GitState {
+                repository: false,
+                branch: None,
+                remote: None,
+                github_user: None,
+                identity_set: false,
+            },
+            mode: self.mode.lock().map_or(PermissionMode::Ask, |mode| *mode),
+            skills,
+            profile: None,
+            chat: true,
         }
     }
 }

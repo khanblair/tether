@@ -72,6 +72,11 @@ fn slice(text: &str, requested_offset: u64, limit: usize) -> (u64, String, Optio
     while end > start && !text.is_char_boundary(end) {
         end -= 1;
     }
+    if end == start {
+        // The limit is smaller than the next character. Return that whole character so every
+        // page moves the offset forward and a reader never loops on the same page.
+        end = start + text[start..].chars().next().map_or(0, char::len_utf8);
+    }
     let next_offset = (end < total_bytes).then_some(end as u64);
     (start as u64, text[start..end].to_owned(), next_offset)
 }

@@ -7,6 +7,8 @@ use tether_store::{BlobStore, Store};
 use tether_types::{MessagePart, PermissionMode, SessionId, ToolCallId};
 use tokio_util::sync::CancellationToken;
 
+use tether_workspace::PathGuard;
+
 use super::tests::{context, prepare, run_call, tools};
 use crate::ToolHandler;
 
@@ -88,6 +90,59 @@ fn artifact_read_uses_boundaries_and_clamps_the_limit() {
     .expect("clamped read");
     let clamped: Value = serde_json::from_str(&clamped.text).expect("clamped JSON");
     assert_eq!(clamped["content"].as_str().expect("content").len(), 65_535);
+}
+
+/// More pages than the narrow test body can need, so a stuck offset fails instead of hanging.
+const MAX_PAGES: usize = 32;
+
+/// Reads a whole artifact in pages of `limit` bytes, checking that each page moves forward.
+fn read_in_pages(tools: &super::ArtifactTools, guard: &PathGuard, id: &str, limit: u64) -> String {
+    let mut assembled = String::new();
+    let mut offset = 0_u64;
+    for _ in 0..=MAX_PAGES {
+        let read = run_call(
+            tools,
+            guard,
+            "artifact_read",
+            &json!({"id":id,"offset":offset,"limit":limit}),
+        )
+        .expect("read");
+        let value: Value = serde_json::from_str(&read.text).expect("read JSON");
+        let content = value["content"].as_str().expect("content");
+        assert!(!content.is_empty(), "empty page at {offset}, limit {limit}");
+        assembled.push_str(content);
+        let Some(next) = value["next_offset"].as_u64() else {
+            break;
+        };
+        assert!(next > offset, "offset stuck at {offset}, limit {limit}");
+        offset = next;
+    }
+    assembled
+}
+
+#[test]
+fn artifact_read_always_advances_when_the_limit_is_smaller_than_a_character() {
+    let tools = tools();
+    let (_directory, guard) = context();
+    let body = "aあé😀z";
+    let created = run_call(
+        &tools,
+        &guard,
+        "artifact_create",
+        &json!({"title":"Narrow","format":"document","content":body}),
+    )
+    .expect("create");
+    let id = serde_json::from_str::<Value>(&created.text).expect("create JSON")["artifact_id"]
+        .as_str()
+        .expect("id")
+        .to_owned();
+    for limit in 1..=4 {
+        assert_eq!(
+            read_in_pages(&tools, &guard, &id, limit),
+            body,
+            "limit {limit}"
+        );
+    }
 }
 
 #[test]

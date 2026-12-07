@@ -48,10 +48,23 @@ sealed interface TextSaveResult {
 }
 
 /**
- * Rust-backed operations on agent-made text artifacts. The agent creates them through its tools,
- * so this gateway has no create. Hand edits save as [TextAuthor.You].
+ * Rust-backed operations on agent-made text artifacts. The agent creates most of them through its
+ * tools. The person can also save a message as a document with [create]. Hand edits save as
+ * [TextAuthor.You].
  */
 interface TextArtifactGateway {
+    /**
+     * Saves a new artifact as version 1, by the person. Save as artifact on a message uses it.
+     * It throws when the body does not fit the [format].
+     */
+    suspend fun create(
+        title: String,
+        format: ArtifactFormat,
+        text: String,
+        sourceProjectId: String?,
+        sourceSessionId: String?,
+    ): TextArtifact
+
     /** The current version of the artifact. */
     suspend fun get(id: String): TextArtifact
 

@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
-import app.tether.artifacts.ArtifactGateway
+import app.tether.artifacts.TextArtifactGateway
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.MessageView
 import app.tether.core.generated.RoleView
@@ -46,7 +46,7 @@ fun TranscriptScreen(
     initialDraft: String? = null,
     startDraft: FirstMessage? = null,
     initialImage: String? = null,
-    artifactGateway: ArtifactGateway? = null,
+    artifactGateway: TextArtifactGateway? = null,
     onOpenArtifact: ((String) -> Unit)? = null,
     reviewGateway: ReviewGateway? = null,
     onOpenFinding: ((String, Int) -> Unit)? = null,
@@ -308,7 +308,7 @@ private fun retryAction(
 
 /** Save as artifact is offered only when a session is open and an artifact store exists. */
 private fun artifactSaveAction(
-    artifactGateway: ArtifactGateway?,
+    artifactGateway: TextArtifactGateway?,
     connection: SessionConnection?,
     onChosen: (MessageView) -> Unit,
 ): ((MessageView) -> Unit)? = if (artifactGateway != null && connection != null) onChosen else null
@@ -317,7 +317,7 @@ private fun artifactSaveAction(
 @Composable
 private fun ArtifactProposalSlot(
     proposal: MessageView?,
-    gateway: ArtifactGateway?,
+    gateway: TextArtifactGateway?,
     connection: SessionConnection?,
     onDone: () -> Unit,
     onOpenArtifact: ((String) -> Unit)?,

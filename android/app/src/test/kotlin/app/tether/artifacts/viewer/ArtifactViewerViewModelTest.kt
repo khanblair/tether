@@ -227,6 +227,14 @@ private class FakeTextGateway : TextArtifactGateway {
         history += textArtifact(history.last().version + 1, text)
     }
 
+    override suspend fun create(
+        title: String,
+        format: ArtifactFormat,
+        text: String,
+        sourceProjectId: String?,
+        sourceSessionId: String?,
+    ): TextArtifact = textArtifact(1L, text)
+
     override suspend fun get(id: String): TextArtifact {
         check(!failGet) { "The gateway is down." }
         return history.last()

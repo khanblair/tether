@@ -18,6 +18,26 @@ class CoreTextArtifactGateway(
 ) : TextArtifactGateway {
     private val runtime by lazy { ArtifactRuntime(root) }
 
+    override suspend fun create(
+        title: String,
+        format: ArtifactFormat,
+        text: String,
+        sourceProjectId: String?,
+        sourceSessionId: String?,
+    ): TextArtifact =
+        withContext(Dispatchers.IO) {
+            runtime
+                .createText(
+                    title,
+                    format.toView(),
+                    null,
+                    text,
+                    sourceProjectId,
+                    sourceSessionId,
+                    YOU,
+                ).toText()
+        }
+
     override suspend fun get(id: String): TextArtifact =
         withContext(Dispatchers.IO) { runtime.getText(id).toText() }
 
@@ -57,8 +77,7 @@ class CoreTextArtifactGateway(
 
     /**
      * Runs [save]. A version saved meanwhile is a conflict that carries the newest version. A body
-     * that does not fit its format is refused. The core gives no reason for a refusal, so the
-     * message is empty and the screen shows its own words.
+     * that does not fit its format is refused, and the core's reason is the message.
      */
     private fun saved(
         id: String,
@@ -68,8 +87,8 @@ class CoreTextArtifactGateway(
             TextSaveResult.Saved(save().toText())
         } catch (_: ArtifactRuntimeException.Conflict) {
             TextSaveResult.Conflict(runtime.getText(id).toText())
-        } catch (_: ArtifactRuntimeException.Invalid) {
-            TextSaveResult.Refused("")
+        } catch (refusal: ArtifactRuntimeException.Invalid) {
+            TextSaveResult.Refused(refusal.reason)
         }
 
     private companion object {
@@ -108,6 +127,15 @@ private fun ArtifactFormatView.toFormat(): ArtifactFormat =
         ArtifactFormatView.IMAGE -> ArtifactFormat.Image
         ArtifactFormatView.CODE -> ArtifactFormat.Code
         ArtifactFormatView.TABLE -> ArtifactFormat.Table
+    }
+
+private fun ArtifactFormat.toView(): ArtifactFormatView =
+    when (this) {
+        ArtifactFormat.Document -> ArtifactFormatView.DOCUMENT
+        ArtifactFormat.WebPage -> ArtifactFormatView.WEB_PAGE
+        ArtifactFormat.Image -> ArtifactFormatView.IMAGE
+        ArtifactFormat.Code -> ArtifactFormatView.CODE
+        ArtifactFormat.Table -> ArtifactFormatView.TABLE
     }
 
 /** An empty author is a version saved by the person before authors were recorded. */

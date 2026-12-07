@@ -133,6 +133,7 @@ fn fake_runtime(
         .lock()
         .unwrap()
         .insert(session_id.clone(), runner);
+    super::open_registry::register(&session_id);
     (runtime, session_id, task)
 }
 
@@ -163,6 +164,7 @@ async fn ffi_bypass_active_does_not_wait_for_a_running_turn() {
     let timed = tokio::time::timeout(Duration::from_millis(200), result).await;
     gate.notify_one();
     runtime.runners.lock().unwrap().remove(&session_id);
+    super::open_registry::unregister(&session_id);
     task.await.unwrap();
     thread.join().unwrap();
     let passed = matches!(timed, Ok(Ok(Ok(false))));

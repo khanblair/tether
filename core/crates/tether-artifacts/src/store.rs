@@ -53,8 +53,13 @@ fn read_database(bytes: &[u8]) -> Result<Database, ArtifactError> {
 /// App-private artifact library backed by an atomic JSON file.
 pub struct ArtifactStore {
     root: PathBuf,
-    lock: Mutex<()>,
 }
+
+#[path = "store_text.rs"]
+mod text;
+
+static ARTIFACT_LOCK: Mutex<()> = Mutex::new(());
+
 impl ArtifactStore {
     /// Opens or creates the library below an app-private root.
     ///
@@ -63,10 +68,10 @@ impl ArtifactStore {
     pub fn open(root: impl AsRef<Path>) -> Result<Self, ArtifactError> {
         let root = root.as_ref().to_path_buf();
         fs::create_dir_all(&root)?;
-        let s = Self {
-            root,
-            lock: Mutex::new(()),
-        };
+        let _g = ARTIFACT_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let s = Self { root };
         if !s.path().exists() {
             s.write(&[])?;
             return Ok(s);
@@ -103,42 +108,14 @@ impl ArtifactStore {
         metadata: Metadata,
         payload: ArtifactPayload,
     ) -> Result<Artifact, ArtifactError> {
-        if payload.kind() != kind {
-            return Err(ArtifactError::Invalid("kind does not match payload".into()));
-        }
-        payload.validate()?;
-        if metadata.title.trim().is_empty() {
-            return Err(ArtifactError::Invalid("title is required".into()));
-        }
-        let _g = self
-            .lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let now = now();
-        let a = Artifact {
-            id: ArtifactId::new(),
-            kind,
-            metadata,
-            payload,
-            revision: 1,
-            created_at: now,
-            updated_at: now,
-            history: Vec::new(),
-        };
-        let mut a = a;
-        a.history.push(revision_for(1, now, &a.payload));
-        let mut db = self.read()?;
-        db.artifacts.push(a.clone());
-        self.write(&db.artifacts)?;
-        Ok(a)
+        self.create_with_revision(kind, metadata, payload, String::new(), None)
     }
     /// Loads one saved artifact.
     ///
     /// # Errors
     /// Returns an error for an unknown ID or storage failure.
     pub fn get(&self, id: &ArtifactId) -> Result<Artifact, ArtifactError> {
-        let _g = self
-            .lock
+        let _g = ARTIFACT_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.read()?
@@ -158,41 +135,14 @@ impl ArtifactStore {
         metadata: Metadata,
         payload: ArtifactPayload,
     ) -> Result<Artifact, ArtifactError> {
-        payload.validate()?;
-        if metadata.title.trim().is_empty() {
-            return Err(ArtifactError::Invalid("title is required".into()));
-        }
-        let _g = self
-            .lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut db = self.read()?;
-        let a = db
-            .artifacts
-            .iter_mut()
-            .find(|a| &a.id == id)
-            .ok_or_else(|| ArtifactError::NotFound(id.to_string()))?;
-        if a.revision != expected_revision {
-            return Err(ArtifactError::Conflict {
-                expected: expected_revision,
-                current: a.revision,
-            });
-        }
-        if a.kind != payload.kind() {
-            return Err(ArtifactError::Invalid("kind cannot change".into()));
-        }
-        a.metadata = metadata;
-        a.payload = payload;
-        a.revision += 1;
-        a.updated_at = now();
-        let rev = revision_for(a.revision, a.updated_at, &a.payload);
-        a.history.push(rev);
-        if a.history.len() > MAX_REVISIONS {
-            a.history.drain(..a.history.len() - MAX_REVISIONS);
-        }
-        let out = a.clone();
-        self.write(&db.artifacts)?;
-        Ok(out)
+        self.save_with_revision(
+            id,
+            expected_revision,
+            metadata,
+            payload,
+            String::new(),
+            None,
+        )
     }
     /// Saves a new title while preserving the payload.
     ///
@@ -231,8 +181,7 @@ impl ArtifactStore {
     /// # Errors
     /// Returns an error for an unknown ID or storage failure.
     pub fn delete(&self, id: &ArtifactId) -> Result<(), ArtifactError> {
-        let _g = self
-            .lock
+        let _g = ARTIFACT_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut db = self.read()?;
@@ -248,8 +197,7 @@ impl ArtifactStore {
     /// # Errors
     /// Returns an error when storage cannot be read.
     pub fn list(&self, kind: Option<ArtifactKind>) -> Result<Vec<ArtifactSummary>, ArtifactError> {
-        let _g = self
-            .lock
+        let _g = ARTIFACT_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         Ok(self
@@ -266,8 +214,7 @@ impl ArtifactStore {
     /// Returns an error when storage cannot be read.
     pub fn search(&self, query: &str) -> Result<Vec<ArtifactSummary>, ArtifactError> {
         let q = query.to_lowercase();
-        let _g = self
-            .lock
+        let _g = ARTIFACT_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         Ok(self
@@ -281,6 +228,7 @@ impl ArtifactStore {
                         .tags
                         .iter()
                         .any(|t| t.to_lowercase().contains(&q))
+                    || matches!(&a.payload, ArtifactPayload::Text(payload) if payload.text.to_lowercase().contains(&q))
             })
             .map(summary)
             .collect())
@@ -301,6 +249,10 @@ fn summary(a: Artifact) -> ArtifactSummary {
         title: a.metadata.title,
         revision: a.revision,
         updated_at: a.updated_at,
+        format: match a.payload {
+            ArtifactPayload::Text(payload) => Some(payload.format),
+            _ => None,
+        },
     }
 }
 fn digest(p: &ArtifactPayload) -> String {
@@ -308,12 +260,20 @@ fn digest(p: &ArtifactPayload) -> String {
         .to_hex()
         .to_string()
 }
-fn revision_for(number: u64, updated_at: u64, payload: &ArtifactPayload) -> Revision {
+fn revision_for(
+    number: u64,
+    updated_at: u64,
+    payload: &ArtifactPayload,
+    author: String,
+    note: Option<String>,
+) -> Revision {
     Revision {
         number,
         updated_at,
         digest: digest(payload),
         snapshot: serde_json::to_string(payload).unwrap_or_default(),
+        author,
+        note,
     }
 }
 fn now() -> u64 {

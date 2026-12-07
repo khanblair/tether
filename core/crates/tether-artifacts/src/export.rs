@@ -26,6 +26,10 @@ pub enum ExportFormat {
     Json,
     /// Chart image.
     ChartImage,
+    /// HTML page.
+    Html,
+    /// Plain text.
+    Text,
 }
 /// Encodes an artifact in the requested portable format.
 ///
@@ -33,6 +37,9 @@ pub enum ExportFormat {
 /// Returns an error for invalid content or an incompatible format.
 pub fn export(artifact: &Artifact, format: ExportFormat) -> Result<Vec<u8>, ArtifactError> {
     artifact.payload.validate()?;
+    if let ArtifactPayload::Text(payload) = &artifact.payload {
+        return export_text(payload, format);
+    }
     match format {
         ExportFormat::Markdown => Ok(markdown(artifact).into_bytes()),
         ExportFormat::Json => Ok(serde_json::to_vec_pretty(artifact)?),
@@ -41,6 +48,30 @@ pub fn export(artifact: &Artifact, format: ExportFormat) -> Result<Vec<u8>, Arti
         ExportFormat::Svg => Ok(svg(artifact).into_bytes()),
         ExportFormat::Png | ExportFormat::ChartImage => Ok(png(artifact)),
         ExportFormat::Pdf | ExportFormat::PdfDeck => Ok(pdf(artifact).into_bytes()),
+        ExportFormat::Html | ExportFormat::Text => Err(ArtifactError::Invalid(
+            "export format does not match artifact kind".into(),
+        )),
+    }
+}
+
+fn export_text(
+    payload: &crate::payload::TextPayload,
+    format: ExportFormat,
+) -> Result<Vec<u8>, ArtifactError> {
+    let matches = matches!(
+        (payload.format, format),
+        (crate::payload::TextFormat::Document, ExportFormat::Markdown)
+            | (crate::payload::TextFormat::WebPage, ExportFormat::Html)
+            | (crate::payload::TextFormat::Image, ExportFormat::Svg)
+            | (crate::payload::TextFormat::Code, ExportFormat::Text)
+            | (crate::payload::TextFormat::Table, ExportFormat::Csv)
+    );
+    if matches {
+        Ok(payload.text.as_bytes().to_vec())
+    } else {
+        Err(ArtifactError::Invalid(
+            "export format does not match text artifact".into(),
+        ))
     }
 }
 pub(crate) fn markdown(a: &Artifact) -> String {

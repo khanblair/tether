@@ -5,10 +5,6 @@ use crate::formula;
 use crate::model::ArtifactKind;
 
 /// Tagged, typed editor content.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "payload variants share a direct serde and FFI contract"
-)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "content", rename_all = "lowercase")]
 pub enum ArtifactPayload {
@@ -22,6 +18,36 @@ pub enum ArtifactPayload {
     Design(DesignPayload),
     /// Dataset and view settings.
     Data(DataPayload),
+    /// Agent-created text content.
+    Text(TextPayload),
+}
+
+/// The format of an agent-created text artifact.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextFormat {
+    /// Markdown document.
+    Document,
+    /// One HTML page.
+    WebPage,
+    /// One SVG image.
+    Image,
+    /// One source code file.
+    Code,
+    /// Comma-separated values.
+    Table,
+}
+
+/// A single text body and its format metadata.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextPayload {
+    /// Body format.
+    pub format: TextFormat,
+    /// Optional source language for code.
+    #[serde(default)]
+    pub language: Option<String>,
+    /// Text body.
+    pub text: String,
 }
 
 /// Ordered document blocks.
@@ -248,6 +274,7 @@ impl ArtifactPayload {
             Self::Sheets(_) => ArtifactKind::Sheets,
             Self::Design(_) => ArtifactKind::Design,
             Self::Data(_) => ArtifactKind::Data,
+            Self::Text(_) => ArtifactKind::Text,
         }
     }
 }

@@ -84,10 +84,15 @@ internal fun ComposerControls(
     val skippedText = stringResource(R.string.compose_skipped_files)
     val assist =
         remember(connection, files) {
-            // A chat has no project files, so its "@" mentions search nothing.
-            files
-                ?.takeUnless { connection.isChat }
-                ?.let { ComposeAssistDeps(connection.commands, it, connection.projectId) }
+            // A chat has no project files, so its "@" mentions are off. Its slash commands stay.
+            files?.let {
+                ComposeAssistDeps(
+                    commands = connection.commands,
+                    files = it,
+                    projectId = connection.projectId,
+                    mentionsEnabled = !connection.isChat,
+                )
+            }
         }
     val sendPlain: (String) -> Unit = { text ->
         scope.sendTurn(connection, text, onSendStart, onSendFailed) { skipped ->

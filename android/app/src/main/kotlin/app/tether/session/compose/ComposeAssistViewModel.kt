@@ -22,6 +22,7 @@ data class ComposeAssistDeps(
     val commands: CommandsGateway,
     val files: FilesGateway,
     val projectId: String,
+    val mentionsEnabled: Boolean = true,
 )
 
 /**
@@ -51,6 +52,7 @@ class ComposeAssistViewModel(
     private val projectId: String,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val debounceMs: Long = MENTION_DEBOUNCE_MS,
+    private val mentionsEnabled: Boolean = true,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ComposeAssistState())
 
@@ -91,7 +93,9 @@ class ComposeAssistViewModel(
         cursor: Int,
     ) {
         if (text != suppressedText) suppressedText = null
-        val mode = if (suppressedText != null) AssistMode.None else assist(text, cursor)
+        val typed = if (suppressedText != null) AssistMode.None else assist(text, cursor)
+        // A chat has no project files, so "@" opens nothing there; slash commands still work.
+        val mode = if (!mentionsEnabled && typed is AssistMode.Mention) AssistMode.None else typed
         mutableState.update { it.copy(mode = mode) }
         when (mode) {
             is AssistMode.Mention -> searchMentions(mode.query)
@@ -191,7 +195,12 @@ class ComposeAssistViewModel(
         fun factory(deps: ComposeAssistDeps) =
             viewModelFactory {
                 initializer {
-                    ComposeAssistViewModel(deps.commands, deps.files, deps.projectId)
+                    ComposeAssistViewModel(
+                        deps.commands,
+                        deps.files,
+                        deps.projectId,
+                        mentionsEnabled = deps.mentionsEnabled,
+                    )
                 }
             }
     }

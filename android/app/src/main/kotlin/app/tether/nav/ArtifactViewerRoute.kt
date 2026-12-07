@@ -9,8 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -19,7 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tether.R
 import app.tether.artifacts.ArtifactFormat
-import app.tether.artifacts.TextArtifactGateway
+import app.tether.artifacts.TextArtifact
 import app.tether.artifacts.viewer.ArtifactViewerScreen
 import app.tether.artifacts.viewer.ArtifactViewerViewModel
 import app.tether.artifacts.viewer.DefaultArtifactPreviewRenderer
@@ -54,13 +56,16 @@ internal fun ArtifactViewerRoute(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.artifact_viewer_failed)
-    val format = state.artifact?.format
+    // The artifact on screen when Export was picked, so the file holds the shown version.
+    var exporting by remember { mutableStateOf<TextArtifact?>(null) }
     val export =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             val uri = it.data?.data
-            if (uri != null && format != null) {
+            val shown = exporting
+            exporting = null
+            if (uri != null && shown != null) {
                 scope.launch {
-                    runCatching { writeTextExport(context, gateway, id, format, uri) }
+                    runCatching { writeTextExport(context, shown.text, uri) }
                         .onFailure { module.messages.show(failed) }
                 }
             }
@@ -73,7 +78,10 @@ internal fun ArtifactViewerRoute(
                 model = model,
                 onCopy = { copyText(context, state.artifact?.text.orEmpty()) },
                 onExport = {
-                    state.artifact?.let { export.launch(exportIntent(it.format, it.title)) }
+                    state.artifact?.let {
+                        exporting = it
+                        export.launch(exportIntent(it.format, it.title))
+                    }
                 },
                 onOpenSession = { nav.open("session/${Uri.encode(it)}") },
             ),
@@ -129,12 +137,10 @@ private fun exportIntent(
 
 private suspend fun writeTextExport(
     context: Context,
-    gateway: TextArtifactGateway,
-    id: String,
-    format: ArtifactFormat,
+    text: String,
     uri: Uri,
 ) {
-    val bytes = gateway.export(id, textExportTarget(format).first)
+    val bytes = text.toByteArray(Charsets.UTF_8)
     withContext(Dispatchers.IO) {
         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
             ?: error("Export destination unavailable")

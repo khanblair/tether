@@ -79,7 +79,7 @@ class DrawerLinks(
     val onOpenSearch: () -> Unit,
 )
 
-/** What the drawer does with a session row and the New session button. */
+/** What the drawer does with a session row and the New chat button. */
 class DrawerSessionActions(
     val onOpenSession: (String) -> Unit,
     val onRenameSession: (SessionSummary) -> Unit,

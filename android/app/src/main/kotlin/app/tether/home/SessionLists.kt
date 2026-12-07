@@ -27,8 +27,8 @@ fun drawerSessions(
     )
 }
 
-/** The scope the Sessions screen shows. */
-enum class SessionsFilter { All, Pinned, Archived }
+/** The scope the Sessions screen shows. Chats keeps only the sessions that are chats. */
+enum class SessionsFilter { All, Pinned, Chats, Archived }
 
 /** The groups of the Sessions screen. A session is in one group only. */
 data class SessionGroups(
@@ -43,8 +43,8 @@ data class SessionGroups(
 /**
  * Splits [sessions] into the Sessions screen groups. A session stays when its title or project
  * name contains [query], ignoring case and spaces around the query. [filter] Pinned keeps only
- * pinned sessions. Archived sessions are not groups: pass them as [sessions] with the Archived
- * filter, and they all go to Earlier.
+ * pinned sessions, and Chats keeps only chats. Archived sessions are not groups: pass them as
+ * [sessions] with the Archived filter, and they all go to Earlier.
  */
 fun sessionGroups(
     sessions: List<SessionSummary>,
@@ -55,6 +55,7 @@ fun sessionGroups(
     val kept =
         sessions
             .filter { filter != SessionsFilter.Pinned || it.pinned }
+            .filter { filter != SessionsFilter.Chats || it.isChat }
             .filter { session ->
                 needle.isEmpty() ||
                     session.title.contains(needle, ignoreCase = true) ||

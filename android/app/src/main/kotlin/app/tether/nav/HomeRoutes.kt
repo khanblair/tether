@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import app.tether.home.SessionsScreen
 import app.tether.home.SessionsViewModel
 import app.tether.home.sessionRenameViewModel
 import app.tether.home.sessionsNeedingYou
+import app.tether.session.StartChoice
 import app.tether.session.loads.SessionLoads
 
 /** The start screens: Home, Projects, and Sessions. */
@@ -76,9 +78,13 @@ private fun HomeRoute(
         )
     val state by dashboard.state.collectAsStateWithLifecycle()
     var chosenId by rememberSaveable { mutableStateOf<String?>(null) }
-    val project = state.projects.firstOrNull { it.id == chosenId } ?: state.projects.firstOrNull()
+    val choice =
+        rememberSaveable(stateSaver = StartChoiceSaver) { mutableStateOf(StartChoice()) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val project = state.projects.firstOrNull { it.id == chosenId }
     val loads by produceState<SessionLoads?>(null, project?.id) {
-        value = project?.let { readLoads(module, it.id) }
+        value =
+            if (project == null) readChatLoads(module) else readLoads(module, project.id)
     }
     LifecycleResumeEffect(dashboard) {
         dashboard.refresh()
@@ -90,27 +96,41 @@ private fun HomeRoute(
         attentionCount = sessionsNeedingYou(attentionItems.value),
         project = project,
         loads = loads,
-        handlers = homeHandlers(nav),
-        start = homeStartActions(module, nav, project?.id) { chosenId = it },
+        handlers = homeHandlers(nav) { menuOpen = true },
+        start = homeStartActions(module, nav, project?.id, choice) { chosenId = it },
         onDismissRestoreBanner = dashboard::dismissRestoreBanner,
     )
+    if (menuOpen) {
+        HomeMenuHost(
+            module = module,
+            nav = nav,
+            projectId = project?.id,
+            choice = choice.value,
+            onChoice = { choice.value = it },
+            onDismiss = { menuOpen = false },
+        )
+    }
 }
 
-private fun homeHandlers(nav: TetherNav) =
-    HomeHandlers(
-        onOpenMenu = nav::openDrawer,
-        onOpenSearch = { nav.open(searchPath("")) },
-        onOpenSession = { nav.open("session/${Uri.encode(it)}") },
-        onOpenSessions = { nav.go(Route.Sessions) },
-        onOpenAbout = { nav.go(Route.About) },
-    )
+private fun homeHandlers(
+    nav: TetherNav,
+    onOpenHomeMenu: () -> Unit,
+) = HomeHandlers(
+    onOpenMenu = nav::openDrawer,
+    onOpenHomeMenu = onOpenHomeMenu,
+    onOpenSearch = { nav.open(searchPath("")) },
+    onOpenSession = { nav.open("session/${Uri.encode(it)}") },
+    onOpenSessions = { nav.go(Route.Sessions) },
+    onOpenAbout = { nav.go(Route.About) },
+)
 
 @Composable
 private fun homeStartActions(
     module: AppModule,
     nav: TetherNav,
     projectId: String?,
-    onChooseProject: (String) -> Unit,
+    choice: MutableState<StartChoice>,
+    onChooseProject: (String?) -> Unit,
 ): HomeStartActions {
     val scope = rememberCoroutineScope()
     val messages = rememberStartMessages()
@@ -120,7 +140,17 @@ private fun homeStartActions(
         onOpenProviders = { nav.go(Route.Providers) },
         onNewProject = { choice -> nav.go(choice.route()) },
         onSend = { target, message, onNotStarted ->
-            startNewSession(module, nav, target, scope, messages, message, onNotStarted)
+            val sent = choice.value
+            choice.value = StartChoice()
+            val restore = {
+                choice.value = sent
+                onNotStarted()
+            }
+            if (target == null) {
+                startNewChat(module, nav, scope, messages, message, restore, sent)
+            } else {
+                startNewSession(module, nav, target, scope, messages, message, restore, sent)
+            }
         },
     )
 }

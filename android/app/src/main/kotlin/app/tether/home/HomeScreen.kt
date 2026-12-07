@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
+import app.tether.design.EllipsisVertical
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.AttentionIconButton
@@ -41,9 +42,11 @@ import app.tether.session.sessionTitleText
 import app.tether.storage.backup.RestoreBanner
 import app.tether.storage.backup.restoreBannerText
 
-/** Where Home sends the person. */
+/** Where Home sends the person. Each handler is a different place, so the list stays flat. */
+@Suppress("LongParameterList")
 internal class HomeHandlers(
     val onOpenMenu: () -> Unit,
+    val onOpenHomeMenu: () -> Unit,
     val onOpenSearch: () -> Unit,
     val onOpenSession: (String) -> Unit,
     val onOpenSessions: () -> Unit,
@@ -51,15 +54,16 @@ internal class HomeHandlers(
 )
 
 /**
- * What Home does to start a session. [onSend] gets the project id, the first message (text and
- * images), and a callback to run when no session started, so Home can give the text back.
+ * What Home does to start a session. [onChooseProject] gets the picked project id, or null to go
+ * back to a chat. [onSend] gets the project id, or null for a chat, then the first message (text
+ * and images), and a callback to run when nothing started, so Home can give the text back.
  */
 internal class HomeStartActions(
-    val onChooseProject: (String) -> Unit,
+    val onChooseProject: (String?) -> Unit,
     val onOpenExecutors: () -> Unit,
     val onOpenProviders: () -> Unit,
     val onNewProject: (NewProjectChoice) -> Unit,
-    val onSend: (String, FirstMessage, () -> Unit) -> Unit,
+    val onSend: (String?, FirstMessage, () -> Unit) -> Unit,
 )
 
 /** A message that did not start a session, handed back to the composer. [version] re-keys it. */
@@ -69,11 +73,11 @@ private data class GivenBack(
 )
 
 /**
- * Home: the composer first. The body shows what needs the person, then what to continue, then what
- * a new session loads. The project chip and the executor chip sit above the composer, which is
- * the real session composer without the mode and model chips, which need a session. Its plus
- * button offers photos, camera, and files. [project] is the project a
- * new session starts in.
+ * Home: the composer first. The composer starts a chat unless a project was chosen, in which case
+ * it starts a project session in [project]. The body shows what needs the person, then what to
+ * continue, then what a new session loads. Above the composer sit the start chip and, with a
+ * project, the executor chip. The composer is the real session composer without the mode and
+ * model chips, which need a session. Its plus button offers photos, camera, and files.
  */
 @Composable
 internal fun HomeScreen(
@@ -90,10 +94,15 @@ internal fun HomeScreen(
     var givenBack by remember { mutableStateOf(GivenBack("", 0)) }
     val hasKey = state.providers?.any { it.hasKey } != false
     val sendFirst: (ProjectSummary?, FirstMessage) -> Unit = { target, message ->
-        if (target != null) {
-            start.onSend(target.id, message) {
-                givenBack = GivenBack(message.text, givenBack.version + 1)
-            }
+        start.onSend(target?.id, message) {
+            givenBack = GivenBack(message.text, givenBack.version + 1)
+        }
+    }
+    val startInProject: () -> Unit = {
+        if (state.projects.isEmpty()) {
+            newProjectOpen = true
+        } else {
+            picking = true
         }
     }
     Scaffold(
@@ -107,15 +116,14 @@ internal fun HomeScreen(
                 loads = loads,
                 handlers = handlers,
                 start = start,
-                onNewProject = { newProjectOpen = true },
                 onDismissRestoreBanner = onDismissRestoreBanner,
                 modifier = Modifier.weight(1f),
             )
             Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
                 StartChips(
                     project = project,
-                    canChoose = state.projects.isNotEmpty(),
                     onChooseProject = { picking = true },
+                    onStartInProject = startInProject,
                     onOpenExecutors = start.onOpenExecutors,
                 )
                 key(givenBack.version) {
@@ -127,9 +135,10 @@ internal fun HomeScreen(
                         },
                         supportsImages = true,
                         onStop = {},
-                        sendBlocked = project == null || !hasKey,
+                        sendBlocked = !hasKey,
                         initialDraft = givenBack.text.ifEmpty { null },
                         inSession = false,
+                        hintRes = if (project == null) R.string.composer_hint_chat else null,
                     )
                 }
             }
@@ -144,6 +153,11 @@ internal fun HomeScreen(
                 start.onChooseProject(it)
             },
             onDismiss = { picking = false },
+            showChat = true,
+            onSelectChat = {
+                picking = false
+                start.onChooseProject(null)
+            },
         )
     }
     if (newProjectOpen) {
@@ -178,34 +192,53 @@ private fun HomeTopBar(
                 contentDescription = stringResource(R.string.home_search_messages),
                 onClick = handlers.onOpenSearch,
             )
+            TetherIconButton(
+                icon = TetherIcons.EllipsisVertical,
+                contentDescription = stringResource(R.string.home_more_action),
+                onClick = handlers.onOpenHomeMenu,
+            )
         },
     )
 }
 
+/**
+ * The chip row above the composer. With no project (a chat) it offers "Start in a project", which
+ * opens the picker, or New project when there are none. With a project it names the project, which
+ * opens the picker, and shows the executor chip when the project has one.
+ */
 @Composable
 private fun StartChips(
     project: ProjectSummary?,
-    canChoose: Boolean,
     onChooseProject: () -> Unit,
+    onStartInProject: () -> Unit,
     onOpenExecutors: () -> Unit,
 ) {
     Row(
         modifier = Modifier.padding(horizontal = TetherSpace.space3),
         horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2),
     ) {
-        TetherChip(
-            label = project?.name ?: stringResource(R.string.home_chip_no_project),
-            leadingIcon = TetherIcons.Folder,
-            trailingChevron = canChoose,
-            onClick = if (canChoose) onChooseProject else null,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        project?.executor?.let { executor ->
+        if (project == null) {
             TetherChip(
-                label = stringResource(executorLabel(executor)),
-                leadingIcon = TetherIcons.Terminal,
-                onClick = onOpenExecutors,
+                label = stringResource(R.string.home_chip_start_in_project),
+                leadingIcon = TetherIcons.Folder,
+                trailingChevron = true,
+                onClick = onStartInProject,
             )
+        } else {
+            TetherChip(
+                label = project.name,
+                leadingIcon = TetherIcons.Folder,
+                trailingChevron = true,
+                onClick = onChooseProject,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            project.executor?.let { executor ->
+                TetherChip(
+                    label = stringResource(executorLabel(executor)),
+                    leadingIcon = TetherIcons.Terminal,
+                    onClick = onOpenExecutors,
+                )
+            }
         }
     }
 }
@@ -217,7 +250,6 @@ private fun HomeBody(
     loads: SessionLoads?,
     handlers: HomeHandlers,
     start: HomeStartActions,
-    onNewProject: () -> Unit,
     onDismissRestoreBanner: () -> Unit,
     modifier: Modifier,
 ) {
@@ -229,7 +261,7 @@ private fun HomeBody(
         state.restoreBanner?.let { banner ->
             item { RestoreBannerRow(banner, onDismissRestoreBanner) }
         }
-        missingItems(state, hasKey, start, onNewProject)
+        missingItems(hasKey, start)
         if (state.attention.isNotEmpty() || state.running.isNotEmpty()) {
             item {
                 NeedsCard(
@@ -245,12 +277,10 @@ private fun HomeBody(
     }
 }
 
-/** One block that says what is missing: a provider key first, then a project. */
+/** What is missing: a provider key. A chat needs no project, so no project banner shows here. */
 private fun LazyListScope.missingItems(
-    state: DashboardUiState,
     hasKey: Boolean,
     start: HomeStartActions,
-    onNewProject: () -> Unit,
 ) {
     if (!hasKey) {
         item {
@@ -259,16 +289,6 @@ private fun LazyListScope.missingItems(
                 tone = BannerTone.Info,
                 actionLabel = stringResource(R.string.project_home_add_key),
                 onAction = start.onOpenProviders,
-            )
-        }
-    }
-    if (state.projects.isEmpty()) {
-        item {
-            InlineBanner(
-                text = stringResource(R.string.start_session_no_project),
-                tone = BannerTone.Info,
-                actionLabel = stringResource(R.string.home_new_project),
-                onAction = onNewProject,
             )
         }
     }

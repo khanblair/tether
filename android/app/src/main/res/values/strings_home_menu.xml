@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_menu_title_chat">New chat</string>
+    <string name="home_menu_title_project">New session</string>
+    <string name="home_menu_hint">Applies to the session you start next. Your defaults are in Settings.</string>
+    <string name="home_mode_scope">Applies to the session you start next.</string>
+</resources>

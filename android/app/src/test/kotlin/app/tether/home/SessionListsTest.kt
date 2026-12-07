@@ -124,4 +124,69 @@ class SessionListsTest {
         assertEquals(listOf("b", "a"), ids(groups.earlier))
         assertTrue(groups.needsYou.isEmpty())
     }
+
+    private fun chat(
+        id: String,
+        updatedAt: Long,
+        pinned: Boolean = false,
+    ) = SessionSummary(
+        id = id,
+        title = "Chat $id",
+        projectName = "Chat",
+        state = SessionState.Done,
+        updatedAt = updatedAt,
+        projectId = null,
+        pinned = pinned,
+        isChat = true,
+    )
+
+    @Test
+    fun the_chats_filter_keeps_only_chats() {
+        val groups =
+            sessionGroups(
+                listOf(
+                    chat("c", 3),
+                    session("p", 2),
+                    chat("d", 1, pinned = true),
+                ),
+                query = "",
+                filter = SessionsFilter.Chats,
+            )
+        assertEquals(listOf("c", "d"), ids(groups.earlier))
+        assertTrue(groups.needsYou.isEmpty())
+        assertTrue(groups.running.isEmpty())
+    }
+
+    @Test
+    fun the_all_filter_keeps_chats_and_project_sessions() {
+        val groups =
+            sessionGroups(
+                listOf(chat("c", 3), session("p", 2)),
+                query = "",
+                filter = SessionsFilter.All,
+            )
+        assertEquals(listOf("c", "p"), ids(groups.earlier))
+    }
+
+    @Test
+    fun a_pinned_chat_shows_under_the_pinned_filter() {
+        val groups =
+            sessionGroups(
+                listOf(chat("c", 3, pinned = true), chat("d", 2), session("p", 1)),
+                query = "",
+                filter = SessionsFilter.Pinned,
+            )
+        assertEquals(listOf("c"), ids(groups.earlier))
+    }
+
+    @Test
+    fun the_chats_filter_with_no_chats_is_empty() {
+        val groups =
+            sessionGroups(
+                listOf(session("p", 1)),
+                query = "",
+                filter = SessionsFilter.Chats,
+            )
+        assertTrue(groups.isEmpty)
+    }
 }

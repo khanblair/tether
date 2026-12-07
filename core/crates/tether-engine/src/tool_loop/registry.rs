@@ -232,6 +232,11 @@ pub trait ToolHandler: Send + Sync {
     fn auto_approves(&self, _call: &PreparedCall) -> bool {
         false
     }
+
+    /// Returns a larger inline result limit for a tool, when needed.
+    fn result_limit(&self, _tool: &str) -> Option<usize> {
+        None
+    }
 }
 
 /// A duplicate tool name was offered by more than one handler.
@@ -335,6 +340,12 @@ impl ToolRegistry {
         self.owners
             .get(&call.tool)
             .is_some_and(|index| self.handlers[*index].auto_approves(call))
+    }
+
+    pub(crate) fn result_limit(&self, tool: &str) -> Option<usize> {
+        self.owners
+            .get(tool)
+            .and_then(|index| self.handlers[*index].result_limit(tool))
     }
 }
 

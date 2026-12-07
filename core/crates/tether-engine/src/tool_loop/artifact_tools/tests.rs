@@ -89,7 +89,7 @@ impl ArtifactSource for FakeSource {
     }
 }
 
-fn tools() -> ArtifactTools {
+pub(super) fn tools() -> ArtifactTools {
     ArtifactTools::new(
         Arc::new(FakeSource::default()),
         "project".into(),
@@ -97,13 +97,13 @@ fn tools() -> ArtifactTools {
     )
 }
 
-fn context() -> (tempfile::TempDir, PathGuard) {
+pub(super) fn context() -> (tempfile::TempDir, PathGuard) {
     let directory = tempfile::tempdir().expect("tempdir");
     let guard = PathGuard::new(directory.path()).expect("guard");
     (directory, guard)
 }
 
-fn prepare<'a>(
+pub(super) fn prepare<'a>(
     tools: &'a ArtifactTools,
     guard: &'a PathGuard,
     name: &str,
@@ -246,10 +246,13 @@ fn artifact_calls_return_json_and_conflicts() {
     let read = run_call(&tools, &guard, "artifact_read", &json!({"id":id})).expect("read");
     let read_json: Value = serde_json::from_str(&read.text).expect("read JSON");
     assert_eq!(read_json["content"], "second");
+    assert_eq!(read_json["total_bytes"], 6);
+    assert_eq!(read_json["offset"], 0);
+    assert_eq!(read_json["next_offset"], Value::Null);
     assert!(read_json.get("language").is_none());
 }
 
-fn run_call(
+pub(super) fn run_call(
     tools: &ArtifactTools,
     guard: &PathGuard,
     name: &str,

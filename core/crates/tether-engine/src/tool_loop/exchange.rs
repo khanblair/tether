@@ -9,7 +9,7 @@ use tether_types::{
 };
 
 use super::execution::{execute_call, save_cancelled_calls};
-use super::offload::append_tool_result;
+use super::offload::{ToolResultOptions, append_tool_result};
 use super::streak::FailureStreak;
 use super::stream::response;
 use super::{
@@ -143,7 +143,13 @@ impl ToolLoop {
                         let text = failure_streak
                             .failure_hint(&call.name, &error)
                             .map_or(error.clone(), |hint| format!("{error}\n{hint}"));
-                        append_tool_result(context, &mut request, &call.id, true, &text)?;
+                        append_tool_result(
+                            context,
+                            &mut request,
+                            &call.id,
+                            ToolResultOptions::new(true, self.registry.result_limit(&call.name)),
+                            &text,
+                        )?;
                         continue;
                     }
                 };
@@ -193,7 +199,13 @@ impl ToolLoop {
                 let network_once = match network_once {
                     Ok(network_once) => network_once,
                     Err(error) => {
-                        append_tool_result(context, &mut request, &call.id, true, &error)?;
+                        append_tool_result(
+                            context,
+                            &mut request,
+                            &call.id,
+                            ToolResultOptions::new(true, self.registry.result_limit(&call.name)),
+                            &error,
+                        )?;
                         continue;
                     }
                 };
@@ -313,7 +325,13 @@ impl ToolLoop {
                         .delete_skill_change(context.session_id, &call.id)
                         .map_err(|_| storage_error())?;
                 }
-                append_tool_result(context, &mut request, &call.id, is_error, &text)?;
+                append_tool_result(
+                    context,
+                    &mut request,
+                    &call.id,
+                    ToolResultOptions::new(is_error, self.registry.result_limit(&call.name)),
+                    &text,
+                )?;
                 fence_last_result(&mut request.messages, &call.name);
                 if let Some(sink) = context.sink {
                     sink.on_event(CoreEvent::ToolFinished {
@@ -373,25 +391,5 @@ fn finished_metadata(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::finished_metadata;
-    use std::time::Duration;
-
-    #[test]
-    fn finished_run_call_carries_exit_code_and_duration() {
-        let output = "executor: linux\nreason: selected\nexit code 23\nduration: 4 ms\n";
-
-        assert_eq!(
-            finished_metadata("run", output, false, Duration::from_millis(12)),
-            (Some(23), 12)
-        );
-    }
-
-    #[test]
-    fn finished_read_call_carries_duration_without_exit_code() {
-        assert_eq!(
-            finished_metadata("read_file", "contents", false, Duration::from_millis(7)),
-            (None, 7)
-        );
-    }
-}
+#[path = "exchange_tests.rs"]
+mod tests;

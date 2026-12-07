@@ -5,7 +5,8 @@ use std::path::Path;
 use tether_store::{BlobStore, Store};
 use tether_types::{MessagePart, Role, SessionId, ToolCallId};
 
-use super::{ToolLoopContext, append_tool_result};
+use super::ToolLoopContext;
+use super::offload::{ToolResultOptions, append_tool_result};
 use tokio_util::sync::CancellationToken;
 
 /// Creates the database file with one project and one session row.
@@ -54,7 +55,10 @@ fn append_fifty_results(context: &mut ToolLoopContext<'_>) -> String {
                 reasoning: None,
             },
             &ToolCallId::new(format!("call-{number}")),
-            false,
+            ToolResultOptions {
+                is_error: false,
+                result_limit: None,
+            },
             &full,
         )
         .unwrap();
@@ -188,7 +192,10 @@ fn append_offloaded_results(store: &mut Store, blobs: &BlobStore, session: &Sess
                 reasoning: None,
             },
             &ToolCallId::new(format!("session-call-{number}")),
-            false,
+            ToolResultOptions {
+                is_error: false,
+                result_limit: None,
+            },
             &session_result(number, size),
         )
         .unwrap();

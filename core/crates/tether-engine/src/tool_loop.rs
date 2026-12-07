@@ -38,8 +38,6 @@ pub(crate) use registry::fence::{fence_history, fence_last_result};
 pub(crate) mod session_tools;
 mod streak;
 mod stream;
-#[cfg(test)]
-use self::offload::append_tool_result;
 pub use environment_tool::EnvironmentTool;
 pub use registry::{
     ExecuteContext, PrepareContext, PreparedCall, RegistryError, ToolHandler, ToolOutput,

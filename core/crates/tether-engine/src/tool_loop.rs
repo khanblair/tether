@@ -18,6 +18,7 @@ use self::offload::char_boundary_at_or_before;
 #[cfg(test)]
 use crate::permissions;
 mod approval;
+pub(crate) mod artifact_tools;
 pub(crate) mod ci_tools;
 mod environment_tool;
 mod exchange;

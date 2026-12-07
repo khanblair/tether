@@ -3,9 +3,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::artifacts_text::{ArtifactFormatView, format_view, map_error, parse_format};
 use tether_artifacts::{
-    Artifact, ArtifactError, ArtifactId, ArtifactKind, ArtifactPayload, ArtifactStore,
-    ExportFormat, Metadata, evaluate_sheet, export, export_csv_sheet, filter_data, templates,
+    Artifact, ArtifactId, ArtifactKind, ArtifactPayload, ArtifactStore, Metadata, evaluate_sheet,
+    export, export_csv_sheet, filter_data, templates,
 };
 
 /// An artifact in a library list.
@@ -15,6 +16,8 @@ pub struct ArtifactSummaryView {
     pub id: String,
     /// One of docs, slides, sheets, design, or data.
     pub kind: String,
+    /// Text format, or none for an editor artifact.
+    pub format: Option<ArtifactFormatView>,
     /// User title.
     pub title: String,
     /// Optimistic revision.
@@ -85,7 +88,7 @@ pub enum ArtifactRuntimeError {
 /// The artifact library in app-private storage.
 #[derive(uniffi::Object)]
 pub struct ArtifactRuntime {
-    store: ArtifactStore,
+    pub(crate) store: ArtifactStore,
 }
 
 #[uniffi::export]
@@ -131,6 +134,7 @@ impl ArtifactRuntime {
                 id: row.id.to_string(),
                 kind: kind_name(row.kind).to_owned(),
                 title: row.title,
+                format: row.format.map(format_view),
                 revision: row.revision,
                 updated_at_seconds: row.updated_at,
             })
@@ -350,6 +354,7 @@ fn parse_kind(value: &str) -> Result<ArtifactKind, ArtifactRuntimeError> {
         "sheets" => Ok(ArtifactKind::Sheets),
         "design" => Ok(ArtifactKind::Design),
         "data" => Ok(ArtifactKind::Data),
+        "text" => Ok(ArtifactKind::Text),
         _ => Err(ArtifactRuntimeError::Invalid),
     }
 }
@@ -361,36 +366,7 @@ const fn kind_name(kind: ArtifactKind) -> &'static str {
         ArtifactKind::Sheets => "sheets",
         ArtifactKind::Design => "design",
         ArtifactKind::Data => "data",
-    }
-}
-
-fn parse_format(value: &str) -> Result<ExportFormat, ArtifactRuntimeError> {
-    match value.to_ascii_lowercase().as_str() {
-        "markdown" => Ok(ExportFormat::Markdown),
-        "pdf" => Ok(ExportFormat::Pdf),
-        "pdf_deck" => Ok(ExportFormat::PdfDeck),
-        "csv" => Ok(ExportFormat::Csv),
-        "xlsx" => Ok(ExportFormat::Xlsx),
-        "svg" => Ok(ExportFormat::Svg),
-        "png" => Ok(ExportFormat::Png),
-        "json" => Ok(ExportFormat::Json),
-        "chart_image" => Ok(ExportFormat::ChartImage),
-        _ => Err(ArtifactRuntimeError::Invalid),
-    }
-}
-
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "map_err passes the owned error"
-)]
-fn map_error(error: ArtifactError) -> ArtifactRuntimeError {
-    match error {
-        ArtifactError::NotFound(_) => ArtifactRuntimeError::NotFound,
-        ArtifactError::Conflict { .. } => ArtifactRuntimeError::Conflict,
-        ArtifactError::Invalid(_) | ArtifactError::Oversize { .. } => ArtifactRuntimeError::Invalid,
-        ArtifactError::Io(_) | ArtifactError::Json(_) | ArtifactError::UnsupportedSchema { .. } => {
-            ArtifactRuntimeError::Unavailable
-        }
+        ArtifactKind::Text => "text",
     }
 }
 

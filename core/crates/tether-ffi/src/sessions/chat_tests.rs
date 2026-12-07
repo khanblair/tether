@@ -292,8 +292,8 @@ fn delete_removes_the_chat_folder() {
     assert!(runtime.list_chat_sessions().unwrap().is_empty());
 }
 
-/// Tools a chat must have: files, explore, web fetch, knowledge, and questions. Native web
-/// search is a provider switch, not a tool, so it is not listed.
+/// Tools a chat must have: files, explore, web fetch, knowledge, artifacts, and questions.
+/// Native web search is a provider switch, not a tool, so it is not listed.
 const CHAT_TOOLS: &[&str] = &[
     "read_file",
     "write_file",
@@ -309,6 +309,9 @@ const CHAT_TOOLS: &[&str] = &[
     "ask_user",
     "todo_write",
     "submit_plan",
+    "artifact_create",
+    "artifact_update",
+    "artifact_read",
 ];
 
 /// Tools a chat must not have: run and environment, Git and GitHub, CI, processes, preview,

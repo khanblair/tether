@@ -17,6 +17,8 @@ use tether_types::{ModelRef, PermissionMode, ProjectId, SessionId};
 #[path = "sessions/provider.rs"]
 mod provider;
 use provider::{provider_key, session_provider_factory};
+#[path = "sessions/artifact_source.rs"]
+mod artifact_source;
 mod chat;
 #[cfg(test)]
 mod chat_tests;

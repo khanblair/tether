@@ -113,6 +113,9 @@ fn a_moved_chat_gets_the_project_tool_list() {
         "github_repo_create",
         "environment",
         "process_list",
+        "artifact_create",
+        "artifact_update",
+        "artifact_read",
     ] {
         assert!(
             after.contains(&expected.to_owned()),

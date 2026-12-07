@@ -13,6 +13,7 @@ use tether_types::SessionId;
 use tether_workspace::PathGuard;
 
 use super::SessionRuntimeError;
+use super::artifact_source;
 use super::environment::LiveEnvironment;
 use super::open::{SessionToolRuntime, ToolWiring, skill_catalog};
 
@@ -127,5 +128,6 @@ fn chat_handlers(
             wiring.files_root.join("memory").join("vault"),
             Arc::new(Mutex::new(knowledge_store)),
         )),
+        artifact_source::handler(wiring, session)?,
     ])
 }

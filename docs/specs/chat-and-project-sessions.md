@@ -76,6 +76,7 @@ Permission modes still apply to file writes. Plan, Ask, Accept edits, Auto, and 
 3. Set `sessions.project_id` to the target. The session is now a project session: it gets run tools, Git, and CI like any other, and its file tools use the project root.
 4. File checkpoints made while the session was a chat are removed. Rewind after a move restores messages only for turns before the move. The UI says so in the move confirmation. Turns after the move checkpoint normally.
 5. The session keeps its title, messages, usage, and pin. Its `updated_at` does not change.
+6. The note in step 3 can scroll out of the model's view, so the environment report of a moved session repeats it on every turn as one line: the session started as a chat, and files made before the move are in the project folder `from-chat-<id>/` (with a `-2` style suffix when that name was taken). The core finds the folder on disk, so the line holds after a restart.
 
 Paths in earlier messages (for example `notes.md`) now live under `from-chat-xxxxxxxx/`. The core adds one system note to the session after the move naming that folder, so the model finds its files.
 

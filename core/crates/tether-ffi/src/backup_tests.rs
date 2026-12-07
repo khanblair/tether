@@ -477,3 +477,160 @@ fn newer_schema_is_rejected_before_restore_staging() {
         Err(BackupRuntimeError::UnsupportedSchema { found, .. }) if found == supported + 1
     ));
 }
+
+/// Adds one chat with a message and a file in its chat folder, and returns its id and folder.
+fn add_chat(fixture: &Fixture) -> (String, std::path::PathBuf) {
+    let mut store = Store::open(&fixture.database).expect("database");
+    let chat = store
+        .create_chat_session(
+            &ModelRef {
+                provider: Provider::OpenAi,
+                model_id: "fixture".into(),
+            },
+            PermissionMode::Ask,
+            4,
+        )
+        .expect("chat");
+    store
+        .begin_turn(&chat.id, "chat hello", 5)
+        .expect("chat message");
+    let workspace = store.chat_workspace(4).expect("chat workspace");
+    let folder = project_dir(&fixture.data.join("workspaces"), &workspace).join(chat.id.as_str());
+    fs::create_dir_all(&folder).expect("chat folder");
+    fs::write(folder.join("draft.md"), b"chat draft").expect("chat file");
+    (chat.id.to_string(), folder)
+}
+
+/// Creates a backup of the fixture, then restores it into a new clean folder with `selection`.
+fn restore_into_clean(
+    backup: &std::path::Path,
+    selection: Option<Vec<String>>,
+) -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let clean = tempfile::tempdir().expect("clean directory");
+    let data = clean.path().join("files");
+    let database = clean.path().join("databases/tether.db");
+    Store::open(&database).expect("clean database");
+    let runtime = BackupRuntime::new(
+        data.to_str().expect("clean data"),
+        database.to_str().expect("clean database"),
+    )
+    .expect("clean runtime");
+    runtime
+        .stage_restore(backup.to_string_lossy().into_owned(), None, selection)
+        .expect("stage");
+    apply_pending_restore(data.to_string_lossy().into_owned()).expect("apply");
+    (clean, data, database)
+}
+
+fn assert_chat_survives(data: &std::path::Path, database: &std::path::Path, chat_id: &str) {
+    let restored = Store::open(database).expect("restored database");
+    let chats = restored.list_chat_sessions().expect("chats");
+    assert_eq!(
+        chats
+            .iter()
+            .map(|chat| chat.id.as_str())
+            .collect::<Vec<_>>(),
+        [chat_id]
+    );
+    assert_eq!(
+        restored.messages(&chats[0].id).expect("chat history").len(),
+        1
+    );
+    let file = data.join("workspaces/chats").join(chat_id).join("draft.md");
+    assert_eq!(fs::read(file).expect("chat file"), b"chat draft");
+}
+
+#[test]
+fn chat_folder_and_history_survive_backup_and_restore_with_any_selection() {
+    let source = fixture();
+    let (chat_id, _folder) = add_chat(&source);
+    let backup = source.root.path().join("chats.tetherbackup");
+    let runtime = BackupRuntime::new(
+        source.data.to_str().expect("data path"),
+        source.database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+    let summary = runtime
+        .create_backup(backup.to_string_lossy().into_owned(), options(None))
+        .expect("backup");
+    assert_eq!(
+        summary.project_count, 1,
+        "the chat workspace is not a project"
+    );
+    assert_eq!(summary.session_count, 2);
+
+    let preview = runtime
+        .inspect_backup(backup.to_string_lossy().into_owned(), None)
+        .expect("preview");
+    assert_eq!(
+        preview.projects.len(),
+        1,
+        "the chat workspace is not listed"
+    );
+
+    let (_empty, empty_data, empty_database) = restore_into_clean(&backup, Some(Vec::new()));
+    assert_chat_survives(&empty_data, &empty_database, &chat_id);
+    assert_eq!(
+        Store::open(&empty_database)
+            .expect("restored")
+            .list_projects()
+            .expect("projects")
+            .len(),
+        0
+    );
+
+    let project_id = preview.projects[0].project_id.clone();
+    let (_chosen, chosen_data, chosen_database) =
+        restore_into_clean(&backup, Some(vec![project_id.clone()]));
+    assert_chat_survives(&chosen_data, &chosen_database, &chat_id);
+    assert_eq!(
+        Store::open(&chosen_database)
+            .expect("restored")
+            .list_projects()
+            .expect("projects")
+            .iter()
+            .map(|project| project.id.to_string())
+            .collect::<Vec<_>>(),
+        [project_id]
+    );
+}
+
+#[test]
+fn backup_without_history_carries_no_chat_and_restores_none() {
+    let source = fixture();
+    let _chat = add_chat(&source);
+    let backup = source.root.path().join("no-history.tetherbackup");
+    let runtime = BackupRuntime::new(
+        source.data.to_str().expect("data path"),
+        source.database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+    let mut no_history = options(None);
+    no_history.include_history = false;
+    runtime
+        .create_backup(backup.to_string_lossy().into_owned(), no_history)
+        .expect("backup");
+    let (_clean, data, database) = restore_into_clean(&backup, None);
+    let restored = Store::open(&database).expect("restored database");
+    assert_eq!(restored.list_chat_sessions().expect("chats").len(), 0);
+    assert!(!data.join("workspaces/chats").exists());
+}
+
+#[test]
+fn chat_workspace_without_a_folder_still_backs_up() {
+    let source = fixture();
+    Store::open(&source.database)
+        .expect("database")
+        .chat_workspace(4)
+        .expect("chat workspace");
+    let backup = source.root.path().join("empty-chat.tetherbackup");
+    let runtime = BackupRuntime::new(
+        source.data.to_str().expect("data path"),
+        source.database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+    runtime
+        .create_backup(backup.to_string_lossy().into_owned(), options(None))
+        .expect("backup");
+    restore_into_clean(&backup, None);
+}

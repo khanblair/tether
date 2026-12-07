@@ -537,3 +537,78 @@ fn reset_removes_private_children_database_sidecars_and_not_external_workspaces(
         Err(StorageError::InvalidPath)
     ));
 }
+
+#[test]
+fn history_retention_removes_the_folder_of_each_deleted_chat() {
+    let history = fixture();
+    history
+        .runtime
+        .set_retention(RetentionView {
+            checkpoint_days: 0,
+            history_days: 90,
+        })
+        .unwrap();
+    let model = ModelRef {
+        provider: Provider::OpenAi,
+        model_id: "fixture".into(),
+    };
+    let (old, running, recent, workspace) = {
+        let mut store = Store::open(&history.database).unwrap();
+        let workspace = store.chat_workspace(0).unwrap();
+        let old = store
+            .create_chat_session(&model, PermissionMode::Ask, 0)
+            .unwrap()
+            .id;
+        let running = store
+            .create_chat_session(&model, PermissionMode::Ask, 0)
+            .unwrap()
+            .id;
+        store
+            .set_session_status(&running, SessionStatus::Streaming, 0)
+            .unwrap();
+        let recent = store
+            .create_chat_session(&model, PermissionMode::Ask, 7_776_000_000)
+            .unwrap()
+            .id;
+        (old, running, recent, workspace)
+    };
+    let folder = |id: &SessionId| project_dir(&history.workspaces, &workspace).join(id.as_str());
+    for id in [&old, &running, &recent] {
+        fs::create_dir_all(folder(id)).unwrap();
+        fs::write(folder(id).join("draft.md"), "draft").unwrap();
+    }
+
+    let report = history.runtime.apply_retention(7_776_000_001).unwrap();
+
+    assert_eq!(report.sessions_deleted, 1);
+    assert!(
+        !folder(&old).exists(),
+        "the deleted chat's folder is removed"
+    );
+    assert!(folder(&running).join("draft.md").exists());
+    assert!(folder(&recent).join("draft.md").exists());
+}
+
+#[test]
+fn storage_lists_no_chat_workspace_after_a_chat_exists() {
+    let fixture = fixture();
+    let project = project(&fixture, "Demo", None);
+    let mut store = Store::open(&fixture.database).unwrap();
+    store
+        .create_chat_session(
+            &ModelRef {
+                provider: Provider::OpenAi,
+                model_id: "fixture".into(),
+            },
+            PermissionMode::Ask,
+            2,
+        )
+        .unwrap();
+    let workspace = store.chat_workspace(3).unwrap();
+    let rows = fixture.runtime.project_storage().unwrap();
+    assert!(
+        rows.iter()
+            .all(|row| row.project_id != workspace.id.as_str())
+    );
+    assert!(rows.iter().any(|row| row.project_id == project.id.as_str()));
+}

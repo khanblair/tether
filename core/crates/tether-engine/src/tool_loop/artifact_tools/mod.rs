@@ -11,10 +11,12 @@ use crate::permissions::Effect;
 const MAX_TITLE_CHARS: usize = 120;
 const MAX_NOTE_CHARS: usize = 120;
 const MAX_LANGUAGE_CHARS: usize = 32;
+const MAX_BODY_BYTES: usize = 5 * 1024 * 1024;
 const CREATE_TOOL: &str = "artifact_create";
 const UPDATE_TOOL: &str = "artifact_update";
 const READ_TOOL: &str = "artifact_read";
 
+mod read;
 mod schema;
 use schema::{create_schema, read_schema, update_schema};
 
@@ -124,7 +126,7 @@ impl ToolHandler for ArtifactTools {
         vec![
             ToolSpec {
                 name: CREATE_TOOL.into(),
-                description: "Make a document, web page, SVG image, code file, or table the person can open, read, copy, and export in the app. Use it when the person asks you to write or build something they will keep or use, instead of pasting the whole thing in your reply. Say in your reply what you made, in one or two sentences. document is Markdown. webpage is one self-contained HTML file with inline CSS and JS and no network calls. image is one SVG with a viewBox and no scripts. code is one file, with language. table is CSV with a header row. The body is at most 512 KiB.".into(),
+                description: "Make a document, web page, SVG image, code file, or table the person can open, read, copy, and export in the app. Use it when the person asks you to write or build something they will keep or use, instead of pasting the whole thing in your reply. Say in your reply what you made, in one or two sentences. document is Markdown. webpage is one self-contained HTML file with inline CSS and JS and no network calls. image is one SVG with a viewBox and no scripts. code is one file, with language. table is CSV with a header row. The body is at most 5 MiB and should be as short as the job needs.".into(),
                 input_schema_json: create_schema().to_string(),
             },
             ToolSpec {
@@ -134,7 +136,7 @@ impl ToolHandler for ArtifactTools {
             },
             ToolSpec {
                 name: READ_TOOL.into(),
-                description: "Read the current version, format, and complete body of an artifact.".into(),
+                description: "Returns up to 64 KiB of the body per call. When next_offset is not null, call again with offset set to next_offset until it is null. artifact_update needs the whole new body, so read all of it first.".into(),
                 input_schema_json: read_schema().to_string(),
             },
         ]
@@ -173,6 +175,10 @@ impl ToolHandler for ArtifactTools {
     ) -> BoxFuture<'a, Result<ToolOutput, String>> {
         Box::pin(async move { self.execute_call(&call) })
     }
+
+    fn result_limit(&self, tool: &str) -> Option<usize> {
+        (tool == READ_TOOL).then_some(262_144)
+    }
 }
 
 impl ArtifactTools {
@@ -210,24 +216,10 @@ impl ArtifactTools {
 
     fn execute_read(&self, value: &Value) -> Result<ToolOutput, String> {
         let result = self.source.read(required_string(value, "id")?);
-        result.map_or_else(map_source_error, read_json)
+        result.map_or_else(map_source_error, |artifact| {
+            read::read_json(artifact, value)
+        })
     }
-}
-
-fn read_json(artifact: ArtifactText) -> Result<ToolOutput, String> {
-    let mut result = json!({
-        "artifact_id": artifact.info.id,
-        "title": artifact.info.title,
-        "format": artifact.info.format,
-        "version": artifact.info.version,
-        "content": artifact.text,
-    });
-    if let Some(language) = artifact.language {
-        result["language"] = Value::String(language);
-    }
-    serde_json::to_string(&result)
-        .map(output)
-        .map_err(|_| "could not encode artifact result".to_owned())
 }
 
 fn prepare_create(value: &Value) -> Result<String, String> {
@@ -255,9 +247,10 @@ fn prepare_update(value: &Value) -> Result<String, String> {
 }
 
 fn prepare_read(value: &Value) -> Result<String, String> {
-    reject_unknown(value, &["id"])?;
+    reject_unknown(value, &["id", "offset", "limit"])?;
     let id = required_string(value, "id")?;
     validate_identifier(id)?;
+    read::validate(value)?;
     Ok(format!("artifact: {id}"))
 }
 
@@ -382,5 +375,7 @@ fn map_source_error(error: ArtifactToolError) -> Result<ToolOutput, String> {
     })
 }
 
+#[cfg(test)]
+mod read_tests;
 #[cfg(test)]
 mod tests;

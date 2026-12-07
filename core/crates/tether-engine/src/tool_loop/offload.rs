@@ -3,18 +3,31 @@
 use tether_store::BlobStore;
 use tether_types::{CoreError, MessagePart, Role};
 
-use super::{
-    MAX_RESULT_CHARS, RESULT_HEAD_BYTES, RESULT_TAIL_BYTES, ToolLoopContext, now_ms, storage_error,
-};
+use super::{RESULT_HEAD_BYTES, RESULT_TAIL_BYTES, ToolLoopContext, now_ms, storage_error};
+
+#[derive(Clone, Copy)]
+pub(super) struct ToolResultOptions {
+    pub(super) is_error: bool,
+    pub(super) result_limit: Option<usize>,
+}
+
+impl ToolResultOptions {
+    pub(super) const fn new(is_error: bool, result_limit: Option<usize>) -> Self {
+        Self {
+            is_error,
+            result_limit,
+        }
+    }
+}
 
 pub(super) fn append_tool_result(
     context: &mut ToolLoopContext<'_>,
     request: &mut tether_providers::ChatRequest,
     id: &tether_types::ToolCallId,
-    is_error: bool,
+    options: ToolResultOptions,
     text: &str,
 ) -> Result<(), CoreError> {
-    let (preview, result_ref) = offload_result(context.blobs, text)?;
+    let (preview, result_ref) = offload_result(context.blobs, options.result_limit, text)?;
     let tool_message = context
         .store
         .append_message(
@@ -22,7 +35,7 @@ pub(super) fn append_tool_result(
             Role::Tool,
             &[MessagePart::ToolResult {
                 tool_call_id: id.clone(),
-                is_error,
+                is_error: options.is_error,
                 text: preview,
                 result_ref,
             }],
@@ -33,8 +46,13 @@ pub(super) fn append_tool_result(
     Ok(())
 }
 
-fn offload_result(blobs: &BlobStore, value: &str) -> Result<(String, Option<String>), CoreError> {
-    if value.len() <= MAX_RESULT_CHARS {
+fn offload_result(
+    blobs: &BlobStore,
+    result_limit: Option<usize>,
+    value: &str,
+) -> Result<(String, Option<String>), CoreError> {
+    let result_limit = result_limit.unwrap_or(super::MAX_RESULT_CHARS);
+    if value.len() <= result_limit {
         return Ok((value.to_owned(), None));
     }
     let hash = blobs.put(value.as_bytes()).map_err(|_| storage_error())?;

@@ -2,8 +2,6 @@
     <string name="artifacts_title">Artifacts</string>
     <string name="artifacts_save_from_session">Save as artifact</string>
     <string name="artifacts_review_proposal">Review artifact before saving</string>
-    <string name="artifacts_proposal_type">Artifact type</string>
-    <string name="artifacts_proposal_selected">Selected</string>
     <string name="artifacts_proposal_content">Content to save</string>
     <string name="artifacts_confirm_save">Save artifact</string>
     <string name="artifacts_search">Search artifacts</string>

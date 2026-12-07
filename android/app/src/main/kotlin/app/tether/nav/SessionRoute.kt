@@ -136,8 +136,8 @@ internal fun SessionRoute(
             initialDraft = draft,
             startDraft = startDraft,
             initialImage = image,
-            artifactGateway = module.artifactGateway,
-            onOpenArtifact = { id -> nav.open("artifacts/${android.net.Uri.encode(id)}") },
+            artifactGateway = module.textArtifactGateway,
+            onOpenArtifact = { id -> nav.open(artifactViewPath(id)) },
             reviewGateway = reviewGateway,
             onOpenFinding =
                 projectId?.let { id -> { path, line -> nav.open(fileViewPath(id, path, line)) } },

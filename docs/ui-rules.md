@@ -66,7 +66,7 @@ Compact (phone portrait), from top to bottom:
 - Header: the logo and "Tether". Tapping it opens Home. The theme choice is not here; it lives in Settings, Appearance.
 - Destinations, current one highlighted with `tonal`: **Projects**, **Sessions** (with the count of sessions that need the user when it is not zero), **Runs**, **Usage and cost**, **Artifacts**, **Scheduled tasks**, and **Skills and memory**. Edit drawer can hide the optional ones. Usage and cost and Skills and memory leave the drawer when the Usage screen and the Settings regroup ship (brief steps R6).
 - Then a **Pinned** group, which collapses, and **Recents**: one flat list of sessions, newest first, with the project name and the state as the subtitle ("tether · Needs approval"). Recents show the 20 newest unpinned sessions, then "See all sessions" with the count that is left, which opens Sessions. A pin never counts against the 20. Long press renames a session; Sessions has the same action in a visible menu.
-- One bottom row, always in the same place: **Settings** (round), **Search** (wide, opens message search), and **New chat** (round, the accent, opens Home as an empty chat). All three are as tall as a text field (`size.composer-min`), and Search has a field's fill, icon, and text. Edit drawer is in Settings.
+- One bottom row, always in the same place: **Settings** (round), **Search** (wide, opens search everything), and **New chat** (round, the accent, opens Home as an empty chat). All three are as tall as a text field (`size.composer-min`), and Search has a field's fill, icon, and text. Edit drawer is in Settings.
 - Choosing a destination clears the screens above Home, so Back from any of them goes Home. The drawer opens by swipe only on Home, Projects, and Sessions. On every screen an open drawer closes when the dimmed area is tapped, when it is swiped away, or with Back.
 
 ### Theme choice
@@ -164,7 +164,11 @@ Compact (phone portrait), from top to bottom:
 - It does not provide mouse reporting, mouse selection, or full terminfo compatibility.
 - Long press copies the visible terminal rows. The shell has no horizontal scrolling.
 
+### Search
+- One Search screen (`docs/specs/global-search.md`), from the drawer's Search button and Home's Search icon. It finds sessions and chats, projects, files, artifacts, notes, skills, schedules, and settings, grouped under headings with filter chips. A blank field shows recent searches. The accent color is only for focus.
+
 ### Settings
+- Every row a person can see on a settings screen has an entry in the search index (`app/tether/search/index/`). Add or rename a row, and edit its entry in the same pull request. A unit test fails when a settings route has no entry.
 - Grouped list matching product-scope.md F19. The page has labeled sections, in this order: the profile card (no heading); **Models** (Model providers, Models and defaults, Permissions, Budgets); **Tools and agent** (Skills and memory, MCP servers, Executors, Agent readiness, Quality gate, GitHub); **Connections** (Chat connectors); **App** (Appearance, Notifications, Keep Tether running, Edit drawer); **Privacy and data** (Privacy, Storage); and About and updates (no heading). Each section is one list group under its heading, and each row opens its own screen.
 - Appearance replaces the inline theme control on the main Settings list. It contains the live
   preview, theme, interface size, text size, accent color, custom color picker, and reset actions.

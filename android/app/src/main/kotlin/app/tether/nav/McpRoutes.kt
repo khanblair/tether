@@ -24,7 +24,7 @@ import app.tether.settings.mcp.McpServersViewModel
 
 private const val MCP_SERVER_ROUTE = "settings/mcp/{serverId}"
 
-private fun mcpServerPath(serverId: String) = "settings/mcp/${Uri.encode(serverId)}"
+internal fun mcpServerPath(serverId: String) = "settings/mcp/${Uri.encode(serverId)}"
 
 /** The MCP server list, with its add sheet, and one server's detail screen. */
 internal fun NavGraphBuilder.mcpRoutes(

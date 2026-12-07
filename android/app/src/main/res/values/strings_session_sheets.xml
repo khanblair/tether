@@ -115,12 +115,4 @@
     <string name="session_error_rewind">The rewind could not run.</string>
     <string name="session_error_checkpoint_unavailable">Those files were removed to free space, so only the conversation can be rewound.</string>
 
-    <!-- Message search and its drawer entry. -->
-    <string name="session_search_title">Search</string>
-    <string name="session_search_placeholder">Search messages</string>
-    <string name="session_search_hint">Type to search every saved message.</string>
-    <string name="session_search_none">Nothing found.</string>
-    <string name="session_search_scope_project">This project</string>
-    <string name="session_search_scope_all">All projects</string>
-    <string name="session_error_search">The search could not run.</string>
 </resources>

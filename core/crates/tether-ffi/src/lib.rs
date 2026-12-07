@@ -3,6 +3,7 @@
 mod approvals;
 mod archive;
 mod artifacts;
+mod artifacts_text;
 mod attachments;
 mod backup;
 mod callbacks;
@@ -80,6 +81,7 @@ use tether_engine::Core;
 pub use artifacts::{
     ArtifactRuntime, ArtifactRuntimeError, ArtifactSummaryView, ArtifactTemplateView, ArtifactView,
 };
+pub use artifacts_text::{ArtifactFormatView, TextArtifactView, TextVersionView};
 pub use backup::{
     BackupOptionsView, BackupPreviewView, BackupProjectView, BackupRuntime, BackupRuntimeError,
     BackupSummaryView, RestoreOutcomeView, RestorePlanView, apply_pending_restore,

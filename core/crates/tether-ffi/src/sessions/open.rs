@@ -8,6 +8,7 @@ use tether_store::{BlobStore, ProjectKind, SessionRecord, Store};
 use tether_types::SessionId;
 use tether_workspace::PathGuard;
 
+use super::artifact_source;
 use super::chat_tools::{chat_tool_runtime, session_root};
 use super::environment::LiveEnvironment;
 use super::{
@@ -266,6 +267,7 @@ pub(super) fn session_tool_runtime(
         wiring.files_root.join("memory").join("vault"),
         Arc::new(Mutex::new(knowledge_store)),
     )));
+    handlers.push(artifact_source::handler(&wiring, session)?);
     handlers.push(Arc::new(tether_engine::ProcessTools::new(Arc::clone(
         &background,
     ))));

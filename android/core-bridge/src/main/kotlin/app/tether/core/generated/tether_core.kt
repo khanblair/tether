@@ -989,6 +989,18 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_artifactruntime_templates(
     ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_create_text(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_get_text(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_get_text_version(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_restore_text_version(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_save_text(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_text_versions(
+    ): Int
     external fun uniffi_tether_core_checksum_method_backupruntime_cancel_staged_restore(
     ): Int
     external fun uniffi_tether_core_checksum_method_backupruntime_create_backup(
@@ -1425,6 +1437,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_list_runs(
     ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_discard_empty_sessions(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_start_chat_session(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_start_session(
+    ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_tool_result_full(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_rerun_elsewhere(
@@ -1702,6 +1720,18 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_artifactruntime_save(`ptr`: Long,`id`: RustBuffer.ByValue,`expectedRevision`: Long,`title`: RustBuffer.ByValue,`payloadJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_artifactruntime_templates(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_create_text(`ptr`: Long,`title`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,`sourceProjectId`: RustBuffer.ByValue,`sourceSessionId`: RustBuffer.ByValue,`author`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_get_text(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_get_text_version(`ptr`: Long,`id`: RustBuffer.ByValue,`number`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_restore_text_version(`ptr`: Long,`id`: RustBuffer.ByValue,`number`: Long,`expectedVersion`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_save_text(`ptr`: Long,`id`: RustBuffer.ByValue,`expectedVersion`: Long,`text`: RustBuffer.ByValue,`author`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_text_versions(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_clone_backupruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -2289,6 +2319,12 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_list_runs(`ptr`: Long,`projectId`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_discard_empty_sessions(`ptr`: Long,`minAgeMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    external fun uniffi_tether_core_fn_method_sessionruntime_start_chat_session(`ptr`: Long,`provider`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_start_session(`ptr`: Long,`projectId`: RustBuffer.ByValue,`provider`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_tool_result_full(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`blobId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_rerun_elsewhere(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`toolCallId`: RustBuffer.ByValue,`executor`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2692,6 +2728,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_artifactruntime_templates() and 0xFFFF) != 6793) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_create_text() and 0xFFFF) != 45720) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_get_text() and 0xFFFF) != 48336) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_get_text_version() and 0xFFFF) != 64519) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_restore_text_version() and 0xFFFF) != 46787) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_save_text() and 0xFFFF) != 54543) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_text_versions() and 0xFFFF) != 26525) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_backupruntime_cancel_staged_restore() and 0xFFFF) != 34704) {
@@ -3346,6 +3400,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_runs() and 0xFFFF) != 1860) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_discard_empty_sessions() and 0xFFFF) != 6871) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_start_chat_session() and 0xFFFF) != 37891) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_start_session() and 0xFFFF) != 2956) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_tool_result_full() and 0xFFFF) != 3507) {
@@ -4290,6 +4353,56 @@ public interface ArtifactRuntimeInterface {
      */
     fun `templates`(): List<ArtifactTemplateView>
     
+    /**
+     * Creates a version-one Text artifact.
+     *
+     * # Errors
+     * Returns an error when the author, title, format, body, or storage is invalid.
+     */
+    fun `createText`(`title`: kotlin.String, `format`: ArtifactFormatView, `language`: kotlin.String?, `text`: kotlin.String, `sourceProjectId`: kotlin.String?, `sourceSessionId`: kotlin.String?, `author`: kotlin.String): TextArtifactView
+    
+    /**
+     * Loads the current Text artifact.
+     *
+     * # Errors
+     * Returns an error for an invalid ID, another artifact kind, or unavailable storage.
+     */
+    fun `getText`(`id`: kotlin.String): TextArtifactView
+    
+    /**
+     * Loads a retained Text version.
+     *
+     * # Errors
+     * Returns an error when the version was pruned, the ID is invalid, or the artifact is not
+     * Text.
+     */
+    fun `getTextVersion`(`id`: kotlin.String, `number`: kotlin.ULong): TextArtifactView
+    
+    /**
+     * Restores a retained Text version as a new version.
+     *
+     * # Errors
+     * Returns an error when the version was pruned, the expected version is stale, or storage
+     * cannot write.
+     */
+    fun `restoreTextVersion`(`id`: kotlin.String, `number`: kotlin.ULong, `expectedVersion`: kotlin.ULong): TextArtifactView
+    
+    /**
+     * Saves the next Text version with the existing format and language.
+     *
+     * # Errors
+     * Returns an error for an invalid author, stale version, invalid body, or unavailable storage.
+     */
+    fun `saveText`(`id`: kotlin.String, `expectedVersion`: kotlin.ULong, `text`: kotlin.String, `author`: kotlin.String, `note`: kotlin.String?): TextArtifactView
+    
+    /**
+     * Lists retained Text versions newest first.
+     *
+     * # Errors
+     * Returns an error for an invalid ID, another artifact kind, or unavailable storage.
+     */
+    fun `textVersions`(`id`: kotlin.String): List<TextVersionView>
+    
     companion object
 }
 
@@ -4665,6 +4778,147 @@ open class ArtifactRuntime: Disposable, AutoCloseable, ArtifactRuntimeInterface
     UniffiLib.uniffi_tether_core_fn_method_artifactruntime_templates(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creates a version-one Text artifact.
+     *
+     * # Errors
+     * Returns an error when the author, title, format, body, or storage is invalid.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `createText`(`title`: kotlin.String, `format`: ArtifactFormatView, `language`: kotlin.String?, `text`: kotlin.String, `sourceProjectId`: kotlin.String?, `sourceSessionId`: kotlin.String?, `author`: kotlin.String): TextArtifactView {
+            return FfiConverterTypeTextArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_create_text(
+        it,
+        
+        FfiConverterString.lower(`title`),
+        FfiConverterTypeArtifactFormatView.lower(`format`),
+        FfiConverterOptionalString.lower(`language`),
+        FfiConverterString.lower(`text`),
+        FfiConverterOptionalString.lower(`sourceProjectId`),
+        FfiConverterOptionalString.lower(`sourceSessionId`),
+        FfiConverterString.lower(`author`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Loads the current Text artifact.
+     *
+     * # Errors
+     * Returns an error for an invalid ID, another artifact kind, or unavailable storage.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `getText`(`id`: kotlin.String): TextArtifactView {
+            return FfiConverterTypeTextArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_get_text(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Loads a retained Text version.
+     *
+     * # Errors
+     * Returns an error when the version was pruned, the ID is invalid, or the artifact is not
+     * Text.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `getTextVersion`(`id`: kotlin.String, `number`: kotlin.ULong): TextArtifactView {
+            return FfiConverterTypeTextArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_get_text_version(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterULong.lower(`number`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Restores a retained Text version as a new version.
+     *
+     * # Errors
+     * Returns an error when the version was pruned, the expected version is stale, or storage
+     * cannot write.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `restoreTextVersion`(`id`: kotlin.String, `number`: kotlin.ULong, `expectedVersion`: kotlin.ULong): TextArtifactView {
+            return FfiConverterTypeTextArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_restore_text_version(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterULong.lower(`number`),
+        FfiConverterULong.lower(`expectedVersion`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Saves the next Text version with the existing format and language.
+     *
+     * # Errors
+     * Returns an error for an invalid author, stale version, invalid body, or unavailable storage.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `saveText`(`id`: kotlin.String, `expectedVersion`: kotlin.ULong, `text`: kotlin.String, `author`: kotlin.String, `note`: kotlin.String?): TextArtifactView {
+            return FfiConverterTypeTextArtifactView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_save_text(
+        it,
+        
+        FfiConverterString.lower(`id`),
+        FfiConverterULong.lower(`expectedVersion`),
+        FfiConverterString.lower(`text`),
+        FfiConverterString.lower(`author`),
+        FfiConverterOptionalString.lower(`note`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Lists retained Text versions newest first.
+     *
+     * # Errors
+     * Returns an error for an invalid ID, another artifact kind, or unavailable storage.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `textVersions`(`id`: kotlin.String): List<TextVersionView> {
+            return FfiConverterSequenceTypeTextVersionView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_text_versions(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
 }
     }
     )
@@ -16993,6 +17247,30 @@ public interface SessionRuntimeInterface {
     fun `listRuns`(`projectId`: kotlin.String, `limit`: kotlin.UInt): List<RunHistoryView>
     
     /**
+     * Deletes old empty sessions, excluding sessions with open runners.
+     *
+     * # Errors
+     * Returns an error when the store cannot list the candidate sessions.
+     */
+    fun `discardEmptySessions`(`minAgeMs`: kotlin.Long): kotlin.UInt
+    
+    /**
+     * Starts a chat session, reusing an unused empty chat when possible.
+     *
+     * # Errors
+     * Returns `EmptyInput` for a blank model, or an error when chat storage cannot be updated.
+     */
+    fun `startChatSession`(`provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView
+    
+    /**
+     * Starts a project session, reusing an unused empty session when possible.
+     *
+     * # Errors
+     * Returns `EmptyInput` for a blank model, or the same storage errors as session creation.
+     */
+    fun `startSession`(`projectId`: kotlin.String, `provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView
+    
+    /**
      * Reads an offloaded tool result for a session, capped at 4 MiB.
      *
      * # Errors
@@ -18724,6 +19002,72 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
         
         FfiConverterString.lower(`projectId`),
         FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Deletes old empty sessions, excluding sessions with open runners.
+     *
+     * # Errors
+     * Returns an error when the store cannot list the candidate sessions.
+     */
+    @Throws(SessionRuntimeException::class)override fun `discardEmptySessions`(`minAgeMs`: kotlin.Long): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_discard_empty_sessions(
+        it,
+        
+        FfiConverterLong.lower(`minAgeMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Starts a chat session, reusing an unused empty chat when possible.
+     *
+     * # Errors
+     * Returns `EmptyInput` for a blank model, or an error when chat storage cannot be updated.
+     */
+    @Throws(SessionRuntimeException::class)override fun `startChatSession`(`provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView {
+            return FfiConverterTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_start_chat_session(
+        it,
+        
+        FfiConverterTypeProviderView.lower(`provider`),
+        FfiConverterString.lower(`modelId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Starts a project session, reusing an unused empty session when possible.
+     *
+     * # Errors
+     * Returns `EmptyInput` for a blank model, or the same storage errors as session creation.
+     */
+    @Throws(SessionRuntimeException::class)override fun `startSession`(`projectId`: kotlin.String, `provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView {
+            return FfiConverterTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_start_session(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterTypeProviderView.lower(`provider`),
+        FfiConverterString.lower(`modelId`),_status)
 }
     }
     )
@@ -22918,6 +23262,11 @@ data class ArtifactSummaryView (
     var `kind`: kotlin.String
     , 
     /**
+     * Text format, or none for an editor artifact.
+     */
+    var `format`: ArtifactFormatView?
+    , 
+    /**
      * User title.
      */
     var `title`: kotlin.String
@@ -22949,6 +23298,7 @@ public object FfiConverterTypeArtifactSummaryView: FfiConverterRustBuffer<Artifa
         return ArtifactSummaryView(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalTypeArtifactFormatView.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
@@ -22958,6 +23308,7 @@ public object FfiConverterTypeArtifactSummaryView: FfiConverterRustBuffer<Artifa
     override fun allocationSize(value: ArtifactSummaryView) = (
             FfiConverterString.allocationSize(value.`id`) +
             FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterOptionalTypeArtifactFormatView.allocationSize(value.`format`) +
             FfiConverterString.allocationSize(value.`title`) +
             FfiConverterULong.allocationSize(value.`revision`) +
             FfiConverterULong.allocationSize(value.`updatedAtSeconds`)
@@ -22966,6 +23317,7 @@ public object FfiConverterTypeArtifactSummaryView: FfiConverterRustBuffer<Artifa
     override fun write(value: ArtifactSummaryView, buf: ByteBuffer) {
             FfiConverterString.write(value.`id`, buf)
             FfiConverterString.write(value.`kind`, buf)
+            FfiConverterOptionalTypeArtifactFormatView.write(value.`format`, buf)
             FfiConverterString.write(value.`title`, buf)
             FfiConverterULong.write(value.`revision`, buf)
             FfiConverterULong.write(value.`updatedAtSeconds`, buf)
@@ -30797,6 +31149,188 @@ public object FfiConverterTypeSkillView: FfiConverterRustBuffer<SkillView> {
 
 
 /**
+ * A loaded agent-created text artifact.
+ */
+data class TextArtifactView (
+    /**
+     * Stable artifact ID.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * User-visible title.
+     */
+    var `title`: kotlin.String
+    , 
+    /**
+     * Body format.
+     */
+    var `format`: ArtifactFormatView
+    , 
+    /**
+     * Optional source language.
+     */
+    var `language`: kotlin.String?
+    , 
+    /**
+     * Text body.
+     */
+    var `text`: kotlin.String
+    , 
+    /**
+     * Current or requested version number.
+     */
+    var `version`: kotlin.ULong
+    , 
+    /**
+     * Creation time in Unix seconds.
+     */
+    var `createdAt`: kotlin.ULong
+    , 
+    /**
+     * Save time in Unix seconds.
+     */
+    var `updatedAt`: kotlin.ULong
+    , 
+    /**
+     * Source project, when present.
+     */
+    var `sourceProjectId`: kotlin.String?
+    , 
+    /**
+     * Source session, when present.
+     */
+    var `sourceSessionId`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTextArtifactView: FfiConverterRustBuffer<TextArtifactView> {
+    override fun read(buf: ByteBuffer): TextArtifactView {
+        return TextArtifactView(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeArtifactFormatView.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TextArtifactView) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterTypeArtifactFormatView.allocationSize(value.`format`) +
+            FfiConverterOptionalString.allocationSize(value.`language`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterULong.allocationSize(value.`version`) +
+            FfiConverterULong.allocationSize(value.`createdAt`) +
+            FfiConverterULong.allocationSize(value.`updatedAt`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceProjectId`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceSessionId`)
+    )
+
+    override fun write(value: TextArtifactView, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterTypeArtifactFormatView.write(value.`format`, buf)
+            FfiConverterOptionalString.write(value.`language`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterULong.write(value.`version`, buf)
+            FfiConverterULong.write(value.`createdAt`, buf)
+            FfiConverterULong.write(value.`updatedAt`, buf)
+            FfiConverterOptionalString.write(value.`sourceProjectId`, buf)
+            FfiConverterOptionalString.write(value.`sourceSessionId`, buf)
+    }
+}
+
+
+
+/**
+ * A compact text version entry.
+ */
+data class TextVersionView (
+    /**
+     * Revision number.
+     */
+    var `number`: kotlin.ULong
+    , 
+    /**
+     * Actor that saved the revision.
+     */
+    var `author`: kotlin.String
+    , 
+    /**
+     * Optional reason for the save.
+     */
+    var `note`: kotlin.String?
+    , 
+    /**
+     * Save time in Unix seconds.
+     */
+    var `savedAt`: kotlin.ULong
+    , 
+    /**
+     * UTF-8 byte size of the snapshot.
+     */
+    var `bytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTextVersionView: FfiConverterRustBuffer<TextVersionView> {
+    override fun read(buf: ByteBuffer): TextVersionView {
+        return TextVersionView(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TextVersionView) = (
+            FfiConverterULong.allocationSize(value.`number`) +
+            FfiConverterString.allocationSize(value.`author`) +
+            FfiConverterOptionalString.allocationSize(value.`note`) +
+            FfiConverterULong.allocationSize(value.`savedAt`) +
+            FfiConverterULong.allocationSize(value.`bytes`)
+    )
+
+    override fun write(value: TextVersionView, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`number`, buf)
+            FfiConverterString.write(value.`author`, buf)
+            FfiConverterOptionalString.write(value.`note`, buf)
+            FfiConverterULong.write(value.`savedAt`, buf)
+            FfiConverterULong.write(value.`bytes`, buf)
+    }
+}
+
+
+
+/**
  * One effective quality threshold and its source.
  */
 data class ThresholdView (
@@ -31917,6 +32451,61 @@ public object FfiConverterTypeApprovalKindView: FfiConverterRustBuffer<ApprovalK
     override fun allocationSize(value: ApprovalKindView) = 4UL
 
     override fun write(value: ApprovalKindView, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * A text artifact's body format at the platform boundary.
+ */
+
+enum class ArtifactFormatView {
+    
+    /**
+     * Markdown document.
+     */
+    DOCUMENT,
+    /**
+     * One HTML page.
+     */
+    WEB_PAGE,
+    /**
+     * One SVG image.
+     */
+    IMAGE,
+    /**
+     * One source code file.
+     */
+    CODE,
+    /**
+     * Comma-separated values.
+     */
+    TABLE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeArtifactFormatView: FfiConverterRustBuffer<ArtifactFormatView> {
+    override fun read(buf: ByteBuffer) = try {
+        ArtifactFormatView.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ArtifactFormatView) = 4UL
+
+    override fun write(value: ArtifactFormatView, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -41101,6 +41690,38 @@ public object FfiConverterOptionalTypeWorkflowProposalView: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeArtifactFormatView: FfiConverterRustBuffer<ArtifactFormatView?> {
+    override fun read(buf: ByteBuffer): ArtifactFormatView? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeArtifactFormatView.read(buf)
+    }
+
+    override fun allocationSize(value: ArtifactFormatView?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeArtifactFormatView.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ArtifactFormatView?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeArtifactFormatView.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeConnectorErrorKindView: FfiConverterRustBuffer<ConnectorErrorKindView?> {
     override fun read(buf: ByteBuffer): ConnectorErrorKindView? {
         if (buf.get().toInt() == 0) {
@@ -42995,6 +43616,34 @@ public object FfiConverterSequenceTypeSkillView: FfiConverterRustBuffer<List<Ski
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeSkillView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeTextVersionView: FfiConverterRustBuffer<List<TextVersionView>> {
+    override fun read(buf: ByteBuffer): List<TextVersionView> {
+        val len = buf.getInt()
+        return List<TextVersionView>(len) {
+            FfiConverterTypeTextVersionView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TextVersionView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTextVersionView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TextVersionView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTextVersionView.write(it, buf)
         }
     }
 }

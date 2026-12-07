@@ -14,7 +14,14 @@ pub const MANIFEST_PATH: &str = "tether-backup.json";
 
 const MAX_FILES: usize = 100_000;
 const MAX_JSON_BYTES: usize = 8 * 1024 * 1024;
-const SAFE_ROOTS: [&str; 5] = ["db/", "memory/", "skills/", "projects/", "blobs/"];
+const SAFE_ROOTS: [&str; 6] = [
+    "db/",
+    "memory/",
+    "skills/",
+    "artifacts/",
+    "projects/",
+    "blobs/",
+];
 
 /// Describes all data stored in a backup.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

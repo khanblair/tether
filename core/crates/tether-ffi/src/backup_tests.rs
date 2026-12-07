@@ -169,6 +169,58 @@ fn backup_create_inspect_and_selected_restore_round_trip_history() {
 }
 
 #[test]
+fn artifacts_library_survives_backup_and_restore() {
+    let source = fixture();
+    let artifact_bytes = {
+        let mut bytes = Vec::with_capacity(25 * 1024 * 1024);
+        bytes.push(b'"');
+        bytes.resize(25 * 1024 * 1024 - 1, b'a');
+        bytes.push(b'"');
+        bytes
+    };
+    fs::create_dir_all(source.data.join("artifacts")).expect("artifacts folder");
+    fs::write(
+        source.data.join("artifacts/artifacts.json"),
+        &artifact_bytes,
+    )
+    .expect("artifacts file");
+    let backup = source.root.path().join("artifacts.tetherbackup");
+    let runtime = BackupRuntime::new(
+        source.data.to_str().expect("data path"),
+        source.database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+
+    runtime
+        .create_backup(backup.to_string_lossy().into_owned(), options(None))
+        .expect("backup");
+    let (_clean, data, _database) = restore_into_clean(&backup, None);
+
+    assert_eq!(
+        fs::read(data.join("artifacts/artifacts.json")).expect("restored artifacts"),
+        artifact_bytes
+    );
+}
+
+#[test]
+fn backup_without_an_artifacts_folder_succeeds() {
+    let source = fixture();
+    let backup = source.root.path().join("without-artifacts.tetherbackup");
+    let runtime = BackupRuntime::new(
+        source.data.to_str().expect("data path"),
+        source.database.to_str().expect("database path"),
+    )
+    .expect("runtime");
+
+    runtime
+        .create_backup(backup.to_string_lossy().into_owned(), options(None))
+        .expect("backup");
+    let (_clean, data, _database) = restore_into_clean(&backup, None);
+
+    assert!(!data.join("artifacts/artifacts.json").exists());
+}
+
+#[test]
 fn unsafe_database_project_paths_fail_restore_without_escaping_staging() {
     for path_kind in ["absolute", "parent", "nested parent", "empty"] {
         let source = fixture();

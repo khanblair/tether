@@ -45,6 +45,11 @@ fn input(root: &Path) -> BackupInput {
                 path: root.join("skills"),
                 skip_top_level: vec![".quarantine".to_owned()],
             },
+            FolderInput {
+                zip_prefix: "artifacts".to_owned(),
+                path: root.join("artifacts"),
+                skip_top_level: Vec::new(),
+            },
         ],
         projects: vec![ProjectInput {
             id: "demo".to_owned(),
@@ -65,6 +70,10 @@ fn fixture() -> (TempDir, BackupInput) {
     write_file(&temp.path().join("memory/nested/note.md"), b"note");
     write_file(&temp.path().join("skills/SKILL.md"), b"skill");
     write_file(&temp.path().join("skills/.quarantine/hidden"), b"hidden");
+    write_file(
+        &temp.path().join("artifacts/artifacts.json"),
+        b"{\"version\":1}",
+    );
     write_file(&temp.path().join("demo.zip"), b"project archive");
     write_file(&temp.path().join("blob"), b"checkpoint");
     let input = input(temp.path());
@@ -167,6 +176,7 @@ fn creates_and_verifies_plain_backup_with_manifest_hashes() {
             "memory/MEMORY.md",
             "memory/nested/note.md",
             "skills/SKILL.md",
+            "artifacts/artifacts.json",
             "projects/demo.zip",
             &format!("blobs/ab/{}", input.blobs[0].hash),
         ]
@@ -246,6 +256,10 @@ fn extracts_all_files_and_can_select_projects() {
     assert_eq!(
         fs::read(output.join("skills/SKILL.md")).expect("skill extracts"),
         b"skill"
+    );
+    assert_eq!(
+        fs::read(output.join("artifacts/artifacts.json")).expect("artifacts extract"),
+        b"{\"version\":1}"
     );
     assert_eq!(
         fs::read(output.join("projects/demo.zip")).expect("project extracts"),
@@ -364,7 +378,7 @@ fn skips_symlinks_without_copying_the_target() {
             .expect("backup is created");
     let summary = inspect(&dest, &work, None).expect("backup inspects");
 
-    assert_eq!(summary.manifest.files.len(), 6);
+    assert_eq!(summary.manifest.files.len(), 7);
     assert_eq!(report.skipped_links, 1);
     assert!(
         !summary

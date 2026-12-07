@@ -55,6 +55,26 @@ class ComposeAssistViewModelTest {
         }
 
     @Test
+    fun aChatKeepsSlashCommandsButNeverOpensFileMentions() =
+        runTest(dispatcher) {
+            val vm =
+                ComposeAssistViewModel(
+                    commands,
+                    files,
+                    "project-1",
+                    io = dispatcher,
+                    debounceMs = 150,
+                    mentionsEnabled = false,
+                ).also { advanceUntilIdle() }
+            vm.onTextChanged("/co", 3)
+            assertEquals(AssistMode.Command("co"), vm.state.value.mode)
+            vm.onTextChanged("@au", 3)
+            advanceUntilIdle()
+            assertEquals(AssistMode.None, vm.state.value.mode)
+            assertTrue(files.searches.isEmpty())
+        }
+
+    @Test
     fun commandListLoadsOnceWithTheCoreCommands() =
         runTest(dispatcher) {
             val vm = model()

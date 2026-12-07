@@ -83,13 +83,61 @@ impl StorageRuntime {
             add_blobs(&mut report, self.prune_blobs_with_store(&store)?);
         }
         if settings.history_days > 0 {
-            let cutoff = cutoff(now_ms, settings.history_days);
-            report.sessions_deleted = store
-                .delete_sessions_older_than(cutoff)
-                .map_err(map_store_error)?;
+            report.sessions_deleted =
+                self.delete_history(&mut store, now_ms, cutoff(now_ms, settings.history_days))?;
             add_blobs(&mut report, self.prune_blobs_with_store(&store)?);
         }
         Ok(report)
+    }
+}
+
+impl StorageRuntime {
+    /// Deletes old sessions and returns how many went. The folder of each deleted chat goes too.
+    fn delete_history(
+        &self,
+        store: &mut tether_store::Store,
+        now_ms: i64,
+        cutoff: i64,
+    ) -> Result<u64, StorageError> {
+        let chats = store
+            .chat_session_ids_older_than(cutoff)
+            .map_err(map_store_error)?;
+        let deleted = store
+            .delete_sessions_older_than(cutoff)
+            .map_err(map_store_error)?;
+        if !chats.is_empty() {
+            let workspace = store.chat_workspace(now_ms).map_err(map_store_error)?;
+            let root = tether_store::project_dir(&self.workspaces_root, &workspace);
+            remove_deleted_chat_folders(store, &root, &chats)?;
+        }
+        Ok(deleted)
+    }
+}
+
+/// Removes the folder of each candidate chat that is now gone from the database. A chat that
+/// survived the delete keeps its folder.
+fn remove_deleted_chat_folders(
+    store: &tether_store::Store,
+    root: &std::path::Path,
+    candidates: &[tether_types::SessionId],
+) -> Result<(), StorageError> {
+    for id in candidates {
+        let survived = store.load_session(id).map_err(map_store_error)?.is_some();
+        if !survived {
+            remove_chat_folder(&root.join(id.as_str()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Removes one chat folder. A folder that is already gone is not an error.
+fn remove_chat_folder(folder: &std::path::Path) -> Result<(), StorageError> {
+    match std::fs::remove_dir_all(folder) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(StorageError::Io {
+            detail: error.to_string(),
+        }),
     }
 }
 

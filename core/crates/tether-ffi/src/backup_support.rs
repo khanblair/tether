@@ -5,6 +5,7 @@ use rusqlite::{Connection, params_from_iter};
 use tether_store::{Store, project_dir};
 use tether_workspace::archive::{CreateOptions, create_zip, extract_zip};
 
+use super::backup_chat::{chat_workspace_id, has_kind_column};
 use super::backup_restore_support::{map_backup_error, map_io, unavailable};
 use super::{
     BackupPreviewView, BackupProjectView, BackupRuntimeError, BlobInput, FolderInput, ProjectInput,
@@ -23,6 +24,7 @@ pub(super) fn inspect_at(
     tether_backup::read::extract(path, work, passphrase, &extracted, None)
         .map_err(|error| map_backup_error(&error))?;
     let details = database_details(&extracted.join("db/tether.db"))?;
+    let chat = chat_workspace_id(&extracted.join("db/tether.db"))?;
     Ok(BackupPreviewView {
         created_at_ms: summary.manifest.created_at_ms,
         app_version: summary.manifest.app_version,
@@ -31,6 +33,7 @@ pub(super) fn inspect_at(
             .manifest
             .projects
             .into_iter()
+            .filter(|project| Some(project.id.as_str()) != chat.as_deref())
             .map(|project| BackupProjectView {
                 project_id: project.id,
                 name: project.name,
@@ -214,6 +217,7 @@ pub(super) fn snapshot_database(
     Ok(())
 }
 
+/// Keeps the chat workspace in a selection. Its sessions and folder are not chosen by the user.
 pub(super) fn filter_database(
     path: &Path,
     selection: Option<&[String]>,
@@ -223,39 +227,71 @@ pub(super) fn filter_database(
     connection
         .pragma_update(None, "foreign_keys", true)
         .map_err(|_| unavailable())?;
+    let has_kind = has_kind_column(&connection)?;
+    let (user_only, chat_ids) = if has_kind {
+        (
+            "kind = 'project'",
+            "SELECT id FROM projects WHERE kind = 'chat'",
+        )
+    } else {
+        ("1 = 1", "SELECT id FROM projects WHERE 0")
+    };
     if let Some(selection) = selection {
-        if selection.is_empty() {
-            connection
-                .execute("DELETE FROM projects", [])
-                .map_err(|_| unavailable())?;
-            connection
-                .execute("DELETE FROM usage_daily", [])
-                .map_err(|_| unavailable())?;
-        } else {
-            let marks = std::iter::repeat_n("?", selection.len())
-                .collect::<Vec<_>>()
-                .join(",");
-            connection
-                .execute(
-                    &format!("DELETE FROM projects WHERE id NOT IN ({marks})"),
-                    params_from_iter(selection.iter()),
-                )
-                .map_err(|_| unavailable())?;
-            connection
-                .execute(
-                    &format!("DELETE FROM usage_daily WHERE project_id NOT IN ({marks})"),
-                    params_from_iter(selection.iter()),
-                )
-                .map_err(|_| unavailable())?;
-        }
+        delete_unselected(&connection, selection, user_only, chat_ids)?;
     }
     if drop_history {
         connection
             .execute("DELETE FROM sessions", [])
             .map_err(|_| unavailable())?;
+        if has_kind {
+            // The chat workspace has no sessions left, so its row and folder go too.
+            connection
+                .execute("DELETE FROM projects WHERE kind = 'chat'", [])
+                .map_err(|_| unavailable())?;
+        }
     }
     connection
         .execute("UPDATE projects SET root = NULL", [])
+        .map_err(|_| unavailable())?;
+    Ok(())
+}
+
+/// Deletes the user projects and their usage rows that are not in `selection`. The chat workspace
+/// and its usage stay.
+fn delete_unselected(
+    connection: &Connection,
+    selection: &[String],
+    user_only: &str,
+    chat_ids: &str,
+) -> Result<(), BackupRuntimeError> {
+    if selection.is_empty() {
+        connection
+            .execute(&format!("DELETE FROM projects WHERE {user_only}"), [])
+            .map_err(|_| unavailable())?;
+        connection
+            .execute(
+                &format!("DELETE FROM usage_daily WHERE project_id NOT IN ({chat_ids})"),
+                [],
+            )
+            .map_err(|_| unavailable())?;
+        return Ok(());
+    }
+    let marks = std::iter::repeat_n("?", selection.len())
+        .collect::<Vec<_>>()
+        .join(",");
+    connection
+        .execute(
+            &format!("DELETE FROM projects WHERE {user_only} AND id NOT IN ({marks})"),
+            params_from_iter(selection.iter()),
+        )
+        .map_err(|_| unavailable())?;
+    connection
+        .execute(
+            &format!(
+                "DELETE FROM usage_daily WHERE project_id NOT IN ({marks}) AND project_id NOT IN ({chat_ids})"
+            ),
+            params_from_iter(selection.iter()),
+        )
         .map_err(|_| unavailable())?;
     Ok(())
 }

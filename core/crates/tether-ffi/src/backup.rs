@@ -8,6 +8,8 @@ use tether_backup::create::{BackupInput, BlobInput, FolderInput, NoProgress, Pro
 use tether_backup::read;
 use tether_store::Store;
 
+#[path = "backup_chat.rs"]
+mod backup_chat;
 #[path = "backup_restore_support.rs"]
 mod backup_restore_support;
 #[path = "backup_support.rs"]
@@ -20,6 +22,7 @@ pub use backup_views::{
     RestorePlanView,
 };
 
+use backup_chat::{extract_selection_for, live_chat_workspace};
 use backup_restore_support::{
     checked_path, map_backup_error, map_io, now_ms, read_marker, remove_tree, remove_tree_checked,
     swap_entry, unavailable, valid_path, validate_selection, write_marker,
@@ -180,19 +183,27 @@ impl BackupRuntime {
             remove_tree(&work);
             return Err(error);
         }
+        // The chat workspace is always restored, so its folder is extracted whatever is chosen.
+        let extract_selection = match extract_selection_for(&work, selection.as_deref()) {
+            Ok(extract_selection) => extract_selection,
+            Err(error) => {
+                remove_tree(&work);
+                return Err(error);
+            }
+        };
         fs::create_dir_all(&staging).map_err(|error| map_io(&error))?;
         let result = read::extract(
             &path,
             &work,
             passphrase.as_deref(),
             &staging,
-            selection.as_deref(),
+            extract_selection.as_deref(),
         )
         .map_err(|error| map_backup_error(&error))
         .and_then(|_| {
             let staged_db = staging.join("db/tether.db");
             filter_database(&staged_db, selection.as_deref(), false)?;
-            extract_projects(&staging, selection.as_deref())?;
+            extract_projects(&staging, extract_selection.as_deref())?;
             let project_count = selection
                 .clone()
                 .map_or(preview.projects.len(), |values| values.len())
@@ -287,6 +298,12 @@ impl BackupRuntime {
             &self.data_root,
             options.project_ids.as_deref(),
         )?;
+        // Chats are history, so a backup without history has no chat workspace at all.
+        let chat = if options.include_history {
+            live_chat_workspace(&self.database_path, &self.data_root)?
+        } else {
+            None
+        };
         let snapshot = work.join("tether.db");
         snapshot_database(&self.database_path, &snapshot)?;
         filter_database(
@@ -303,7 +320,7 @@ impl BackupRuntime {
             created_at_ms: now_ms(),
             database_snapshot: snapshot,
             folders: backup_folders(&self.data_root)?,
-            projects: project_inputs(&projects, &self.data_root, work)?,
+            projects: chat_and_project_inputs(&projects, chat.as_ref(), &self.data_root, work)?,
             blobs: blob_inputs(&self.data_root)?,
         };
         let report = tether_backup::create::create(
@@ -332,6 +349,20 @@ impl BackupRuntime {
         fs::create_dir(&path).map_err(|error| map_io(&error))?;
         Ok(path)
     }
+}
+
+/// Builds the archive inputs for the selected projects and, when there is one, the chat workspace.
+fn chat_and_project_inputs(
+    projects: &[tether_store::ProjectRecord],
+    chat: Option<&tether_store::ProjectRecord>,
+    data_root: &Path,
+    work: &Path,
+) -> Result<Vec<ProjectInput>, BackupRuntimeError> {
+    let mut inputs = project_inputs(projects, data_root, work)?;
+    if let Some(chat) = chat {
+        inputs.extend(project_inputs(std::slice::from_ref(chat), data_root, work)?);
+    }
+    Ok(inputs)
 }
 
 /// Builds the restore plan for the projects chosen in `selection`, or all projects when unset.

@@ -310,12 +310,14 @@ impl SessionRuntime {
 
 impl SessionRuntime {
     pub(super) fn forget_runner(&self, session_id: &str) -> Result<(), SessionRuntimeError> {
+        let id = SessionId::new(session_id);
         if let Some(runner) = self
             .runners
             .lock()
             .map_err(|_| SessionRuntimeError::Unavailable)?
-            .remove(&SessionId::new(session_id))
+            .remove(&id)
         {
+            super::open_registry::unregister(&id);
             runner.shutdown_background();
             runner.valid.store(false, Ordering::Release);
         }

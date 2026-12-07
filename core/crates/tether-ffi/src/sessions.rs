@@ -41,6 +41,8 @@ mod move_to_project_tests;
 mod new_session;
 #[path = "sessions/open.rs"]
 mod open;
+#[path = "sessions/open_registry.rs"]
+mod open_registry;
 #[path = "sessions/processes.rs"]
 mod processes;
 #[path = "sessions/prompt.rs"]

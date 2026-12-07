@@ -184,6 +184,7 @@ fn fixture(with_background: bool) -> Fixture {
         .lock()
         .unwrap()
         .insert(session.id.clone(), Arc::clone(&runner));
+    super::open_registry::register(&session.id);
     Fixture {
         temp,
         runtime,
@@ -208,6 +209,7 @@ async fn finish(fixture: Fixture) {
     } = fixture;
     gate.notify_one();
     runtime.runners.lock().unwrap().remove(&session_id);
+    super::open_registry::unregister(&session_id);
     drop(runner);
     task.await.unwrap();
     tokio::task::spawn_blocking(move || drop(runtime))

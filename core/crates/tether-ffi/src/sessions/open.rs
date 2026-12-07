@@ -12,8 +12,8 @@ use super::artifact_source;
 use super::chat_tools::{chat_tool_runtime, session_root};
 use super::environment::LiveEnvironment;
 use super::{
-    ApprovalBroker, SessionRunner, SessionRuntime, SessionRuntimeError, provider_key,
-    session_provider_factory,
+    ApprovalBroker, SessionRunner, SessionRuntime, SessionRuntimeError, open_registry,
+    provider_key, session_provider_factory,
 };
 use crate::git::current_project_remote;
 use crate::google::google_handler;
@@ -145,7 +145,8 @@ impl SessionRuntime {
             image_support,
             attachments_root: self.files_root.join("attachments"),
         });
-        runners.insert(id, Arc::clone(&runner));
+        runners.insert(id.clone(), Arc::clone(&runner));
+        open_registry::register(&id);
         Ok(runner)
     }
 }

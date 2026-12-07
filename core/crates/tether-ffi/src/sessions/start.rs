@@ -3,7 +3,7 @@
 use tether_store::{ProjectKind, SessionRecord, Store};
 use tether_types::{ModelRef, PermissionMode, ProjectId, SessionId};
 
-use super::{SessionRuntime, SessionRuntimeError, chat, now_ms};
+use super::{SessionRuntime, SessionRuntimeError, chat, now_ms, open_registry};
 use crate::{ProviderView, SessionRecordView};
 
 fn model(provider: ProviderView, model_id: &str) -> ModelRef {
@@ -14,11 +14,8 @@ fn model(provider: ProviderView, model_id: &str) -> ModelRef {
 }
 
 impl SessionRuntime {
-    fn open_session_ids(&self) -> Result<Vec<SessionId>, SessionRuntimeError> {
-        self.runners
-            .lock()
-            .map(|runners| runners.keys().cloned().collect())
-            .map_err(|_| SessionRuntimeError::Unavailable)
+    fn open_session_ids() -> Vec<SessionId> {
+        open_registry::snapshot()
     }
 
     fn reusable_session(
@@ -57,7 +54,7 @@ impl SessionRuntime {
         let mut store = self.store()?;
         let project = ProjectId::new(project_id);
         let model = model(provider, model_id);
-        let skip = self.open_session_ids()?;
+        let skip = Self::open_session_ids();
         let can_reuse = store
             .load_project(&project)
             .map_err(|_| SessionRuntimeError::Unavailable)?
@@ -93,7 +90,7 @@ impl SessionRuntime {
         }
         let mut store = self.store()?;
         let model = model(provider, model_id);
-        let skip = self.open_session_ids()?;
+        let skip = Self::open_session_ids();
         let reusable = store
             .chat_workspace_id()
             .map_err(|_| SessionRuntimeError::Unavailable)?
@@ -116,7 +113,7 @@ impl SessionRuntime {
     /// Returns an error when the store cannot list the candidate sessions.
     pub fn discard_empty_sessions(&self, min_age_ms: i64) -> Result<u32, SessionRuntimeError> {
         let cutoff = now_ms().saturating_sub(min_age_ms);
-        let skip = self.open_session_ids()?;
+        let skip = Self::open_session_ids();
         let ids = self
             .store()?
             .empty_session_ids(cutoff)

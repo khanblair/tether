@@ -94,6 +94,40 @@ fn start_session_does_not_reuse_an_open_runner() {
 }
 
 #[test]
+fn start_session_skips_a_runner_in_another_runtime_until_it_closes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (runtime_a, db) = runtime_in(dir.path());
+    let project = project(&db, "Other runtime");
+    let runtime_b = super::SessionRuntime::new(
+        db.to_str().unwrap(),
+        std::sync::Arc::clone(&runtime_a.vault),
+        std::sync::Arc::clone(&runtime_a.sink),
+    )
+    .unwrap();
+    runtime_a
+        .vault()
+        .put("provider-anthropic", "test-key")
+        .unwrap();
+    let first = runtime_a
+        .start_session(project.id.as_str(), ProviderView::Anthropic, "first")
+        .unwrap();
+    let runner = runtime_b.open_session(&first.id).unwrap();
+
+    let second = runtime_a
+        .start_session(project.id.as_str(), ProviderView::Anthropic, "second")
+        .unwrap();
+    assert_ne!(second.id, first.id);
+    add_message(&db, &second.id);
+
+    drop(runner);
+    drop(runtime_b);
+    let reused = runtime_a
+        .start_session(project.id.as_str(), ProviderView::Gemini, "reused")
+        .unwrap();
+    assert_eq!(reused.id, first.id);
+}
+
+#[test]
 fn start_chat_session_reuses_only_empty_chats() {
     let dir = tempfile::tempdir().unwrap();
     let (runtime, db) = runtime_in(dir.path());
@@ -120,6 +154,39 @@ fn start_chat_session_reuses_only_empty_chats() {
     assert!(second.is_chat);
     assert_eq!(runtime.list_chat_sessions().unwrap().len(), 2);
     assert!(!runtime.load_session(&project_session.id).unwrap().is_chat);
+}
+
+#[test]
+fn start_chat_session_skips_a_runner_in_another_runtime_until_it_closes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (runtime_a, db) = runtime_in(dir.path());
+    let runtime_b = super::SessionRuntime::new(
+        db.to_str().unwrap(),
+        std::sync::Arc::clone(&runtime_a.vault),
+        std::sync::Arc::clone(&runtime_a.sink),
+    )
+    .unwrap();
+    runtime_a
+        .vault()
+        .put("provider-anthropic", "test-key")
+        .unwrap();
+    let first = runtime_a
+        .start_chat_session(ProviderView::Anthropic, "first")
+        .unwrap();
+    let runner = runtime_b.open_session(&first.id).unwrap();
+
+    let second = runtime_a
+        .start_chat_session(ProviderView::Anthropic, "second")
+        .unwrap();
+    assert_ne!(second.id, first.id);
+    add_message(&db, &second.id);
+
+    drop(runner);
+    drop(runtime_b);
+    let reused = runtime_a
+        .start_chat_session(ProviderView::Gemini, "reused")
+        .unwrap();
+    assert_eq!(reused.id, first.id);
 }
 
 #[test]

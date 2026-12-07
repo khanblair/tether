@@ -73,7 +73,7 @@ uniffi = "0.32"
 # Android only: gix pulls rustls-platform-verifier for git over HTTPS, and it needs a JNI init.
 jni = "0.22"
 rustls-platform-verifier = "0.7"
-ulid = "1.2"
+ulid = "3.0"
 
 [workspace.lints.rust]
 missing_docs = "warn"

@@ -272,7 +272,7 @@ Each flavor has its own `UpdatePolicy` (`android/app/src/full` and `android/app/
 
 ## 7. Data model
 
-SQLite database at `databases/tether.db` (Android's own database folder, next to `files/`, not inside it), WAL mode, foreign keys on. IDs are ULIDs stored as text. Times are Unix milliseconds. The core finds the app's files folder from the database path (`tether-ffi/src/app_paths.rs`): the `databases` folder maps to its sibling `files`, so the agent's memory, skills, attachments, and checkpoint blobs sit in the same folders the Memory, Skills, and Storage screens use.
+SQLite database at `databases/tether.db` (Android's own database folder, next to `files/`, not inside it), WAL mode, foreign keys on. IDs are ULIDs stored as text. Times are Unix milliseconds. The core finds the app's files folder from the database path (`tether-ffi/src/app_paths.rs`): the `databases` folder maps to its sibling `files`, so the agent's memory, skills, attachments, and checkpoint blobs sit in the same folders the Memory, Skills, and Storage screens use. Data an older build wrote in the `databases` folder (attachments, blobs, memory, skills, executors, and instructions) moves to `files/` once per run, entry by entry: a name that already exists in `files/` is kept, and a symlink is never followed.
 
 | Table | Columns | Notes |
 |---|---|---|

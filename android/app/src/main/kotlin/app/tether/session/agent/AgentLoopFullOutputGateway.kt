@@ -25,7 +25,21 @@ internal class AgentLoopFullOutputGateway(
         pinned: Boolean,
     ) = unsupported<Unit>()
 
+    override fun listChatSessions(): List<SessionInfo> = unsupported()
+
+    override fun listArchivedChats(): List<SessionInfo> = unsupported()
+
     override fun defaultModel(provider: ProviderView): String? = unsupported()
+
+    override fun createChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String = unsupported()
+
+    override fun moveToProject(
+        sessionId: String,
+        projectId: String,
+    ) = unsupported<Unit>()
 
     override fun createSession(
         projectId: String,

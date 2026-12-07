@@ -46,10 +46,11 @@ fun createHomeSources(
     sessions: SessionGateway,
     git: GitGateway? = null,
     executors: ProjectExecutorSource? = null,
+    chatLabel: String = "Chat",
 ): HomeSources =
     HomeSources(
         projects = CoreProjectsSource(projects, sessions, git, executors),
-        sessions = CoreSessionsSource(projects, sessions),
+        sessions = CoreSessionsSource(projects, sessions, chatLabel),
         usage =
             object : UsageSource {
                 override fun usage(): UsageSnapshot = UsageSnapshot.Empty

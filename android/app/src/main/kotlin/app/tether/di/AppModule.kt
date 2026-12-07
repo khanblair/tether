@@ -333,6 +333,7 @@ class AppModule(
             git = gitGateway,
             executors =
                 CoreProjectExecutorSource(lazy { ProjectRuntime(databasePath, workspacesRoot) }),
+            chatLabel = context.getString(R.string.chat_row_label),
         )
 
     /** The update flow shared by the Needs attention list and About screen. */

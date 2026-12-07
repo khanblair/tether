@@ -69,6 +69,48 @@ class FakeSessionGateway : SessionGateway {
         pinCalls += sessionId to pinned
     }
 
+    /** The chats the fake lists. */
+    var chats: List<SessionInfo> = emptyList()
+
+    /** The archived chats the fake lists. */
+    var archivedChats: List<SessionInfo> = emptyList()
+
+    override fun listChatSessions(): List<SessionInfo> {
+        maybeFail()
+        return chats
+    }
+
+    override fun listArchivedChats(): List<SessionInfo> {
+        maybeFail()
+        return archivedChats
+    }
+
+    /** The chat creations, in order: the provider and the model. */
+    val createdChats = mutableListOf<Pair<ProviderView, String>>()
+
+    override fun createChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String {
+        maybeFail()
+        createdChats += provider to modelId
+        return nextSessionId
+    }
+
+    /** The moves, in order: the chat id and the project id. */
+    val moves = mutableListOf<Pair<String, String>>()
+
+    /** Throws this from [moveToProject]. Set it to test a refused move. */
+    var moveError: Exception? = null
+
+    override fun moveToProject(
+        sessionId: String,
+        projectId: String,
+    ) {
+        moveError?.let { throw it }
+        moves += sessionId to projectId
+    }
+
     override fun defaultModel(provider: ProviderView): String? {
         maybeFail()
         return models[provider]
@@ -132,10 +174,12 @@ fun sessionInfo(
     title: String = "Session $id",
     updatedAtMs: Long = 0L,
     pinned: Boolean = false,
+    isChat: Boolean = false,
 ) = SessionInfo(
     id = id,
     title = title,
     status = status,
     updatedAtMs = updatedAtMs,
     pinned = pinned,
+    isChat = isChat,
 )

@@ -1403,7 +1403,17 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_transcript(
     ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_chat_session_preview(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_create_chat_session(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_list_archived_chat_sessions(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_list_chat_sessions(
+    ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_environment_report(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_move_session_to_project(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_new_session_preview(
     ): Int
@@ -2257,7 +2267,17 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_tether_core_fn_method_sessionruntime_transcript(`ptr`: Long,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_chat_session_preview(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_create_chat_session(`ptr`: Long,`provider`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_list_archived_chat_sessions(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_list_chat_sessions(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_environment_report(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_move_session_to_project(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_new_session_preview(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -3295,7 +3315,22 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_transcript() and 0xFFFF) != 57097) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_chat_session_preview() and 0xFFFF) != 40904) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_create_chat_session() and 0xFFFF) != 8406) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_archived_chat_sessions() and 0xFFFF) != 37914) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_chat_sessions() and 0xFFFF) != 4295) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_environment_report() and 0xFFFF) != 58743) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_move_session_to_project() and 0xFFFF) != 31868) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_new_session_preview() and 0xFFFF) != 6350) {
@@ -16864,12 +16899,57 @@ public interface SessionRuntimeInterface {
     fun `transcript`(`sessionId`: kotlin.String): List<MessageView>
     
     /**
+     * Returns what a new chat shows before it starts: memory entries and skills. A chat has no
+     * instructions file and no last session.
+     *
+     * # Errors
+     * Returns `Unavailable` when a source cannot be read.
+     */
+    fun `chatSessionPreview`(): NewSessionPreviewView
+    
+    /**
+     * Starts a chat in the hidden chat workspace, with no project and in Ask mode.
+     *
+     * # Errors
+     * Returns `EmptyInput` for an empty model id, or `Unavailable` when storage fails.
+     */
+    fun `createChatSession`(`provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView
+    
+    /**
+     * Lists the archived chats by newest activity.
+     *
+     * # Errors
+     * Returns `Unavailable` when storage cannot be read.
+     */
+    fun `listArchivedChatSessions`(): List<SessionRecordView>
+    
+    /**
+     * Lists the active chats by newest activity.
+     *
+     * # Errors
+     * Returns `Unavailable` when storage cannot be read.
+     */
+    fun `listChatSessions`(): List<SessionRecordView>
+    
+    /**
      * Returns the live capabilities and missing setup for one project.
      *
      * # Errors
      * Returns `NotFound` for an unknown project or `Unavailable` when the store cannot be read.
      */
     fun `environmentReport`(`projectId`: kotlin.String): EnvironmentReportView
+    
+    /**
+     * Moves an idle chat into a project. The chat folder is copied into the project as
+     * `from-chat-<id>`, then the session takes the project. Its checkpoints are removed, and a
+     * system note names the folder. The chat folder is removed only after the database change.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown session or project, `NotAChat` for a project session,
+     * `Busy` for a session that is not idle, `ProjectArchived` for an archived target,
+     * `SessionArchived` for an archived chat, or `Unavailable` when a copy or store step fails.
+     */
+    fun `moveSessionToProject`(`sessionId`: kotlin.String, `projectId`: kotlin.String): SessionRecordView
     
     /**
      * Returns the data shown before a new session starts in one project.
@@ -18417,6 +18497,89 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
 
     
     /**
+     * Returns what a new chat shows before it starts: memory entries and skills. A chat has no
+     * instructions file and no last session.
+     *
+     * # Errors
+     * Returns `Unavailable` when a source cannot be read.
+     */
+    @Throws(SessionRuntimeException::class)override fun `chatSessionPreview`(): NewSessionPreviewView {
+            return FfiConverterTypeNewSessionPreviewView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_chat_session_preview(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Starts a chat in the hidden chat workspace, with no project and in Ask mode.
+     *
+     * # Errors
+     * Returns `EmptyInput` for an empty model id, or `Unavailable` when storage fails.
+     */
+    @Throws(SessionRuntimeException::class)override fun `createChatSession`(`provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView {
+            return FfiConverterTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_create_chat_session(
+        it,
+        
+        FfiConverterTypeProviderView.lower(`provider`),
+        FfiConverterString.lower(`modelId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Lists the archived chats by newest activity.
+     *
+     * # Errors
+     * Returns `Unavailable` when storage cannot be read.
+     */
+    @Throws(SessionRuntimeException::class)override fun `listArchivedChatSessions`(): List<SessionRecordView> {
+            return FfiConverterSequenceTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_list_archived_chat_sessions(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Lists the active chats by newest activity.
+     *
+     * # Errors
+     * Returns `Unavailable` when storage cannot be read.
+     */
+    @Throws(SessionRuntimeException::class)override fun `listChatSessions`(): List<SessionRecordView> {
+            return FfiConverterSequenceTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_list_chat_sessions(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Returns the live capabilities and missing setup for one project.
      *
      * # Errors
@@ -18429,6 +18592,32 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
     UniffiLib.uniffi_tether_core_fn_method_sessionruntime_environment_report(
         it,
         
+        FfiConverterString.lower(`projectId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Moves an idle chat into a project. The chat folder is copied into the project as
+     * `from-chat-<id>`, then the session takes the project. Its checkpoints are removed, and a
+     * system note names the folder. The chat folder is removed only after the database change.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown session or project, `NotAChat` for a project session,
+     * `Busy` for a session that is not idle, `ProjectArchived` for an archived target,
+     * `SessionArchived` for an archived chat, or `Unavailable` when a copy or store step fails.
+     */
+    @Throws(SessionRuntimeException::class)override fun `moveSessionToProject`(`sessionId`: kotlin.String, `projectId`: kotlin.String): SessionRecordView {
+            return FfiConverterTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_move_session_to_project(
+        it,
+        
+        FfiConverterString.lower(`sessionId`),
         FfiConverterString.lower(`projectId`),_status)
 }
     }
@@ -30224,6 +30413,11 @@ data class SessionRecordView (
      * Whether the selected model supports native web search.
      */
     var `webSearchSupported`: kotlin.Boolean
+    , 
+    /**
+     * Whether the session is a chat in the hidden chat workspace, not a project session.
+     */
+    var `isChat`: kotlin.Boolean
     
 ){
     
@@ -30253,6 +30447,7 @@ public object FfiConverterTypeSessionRecordView: FfiConverterRustBuffer<SessionR
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -30269,7 +30464,8 @@ public object FfiConverterTypeSessionRecordView: FfiConverterRustBuffer<SessionR
             FfiConverterOptionalTypeReasoningEffortView.allocationSize(value.`reasoningEffort`) +
             FfiConverterBoolean.allocationSize(value.`webSearch`) +
             FfiConverterBoolean.allocationSize(value.`pinned`) +
-            FfiConverterBoolean.allocationSize(value.`webSearchSupported`)
+            FfiConverterBoolean.allocationSize(value.`webSearchSupported`) +
+            FfiConverterBoolean.allocationSize(value.`isChat`)
     )
 
     override fun write(value: SessionRecordView, buf: ByteBuffer) {
@@ -30286,6 +30482,7 @@ public object FfiConverterTypeSessionRecordView: FfiConverterRustBuffer<SessionR
             FfiConverterBoolean.write(value.`webSearch`, buf)
             FfiConverterBoolean.write(value.`pinned`, buf)
             FfiConverterBoolean.write(value.`webSearchSupported`, buf)
+            FfiConverterBoolean.write(value.`isChat`, buf)
     }
 }
 
@@ -38364,6 +38561,33 @@ sealed class SessionRuntimeException: kotlin.Exception() {
             get() = ""
     }
     
+    /**
+     * The session is a project session, so it cannot be moved into a project.
+     */
+    class NotAChat(
+        ) : SessionRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The chat is archived, so it cannot be moved until it is restored.
+     */
+    class SessionArchived(
+        ) : SessionRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The target project is archived to a file and cannot receive a chat.
+     */
+    class ProjectArchived(
+        ) : SessionRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
 
     
 
@@ -38401,6 +38625,9 @@ public object FfiConverterTypeSessionRuntimeError : FfiConverterRustBuffer<Sessi
                 FfiConverterULong.read(buf),
                 )
             16 -> SessionRuntimeException.AttachmentUnavailable()
+            17 -> SessionRuntimeException.NotAChat()
+            18 -> SessionRuntimeException.SessionArchived()
+            19 -> SessionRuntimeException.ProjectArchived()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -38472,6 +38699,18 @@ public object FfiConverterTypeSessionRuntimeError : FfiConverterRustBuffer<Sessi
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is SessionRuntimeException.NotAChat -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is SessionRuntimeException.SessionArchived -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is SessionRuntimeException.ProjectArchived -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -38540,6 +38779,18 @@ public object FfiConverterTypeSessionRuntimeError : FfiConverterRustBuffer<Sessi
             }
             is SessionRuntimeException.AttachmentUnavailable -> {
                 buf.putInt(16)
+                Unit
+            }
+            is SessionRuntimeException.NotAChat -> {
+                buf.putInt(17)
+                Unit
+            }
+            is SessionRuntimeException.SessionArchived -> {
+                buf.putInt(18)
+                Unit
+            }
+            is SessionRuntimeException.ProjectArchived -> {
+                buf.putInt(19)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

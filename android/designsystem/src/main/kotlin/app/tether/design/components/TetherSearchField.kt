@@ -1,6 +1,7 @@
 package app.tether.design.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,7 +13,7 @@ import app.tether.design.TetherTheme
 
 /**
  * A single-line search field, a pill with a leading search icon. A clear button named by
- * [clearLabel] appears only when [value] is not empty.
+ * [clearLabel] appears only when [value] is not empty. [keyboardActions] handles the Search key.
  */
 @Composable
 fun TetherSearchField(
@@ -21,6 +22,7 @@ fun TetherSearchField(
     placeholder: String,
     clearLabel: String,
     modifier: Modifier = Modifier,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     TetherTextField(
         value = value,
@@ -54,5 +56,6 @@ fun TetherSearchField(
                 null
             },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = keyboardActions,
     )
 }

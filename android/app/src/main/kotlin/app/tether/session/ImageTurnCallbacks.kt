@@ -84,7 +84,10 @@ internal fun ComposerControls(
     val skippedText = stringResource(R.string.compose_skipped_files)
     val assist =
         remember(connection, files) {
-            files?.let { ComposeAssistDeps(connection.commands, it, connection.projectId) }
+            // A chat has no project files, so its "@" mentions search nothing.
+            files
+                ?.takeUnless { connection.isChat }
+                ?.let { ComposeAssistDeps(connection.commands, it, connection.projectId) }
         }
     val sendPlain: (String) -> Unit = { text ->
         scope.sendTurn(connection, text, onSendStart, onSendFailed) { skipped ->
@@ -130,5 +133,6 @@ internal fun ComposerControls(
         assist = assist,
         initialDraft = initialDraft,
         initialImage = initialImage,
+        isChat = connection.isChat,
     )
 }

@@ -108,9 +108,10 @@ suspend fun restoreArchivedSession(
 
 /**
  * The session menu. The first group changes how the session runs: Permission mode and Model, each
- * showing its current value and opening its sheet. The second group is Rename, Export,
- * Checkpoints, Preview, Archive, and Delete, in that order. [modelLabel] is blank while the model
- * is unknown.
+ * showing its current value and opening its sheet. A chat also has Move to project there. The
+ * second group is Rename, Export, Checkpoints, Preview, Archive, and Delete, in that order. A chat
+ * has no Preview, because it has no project files. [modelLabel] is blank while the model is
+ * unknown.
  */
 @Composable
 fun SessionMenuSheet(
@@ -127,6 +128,8 @@ fun SessionMenuSheet(
     onArchive: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    isChat: Boolean = false,
+    onMoveToProject: () -> Unit = {},
 ) {
     val canArchive = state.canArchive(running)
     val busyReason = if (running) stringResource(R.string.session_menu_busy) else null
@@ -136,18 +139,19 @@ fun SessionMenuSheet(
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
         ) {
             ListGroup {
-                ListRow(
-                    title = stringResource(R.string.session_mode_title),
-                    subtitle = stringResource(mode.labelRes()),
-                    leading = { MenuIcon(modeIcon(mode), TetherTheme.colors.text2) },
-                    onClick = onMode,
+                SessionSettingsRows(
+                    mode = mode,
+                    modelLabel = modelLabel,
+                    onMode = onMode,
+                    onModel = onModel,
                 )
-                ListRow(
-                    title = stringResource(R.string.session_model_title),
-                    subtitle = modelLabel.ifBlank { null },
-                    leading = { MenuIcon(TetherIcons.Brain, TetherTheme.colors.text2) },
-                    onClick = onModel,
-                )
+                if (isChat) {
+                    ListRow(
+                        title = stringResource(R.string.session_menu_move_to_project),
+                        leading = { MenuIcon(TetherIcons.Folder, TetherTheme.colors.text2) },
+                        onClick = onMoveToProject,
+                    )
+                }
             }
             ListGroup {
                 ListRow(
@@ -166,12 +170,14 @@ fun SessionMenuSheet(
                     leading = { MenuIcon(TetherIcons.History, TetherTheme.colors.text2) },
                     onClick = onCheckpoints,
                 )
-                ListRow(
-                    title = stringResource(R.string.session_menu_preview),
-                    subtitle = INDEX_FILE,
-                    leading = { MenuIcon(TetherIcons.Eye, TetherTheme.colors.text2) },
-                    onClick = onPreview,
-                )
+                if (!isChat) {
+                    ListRow(
+                        title = stringResource(R.string.session_menu_preview),
+                        subtitle = INDEX_FILE,
+                        leading = { MenuIcon(TetherIcons.Eye, TetherTheme.colors.text2) },
+                        onClick = onPreview,
+                    )
+                }
                 ListRow(
                     title = stringResource(R.string.session_menu_archive),
                     subtitle = busyReason,
@@ -198,8 +204,33 @@ fun SessionMenuSheet(
     }
 }
 
+/**
+ * The Permission mode and Model rows. Each shows its current value and calls its handler. It emits
+ * two rows only, so a caller can place it inside any [ListGroup].
+ */
+@Composable
+internal fun SessionSettingsRows(
+    mode: SessionMode,
+    modelLabel: String,
+    onMode: () -> Unit,
+    onModel: () -> Unit,
+) {
+    ListRow(
+        title = stringResource(R.string.session_mode_title),
+        subtitle = stringResource(mode.labelRes()),
+        leading = { MenuIcon(modeIcon(mode), TetherTheme.colors.text2) },
+        onClick = onMode,
+    )
+    ListRow(
+        title = stringResource(R.string.session_model_title),
+        subtitle = modelLabel.ifBlank { null },
+        leading = { MenuIcon(TetherIcons.Brain, TetherTheme.colors.text2) },
+        onClick = onModel,
+    )
+}
+
 /** The mode icon: a zap for Auto, a shield with an alert for Bypass, and a shield otherwise. */
-private fun modeIcon(mode: SessionMode): ImageVector =
+internal fun modeIcon(mode: SessionMode): ImageVector =
     when (mode) {
         SessionMode.AUTO -> TetherIcons.Zap
         SessionMode.BYPASS -> TetherInputIcons.ShieldAlert
@@ -216,7 +247,7 @@ private fun checkpointSubtitle(count: Int?): String? =
     }
 
 @Composable
-private fun MenuIcon(
+internal fun MenuIcon(
     icon: ImageVector,
     tint: Color,
 ) {

@@ -27,26 +27,33 @@ import app.tether.home.text
 
 /**
  * What a session in this project loads: the instructions file, memory entries, and skills, with
- * the last session of the project. It shows in the empty transcript of a new session.
+ * the last session of the project. It shows in the empty transcript of a new session. A chat has
+ * no project, so [isChat] hides the instructions row and the last session line.
  */
 @Composable
 fun SessionLoadsCard(
     loads: SessionLoads,
     modifier: Modifier = Modifier,
+    isChat: Boolean = false,
 ) {
     Column(
         modifier = modifier.padding(TetherSpace.space4),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space4),
     ) {
-        LoadedCard(loads)
-        loads.lastSessionTitle?.takeIf(String::isNotBlank)?.let { title ->
-            LastSessionLine(title = title, updatedAtMs = loads.lastSessionUpdatedAtMs)
+        LoadedCard(loads, showInstructions = !isChat)
+        if (!isChat) {
+            loads.lastSessionTitle?.takeIf(String::isNotBlank)?.let { title ->
+                LastSessionLine(title = title, updatedAtMs = loads.lastSessionUpdatedAtMs)
+            }
         }
     }
 }
 
 @Composable
-internal fun LoadedCard(loads: SessionLoads) {
+internal fun LoadedCard(
+    loads: SessionLoads,
+    showInstructions: Boolean = true,
+) {
     Surface(
         color = TetherTheme.colors.surfaceSunken,
         shape = RoundedCornerShape(TetherRadius.md),
@@ -61,13 +68,15 @@ internal fun LoadedCard(loads: SessionLoads) {
                 style = MaterialTheme.typography.titleSmall,
                 color = TetherTheme.colors.text,
             )
-            ContextRow(
-                icon = TetherIcons.FileText,
-                title =
-                    loads.instructionsFile
-                        ?: stringResource(R.string.session_loads_no_instructions),
-                detail = instructionsLine(loads),
-            )
+            if (showInstructions) {
+                ContextRow(
+                    icon = TetherIcons.FileText,
+                    title =
+                        loads.instructionsFile
+                            ?: stringResource(R.string.session_loads_no_instructions),
+                    detail = instructionsLine(loads),
+                )
+            }
             ContextRow(
                 icon = TetherIcons.Brain,
                 title = stringResource(R.string.session_loads_memory_title),

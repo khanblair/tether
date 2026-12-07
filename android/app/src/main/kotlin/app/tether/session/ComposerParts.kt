@@ -34,7 +34,8 @@ internal fun composerHintRes(inSession: Boolean): Int =
 /**
  * The rounded input box, like a field in a chat app: a surface whose corner radius is half its
  * one-line height, so one line is a pill like the chips above it, and a taller box keeps the same
- * soft corner. The input line turns to the accent while the field has focus.
+ * soft corner. It has a sunken fill like the drawer's search pill, and an accent line while the
+ * field has focus.
  */
 @Composable
 internal fun ComposerFrame(
@@ -43,19 +44,14 @@ internal fun ComposerFrame(
 ) {
     val colors = TetherTheme.colors
     val shape = RoundedCornerShape(TetherSize.composerMin / 2)
-    val line =
-        if (focused) {
-            BorderStroke(TetherBorder.inputFocus, colors.accentInk)
-        } else {
-            BorderStroke(TetherBorder.hairline, colors.lineInput)
-        }
+    val line = if (focused) BorderStroke(TetherBorder.inputFocus, colors.accentInk) else null
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(colors.surface)
-                .border(line, shape)
+                .background(colors.surfaceSunken)
+                .then(if (line != null) Modifier.border(line, shape) else Modifier)
                 .padding(TetherSpace.space1),
         content = content,
     )
@@ -88,6 +84,16 @@ internal fun PlusButton(onClick: () -> Unit) {
     )
 }
 
-/** The plus sheet rows: every row in a session, and only the ones that work on Home. */
-internal fun plusRowsFor(inSession: Boolean): List<PlusRow> =
-    if (inSession) PlusRow.entries else HOME_PLUS_ROWS
+/**
+ * The plus sheet rows: every row in a session, and only the ones that work on Home. A chat has no
+ * project, so its session rows drop the "@" mention, which searches project files.
+ */
+internal fun plusRowsFor(
+    inSession: Boolean,
+    isChat: Boolean = false,
+): List<PlusRow> =
+    when {
+        !inSession -> HOME_PLUS_ROWS
+        isChat -> PlusRow.entries.filterNot { it == PlusRow.MENTION }
+        else -> PlusRow.entries
+    }

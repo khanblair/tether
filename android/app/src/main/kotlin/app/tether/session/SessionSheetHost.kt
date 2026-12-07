@@ -23,7 +23,7 @@ import app.tether.session.compose.CommandScreen
 import app.tether.storage.projects.pruneRewindAfterSessionDelete
 
 /** The sheets a session screen can open. */
-enum class SessionSheetKind { Model, Mode, Menu, Rename, Rewind, Delete }
+enum class SessionSheetKind { Model, Mode, Menu, Rename, Rewind, Delete, MoveToProject }
 
 /** One open sheet. [token] is new for each opening, so its view model starts fresh. */
 data class OpenSheet(
@@ -87,6 +87,11 @@ class SessionSheetEnv(
     val openPreview: (String) -> Unit = {},
     /** Opens an inline preview of the HTML given. Its network stays off. */
     val openInlinePreview: (String) -> Unit = {},
+    /**
+     * Replaces this screen with a new one for the same session. A chat that moved to a project is
+     * then read again as a project session, with its project tools and commands.
+     */
+    val reopenSession: () -> Unit = {},
 )
 
 /**
@@ -102,6 +107,7 @@ fun SessionSheetsSlot(
     isRunning: () -> Boolean,
     mode: SessionMode = SessionMode.ACCEPT_EDITS,
     modelLabel: String = "",
+    isChat: Boolean = false,
 ) {
     val activity = LocalActivity.current as? MainActivity
     val bypassTitle = stringResource(R.string.session_bypass_auth_title)
@@ -123,6 +129,7 @@ fun SessionSheetsSlot(
         running = isRunning(),
         mode = mode,
         modelLabel = modelLabel,
+        isChat = isChat,
         authenticate = { onSuccess, onError ->
             if (activity == null) {
                 onError()
@@ -154,6 +161,7 @@ fun SessionSheetHost(
     onDismiss: () -> Unit,
     mode: SessionMode = SessionMode.ACCEPT_EDITS,
     modelLabel: String = "",
+    isChat: Boolean = false,
 ) {
     when (open.kind) {
         SessionSheetKind.Model ->
@@ -161,11 +169,24 @@ fun SessionSheetHost(
         SessionSheetKind.Mode ->
             ModeSheetHost(open, deps, running, authenticate, onApplied, onDismiss)
         SessionSheetKind.Menu ->
-            SessionMenuHost(open, deps, env, running, mode, modelLabel, onOpen, onExport, onDismiss)
+            SessionMenuHost(
+                open = open,
+                deps = deps,
+                env = env,
+                running = running,
+                mode = mode,
+                modelLabel = modelLabel,
+                isChat = isChat,
+                onOpen = onOpen,
+                onExport = onExport,
+                onDismiss = onDismiss,
+            )
         SessionSheetKind.Rename -> RenameSheetHost(open, deps, onApplied, onDismiss)
         SessionSheetKind.Rewind ->
             RewindSheetHost(open, deps, env, onApplied, onDismiss)
         SessionSheetKind.Delete -> SessionDeleteHost(open, deps, env, onDismiss)
+        SessionSheetKind.MoveToProject ->
+            MoveToProjectHost(open, deps, env, onDismiss)
     }
 }
 
@@ -181,6 +202,7 @@ private fun SessionMenuHost(
     running: Boolean,
     mode: SessionMode,
     modelLabel: String,
+    isChat: Boolean,
     onOpen: (SessionSheetKind) -> Unit,
     onExport: () -> Unit,
     onDismiss: () -> Unit,
@@ -219,6 +241,8 @@ private fun SessionMenuHost(
         onArchive = viewModel::archive,
         onDelete = { onOpen(SessionSheetKind.Delete) },
         onDismiss = onDismiss,
+        isChat = isChat,
+        onMoveToProject = { onOpen(SessionSheetKind.MoveToProject) },
     )
 }
 

@@ -1,12 +1,14 @@
 use super::*;
 use crate::payload::{
     DataPayload, DesignElement, DesignPayload, DocBlock, DocPayload, Sheet, SheetsPayload, Slide,
-    SlidesPayload, TableSpec, default_data_view,
+    SlidesPayload, TableSpec, TextFormat, TextPayload, default_data_view,
 };
 use crate::test_support::{meta, store};
 use crate::validate::MAX_BYTES;
 use crate::{ExportFormat, export};
 use std::path::Path;
+use std::sync::Arc;
+use std::thread;
 use tempfile::tempdir;
 
 #[test]
@@ -328,4 +330,48 @@ fn payload_just_over_the_size_cap_is_rejected_on_create_and_save() {
             if actual == MAX_BYTES + 1 && maximum == MAX_BYTES
     ));
     assert_eq!(store.get(&saved.id).unwrap().revision, 1);
+}
+
+#[test]
+fn separate_store_handles_keep_concurrent_writes() {
+    let directory = tempdir().unwrap();
+    let first = Arc::new(ArtifactStore::open(directory.path()).unwrap());
+    let second = Arc::new(ArtifactStore::open(directory.path()).unwrap());
+    let mut handles = Vec::new();
+
+    for store in [Arc::clone(&first), Arc::clone(&second)] {
+        for thread_number in 0..4 {
+            let store = Arc::clone(&store);
+            handles.push(spawn_artifact_writer(store, thread_number));
+        }
+    }
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    assert_eq!(first.list(None).unwrap().len(), 80);
+}
+
+fn spawn_artifact_writer(
+    store: Arc<ArtifactStore>,
+    thread_number: usize,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        for write_number in 0..10 {
+            store
+                .create_text(
+                    format!("artifact-{thread_number}-{write_number}"),
+                    TextPayload {
+                        format: TextFormat::Document,
+                        language: None,
+                        text: "body".into(),
+                    },
+                    None,
+                    None,
+                    "agent",
+                    None,
+                )
+                .unwrap();
+        }
+    })
 }

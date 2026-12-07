@@ -40,7 +40,7 @@ impl std::fmt::Display for ArtifactId {
     }
 }
 
-/// The five supported editor payload types.
+/// The supported artifact families.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ArtifactKind {
@@ -54,6 +54,8 @@ pub enum ArtifactKind {
     Design,
     /// Local dataset and views.
     Data,
+    /// Agent-created text artifact.
+    Text,
 }
 
 /// User-visible title, provenance, and optional description.
@@ -122,6 +124,8 @@ pub struct ArtifactSummary {
     pub revision: u64,
     /// Last save time in Unix seconds.
     pub updated_at: u64,
+    /// Text format for a Text artifact, or none for editor artifacts.
+    pub format: Option<crate::payload::TextFormat>,
 }
 /// An encoded payload snapshot for a saved revision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,4 +139,25 @@ pub struct Revision {
     /// Encoded payload used for recent history.
     #[serde(default)]
     pub snapshot: String,
+    /// Actor that saved this revision.
+    #[serde(default)]
+    pub author: String,
+    /// Optional reason for the save.
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// A compact view of a saved Text revision.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TextVersion {
+    /// Revision number.
+    pub number: u64,
+    /// Actor that saved the revision.
+    pub author: String,
+    /// Optional reason for the save.
+    pub note: Option<String>,
+    /// Save time in Unix seconds.
+    pub saved_at: u64,
+    /// UTF-8 byte size of the text snapshot.
+    pub bytes: u64,
 }

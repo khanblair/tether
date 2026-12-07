@@ -14,6 +14,9 @@ mod store;
 mod templates;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+#[path = "text_tests.rs"]
+mod text_tests;
 mod validate;
 
 pub use error::ArtifactError;
@@ -21,10 +24,12 @@ pub use export::{ExportFormat, export};
 pub use export_sheet::export_csv_sheet;
 pub use model::{
     Artifact, ArtifactId, ArtifactKind, ArtifactSummary, Metadata, Revision, SourceLink,
+    TextVersion,
 };
 pub use payload::{
     ArtifactPayload, CellFormat, ChartSpec, DataPayload, DesignElement, DesignPayload, DocBlock,
-    DocPayload, Formula, Sheet, SheetsPayload, Slide, SlidesPayload, TableSpec, evaluate_sheet,
+    DocPayload, Formula, Sheet, SheetsPayload, Slide, SlidesPayload, TableSpec, TextFormat,
+    TextPayload, evaluate_sheet,
 };
 pub use query::filter_data;
 pub use store::ArtifactStore;

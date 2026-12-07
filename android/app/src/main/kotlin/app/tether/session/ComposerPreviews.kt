@@ -20,23 +20,18 @@ import app.tether.design.TetherTheme
 import app.tether.design.ThemeMode
 import app.tether.design.tokens.TetherSpace
 
-private const val SAMPLE_MODEL = "Sonnet 5.5"
 private const val SAMPLE_DRAFT = "Fix the failing login test and add a regression test"
 private const val SAMPLE_LINES = 6
-private const val LONG_MODEL = "inclusionAI: Ling 3.2 Flash (free)"
-private const val VERY_LONG_MODEL = "inclusionAI: Ling 3.2 Flash Extended Context (free preview)"
 private const val LARGE_FONT_SCALE = 2f
 private const val NARROW_WIDTH = 320
 
 @Composable
 private fun ComposerPreview(
     text: String,
-    mode: SessionMode = SessionMode.ACCEPT_EDITS,
     running: Boolean = false,
     canSend: Boolean = text.isNotBlank(),
     staged: Boolean = false,
     maxHeight: Dp = 240.dp,
-    modelLabel: String = SAMPLE_MODEL,
     fontScale: Float = 1f,
     widthDp: Int? = null,
 ) {
@@ -47,24 +42,27 @@ private fun ComposerPreview(
             Column(modifier = frame.padding(TetherSpace.space4)) {
                 ComposerFrame {
                     if (staged) StagedImageRow(images = listOf(""), onRemove = {})
-                    ComposerField(
-                        value = TextFieldValue(text, TextRange(text.length)),
-                        onValueChange = {},
-                        maxHeight = maxHeight,
-                        hint = stringResource(R.string.composer_hint),
-                    )
-                    ComposerBar(
-                        mode = mode,
-                        modelLabel = modelLabel,
-                        running = running,
-                        canSend = canSend,
-                        onPlus = {},
-                        onOpenMode = {},
-                        onOpenModel = {},
-                        onVoice = {},
-                        onStop = {},
-                        onSend = {},
-                        modifier = Modifier.fillMaxWidth().padding(top = TetherSpace.space0_5),
+                    ComposerRows(
+                        plus = { PlusButton(onClick = {}) },
+                        field = { rowModifier ->
+                            ComposerField(
+                                value = TextFieldValue(text, TextRange(text.length)),
+                                onValueChange = {},
+                                maxHeight = maxHeight,
+                                hint = stringResource(R.string.composer_hint),
+                                modifier = rowModifier,
+                            )
+                        },
+                        bar = { rowModifier ->
+                            ComposerBar(
+                                running = running,
+                                canSend = canSend,
+                                onVoice = {},
+                                onStop = {},
+                                onSend = {},
+                                modifier = rowModifier,
+                            )
+                        },
                     )
                 }
             }
@@ -99,34 +97,16 @@ internal fun ComposerRunningPreview() {
     ComposerPreview(text = "", running = true)
 }
 
-@Preview(name = "Long model name, light", showBackground = true)
-@Composable
-internal fun ComposerLongModelPreview() {
-    ComposerPreview(text = SAMPLE_DRAFT, modelLabel = LONG_MODEL)
-}
-
-@Preview(name = "Very long model name at 200% font, light", showBackground = true)
+@Preview(name = "200% font, light", showBackground = true)
 @Composable
 internal fun ComposerLargeFontPreview() {
-    ComposerPreview(text = SAMPLE_DRAFT, modelLabel = VERY_LONG_MODEL, fontScale = LARGE_FONT_SCALE)
+    ComposerPreview(text = SAMPLE_DRAFT, fontScale = LARGE_FONT_SCALE)
 }
 
-@Preview(name = "320 dp wide, long model name, light", showBackground = true)
+@Preview(name = "320 dp wide, light", showBackground = true)
 @Composable
 internal fun ComposerNarrowPreview() {
-    ComposerPreview(text = SAMPLE_DRAFT, modelLabel = LONG_MODEL, widthDp = NARROW_WIDTH)
-}
-
-@Preview(name = "Auto chip, light", showBackground = true)
-@Composable
-internal fun ComposerAutoPreview() {
-    ComposerPreview(text = SAMPLE_DRAFT, mode = SessionMode.AUTO)
-}
-
-@Preview(name = "Bypass chip, light", showBackground = true)
-@Composable
-internal fun ComposerBypassPreview() {
-    ComposerPreview(text = SAMPLE_DRAFT, mode = SessionMode.BYPASS)
+    ComposerPreview(text = SAMPLE_DRAFT, widthDp = NARROW_WIDTH)
 }
 
 @Preview(name = "Staged image, light", showBackground = true)

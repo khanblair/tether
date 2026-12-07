@@ -16,10 +16,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.tether.R
-import app.tether.design.TetherIcons
 import app.tether.design.TetherInputIcons
 import app.tether.design.TetherTheme
-import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherIconButton
 import app.tether.design.tokens.TetherSize
@@ -29,42 +27,24 @@ import app.tether.design.tokens.TetherSpace
 private val SEND_DISC = 40.dp
 
 /**
- * The row under the field: plus, mode chip, model chip, a spacer, voice, and send or stop. A null
- * [onOpenMode] or [onOpenModel] draws the chip without a click. With [sessionControls] false, the
- * plus button and both chips are left out, because each needs a session; Home uses that before a
- * session exists.
+ * The end of the composer row: voice, then send or stop. The plus button and the field sit before
+ * it in the same row, so every composer is one line, like the Claude app. The mode and the model
+ * are changed in the session menu, not here.
  */
-@Suppress("LongParameterList")
 @Composable
 internal fun ComposerBar(
-    mode: SessionMode,
-    modelLabel: String,
     running: Boolean,
     canSend: Boolean,
-    onPlus: () -> Unit,
-    onOpenMode: (() -> Unit)?,
-    onOpenModel: (() -> Unit)?,
     onVoice: () -> Unit,
     onStop: () -> Unit,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
-    sessionControls: Boolean = true,
 ) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TetherSpace.space1),
     ) {
-        if (sessionControls) {
-            SessionControls(
-                mode = mode,
-                modelLabel = modelLabel,
-                onPlus = onPlus,
-                onOpenMode = onOpenMode,
-                onOpenModel = onOpenModel,
-                modifier = Modifier.weight(1f),
-            )
-        }
         TetherIconButton(
             icon = TetherInputIcons.Mic,
             contentDescription = stringResource(R.string.composer_voice_input),
@@ -92,52 +72,6 @@ internal fun ComposerBar(
         }
     }
 }
-
-/** The plus button, the mode chip, and the model chip. The model chip takes the free space. */
-@Composable
-private fun SessionControls(
-    mode: SessionMode,
-    modelLabel: String,
-    onPlus: () -> Unit,
-    onOpenMode: (() -> Unit)?,
-    onOpenModel: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TetherSpace.space1),
-    ) {
-        TetherIconButton(
-            icon = TetherIcons.Plus,
-            contentDescription = stringResource(R.string.compose_plus_title),
-            onClick = onPlus,
-        )
-        TetherChip(
-            label = stringResource(mode.labelRes()),
-            tone = modeChipTone(mode),
-            leadingIcon = modeIcon(mode),
-            onClick = onOpenMode,
-        )
-        // The model chip takes the space the voice and send buttons leave, so a long name is cut
-        // with an ellipsis and the buttons stay on screen.
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            TetherChip(
-                label = modelLabel,
-                trailingChevron = true,
-                onClick = onOpenModel,
-            )
-        }
-    }
-}
-
-/** The mode icon: a zap for Auto, a shield with an alert for Bypass, and a shield otherwise. */
-private fun modeIcon(mode: SessionMode): ImageVector =
-    when (mode) {
-        SessionMode.AUTO -> TetherIcons.Zap
-        SessionMode.BYPASS -> TetherInputIcons.ShieldAlert
-        SessionMode.PLAN, SessionMode.ASK, SessionMode.ACCEPT_EDITS -> TetherInputIcons.Shield
-    }
 
 /** A 40 dp filled disc with an icon, inside a 48 dp touch target. */
 @Suppress("LongParameterList")

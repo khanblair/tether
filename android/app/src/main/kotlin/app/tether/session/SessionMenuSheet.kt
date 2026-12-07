@@ -21,6 +21,7 @@ import app.tether.design.History
 import app.tether.design.Pencil
 import app.tether.design.Share2
 import app.tether.design.TetherIcons
+import app.tether.design.TetherInputIcons
 import app.tether.design.TetherTheme
 import app.tether.design.Trash2
 import app.tether.design.components.BannerTone
@@ -105,11 +106,20 @@ suspend fun restoreArchivedSession(
     sessionId: String,
 ): Result<Unit> = sessionCall(Dispatchers.IO) { gateway.archive(sessionId, false) }
 
-/** The session menu: Rename, Export, Checkpoints, Preview, Archive, and Delete, in that order. */
+/**
+ * The session menu. The first group changes how the session runs: Permission mode and Model, each
+ * showing its current value and opening its sheet. The second group is Rename, Export,
+ * Checkpoints, Preview, Archive, and Delete, in that order. [modelLabel] is blank while the model
+ * is unknown.
+ */
 @Composable
 fun SessionMenuSheet(
     state: SessionMenuState,
     running: Boolean,
+    mode: SessionMode,
+    modelLabel: String,
+    onMode: () -> Unit,
+    onModel: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
     onCheckpoints: () -> Unit,
@@ -125,6 +135,20 @@ fun SessionMenuSheet(
             modifier = Modifier.padding(horizontal = TetherSpace.space4),
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
         ) {
+            ListGroup {
+                ListRow(
+                    title = stringResource(R.string.session_mode_title),
+                    subtitle = stringResource(mode.labelRes()),
+                    leading = { MenuIcon(modeIcon(mode), TetherTheme.colors.text2) },
+                    onClick = onMode,
+                )
+                ListRow(
+                    title = stringResource(R.string.session_model_title),
+                    subtitle = modelLabel.ifBlank { null },
+                    leading = { MenuIcon(TetherIcons.Brain, TetherTheme.colors.text2) },
+                    onClick = onModel,
+                )
+            }
             ListGroup {
                 ListRow(
                     title = stringResource(R.string.session_menu_rename),
@@ -173,6 +197,14 @@ fun SessionMenuSheet(
         }
     }
 }
+
+/** The mode icon: a zap for Auto, a shield with an alert for Bypass, and a shield otherwise. */
+private fun modeIcon(mode: SessionMode): ImageVector =
+    when (mode) {
+        SessionMode.AUTO -> TetherIcons.Zap
+        SessionMode.BYPASS -> TetherInputIcons.ShieldAlert
+        SessionMode.PLAN, SessionMode.ASK, SessionMode.ACCEPT_EDITS -> TetherInputIcons.Shield
+    }
 
 /** "N edit batches", "No edit batches yet", or null while the count is unknown. */
 @Composable

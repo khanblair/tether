@@ -2,7 +2,6 @@ package app.tether.session
 
 import androidx.annotation.StringRes
 import app.tether.R
-import app.tether.design.components.ChipTone
 
 /** The rows of the plus sheet, in the order the prototype lists them. */
 internal enum class PlusRow { PHOTO, CAMERA, FILE, MENTION, COMMANDS }
@@ -21,14 +20,6 @@ internal data class DraftEdit(
     val text: String,
     val cursor: Int,
 )
-
-/** The mode chip is filled accent for Auto, red for Bypass, and neutral for the other modes. */
-internal fun modeChipTone(mode: SessionMode): ChipTone =
-    when (mode) {
-        SessionMode.AUTO -> ChipTone.Accent
-        SessionMode.BYPASS -> ChipTone.Danger
-        SessionMode.PLAN, SessionMode.ASK, SessionMode.ACCEPT_EDITS -> ChipTone.Neutral
-    }
 
 /** Why [row] is off, or null when the row can be used. */
 internal fun plusRowBlock(

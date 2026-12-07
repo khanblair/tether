@@ -100,6 +100,8 @@ fun SessionSheetsSlot(
     sheets: SessionSheetEnv?,
     control: SessionSheetControl,
     isRunning: () -> Boolean,
+    mode: SessionMode = SessionMode.ACCEPT_EDITS,
+    modelLabel: String = "",
 ) {
     val activity = LocalActivity.current as? MainActivity
     val bypassTitle = stringResource(R.string.session_bypass_auth_title)
@@ -119,6 +121,8 @@ fun SessionSheetsSlot(
             ),
         env = sheets,
         running = isRunning(),
+        mode = mode,
+        modelLabel = modelLabel,
         authenticate = { onSuccess, onError ->
             if (activity == null) {
                 onError()
@@ -148,6 +152,8 @@ fun SessionSheetHost(
     onExport: () -> Unit,
     onApplied: () -> Unit,
     onDismiss: () -> Unit,
+    mode: SessionMode = SessionMode.ACCEPT_EDITS,
+    modelLabel: String = "",
 ) {
     when (open.kind) {
         SessionSheetKind.Model ->
@@ -155,7 +161,7 @@ fun SessionSheetHost(
         SessionSheetKind.Mode ->
             ModeSheetHost(open, deps, running, authenticate, onApplied, onDismiss)
         SessionSheetKind.Menu ->
-            SessionMenuHost(open, deps, env, running, onOpen, onExport, onDismiss)
+            SessionMenuHost(open, deps, env, running, mode, modelLabel, onOpen, onExport, onDismiss)
         SessionSheetKind.Rename -> RenameSheetHost(open, deps, onApplied, onDismiss)
         SessionSheetKind.Rewind ->
             RewindSheetHost(open, deps, env, onApplied, onDismiss)
@@ -173,6 +179,8 @@ private fun SessionMenuHost(
     deps: SessionSheetDeps,
     env: SessionSheetEnv,
     running: Boolean,
+    mode: SessionMode,
+    modelLabel: String,
     onOpen: (SessionSheetKind) -> Unit,
     onExport: () -> Unit,
     onDismiss: () -> Unit,
@@ -194,6 +202,10 @@ private fun SessionMenuHost(
     SessionMenuSheet(
         state = state,
         running = running,
+        mode = mode,
+        modelLabel = modelLabel,
+        onMode = { onOpen(SessionSheetKind.Mode) },
+        onModel = { onOpen(SessionSheetKind.Model) },
         onRename = { onOpen(SessionSheetKind.Rename) },
         onExport = {
             onDismiss()

@@ -66,7 +66,6 @@ private fun ImageTurnCallbacks.reportFailure(error: Throwable) {
 @Composable
 internal fun ComposerControls(
     connection: SessionConnection,
-    modelId: String,
     running: Boolean,
     onSendStart: () -> Unit,
     onSendFailed: () -> Unit,
@@ -74,12 +73,9 @@ internal fun ComposerControls(
     files: FilesGateway? = null,
     messages: AppMessages? = null,
     commands: CommandHooks? = null,
-    mode: SessionMode = SessionMode.ACCEPT_EDITS,
     supportsImages: Boolean = false,
     webSearchSupported: Boolean = false,
     webSearch: Boolean = false,
-    onOpenMode: (() -> Unit)? = null,
-    onOpenModel: (() -> Unit)? = null,
     initialDraft: String? = null,
     initialImage: String? = null,
 ) {
@@ -115,13 +111,9 @@ internal fun ComposerControls(
         )
     }
     Composer(
-        modelLabel = modelId,
-        mode = mode,
         running = running,
         onSend = rememberCommandSend(connection, commands, messages, sendPlain),
         onStop = { scope.launch(Dispatchers.IO) { connection.stop() } },
-        onOpenModel = onOpenModel,
-        onOpenMode = onOpenMode,
         supportsImages = supportsImages,
         onSendImages = sendImages,
         webSearchSupported = webSearchSupported,

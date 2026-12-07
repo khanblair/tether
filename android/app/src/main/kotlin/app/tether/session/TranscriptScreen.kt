@@ -223,7 +223,6 @@ fun TranscriptScreen(
                 {
                     ComposerControls(
                         connection = active,
-                        modelId = snapshot?.modelName.orEmpty(),
                         running = turn.running,
                         onSendStart = { startTurn() },
                         onSendFailed = { turn = turn.onSendFailed() },
@@ -240,12 +239,9 @@ fun TranscriptScreen(
                                     reviewFinished = { turn = turn.copy(running = false) },
                                 )
                             },
-                        mode = composerMode(snapshot),
                         supportsImages = snapshot?.supportsImages == true,
                         webSearchSupported = snapshot?.details?.webSearchSupported == true,
                         webSearch = snapshot?.details?.webSearch == true,
-                        onOpenMode = sheetOpener(sheets, sheetControl, SessionSheetKind.Mode),
-                        onOpenModel = sheetOpener(sheets, sheetControl, SessionSheetKind.Model),
                         initialDraft = initialDraft,
                         initialImage = initialImage,
                     )
@@ -276,6 +272,8 @@ fun TranscriptScreen(
         sheets = sheets,
         control = sheetControl,
         isRunning = { turn.running },
+        mode = composerMode(snapshot),
+        modelLabel = snapshot?.modelName.orEmpty(),
     )
     if (showBatteryOffer) {
         AlertDialog(

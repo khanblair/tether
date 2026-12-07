@@ -8,6 +8,9 @@ mod blob_prune;
 #[cfg(test)]
 mod blob_prune_tests;
 mod budgets;
+mod chat_workspace;
+#[cfg(test)]
+mod chat_workspace_tests;
 mod checkpoint_inputs;
 mod checkpoints;
 mod connector_links;
@@ -57,6 +60,9 @@ mod session_archive_tests;
 mod session_context;
 mod session_fts;
 mod session_load;
+mod session_move;
+#[cfg(test)]
+mod session_move_tests;
 mod session_plans;
 #[cfg(test)]
 mod session_plans_tests;
@@ -82,6 +88,7 @@ pub mod vault_index;
 pub use approvals::ApprovalRecord;
 pub use blob_prune::PruneReport;
 pub use budgets::BudgetSettings;
+pub use chat_workspace::ProjectKind;
 pub use checkpoints::{BlobStore, Checkpoint, CheckpointFile, SnapshotInput};
 pub use connector_links::ConnectorLink;
 pub use context::{CompactionRecord, new_compaction_id};
@@ -97,6 +104,7 @@ pub use project_metadata::{GitIdentity, ProjectRemote};
 pub use projects::{ProjectArchive, ProjectDefaults, ProjectRecord, project_dir};
 pub use prompt_snapshots::PromptSnapshot;
 pub use session_fts::SessionSearchHit;
+pub use session_move::chat_move_folder_name;
 pub use sessions::SessionRecord;
 pub use skill_settings::SkillChange;
 pub use usage::{

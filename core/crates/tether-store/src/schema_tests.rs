@@ -7,7 +7,7 @@ use tether_types::{
     ConnectionStatus, MessagePart, PermissionMode, PriceSource, Provider, Role, SessionStatus,
 };
 
-use crate::Store;
+use crate::{ProjectKind, Store};
 
 fn seeded() -> Store {
     let store = Store::open_in_memory().unwrap();
@@ -66,11 +66,13 @@ fn check_lists_equal_the_rust_text_forms() {
     let statuses = texts(SessionStatus::ALL, SessionStatus::as_str);
     let connections = texts(ConnectionStatus::ALL, ConnectionStatus::as_str);
     let roles = texts(Role::ALL, Role::as_str);
+    let project_kinds = texts(&ProjectKind::ALL, ProjectKind::as_str);
     let price_sources = texts(PriceSource::ALL, PriceSource::as_str);
     let kinds: BTreeSet<String> = MessagePart::KINDS.iter().map(|k| (*k).to_owned()).collect();
     let cases = [
         ("projects", "default_provider", &providers),
         ("projects", "default_mode", &modes),
+        ("projects", "kind", &project_kinds),
         ("sessions", "provider", &providers),
         ("sessions", "mode", &modes),
         ("sessions", "status", &statuses),
@@ -104,6 +106,7 @@ fn a_bogus_value_is_rejected_in_every_enum_column() {
         .unwrap();
     let updates = [
         "UPDATE projects SET default_mode = ?1",
+        "UPDATE projects SET kind = ?1",
         "UPDATE sessions SET mode = ?1",
         "UPDATE sessions SET status = ?1",
         "UPDATE sessions SET provider = ?1",

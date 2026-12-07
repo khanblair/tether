@@ -100,3 +100,36 @@ fn checkpoint_pruning_marks_old_files_and_keeps_shared_newer_blobs_referenced() 
     );
     assert_eq!(store.prune_checkpoint_files_older_than(15).unwrap(), 0);
 }
+
+#[test]
+fn chat_session_ids_older_than_match_what_deletion_removes() {
+    let mut store = Store::open_in_memory().unwrap();
+    let model = tether_types::ModelRef {
+        provider: tether_types::Provider::Anthropic,
+        model_id: "retention".into(),
+    };
+    let old_chat = store
+        .create_chat_session(&model, tether_types::PermissionMode::Ask, 10)
+        .unwrap()
+        .id;
+    let running_chat = store
+        .create_chat_session(&model, tether_types::PermissionMode::Ask, 10)
+        .unwrap()
+        .id;
+    let project = store.create_project("Demo", 1).unwrap();
+    store
+        .create_session(&project.id, &model, tether_types::PermissionMode::Ask, 10)
+        .unwrap();
+    store
+        .conn
+        .execute(
+            "UPDATE sessions SET status = 'streaming' WHERE id = ?1",
+            [running_chat.as_str()],
+        )
+        .unwrap();
+    let ids = store.chat_session_ids_older_than(50).unwrap();
+    assert_eq!(ids, vec![old_chat.clone()]);
+    assert_eq!(store.delete_sessions_older_than(50).unwrap(), 2);
+    assert!(store.load_session(&old_chat).unwrap().is_none());
+    assert!(store.load_session(&running_chat).unwrap().is_some());
+}

@@ -49,6 +49,7 @@ impl Store {
         if !exists {
             return Err(StoreError::MissingProject);
         }
+        crate::chat_workspace::refuse_chat_workspace(&tx, id)?;
         let busy: bool = tx.query_row(RUNNING_QUERY, [id.as_str()], |row| row.get(0))?;
         if busy {
             return Err(StoreError::ProjectBusy);
@@ -70,6 +71,7 @@ impl Store {
              LEFT JOIN sessions s ON s.project_id = p.id
              LEFT JOIN messages m ON m.session_id = s.id
              LEFT JOIN message_parts mp ON mp.message_id = m.id
+             WHERE p.kind = 'project'
              GROUP BY p.id
              ORDER BY p.id",
         )?;

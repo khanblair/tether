@@ -34,6 +34,6 @@ fn connector_links_keep_connectors_separate() {
 fn migration_twenty_six_creates_connector_links() {
     assert_eq!(
         Store::open_in_memory().unwrap().schema_version().unwrap(),
-        26
+        27
     );
 }

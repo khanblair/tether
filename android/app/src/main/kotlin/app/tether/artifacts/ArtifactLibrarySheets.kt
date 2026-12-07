@@ -29,7 +29,7 @@ internal fun NewArtifactSheet(
     onOpenArtifact: (String) -> Unit,
 ) {
     TetherSheet(title = stringResource(R.string.artifacts_choose_type), onDismiss = onDismiss) {
-        ArtifactKind.entries.forEach { kind ->
+        EDITOR_KINDS.forEach { kind ->
             val title = stringResource(kind.newTitleRes())
             val sheetName = stringResource(R.string.artifacts_editor_default_sheet)
             val columnName = stringResource(R.string.artifacts_editor_default_column)

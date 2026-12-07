@@ -136,6 +136,7 @@ private fun ArtifactSummaryView.toSummary(): ArtifactSummary =
         title = title,
         revision = revision.toLong(),
         updatedAtSeconds = updatedAtSeconds.toLong(),
+        format = format.toFormatOrNull(),
     )
 
 private fun ArtifactView.toRecord(): ArtifactRecord =

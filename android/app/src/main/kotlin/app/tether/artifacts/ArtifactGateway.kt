@@ -7,6 +7,8 @@ data class ArtifactSummary(
     val title: String,
     val revision: Long,
     val updatedAtSeconds: Long,
+    /** The format of a [ArtifactKind.Text] artifact, null for the editor kinds. */
+    val format: ArtifactFormat? = null,
 )
 
 /** The durable record. [payloadJson] is decoded into typed editor state at this boundary. */
@@ -32,7 +34,14 @@ data class ArtifactTemplate(
     val payloadJson: String,
 )
 
-enum class ArtifactKind { Docs, Slides, Sheets, Design, Data }
+/**
+ * What an artifact is. The first five are the hand-edited editors. [Text] is an artifact the agent
+ * made, with one text body per version and a [ArtifactFormat].
+ */
+enum class ArtifactKind { Docs, Slides, Sheets, Design, Data, Text }
+
+/** The kinds that have an editor. [ArtifactKind.Text] opens in the viewer instead. */
+val EDITOR_KINDS: List<ArtifactKind> = ArtifactKind.entries.filter { it != ArtifactKind.Text }
 
 enum class ArtifactExportFormat(
     val mimeType: String,

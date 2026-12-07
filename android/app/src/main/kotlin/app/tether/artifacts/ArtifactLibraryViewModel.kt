@@ -12,10 +12,27 @@ enum class ArtifactLibraryTab { Yours, Templates }
 
 enum class ArtifactSort { Recent, Title }
 
+/**
+ * The library filter. [Format] shows the agent-made artifacts of one format. [Editor] shows the
+ * old artifacts, the five editor kinds.
+ */
+sealed interface LibraryFilter {
+    /** Every artifact. */
+    data object All : LibraryFilter
+
+    /** The agent-made artifacts in [format]. */
+    data class Format(
+        val format: ArtifactFormat,
+    ) : LibraryFilter
+
+    /** The artifacts that open in an editor. */
+    data object Editor : LibraryFilter
+}
+
 data class ArtifactLibraryState(
     val tab: ArtifactLibraryTab = ArtifactLibraryTab.Yours,
     val query: String = "",
-    val kind: ArtifactKind? = null,
+    val filter: LibraryFilter = LibraryFilter.All,
     val sort: ArtifactSort = ArtifactSort.Recent,
     val artifacts: List<ArtifactSummary> = emptyList(),
     val templates: List<ArtifactTemplate> = emptyList(),
@@ -81,8 +98,8 @@ class ArtifactLibraryViewModel(
         refresh()
     }
 
-    fun setKind(kind: ArtifactKind?) {
-        mutable.update { it.copy(kind = kind) }
+    fun setFilter(filter: LibraryFilter) {
+        mutable.update { it.copy(filter = filter) }
         refresh()
     }
 
@@ -96,16 +113,33 @@ class ArtifactLibraryViewModel(
             mutable.value.query
                 .trim()
                 .takeIf(String::isNotEmpty)
-        val kind = mutable.value.kind
+        val filter = mutable.value.filter
         loadJob =
             viewModelScope.launch {
                 mutable.update { it.copy(loading = true, failed = false) }
-                runCatching { gateway.list(query, kind) }
+                runCatching { listFor(filter, query) }
                     .onSuccess { list ->
                         mutable.update { it.copy(artifacts = list, loading = false) }
                     }.onFailure { mutable.update { it.copy(loading = false, failed = true) } }
             }
     }
+
+    /** Lists the rows for [filter]. Format rows come from the Text kind. */
+    private suspend fun listFor(
+        filter: LibraryFilter,
+        query: String?,
+    ): List<ArtifactSummary> =
+        when (filter) {
+            LibraryFilter.All -> gateway.list(query, null)
+            is LibraryFilter.Format ->
+                gateway
+                    .list(query, ArtifactKind.Text)
+                    .filter { it.format == filter.format }
+            LibraryFilter.Editor ->
+                gateway
+                    .list(query, null)
+                    .filter { it.kind != ArtifactKind.Text }
+        }
 
     fun createBlank(
         kind: ArtifactKind,

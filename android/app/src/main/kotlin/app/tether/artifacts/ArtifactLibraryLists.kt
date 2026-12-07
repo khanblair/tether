@@ -17,6 +17,7 @@ import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
@@ -26,7 +27,7 @@ private const val MILLIS_PER_SECOND = 1000L
 @Composable
 internal fun ArtifactList(
     items: List<ArtifactSummary>,
-    onOpen: (String) -> Unit,
+    onOpen: (ArtifactSummary) -> Unit,
     onActions: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -39,14 +40,8 @@ internal fun ArtifactList(
             ListGroup {
                 ListRow(
                     title = item.title,
-                    subtitle =
-                        stringResource(
-                            R.string.artifacts_updated,
-                            DateUtils.getRelativeTimeSpanString(
-                                item.updatedAtSeconds * MILLIS_PER_SECOND,
-                            ),
-                        ),
-                    leading = { ArtifactKindIcon(item.kind) },
+                    subtitle = rowSubtitle(item),
+                    leading = { ArtifactRowIcon(item) },
                     trailing = {
                         TetherIconButton(
                             icon = TetherIcons.ChevronDown,
@@ -58,10 +53,35 @@ internal fun ArtifactList(
                             onClick = { onActions(item.id) },
                         )
                     },
-                    onClick = { onOpen(item.id) },
+                    onClick = { onOpen(item) },
                 )
             }
         }
+    }
+}
+
+/** The format of an agent-made artifact, or when an editor artifact was last edited. */
+@Composable
+private fun rowSubtitle(item: ArtifactSummary): String {
+    val format = item.format
+    return if (format != null) {
+        stringResource(format.labelRes())
+    } else {
+        stringResource(
+            R.string.artifacts_updated,
+            DateUtils.getRelativeTimeSpanString(item.updatedAtSeconds * MILLIS_PER_SECOND),
+        )
+    }
+}
+
+/** The format icon for an agent-made artifact, or the editor kind icon for the rest. */
+@Composable
+private fun ArtifactRowIcon(item: ArtifactSummary) {
+    val format = item.format
+    if (format != null) {
+        TetherIcon(icon = format.icon(), contentDescription = null, tint = TetherTheme.colors.text2)
+    } else {
+        ArtifactKindIcon(item.kind)
     }
 }
 
@@ -109,14 +129,18 @@ internal fun EmptyLibrary(searching: Boolean) {
         Text(
             text =
                 stringResource(
-                    if (searching) R.string.artifacts_empty_search else R.string.artifacts_empty,
+                    if (searching) {
+                        R.string.artifacts_empty_search
+                    } else {
+                        R.string.artifact_agent_empty_title
+                    },
                 ),
             style = MaterialTheme.typography.titleMedium,
             color = TetherTheme.colors.text,
         )
         if (!searching) {
             Text(
-                text = stringResource(R.string.artifacts_empty_hint),
+                text = stringResource(R.string.artifact_agent_empty_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TetherTheme.colors.text2,
             )

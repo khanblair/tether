@@ -16,7 +16,10 @@ sealed interface ArtifactContent {
             columnName: String,
         ): ArtifactContent =
             when (kind) {
-                ArtifactKind.Docs -> DocContent(listOf(DocBlock("paragraph", "")))
+                ArtifactKind.Docs, ArtifactKind.Text ->
+                    DocContent(
+                        listOf(DocBlock("paragraph", "")),
+                    )
                 ArtifactKind.Slides -> SlideContent(listOf(SlideData("", emptyList(), "")))
                 ArtifactKind.Sheets ->
                     SheetContent(

@@ -127,5 +127,5 @@ private fun exportFormats(kind: ArtifactKind?): List<ArtifactExportFormat> =
                 ArtifactExportFormat.Json,
                 ArtifactExportFormat.Png,
             )
-        null -> emptyList()
+        ArtifactKind.Text, null -> emptyList()
     }

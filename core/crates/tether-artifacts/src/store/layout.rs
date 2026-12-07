@@ -258,9 +258,13 @@ pub(super) fn write_new_artifact(
             .unwrap_or_default();
         write_atomic(&revision_path(&folder, revision.number), snapshot)?;
     }
-    write_json_atomic(&payload_path(&folder), &artifact.payload)?;
     let meta = ArtifactMeta::from_artifact(artifact, history.to_vec());
-    write_json_atomic(&meta_path(&folder), &meta)
+    write_meta(store, &artifact.id, &meta)?;
+    if let Err(error) = write_payload(store, &artifact.id, &artifact.payload) {
+        drop(fs::remove_file(meta_path(&folder)));
+        return Err(error);
+    }
+    Ok(())
 }
 
 pub(super) fn write_migrated_artifact(
@@ -276,9 +280,13 @@ pub(super) fn write_migrated_artifact(
             revision.snapshot.as_bytes(),
         )?;
     }
-    write_json_atomic(&payload_path(&folder), &artifact.payload)?;
     let meta = ArtifactMeta::from_artifact(artifact, history.to_vec());
-    write_json_atomic(&meta_path(&folder), &meta)
+    write_json_atomic(&meta_path(&folder), &meta)?;
+    if let Err(error) = write_json_atomic(&payload_path(&folder), &artifact.payload) {
+        drop(fs::remove_file(meta_path(&folder)));
+        return Err(error);
+    }
+    Ok(())
 }
 
 pub(super) fn write_revision(

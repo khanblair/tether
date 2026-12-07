@@ -8,8 +8,8 @@ use crate::model::Artifact;
 use crate::payload::ArtifactPayload;
 
 use super::layout::{
-    self, ArtifactMeta, RevisionIndex, items_path, meta_path, migrating_path, read_meta,
-    revisions_path,
+    self, ArtifactMeta, RevisionIndex, items_path, meta_path, migrating_path, payload_path,
+    read_meta, revision_path, revisions_path,
 };
 
 const LEGACY_SCHEMA_VERSION: u32 = 1;
@@ -150,7 +150,39 @@ pub(super) fn clean_items(store: &super::ArtifactStore) -> Result<(), ArtifactEr
             continue;
         }
         let meta = read_meta(store, &meta_id(&folder)?)?;
+        repair_payload(store, &folder, &meta)?;
         clean_orphan_revisions(&folder, &meta);
+    }
+    Ok(())
+}
+
+fn repair_payload(
+    store: &super::ArtifactStore,
+    folder: &Path,
+    meta: &ArtifactMeta,
+) -> Result<(), ArtifactError> {
+    let Some(expected_revision) = meta
+        .history
+        .last()
+        .filter(|revision| revision.number == meta.revision)
+    else {
+        return Ok(());
+    };
+    let snapshot = match fs::read(revision_path(folder, meta.revision))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<ArtifactPayload>(&bytes).ok())
+    {
+        Some(snapshot) if snapshot.kind() == meta.kind => snapshot,
+        _ => return Ok(()),
+    };
+    let payload_matches = fs::read(payload_path(folder))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<ArtifactPayload>(&bytes).ok())
+        .map(|payload| super::payload_digest(&payload))
+        .transpose()?
+        .is_some_and(|digest| digest == expected_revision.digest);
+    if !payload_matches {
+        layout::write_payload(store, &meta.id, &snapshot)?;
     }
     Ok(())
 }

@@ -162,6 +162,7 @@ fn safe_relative_paths_use_the_backup_roots() {
         "db/tether.db",
         "memory/MEMORY.md",
         "skills/a/SKILL.md",
+        "artifacts/artifacts.json",
         "projects/p.zip",
         "blobs/a",
     ] {

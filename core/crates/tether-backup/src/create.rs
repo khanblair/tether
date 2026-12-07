@@ -28,7 +28,7 @@ pub struct BackupInput {
     pub created_at_ms: i64,
     /// A consistent database snapshot.
     pub database_snapshot: PathBuf,
-    /// The memory and skills folders to include.
+    /// The private folders to include.
     pub folders: Vec<FolderInput>,
     /// Project archives to include.
     pub projects: Vec<ProjectInput>,
@@ -38,7 +38,7 @@ pub struct BackupInput {
 
 /// A folder and its backup namespace.
 pub struct FolderInput {
-    /// The only allowed top-level namespace, either `memory` or `skills`.
+    /// The allowed top-level namespace, such as `memory`, `skills`, or `artifacts`.
     pub zip_prefix: String,
     /// The local folder to walk.
     pub path: PathBuf,

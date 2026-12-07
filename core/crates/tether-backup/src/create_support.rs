@@ -260,10 +260,12 @@ fn lexical_absolute(path: &Path) -> Result<PathBuf, BackupError> {
 }
 
 fn validate_folder_prefix(prefix: &str) -> Result<(), BackupError> {
-    if matches!(prefix, "memory" | "skills") {
+    if matches!(prefix, "memory" | "skills" | "artifacts") {
         Ok(())
     } else {
-        Err(io_detail("folder zip prefix must be memory or skills"))
+        Err(io_detail(
+            "folder zip prefix must be memory, skills, or artifacts",
+        ))
     }
 }
 

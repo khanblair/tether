@@ -37,7 +37,7 @@ use backup_support::{
 const STAGING_NAME: &str = "restore-staging";
 const PREVIOUS_NAME: &str = "restore-previous";
 const BACKUP_WORK_NAME: &str = "backup-work";
-const PRIVATE_ENTRIES: [&str; 4] = ["memory", "skills", "blobs", "workspaces"];
+const PRIVATE_ENTRIES: [&str; 5] = ["memory", "skills", "blobs", "workspaces", "artifacts"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RestoreState {

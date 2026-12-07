@@ -157,22 +157,24 @@ pub(super) fn project_inputs(
 }
 
 pub(super) fn backup_folders(data_root: &Path) -> Result<Vec<FolderInput>, BackupRuntimeError> {
-    ["memory", "skills"]
-        .into_iter()
-        .map(|name| {
-            let path = data_root.join(name);
-            fs::create_dir_all(&path).map_err(|error| map_io(&error))?;
-            Ok(FolderInput {
-                zip_prefix: name.to_owned(),
-                path,
-                skip_top_level: if name == "skills" {
-                    vec![".quarantine".to_owned()]
-                } else {
-                    Vec::new()
-                },
-            })
-        })
-        .collect()
+    let mut folders = Vec::new();
+    for name in ["memory", "skills", "artifacts"] {
+        let path = data_root.join(name);
+        if name == "artifacts" && !path.exists() {
+            continue;
+        }
+        fs::create_dir_all(&path).map_err(|error| map_io(&error))?;
+        folders.push(FolderInput {
+            zip_prefix: name.to_owned(),
+            path,
+            skip_top_level: if name == "skills" {
+                vec![".quarantine".to_owned()]
+            } else {
+                Vec::new()
+            },
+        });
+    }
+    Ok(folders)
 }
 
 pub(super) fn blob_inputs(data_root: &Path) -> Result<Vec<BlobInput>, BackupRuntimeError> {

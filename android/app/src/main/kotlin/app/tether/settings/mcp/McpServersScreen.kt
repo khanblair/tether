@@ -1,6 +1,7 @@
 package app.tether.settings.mcp
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +19,9 @@ import app.tether.design.components.ListGroup
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherBorder
+import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.ListGreeting
 import app.tether.settings.SettingsPage
 
 /**
@@ -149,10 +153,10 @@ private fun EmptyList(
     onAddServer: () -> Unit,
     onAddStdioServer: () -> Unit,
 ) {
-    Text(
-        text = stringResource(R.string.mcp_empty_body),
-        style = MaterialTheme.typography.bodyMedium,
-        color = TetherTheme.colors.text2,
+    ListGreeting(
+        kind = GreetingKind.ListTools,
+        modifier = Modifier.padding(vertical = TetherSpace.space4),
+        body = stringResource(R.string.mcp_empty_body),
     )
     PrimaryButton(
         label = stringResource(R.string.mcp_add_server),

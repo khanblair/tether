@@ -58,7 +58,7 @@ enum class GreetingKind(
     ListUsage(R.array.greetings_list_usage, R.array.greetings_list_usage_named),
 }
 
-/** A suggestion the person tapped, handed to a composer. [version] re-keys the composer. */
+/** A suggestion the person tapped, handed to a composer. A new [version] puts [text] in it. */
 data class Suggestion(
     val text: String,
     val version: Int = 0,

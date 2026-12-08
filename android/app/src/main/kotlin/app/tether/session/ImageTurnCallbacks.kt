@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.core.generated.SessionRuntimeException
 import app.tether.files.FilesGateway
+import app.tether.greeting.Suggestion
 import app.tether.messages.AppMessages
 import app.tether.session.compose.CommandHooks
 import app.tether.session.compose.ComposeAssistDeps
@@ -78,6 +79,7 @@ internal fun ComposerControls(
     webSearch: Boolean = false,
     initialDraft: String? = null,
     initialImage: String? = null,
+    suggestion: Suggestion = Suggestion(""),
 ) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
@@ -138,6 +140,7 @@ internal fun ComposerControls(
         assist = assist,
         initialDraft = initialDraft,
         initialImage = initialImage,
+        suggestion = suggestion,
         isChat = connection.isChat,
     )
 }

@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,7 +35,8 @@ fun DrawerSettingsScreen(
 
 /**
  * The bottom sheet the pencil in the drawer opens: the same switches as Settings, Edit drawer, so a
- * change shows in the drawer behind it at once.
+ * change shows in the drawer behind it at once. The switches scroll, so a short window or large
+ * text still reaches Restore defaults.
  */
 @Composable
 fun DrawerEditSheet(
@@ -42,7 +45,11 @@ fun DrawerEditSheet(
 ) {
     TetherSheet(title = stringResource(R.string.drawer_edit), onDismiss = onDismiss) {
         Column(
-            modifier = Modifier.padding(horizontal = TetherSpace.space4),
+            modifier =
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = TetherSpace.space4),
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
         ) {
             DrawerToggles(preferences)

@@ -168,9 +168,15 @@ Compact (phone portrait), from top to bottom:
 ### Search
 - One Search screen (`docs/specs/global-search.md`), from the drawer's Search button and Home's Search icon. It finds sessions and chats, projects, files, artifacts, notes, skills, schedules, and settings, grouped under headings with filter chips. A blank field shows recent searches. The accent color is only for focus.
 
+### Update prompt
+- When a newer release is known, a dialog (`UpdatePromptDialog`) opens over any screen once per version: the title "Version X is available", the line "You have version Y", the download size, and the release notes drawn as Markdown (`ReleaseNotes`). The primary button follows the same steps as the update card on About: Download update, Install, Open settings when Android must allow installs, and a failure banner with a retry. While a download runs the quiet button reads Cancel and stops it. Otherwise it reads Not now and closes the dialog for that version for good.
+- The prompt never opens over the lock screen or the first-run flow. The bell dot, the Needs attention item, and About keep showing the update after Not now.
+- Release notes draw headings, lists, bold, italic, code, and links. Links open in the browser (https only). GitHub's shorthand is drawn as links: a pull request or issue URL as `#12`, a compare URL as its range, a commit URL as its short hash, and `@name` as a link to that profile. Blank runs shrink to one blank line, and HTML comments are hidden. Link text is underlined and never the accent color.
+
 ### Settings
 - Every row a person can see on a settings screen has an entry in the search index (`app/tether/search/index/`). Add or rename a row, and edit its entry in the same pull request. A unit test fails when a settings route has no entry.
 - Grouped list matching product-scope.md F19. The page has labeled sections, in this order: the profile card (no heading); **Models** (Model providers, Models and defaults, Permissions, Budgets); **Tools and agent** (Skills and memory, MCP servers, Executors, Agent readiness, Quality gate, GitHub); **Connections** (Chat connectors); **App** (Appearance, Notifications, Keep Tether running, Edit drawer); **Privacy and data** (Privacy, Storage); and About and updates (no heading). Each section is one list group under its heading, and each row opens its own screen.
+- Rows on the main Settings list have a title, a subtitle, and a chevron, and no leading icon. The text names the row, and one row with an icon among rows without looks like a mistake. If a future change adds icons, it adds them to every row.
 - Appearance replaces the inline theme control on the main Settings list. It contains the live
   preview, theme, interface size, text size, accent color, custom color picker, and reset actions.
 - The accent picker is not in the prototype; added by decision D41.
@@ -273,6 +279,7 @@ These follow the shapes of a chat app, so a form feels the same on every screen.
 - **Buttons.** The primary button and the outlined test button are pills (`radius.full`). One primary button per screen, at the bottom, full width on a form. A disabled primary button shows why in the text under the field above it.
 - **Chips.** Pills (`radius.full`) with an icon on the left and a caret when they open a choice.
 - **Menus and choices.** A short list of actions or one choice opens a popover at its button, with the destructive item last. A choice that needs a sentence of explanation, or a form, opens a sheet.
+- **Dialogs.** A dialog (`TetherDialog`) is for an interruption that asks for one answer, such as an update that is ready. It has a title, an optional line under it, content that scrolls inside it, one primary button, and a quiet way out. Back and a tap outside close it like the quiet button. It is as wide as the screen minus `space4` on each side, up to `size.dialog-max`, and never taller than `ratio.dialog-max` of the window, so it holds at 200% text. Everything else, including forms and long lists, is a sheet.
 
 ## 5. Interactions
 

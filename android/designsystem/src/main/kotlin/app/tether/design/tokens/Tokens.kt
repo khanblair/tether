@@ -246,6 +246,7 @@ object TetherSize {
     val toolCardHeader: Dp = 44.dp
     val notesMax: Dp = 240.dp
     val chartHeight: Dp = 144.dp
+    val dialogMax: Dp = 560.dp
     val transcriptMax: Dp = 720.dp
     val paneList: Dp = 320.dp
     val paneDetailMin: Dp = 360.dp
@@ -293,6 +294,7 @@ object TetherBreakpoint {
 object TetherRatio {
     const val composerMax: Float = 0.4f
     const val sheetMax: Float = 0.9f
+    const val dialogMax: Float = 0.85f
 }
 
 object TetherLayer {

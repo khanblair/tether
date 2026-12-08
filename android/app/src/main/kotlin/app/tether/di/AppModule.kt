@@ -69,8 +69,6 @@ import app.tether.session.compose.CoreCommandsGateway
 import app.tether.session.context.ContextGateway
 import app.tether.session.context.CoreContextGateway
 import app.tether.session.createSessionSettingsGateway
-import app.tether.session.loads.CoreSessionLoadsGateway
-import app.tether.session.loads.SessionLoadsGateway
 import app.tether.session.servers.ServerProcessRegistry
 import app.tether.settings.PrefsSettingsStore
 import app.tether.settings.budgets.BudgetsGateway
@@ -211,11 +209,6 @@ class AppModule(
 
     /** Session lists and creation. The runtime opens on the first call, off the main thread. */
     val sessionGateway: SessionGateway by lazy { CoreSessionGateway(databasePath, vault) }
-
-    /** What a project loads into a session. The runtime opens on the first read. */
-    val sessionLoadsGateway: SessionLoadsGateway by lazy {
-        CoreSessionLoadsGateway(executorSessionRuntime)
-    }
 
     /**
      * Memory, skills, vault, and approval switches for the Skills and memory screens. An old vault

@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.tether.R
-import app.tether.design.Palette
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
@@ -170,13 +169,6 @@ internal fun AppSettingsSection(
         ListRow(
             title = stringResource(R.string.appearance_title),
             subtitle = appearanceSubtitle,
-            leading = {
-                TetherIcon(
-                    icon = TetherIcons.Palette,
-                    contentDescription = null,
-                    tint = TetherTheme.colors.text2,
-                )
-            },
             trailing = { ChevronIcon() },
             onClick = { onOpen(SETTINGS_APPEARANCE_ROUTE) },
         )

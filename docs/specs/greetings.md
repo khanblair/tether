@@ -44,8 +44,8 @@ An empty list has no composer, so its greeting has no chips. `ListGreeting` draw
 On Home the greeting sits in the middle of the body. When a restore banner, a missing key notice, or the Needs you card is showing, they stay at the top and the greeting follows them.
 
 A tap on a chip uses the screen's own composer, so nothing is sent until the person presses Send:
-- Home hands the text to the composer the same way it hands back a message that did not start.
-- A session screen passes the text as the composer's starting draft and starts the composer again (`composerKey`).
+- Every screen hands the text to the composer as a `Suggestion` (the text and a version). A new version puts the text in the field once; the composer is not rebuilt, so staged photos stay. Home also uses this to hand back a message that did not start.
+- A session screen passes its `Suggestion` through `TranscriptScreen` to the composer.
 - The Artifacts prompt box does the same as Home.
 
 The greeting shows in an empty session only after the transcript has loaded, so an older session does not flash it.

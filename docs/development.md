@@ -290,7 +290,7 @@ Profile of the arm64 core (48.2 MB, release profile `opt-level = "s"`, thin LTO,
 
 ## Website
 
-`just site` (or `node tools/site/build.ts`) builds the website into `site-dist/`. `pages.yml` deploys it to GitHub Pages on every push to `main` that touches `docs/`, `images/`, `tokens/`, `tools/site/`, or the workflow.
+`just site` (or `node tools/site/build.ts`) builds the website into `site-dist/`. `pages.yml` deploys it to GitHub Pages on every push to `main` that touches `docs/`, `images/`, `tokens/`, `tools/site/`, or the workflow, and again when a Release run succeeds. The build asks GitHub for the newest release (`tools/site/release.ts`) so the download page links straight to the APK files; when the lookup fails, the page links to the Releases page instead. `node --test tools/site/release.test.ts` tests the lookup (`just test-tools` runs it).
 
 - Pages: the landing page, download, security, connectors, the Google Workspace page, the privacy policy and terms, every `docs/*.md` file, and a 404 page. Each page is a module in `tools/site/pages/`.
 - Legal text: `docs/legal/privacy-policy.md` and `docs/legal/terms.md` become `/privacy/` and `/terms/`. Change the policy there, in the same pull request as the behavior it describes, and keep it in line with `docs/store/facts.md`.

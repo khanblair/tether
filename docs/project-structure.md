@@ -134,6 +134,7 @@ tether/
 │   │           ├── di/        Hand-wired modules: AppModule, Backup, Logging, Review, Schedule, Session changes, Updates wiring, restore at start
 │   │           ├── nav/       Route tables and NavHost for every area, including restore-at-start wiring
 │   │           ├── home/      Projects home, project detail, drawer content, new project, Needs attention, project trust prompt, restore-start reader
+│   │           ├── greeting/  Start-screen greeting: the source (name and daily seed), the picker, the kinds, and the suggestion chips
 │   │           ├── session/   Transcript screen and content, composer, Markdown, message bubbles, model, mode, rewind, and search sheets, image attachments, transcript citations, export
 │   │           ├── session/agent/       Agent loop state and gateway, agent screen, agent tool cards, full-output gateway, question mapping
 │   │           ├── session/servers/     Background server state, bar, and server preview wiring

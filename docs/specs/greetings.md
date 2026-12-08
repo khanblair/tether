@@ -31,6 +31,15 @@ A new chat or session used to open with dashboard blocks: a Continue row and a c
 | Chat | Home with no project chosen, and the empty screen of a new chat | 14 plain, 14 named, 4 suggestions |
 | Project | Home with a project chosen, and the empty screen of a new project session | 14 plain, 14 named, 4 suggestions |
 | Artifacts | The Artifacts screen when the library has no artifact (a search with no match keeps its own line) | 14 plain, 14 named, 4 suggestions |
+| List: sessions | The Sessions screen with no session at all (the Pinned, Chats, and Archived filters and a search keep their own lines) | 7 plain, 7 named |
+| List: projects | The Projects screen with no project | 7 plain, 7 named |
+| List: tasks | The Scheduled tasks screen with no task (a filter with no match keeps its own line) | 7 plain, 7 named |
+| List: knowledge | The Skills screen with no skill, and Memory with no entry | 7 plain, 7 named |
+| List: tools | The MCP servers screen with no server | 7 plain, 7 named |
+| List: runs | The Runs screen with nothing run | 7 plain, 7 named |
+| List: usage | Usage and cost before any usage | 7 plain, 7 named |
+
+An empty list has no composer, so its greeting has no chips. `ListGreeting` draws the greeting and then the screen's own hint underneath ("Start one from Home or from a project."), because that hint says what to do. Blair chose on 8 Dec to cover every empty list this way. Lists that sit inside a larger screen as one section (the sessions of a project, linked chats in Connectors, runtime packs and CI runs in Executors), no changes in Git and Files, and the empty states of pickers and search keep their plain text, because a greeting would be heavier than the section it sits in.
 
 On Home the greeting sits in the middle of the body. When a restore banner, a missing key notice, or the Needs you card is showing, they stay at the top and the greeting follows them.
 
@@ -43,9 +52,9 @@ The greeting shows in an empty session only after the transcript has loaded, so 
 
 ## 5. Not built
 
-- Other empty starts, such as an empty Scheduled tasks list, keep their own empty text. A new `GreetingKind` adds one: three lists in `strings_greetings.xml`, and one enum entry.
+- Empty sections inside a bigger screen, and lists that are filtered or searched, keep their own text. A new `GreetingKind` adds a kind: two lists in a strings file (three for a start screen), and one enum entry.
 - The chips are the same four every time. Rotating them is a later choice.
 
 ## 6. Checks
 
-`GreetingStringsTest` reads the strings file: at least 80 greeting lines, no repeats, one placeholder in each named line and none in the plain ones, 3 or 4 suggestions per kind, and no em-dash, emoji, or time-of-day word. `GreetingSourceTest` covers the seed, the name, and the picker.
+`GreetingStringsTest` reads both strings files (`strings_greetings.xml` and `strings_greetings_lists.xml`): at least 80 greeting lines (there are 182), no repeats, one placeholder in each named line and none in the plain ones, 3 or 4 suggestions for each start kind and none for a list kind, no em-dash, emoji, or time-of-day word, and a kind in the enum for each set it checks. `GreetingSourceTest` covers the seed, the name, and the picker.

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,12 +21,6 @@ import app.tether.design.tokens.TetherSpace
 import app.tether.greeting.Suggestion
 import app.tether.session.Composer
 import app.tether.session.FirstMessage
-
-/** A message that did not start, handed back to the composer. [version] re-keys it. */
-private data class GivenBack(
-    val text: String,
-    val version: Int,
-)
 
 /**
  * The prompt box at the bottom of the artifact library. A format chip sits above the real session
@@ -43,14 +36,14 @@ fun ArtifactPromptBox(
     onStart: (ArtifactFormat, FirstMessage, () -> Unit) -> Unit,
     suggestion: Suggestion = Suggestion(""),
 ) {
-    var givenBack by remember { mutableStateOf(GivenBack("", 0)) }
+    var draft by remember { mutableStateOf(Suggestion("")) }
     LaunchedEffect(suggestion.version) {
-        if (suggestion.version > 0) givenBack = GivenBack(suggestion.text, givenBack.version + 1)
+        if (suggestion.version > 0) draft = draft.next(suggestion.text)
     }
     var formatOpen by rememberSaveable { mutableStateOf(false) }
     val send: (FirstMessage) -> Unit = { message ->
         onStart(format, message) {
-            givenBack = GivenBack(message.text, givenBack.version + 1)
+            draft = draft.next(message.text)
         }
     }
     Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
@@ -62,19 +55,17 @@ fun ArtifactPromptBox(
                 onClick = { formatOpen = true },
             )
         }
-        key(givenBack.version) {
-            Composer(
-                running = false,
-                onSend = { text -> send(FirstMessage(text)) },
-                onSendImages = { text, images -> send(FirstMessage(text, images)) },
-                supportsImages = true,
-                onStop = {},
-                sendBlocked = false,
-                initialDraft = givenBack.text.ifEmpty { null },
-                inSession = false,
-                hintRes = R.string.artifact_agent_hint,
-            )
-        }
+        Composer(
+            running = false,
+            onSend = { text -> send(FirstMessage(text)) },
+            onSendImages = { text, images -> send(FirstMessage(text, images)) },
+            supportsImages = true,
+            onStop = {},
+            sendBlocked = false,
+            suggestion = draft,
+            inSession = false,
+            hintRes = R.string.artifact_agent_hint,
+        )
     }
     if (formatOpen) {
         ArtifactFormatSheet(

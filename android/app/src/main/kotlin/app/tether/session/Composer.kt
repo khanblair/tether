@@ -39,6 +39,7 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.tokens.TetherRatio
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.Suggestion
 import app.tether.session.compose.ComposeAssistDeps
 import app.tether.session.compose.ComposeAssistPanel
 import app.tether.session.compose.textAtEnd
@@ -53,7 +54,8 @@ import java.io.File
  * command entries. [supportsImages] turns image input on. [inSession] false is Home, where no
  * session exists yet, so the plus sheet and the hint offer only what works there. [hintRes]
  * replaces the hint that [inSession] gives, when a screen needs its own. The mode and the model
- * are changed in the session menu, so this composer has no chips.
+ * are changed in the session menu, so this composer has no chips. A new [suggestion] puts its
+ * text in the field and leaves everything else, such as staged photos, as it was.
  */
 @Composable
 fun Composer(
@@ -69,6 +71,7 @@ fun Composer(
     assist: ComposeAssistDeps? = null,
     initialDraft: String? = null,
     initialImage: String? = null,
+    suggestion: Suggestion = Suggestion(""),
     inSession: Boolean = true,
     hintRes: Int? = null,
     isChat: Boolean = false,
@@ -77,6 +80,7 @@ fun Composer(
         val draft = initialDraft.orEmpty()
         mutableStateOf(TextFieldValue(draft, TextRange(draft.length)))
     }
+    ApplySuggestion(suggestion) { text -> field = TextFieldValue(text, TextRange(text.length)) }
     val input = field.text
     var images by rememberSaveable {
         mutableStateOf(initialImage?.let(::listOf).orEmpty())

@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +34,7 @@ import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.greeting.GreetingKind
 import app.tether.greeting.StartGreeting
+import app.tether.greeting.Suggestion
 import app.tether.session.Composer
 import app.tether.session.FirstMessage
 import app.tether.storage.backup.RestoreBanner
@@ -64,12 +64,6 @@ internal class HomeStartActions(
     val onSend: (String?, FirstMessage, () -> Unit) -> Unit,
 )
 
-/** A message that did not start a session, handed back to the composer. [version] re-keys it. */
-private data class GivenBack(
-    val text: String,
-    val version: Int,
-)
-
 /**
  * Home: the composer first. The composer starts a chat unless a project was chosen, in which case
  * it starts a project session in [project]. The body shows only what needs the person: a restore
@@ -88,11 +82,11 @@ internal fun HomeScreen(
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
     var newProjectOpen by rememberSaveable { mutableStateOf(false) }
-    var givenBack by remember { mutableStateOf(GivenBack("", 0)) }
+    var draft by remember { mutableStateOf(Suggestion("")) }
     val hasKey = state.providers?.any { it.hasKey } != false
     val sendFirst: (ProjectSummary?, FirstMessage) -> Unit = { target, message ->
         start.onSend(target?.id, message) {
-            givenBack = GivenBack(message.text, givenBack.version + 1)
+            draft = draft.next(message.text)
         }
     }
     val startInProject: () -> Unit = {
@@ -113,7 +107,7 @@ internal fun HomeScreen(
                 kind = if (project == null) GreetingKind.Chat else GreetingKind.Project,
                 handlers = handlers,
                 start = start,
-                onSuggestion = { text -> givenBack = GivenBack(text, givenBack.version + 1) },
+                onSuggestion = { text -> draft = draft.next(text) },
                 onDismissRestoreBanner = onDismissRestoreBanner,
                 modifier = Modifier.weight(1f),
             )
@@ -124,21 +118,19 @@ internal fun HomeScreen(
                     onStartInProject = startInProject,
                     onOpenExecutors = start.onOpenExecutors,
                 )
-                key(givenBack.version) {
-                    Composer(
-                        running = false,
-                        onSend = { text -> sendFirst(project, FirstMessage(text)) },
-                        onSendImages = { text, images ->
-                            sendFirst(project, FirstMessage(text, images))
-                        },
-                        supportsImages = true,
-                        onStop = {},
-                        sendBlocked = !hasKey,
-                        initialDraft = givenBack.text.ifEmpty { null },
-                        inSession = false,
-                        hintRes = if (project == null) R.string.composer_hint_chat else null,
-                    )
-                }
+                Composer(
+                    running = false,
+                    onSend = { text -> sendFirst(project, FirstMessage(text)) },
+                    onSendImages = { text, images ->
+                        sendFirst(project, FirstMessage(text, images))
+                    },
+                    supportsImages = true,
+                    onStop = {},
+                    sendBlocked = !hasKey,
+                    suggestion = draft,
+                    inSession = false,
+                    hintRes = if (project == null) R.string.composer_hint_chat else null,
+                )
             }
         }
     }

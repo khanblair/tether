@@ -134,8 +134,8 @@ internal fun SessionRoute(
                     onSuggestion = { text -> suggestion = suggestion.next(text) },
                 )
             },
-            composerKey = suggestion.version,
-            initialDraft = suggestion.text.ifEmpty { draft },
+            suggestion = suggestion,
+            initialDraft = draft,
             startDraft = startDraft,
             initialImage = image,
             artifactGateway = module.textArtifactGateway,

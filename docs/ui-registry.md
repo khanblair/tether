@@ -38,6 +38,7 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `ScheduleEditorScreen` | Edit recurrence, time zone, model, permissions, and budget | task or template, save/back | draft, validation, saving | N2-02 | In progress |
 | `ScheduleDetailScreen` | Enable, run, stop, and inspect history | task ID, actions | disabled, running, blocked, failed, completed | N2-02 | In progress |
 | `DrawerSettingsScreen` | Toggle optional drawer entries and restore defaults | preferences, save/reset | default, customized | N2-04 | In progress |
+| `DrawerEditSheet` | The bottom sheet the drawer's pencil opens: the same switches and Restore defaults as `DrawerSettingsScreen`, from one shared list. App module | `preferences`, `onDismiss` | default, customized | P13 | Built |
 
 
 | Name | Purpose | Props | States | Phase | Status |
@@ -70,7 +71,7 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | Name | Purpose | Props | States | Phase | Status |
 |---|---|---|---|---|---|
 | `TetherTopBar` | Top app bar. The title and the subtitle each take one line and end in an ellipsis | `title`, `subtitle`, `navigationIcon`, `actions` | default, with subtitle, long title | P0 | Built |
-| `HomeDrawer` | The drawer: the header (logo and name, opens Home), destinations (Projects, Sessions with the attention count, Runs, Usage and cost, Artifacts, Scheduled tasks, Skills and memory), a collapsing Pinned group, Recents as one flat list with the project and state as the subtitle, "See all sessions" with the count that is left, and `DrawerFooter`. Lives in the app module | `sessions`, `currentRoute`, `attentionCount`, `visibility`, `now`, `links` (`DrawerLinks`), `actions` (`DrawerSessionActions`) | with pinned and recent sessions, no sessions, each destination selected, with the attention badge | P13 | Built |
+| `HomeDrawer` | The drawer: the header (logo and name, which open Home, and a pencil that opens `DrawerEditSheet`), destinations (Projects, Sessions with the attention count, Runs, Usage and cost, Artifacts, Scheduled tasks, Skills and memory), a collapsing Pinned group, Recents as one flat list with the project and state as the subtitle (the heading always shows, with "No recent chats or sessions" when there are none), "See all sessions" with the count that is left, and `DrawerFooter`. Lives in the app module | `sessions`, `currentRoute`, `attentionCount`, `visibility`, `now`, `links` (`DrawerLinks`), `actions` (`DrawerSessionActions`), `preferences` | with pinned and recent sessions, no sessions (Recents empty line), each destination selected, with the attention badge | P13 | Built |
 | `DrawerItem` | Drawer destination row; the current one is `tonal` | `label`, `icon`, `selected`, `onClick`, `badge` | default, selected, pressed, with badge | P1 | Built |
 | `DrawerFooter` | The drawer's bottom row: Settings (round), Search (wide), New chat (round, the accent). Lives in the app module | `onOpenSettings`, `onOpenSearch`, `onNewSession` | default | P13 | Built |
 | `NotificationBell` | Bell in the top bar; an accent dot when something needs the user | `hasAttention`, `contentDescription`, `onClick` | quiet, attention | P1 | Built |

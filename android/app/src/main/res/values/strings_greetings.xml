@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="greetings_chat">
+        <item>What is on your mind?</item>
+        <item>Ask anything. Take your time.</item>
+        <item>No rush. Start wherever you like.</item>
+        <item>A calm place to think something through.</item>
+        <item>What would help right now?</item>
+        <item>Bring a question, big or small.</item>
+        <item>Start with a rough thought. It does not need to be neat.</item>
+        <item>What are you curious about?</item>
+        <item>Say it in your own words.</item>
+        <item>One clear question is enough to begin.</item>
+        <item>What would you like to figure out?</item>
+        <item>Take a breath. Then ask.</item>
+        <item>Everything starts with a small question.</item>
+        <item>What would make things easier?</item>
+    </string-array>
+    <string-array name="greetings_chat_named">
+        <item>Hello, %1$s. What is on your mind?</item>
+        <item>Good to see you, %1$s. Ask anything.</item>
+        <item>No rush, %1$s. Start wherever you like.</item>
+        <item>What would help right now, %1$s?</item>
+        <item>%1$s, bring a question, big or small.</item>
+        <item>What are you curious about, %1$s?</item>
+        <item>Take your time, %1$s. I am listening.</item>
+        <item>Welcome back, %1$s. What shall we look at?</item>
+        <item>Start with a rough thought, %1$s. It does not need to be neat.</item>
+        <item>%1$s, what would you like to figure out?</item>
+        <item>Take a breath, %1$s. Then ask.</item>
+        <item>Glad you are here, %1$s.</item>
+        <item>What is the next small question, %1$s?</item>
+        <item>Say it in your own words, %1$s.</item>
+    </string-array>
+    <string-array name="greetings_project">
+        <item>What are we building?</item>
+        <item>Pick one small thing and start there.</item>
+        <item>Describe the change you want to see.</item>
+        <item>Where should we begin?</item>
+        <item>One step at a time. What is the first?</item>
+        <item>What needs fixing, or what needs making?</item>
+        <item>Tell me what the project should do next.</item>
+        <item>A clear goal makes the work lighter.</item>
+        <item>What would you like to change?</item>
+        <item>Start with what bothers you most.</item>
+        <item>Name the problem and we will work through it.</item>
+        <item>Small steps add up. What is the first?</item>
+        <item>What should this project do better?</item>
+        <item>Ready when you are.</item>
+    </string-array>
+    <string-array name="greetings_project_named">
+        <item>What are we building, %1$s?</item>
+        <item>%1$s, pick one small thing and start there.</item>
+        <item>Describe the change you want, %1$s.</item>
+        <item>Where should we begin, %1$s?</item>
+        <item>One step at a time, %1$s. What is the first?</item>
+        <item>What needs fixing, %1$s?</item>
+        <item>Tell me what the project should do next, %1$s.</item>
+        <item>A clear goal makes the work lighter, %1$s.</item>
+        <item>What would you like to change, %1$s?</item>
+        <item>Start with what bothers you most, %1$s.</item>
+        <item>Name the problem, %1$s, and we will work through it.</item>
+        <item>Small steps add up, %1$s. Pick the first.</item>
+        <item>Ready when you are, %1$s.</item>
+        <item>Good to see you, %1$s. What is next for this project?</item>
+    </string-array>
+    <string-array name="greetings_artifacts">
+        <item>What would you like to make?</item>
+        <item>Describe it and it will take shape.</item>
+        <item>Start with a rough idea.</item>
+        <item>A page, a table, or a design. Your pick.</item>
+        <item>What should exist that does not yet?</item>
+        <item>Say what you need and who it is for.</item>
+        <item>Something small is a fine place to start.</item>
+        <item>What would be useful to keep?</item>
+        <item>Tell me the purpose and I will draft it.</item>
+        <item>A clear brief makes a clear result.</item>
+        <item>What are you putting together?</item>
+        <item>Describe the outcome you want.</item>
+        <item>Make something worth keeping.</item>
+        <item>Begin with the idea. The words will follow.</item>
+    </string-array>
+    <string-array name="greetings_artifacts_named">
+        <item>What would you like to make, %1$s?</item>
+        <item>%1$s, describe it and it will take shape.</item>
+        <item>Start with a rough idea, %1$s.</item>
+        <item>A page, a table, or a design, %1$s. Your pick.</item>
+        <item>What should exist that does not yet, %1$s?</item>
+        <item>Say what you need and who it is for, %1$s.</item>
+        <item>Something small is a fine start, %1$s.</item>
+        <item>What would be useful to keep, %1$s?</item>
+        <item>Tell me the purpose, %1$s, and I will draft it.</item>
+        <item>A clear brief makes a clear result, %1$s.</item>
+        <item>What are you putting together, %1$s?</item>
+        <item>Describe the outcome you want, %1$s.</item>
+        <item>Make something worth keeping, %1$s.</item>
+        <item>Good to see you, %1$s. What shall we make?</item>
+    </string-array>
+    <string-array name="suggestions_chat">
+        <item>Explain how a hash map works</item>
+        <item>Help me break a big task into small steps</item>
+        <item>Compare two ways to solve a problem</item>
+        <item>Summarize the main ideas of a web page</item>
+    </string-array>
+    <string-array name="suggestions_project">
+        <item>Explain how this project is organized</item>
+        <item>Find where the app starts and walk me through it</item>
+        <item>Run the tests and explain any failures</item>
+        <item>Suggest one small improvement and make it</item>
+    </string-array>
+    <string-array name="suggestions_artifacts">
+        <item>A one page summary of my project</item>
+        <item>A table to track tasks and owners</item>
+        <item>A short checklist for a release</item>
+        <item>A sketch of a settings screen</item>
+    </string-array>
+</resources>

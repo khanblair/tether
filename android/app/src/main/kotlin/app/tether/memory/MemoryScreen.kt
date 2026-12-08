@@ -35,6 +35,8 @@ import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.ListGreeting
 import app.tether.shell.BackButton
 
 /** Shows the agent's two memory files. Its state comes from [viewModel]. */
@@ -152,10 +154,10 @@ private fun EntryList(
     viewModel: MemoryViewModel,
 ) {
     if (state.entries.isEmpty()) {
-        Text(
-            text = stringResource(R.string.memory_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = TetherTheme.colors.text2,
+        ListGreeting(
+            kind = GreetingKind.ListKnowledge,
+            modifier = Modifier.padding(vertical = TetherSpace.space6),
+            body = stringResource(R.string.memory_empty),
         )
         return
     }

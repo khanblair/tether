@@ -23,6 +23,8 @@ import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.TetherChip
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.ListGreeting
 import java.text.DateFormat
 import java.util.Date
 
@@ -99,27 +101,25 @@ internal fun ScheduleTaskRow(
 
 @Composable
 internal fun EmptyScheduleList(filtered: Boolean) {
+    if (!filtered) {
+        ListGreeting(
+            kind = GreetingKind.ListTasks,
+            modifier = Modifier.padding(vertical = TetherSpace.space6),
+            body = stringResource(R.string.schedules_empty_body),
+        )
+        return
+    }
     Column(
         modifier = Modifier.fillMaxWidth().padding(TetherSpace.space4),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
     ) {
         Text(
-            text =
-                stringResource(
-                    if (filtered) R.string.schedules_no_results else R.string.schedules_empty,
-                ),
+            text = stringResource(R.string.schedules_no_results),
             style = MaterialTheme.typography.titleMedium,
             color = TetherTheme.colors.text,
         )
         Text(
-            text =
-                stringResource(
-                    if (filtered) {
-                        R.string.schedules_no_results_body
-                    } else {
-                        R.string.schedules_empty_body
-                    },
-                ),
+            text = stringResource(R.string.schedules_no_results_body),
             style = MaterialTheme.typography.bodyMedium,
             color = TetherTheme.colors.text2,
         )

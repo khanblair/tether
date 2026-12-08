@@ -32,6 +32,8 @@ import app.tether.design.components.StatusMark
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.ListGreeting
 import app.tether.home.relativeTime
 import app.tether.home.text
 import app.tether.session.sessionTitleText
@@ -272,11 +274,10 @@ private fun MessageRuns(
 private fun EmptyRuns(modifier: Modifier) {
     LazyColumn(modifier = modifier.fillMaxWidth()) {
         item {
-            Text(
-                text = stringResource(R.string.runs_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TetherTheme.colors.text2,
-                modifier = Modifier.padding(TetherSpace.space4),
+            ListGreeting(
+                kind = GreetingKind.ListRuns,
+                modifier = Modifier.padding(vertical = TetherSpace.space6),
+                body = stringResource(R.string.runs_empty),
             )
         }
     }

@@ -2,6 +2,5 @@
 <resources>
     <string name="composer_hint_start">Fix the failing login test</string>
     <string name="home_search_messages">Search sessions and messages</string>
-    <string name="home_continue_title">Continue</string>
     <string name="home_more_action">More options</string>
 </resources>

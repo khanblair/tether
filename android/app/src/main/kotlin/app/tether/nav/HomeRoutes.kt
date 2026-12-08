@@ -8,7 +8,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,7 +37,6 @@ import app.tether.home.SessionsViewModel
 import app.tether.home.sessionRenameViewModel
 import app.tether.home.sessionsNeedingYou
 import app.tether.session.StartChoice
-import app.tether.session.loads.SessionLoads
 
 /** The start screens: Home, Projects, and Sessions. */
 internal fun NavGraphBuilder.homeRoutes(
@@ -82,10 +80,6 @@ private fun HomeRoute(
         rememberSaveable(stateSaver = StartChoiceSaver) { mutableStateOf(StartChoice()) }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val project = state.projects.firstOrNull { it.id == chosenId }
-    val loads by produceState<SessionLoads?>(null, project?.id) {
-        value =
-            if (project == null) readChatLoads(module) else readLoads(module, project.id)
-    }
     LifecycleResumeEffect(dashboard) {
         dashboard.refresh()
         onPauseOrDispose {}
@@ -95,7 +89,6 @@ private fun HomeRoute(
         state = state,
         attentionCount = sessionsNeedingYou(attentionItems.value),
         project = project,
-        loads = loads,
         handlers = homeHandlers(nav) { menuOpen = true },
         start = homeStartActions(module, nav, project?.id, choice) { chosenId = it },
         onDismissRestoreBanner = dashboard::dismissRestoreBanner,

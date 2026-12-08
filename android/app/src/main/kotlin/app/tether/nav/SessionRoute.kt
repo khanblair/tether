@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,9 +21,6 @@ import app.tether.session.SessionConnection
 import app.tether.session.SessionSheetEnv
 import app.tether.session.SessionUnavailableScreen
 import app.tether.session.TranscriptScreen
-import app.tether.session.loads.SessionLoads
-import app.tether.session.loads.SessionLoadsCard
-import app.tether.session.loads.withLastSessionExcluding
 import app.tether.session.restoreArchivedSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -72,14 +68,6 @@ internal fun SessionRoute(
     val isChat = connection?.isChat == true
     val projectId = connection?.projectId.takeUnless { isChat }
     val reviewGateway = remember(module) { createReviewGateway(module) }
-    val loads by produceState<SessionLoads?>(null, isChat, projectId) {
-        value =
-            if (isChat) {
-                readChatLoads(module)
-            } else {
-                projectId?.let { readLoads(module, it, sessionId) }
-            }
-    }
     val unavailable = open as? SessionOpen.Unavailable
     if (unavailable != null) {
         SessionUnavailableScreen(onBack = onBack, reason = unavailable.reason)
@@ -132,7 +120,6 @@ internal fun SessionRoute(
                 ),
             onOpenBudgets = { nav.open(SETTINGS_BUDGETS_ROUTE) },
             onOpenBattery = { nav.open(SETTINGS_BATTERY_ROUTE) },
-            emptyState = loads?.let { found -> { SessionLoadsCard(found, isChat = isChat) } },
             initialDraft = draft,
             startDraft = startDraft,
             initialImage = image,
@@ -175,50 +162,6 @@ private suspend fun openSession(
             val name = error.javaClass.simpleName
             Log.w(TAG, "session open failed: $name")
             SessionOpen.Unavailable(reason = name)
-        }
-    }
-
-/**
- * What the project loads into a session, or null when it cannot be read. A session screen passes
- * its own id as [currentSessionId], so the last session shown is the one before it.
- */
-@Suppress("TooGenericExceptionCaught")
-internal suspend fun readLoads(
-    module: AppModule,
-    projectId: String,
-    currentSessionId: String? = null,
-): SessionLoads? =
-    withContext(Dispatchers.IO) {
-        try {
-            val loads = module.sessionLoadsGateway.loads(projectId)
-            if (currentSessionId == null) {
-                loads
-            } else {
-                loads.withLastSessionExcluding(
-                    module.sessionGateway.listSessions(projectId),
-                    currentSessionId,
-                )
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-/**
- * What a chat loads: its memory entries and skills. A chat has no project, so no instructions file
- * and no last session. Null when the read fails.
- */
-@Suppress("TooGenericExceptionCaught")
-internal suspend fun readChatLoads(module: AppModule): SessionLoads? =
-    withContext(Dispatchers.IO) {
-        try {
-            module.sessionLoadsGateway.chatLoads()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
         }
     }
 

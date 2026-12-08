@@ -755,7 +755,9 @@ tools/
 │   ├── layout.ts            Page shell: head, header, footer
 │   ├── markdown.ts          Markdown rendering for docs and legal pages
 │   ├── checks.ts            Build checks: links, headings, titles, legal text
-│   ├── site.js              Theme switch and the small-screen menu
+│   ├── site.js              Theme switch (an icon button) and the small-screen menu
+│   ├── release.ts           Build-time lookup of the newest GitHub Release, for the download page links
+│   ├── release.test.ts      Tests for that lookup (`node --test`)
 │   ├── pages/               One module per page: landing, download, security, connectors, legal, docs, 404
 │   └── css/                 base.css, layout.css, pages.css, joined into assets/site.css
 └── prototype/               Clickable mobile UI prototype; see its README
@@ -769,7 +771,7 @@ tools/
 │   ├── ci.yml               rust, tooling, bindings, android jobs
 │   ├── pr.yml               issue-link check on every pull request and description edit
 │   ├── nightly.yml          Benchmarks and live provider smoke tests (planned, P1)
-│   ├── pages.yml            Builds and deploys the docs site to GitHub Pages
+│   ├── pages.yml            Builds and deploys the docs site to GitHub Pages, also after each release
 │   └── release.yml          Build, sign, and publish a GitHub Release for both flavors on every merge that changes code
 ├── pull_request_template.md Checklist including docs and progress tracker
 ├── dependabot.yml           Weekly dependency update PRs

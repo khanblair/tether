@@ -57,7 +57,7 @@ Do not copy these.
 | "Claude is AI and can make mistakes." under every reply | Chat | Leave out. It is filler on every turn |
 | Grey Create button with no reason | Create project | Show the reason under the field: "Enter a project name." |
 | The plus icon means "attach" in the composer and "create" on the round button | Everywhere | Composer plus is only Add to message. Round buttons use a specific icon where one exists (folder-plus, calendar-plus) |
-| Home says nothing about what the app can do | Home | Show what the session loads: instructions file, memory, skills, last session (`SessionLoadsCard`) |
+| Home says nothing about what the app can do | Home | Show what the session loads: instructions file, memory, skills, last session (`SessionLoadsCard`). Removed in P13-33: the session menu has What is loaded instead |
 
 ## 5. Tether today
 
@@ -102,7 +102,7 @@ From `docs/ui-rules.md` and the code, not run on a device:
 ### 7.2 Home
 
 - Opens on the composer, at the bottom. Above it, two chips: **project** (last used, tap to change) and **run in** (Auto, tap to change).
-- Body, top to bottom, each only when it has content: a **Needs you** strip (up to 3 items, "See all" opens Sessions), a **Continue** row for the last session, and the session-loads card for the chosen project.
+- Body, top to bottom, each only when it has content: a **Needs you** strip (up to 3 items, "See all" opens Sessions), a **Continue** row for the last session, and the session-loads card for the chosen project. (P13-33 removed the Continue row and the card from Home.)
 - Send creates the session in the chosen project and opens it. This keeps the rule that every start path opens the real session screen.
 - With no provider key, the body shows one block and one button: Add a key. No session is created.
 - The dashboard cards leave Home. Today and Usage move to the Usage screen. Providers move to Settings. Recent projects live in Projects.

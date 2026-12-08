@@ -37,6 +37,8 @@ import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSearchField
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.Suggestion
+import app.tether.greeting.SuggestionSaver
 import app.tether.session.FirstMessage
 import app.tether.shell.BackButton
 
@@ -61,6 +63,9 @@ fun ArtifactLibraryScreen(
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
     var format by rememberSaveable { mutableStateOf(ArtifactFormat.Document) }
+    var suggestion by rememberSaveable(stateSaver = SuggestionSaver) {
+        mutableStateOf(Suggestion(""))
+    }
     var sortOpen by remember { mutableStateOf(false) }
     var actionId by remember { mutableStateOf<String?>(null) }
     var renameId by remember { mutableStateOf<String?>(null) }
@@ -73,6 +78,7 @@ fun ArtifactLibraryScreen(
             onOpen = { artifact -> openArtifact(artifact.id, artifact.kind) },
             onSort = { sortOpen = true },
             onMore = { actionId = it },
+            onSuggestion = { suggestion = suggestion.next(it) },
         )
 
     Scaffold(
@@ -88,6 +94,7 @@ fun ArtifactLibraryScreen(
                 format = format,
                 onFormatChange = { format = it },
                 onStart = onStartArtifact,
+                suggestion = suggestion,
             )
         },
     ) { padding ->
@@ -140,6 +147,7 @@ private class LibraryActions(
     val onOpen: (ArtifactSummary) -> Unit,
     val onSort: () -> Unit,
     val onMore: (String) -> Unit,
+    val onSuggestion: (String) -> Unit,
 )
 
 @Composable
@@ -233,7 +241,7 @@ private fun ColumnScope.LibraryListSection(
                 color = TetherTheme.colors.text3,
             )
         state.failed -> LoadFailed(model::refresh)
-        artifacts.isEmpty() -> EmptyLibrary(state.query.isNotBlank())
+        artifacts.isEmpty() -> EmptyLibrary(state.query.isNotBlank(), actions.onSuggestion)
         else ->
             ArtifactList(
                 artifacts,

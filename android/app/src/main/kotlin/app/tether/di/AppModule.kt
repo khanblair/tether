@@ -25,6 +25,7 @@ import app.tether.files.createFilesGateway
 import app.tether.files.createPreviewFilesGateway
 import app.tether.git.GitGateway
 import app.tether.git.createGitGateway
+import app.tether.greeting.GreetingSource
 import app.tether.home.CoreProjectExecutorSource
 import app.tether.home.CoreProjectGateway
 import app.tether.home.HomeSources
@@ -289,6 +290,11 @@ class AppModule(
             projectDefaults = createProjectDefaultsGateway(databasePath, workspacesRoot),
             appDefaults = PrefsSettingsStore(context),
         )
+    }
+
+    /** The profile name and the daily seed that the start screens use for their greeting. */
+    val greetings: GreetingSource by lazy {
+        GreetingSource(profileName = { PrefsSettingsStore(context).profileName() })
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

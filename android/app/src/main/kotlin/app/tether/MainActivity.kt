@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.tether.appearance.effectiveDensity
 import app.tether.design.TetherTheme
+import app.tether.greeting.LocalGreetingSource
 import app.tether.nav.TetherNavHost
 import app.tether.settings.AppLockLayers
 import app.tether.settings.POST_NOTIFICATIONS
@@ -100,6 +101,7 @@ class MainActivity : ComponentActivity() {
             val appearance by module.appearance.appearance.collectAsStateWithLifecycle()
             CompositionLocalProvider(
                 LocalDensity provides effectiveDensity(LocalDensity.current, appearance),
+                LocalGreetingSource provides module.greetings,
             ) {
                 TetherTheme(
                     mode = mode,

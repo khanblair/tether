@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +35,10 @@ import app.tether.session.servers.ServerStateHolder
 import app.tether.session.servers.serverPreviewAction
 import app.tether.session.servers.serverStopAction
 
-/** Persisted messages are read off the main thread when the session route opens. */
+/**
+ * Persisted messages are read off the main thread when the session route opens. A new [composerKey]
+ * makes the composer start again from [initialDraft], so a screen can put text in it.
+ */
 @Composable
 fun TranscriptScreen(
     connection: SessionConnection?,
@@ -43,6 +47,7 @@ fun TranscriptScreen(
     onOpenBudgets: (() -> Unit)? = null,
     onOpenBattery: (() -> Unit)? = null,
     emptyState: (@Composable () -> Unit)? = null,
+    composerKey: Int = 0,
     initialDraft: String? = null,
     startDraft: FirstMessage? = null,
     initialImage: String? = null,
@@ -211,7 +216,7 @@ fun TranscriptScreen(
                 { text: String -> sendPlanEdit(active, text) }
             },
         onOpenBudgets = onOpenBudgets ?: {},
-        emptyState = emptyState,
+        emptyState = emptyState.takeIf { snapshot != null },
         servers = servers,
         serverPreview = serverPreview,
         onPreviewServer = openServerPreview,
@@ -219,30 +224,32 @@ fun TranscriptScreen(
         composer =
             connection?.let { active ->
                 {
-                    ComposerControls(
-                        connection = active,
-                        running = turn.running,
-                        onSendStart = { startTurn() },
-                        onSendFailed = { turn = turn.onSendFailed() },
-                        sendBlocked = agentUi?.approvalsWaiting == true,
-                        files = sheets?.files,
-                        messages = sheets?.messages,
-                        commands =
-                            sheets?.let {
-                                commandHooksOf(
-                                    it,
-                                    sheetControl,
-                                    review = reviewGateway,
-                                    reviewStarted = { turn = turn.onSendStarted() },
-                                    reviewFinished = { turn = turn.copy(running = false) },
-                                )
-                            },
-                        supportsImages = snapshot?.supportsImages == true,
-                        webSearchSupported = snapshot?.details?.webSearchSupported == true,
-                        webSearch = snapshot?.details?.webSearch == true,
-                        initialDraft = initialDraft,
-                        initialImage = initialImage,
-                    )
+                    key(composerKey) {
+                        ComposerControls(
+                            connection = active,
+                            running = turn.running,
+                            onSendStart = { startTurn() },
+                            onSendFailed = { turn = turn.onSendFailed() },
+                            sendBlocked = agentUi?.approvalsWaiting == true,
+                            files = sheets?.files,
+                            messages = sheets?.messages,
+                            commands =
+                                sheets?.let {
+                                    commandHooksOf(
+                                        it,
+                                        sheetControl,
+                                        review = reviewGateway,
+                                        reviewStarted = { turn = turn.onSendStarted() },
+                                        reviewFinished = { turn = turn.copy(running = false) },
+                                    )
+                                },
+                            supportsImages = snapshot?.supportsImages == true,
+                            webSearchSupported = snapshot?.details?.webSearchSupported == true,
+                            webSearch = snapshot?.details?.webSearch == true,
+                            initialDraft = initialDraft,
+                            initialImage = initialImage,
+                        )
+                    }
                 }
             },
         onOpenFinding = onOpenFinding,

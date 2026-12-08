@@ -49,16 +49,22 @@ import app.tether.home.SessionRenameHost
 import app.tether.home.SessionSummary
 import app.tether.home.sessionRenameViewModel
 import app.tether.home.sessionsNeedingYou
+import app.tether.updates.UpdatePromptHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * The app's navigation graph and its chrome: the drawer that opens from the top bars, and the
- * snackbar host that shows messages from [AppModule.messages]. Screens live in the route files.
+ * snackbar host that shows messages from [AppModule.messages], and the update prompt, which is
+ * held back while [updatePromptAllowed] is false (the app is locked). Screens live in the route
+ * files.
  */
 @Composable
-fun TetherNavHost(module: AppModule) {
+fun TetherNavHost(
+    module: AppModule,
+    updatePromptAllowed: Boolean = true,
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val start = remember { startRoute(settingsDepsOf(context).store) }
@@ -96,6 +102,10 @@ fun TetherNavHost(module: AppModule) {
     }
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     SnackbarMessages(module = module, snackbars = snackbars, toasts = toasts)
+    UpdatePromptHost(
+        controller = module.updates,
+        allowed = updatePromptAllowed && currentRoute != Route.Onboarding.path,
+    )
     ModalNavigationDrawer(
         drawerState = drawerState,
         // Swipe to open only on Home and Projects. Gestures also cover tapping the dimmed area and

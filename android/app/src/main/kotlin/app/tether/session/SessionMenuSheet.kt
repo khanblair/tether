@@ -109,9 +109,9 @@ suspend fun restoreArchivedSession(
 /**
  * The session menu. The first group changes how the session runs: Permission mode and Model, each
  * showing its current value and opening its sheet. A chat also has Move to project there. The
- * second group is Rename, Export, Checkpoints, Preview, Archive, and Delete, in that order. A chat
- * has no Preview, because it has no project files. [modelLabel] is blank while the model is
- * unknown.
+ * second group is Rename, Export, Checkpoints, What is loaded, Preview, Archive, and Delete, in
+ * that order. What is loaded opens the Context screen. A chat has no Preview, because it has no
+ * project files. [modelLabel] is blank while the model is unknown.
  */
 @Composable
 fun SessionMenuSheet(
@@ -124,6 +124,7 @@ fun SessionMenuSheet(
     onRename: () -> Unit,
     onExport: () -> Unit,
     onCheckpoints: () -> Unit,
+    onLoaded: () -> Unit,
     onPreview: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
@@ -169,6 +170,12 @@ fun SessionMenuSheet(
                     subtitle = checkpointSubtitle(state.checkpoints),
                     leading = { MenuIcon(TetherIcons.History, TetherTheme.colors.text2) },
                     onClick = onCheckpoints,
+                )
+                ListRow(
+                    title = stringResource(R.string.session_menu_loaded),
+                    subtitle = stringResource(R.string.session_menu_loaded_body),
+                    leading = { MenuIcon(TetherIcons.FileText, TetherTheme.colors.text2) },
+                    onClick = onLoaded,
                 )
                 if (!isChat) {
                     ListRow(

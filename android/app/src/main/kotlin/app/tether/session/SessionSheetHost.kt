@@ -234,6 +234,10 @@ private fun SessionMenuHost(
             onExport()
         },
         onCheckpoints = { onOpen(SessionSheetKind.Rewind) },
+        onLoaded = {
+            onDismiss()
+            env.openScreen(CommandScreen.Context, "")
+        },
         onPreview = {
             onDismiss()
             env.openPreview(INDEX_FILE)

@@ -28,17 +28,12 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.AttentionIconButton
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
-import app.tether.design.components.SectionTitle
-import app.tether.design.components.SessionRow
 import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.Composer
 import app.tether.session.FirstMessage
-import app.tether.session.loads.SessionLoads
-import app.tether.session.loads.SessionLoadsCard
-import app.tether.session.sessionTitleText
 import app.tether.storage.backup.RestoreBanner
 import app.tether.storage.backup.restoreBannerText
 
@@ -74,17 +69,16 @@ private data class GivenBack(
 
 /**
  * Home: the composer first. The composer starts a chat unless a project was chosen, in which case
- * it starts a project session in [project]. The body shows what needs the person, then what to
- * continue, then what a new session loads. Above the composer sit the start chip and, with a
- * project, the executor chip. The composer is the real session composer without the mode and
- * model chips, which need a session. Its plus button offers photos, camera, and files.
+ * it starts a project session in [project]. The body shows only what needs the person: a restore
+ * result, a missing provider key, and the Needs you card. Above the composer sit the start chip
+ * and, with a project, the executor chip. The composer is the real session composer without the
+ * mode and model chips, which need a session. Its plus button offers photos, camera, and files.
  */
 @Composable
 internal fun HomeScreen(
     state: DashboardUiState,
     attentionCount: Int,
     project: ProjectSummary?,
-    loads: SessionLoads?,
     handlers: HomeHandlers,
     start: HomeStartActions,
     onDismissRestoreBanner: () -> Unit,
@@ -113,7 +107,6 @@ internal fun HomeScreen(
             HomeBody(
                 state = state,
                 hasKey = hasKey,
-                loads = loads,
                 handlers = handlers,
                 start = start,
                 onDismissRestoreBanner = onDismissRestoreBanner,
@@ -247,7 +240,6 @@ private fun StartChips(
 private fun HomeBody(
     state: DashboardUiState,
     hasKey: Boolean,
-    loads: SessionLoads?,
     handlers: HomeHandlers,
     start: HomeStartActions,
     onDismissRestoreBanner: () -> Unit,
@@ -272,8 +264,6 @@ private fun HomeBody(
                 )
             }
         }
-        continueItem(state, handlers)
-        loads?.let { found -> item { SessionLoadsCard(found) } }
     }
 }
 
@@ -289,32 +279,6 @@ private fun LazyListScope.missingItems(
                 tone = BannerTone.Info,
                 actionLabel = stringResource(R.string.project_home_add_key),
                 onAction = start.onOpenProviders,
-            )
-        }
-    }
-}
-
-/** The latest session, unless the Needs you card already lists it. */
-private fun LazyListScope.continueItem(
-    state: DashboardUiState,
-    handlers: HomeHandlers,
-) {
-    val last = state.lastSession ?: return
-    val listed =
-        last.id in state.running.map { it.id } ||
-            state.attention.any {
-                (it is AttentionItem.Approval && it.sessionId == last.id) ||
-                    (it is AttentionItem.Failure && it.sessionId == last.id)
-            }
-    if (listed) return
-    item {
-        Column {
-            SectionTitle(text = stringResource(R.string.home_continue_title))
-            SessionRow(
-                title = sessionTitleText(last.title),
-                subtitle = sessionSubtitle(last, state.now),
-                state = last.state,
-                onClick = { handlers.onOpenSession(last.id) },
             )
         }
     }

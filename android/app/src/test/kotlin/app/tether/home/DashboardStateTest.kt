@@ -173,7 +173,7 @@ class DashboardStateTest {
     }
 
     @Test
-    fun home_lists_every_project_newest_first_and_names_the_last_session() {
+    fun home_lists_every_project_newest_first() {
         val state =
             build(
                 projects = listOf(project("old", 100L), project("new", 900L), project("mid", 500L)),
@@ -186,11 +186,5 @@ class DashboardStateTest {
             )
 
         assertEquals(listOf("new", "mid", "old"), state.projects.map { it.id })
-        assertEquals("b", state.lastSession?.id)
-    }
-
-    @Test
-    fun home_has_no_last_session_when_there_are_no_sessions() {
-        assertEquals(null, build().lastSession)
     }
 }

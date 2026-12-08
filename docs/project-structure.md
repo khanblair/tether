@@ -135,7 +135,6 @@ tether/
 │   │           ├── nav/       Route tables and NavHost for every area, including restore-at-start wiring
 │   │           ├── home/      Projects home, project detail, drawer content, new project, Needs attention, project trust prompt, restore-start reader
 │   │           ├── session/   Transcript screen and content, composer, Markdown, message bubbles, model, mode, rewind, and search sheets, image attachments, transcript citations, export
-│   │           ├── session/loads/       What a project loads into a session (gateway, model) and the card shown in an empty transcript
 │   │           ├── session/agent/       Agent loop state and gateway, agent screen, agent tool cards, full-output gateway, question mapping
 │   │           ├── session/servers/     Background server state, bar, and server preview wiring
 │   │           ├── session/approval/    Approval bar, always-allow menu, deny reason sheet, approval view model

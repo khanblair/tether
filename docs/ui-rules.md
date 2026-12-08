@@ -57,8 +57,7 @@ Compact (phone portrait), from top to bottom:
   1. **Restore banner**, after a backup restore.
   2. **What is missing.** No provider key: "No provider key yet. Add one to start a session." with **Add a key**.
   3. **Needs you now.** Up to three Needs you items, then the sessions running now. **See all** opens Sessions.
-  4. **Continue.** The latest session, with its project (or "Chat") and state.
-  5. **What a new session loads**: for a chat, memory entries and skills; for a project, also the instructions file and the last session.
+- Home has no Continue row and no card of what a new session loads, so an empty chat is a clean screen. The drawer lists the recent sessions, and a session's menu has **What is loaded**.
 - Home has no cards for usage, today, recent projects, or providers. Usage and cost is a drawer destination, providers are in Settings, and projects are in Projects.
 - Every build shows only real data, never sample numbers.
 
@@ -249,6 +248,7 @@ One line, in a session and on Home alike, like the Claude app. There are no chip
 - The plus button opens attachments, commands, and file mention.
 - Typing `/` lists the built-in commands and then one command for each installed skill, named like the skill (`/tdd`, `/caveman`). Sending `/tdd fix the login bug` sends a message that tells the agent to load that skill and follow it for the text after the name. This works like `/name` in Claude Code and Codex. A skill that is turned off does not appear.
 - The mode and the model are changed in the session menu (the three dots in the top bar), in its first group: **Permission mode** and **Model**, each showing its current value and opening its sheet. The status line also opens them when tapped.
+- The session menu's second group has **What is loaded** (subtitle "Instructions, memory, and skills"). It opens the Context screen, the same one `/context` opens, and it is the one place that shows what a session loads. The empty transcript of a new session shows no loads card.
 
 ### Status line
 

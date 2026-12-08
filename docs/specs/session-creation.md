@@ -19,7 +19,7 @@ The separate screen (1) was a stripped-down copy of the session screen. Its mode
 - Every way to start a session creates the session and opens the real session screen: the drawer's New session, New session on a project home, and `/new`.
 - The drawer starts in the only project, opens a project picker first when there are several, and opens New project when there are none (`nav/NewSessionLauncher.kt`).
 - One failure path for the drawer and `/new` (`startNewSession`): no key and no models show a message with an action to Providers, and any other failure says so. Project home keeps its own inline banners with Test connection.
-- The empty transcript of a new session shows what it loads (`session/loads/SessionLoadsCard.kt`): the instructions file, memory entries, skills, and the last session of the project.
+- The empty transcript of a new session shows no card of what it loads. That moved to the session menu, **What is loaded**, which opens the Context screen (P13-33). The card (`SessionLoadsCard`) and its gateway are gone.
 - A session opened and left with no message is deleted when its screen closes (`nav/DiscardEmptySession.kt`), so a session nobody used leaves nothing in the lists.
 - Deleted: the New session screen, its view model, its route, the first-message handoff between the two screens, and the strings only they used. Nothing is left that sends a message from anywhere but the real composer.
 

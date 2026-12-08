@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import app.tether.R
 import app.tether.core.generated.DrawerVisibilityView
 import app.tether.design.Clock
+import app.tether.design.Pencil
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.DrawerItem
@@ -50,6 +51,8 @@ import app.tether.design.components.TetherIconButton
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
+import app.tether.drawer.DrawerEditSheet
+import app.tether.drawer.DrawerPreferences
 import app.tether.nav.Route
 import app.tether.session.sessionTitleText
 
@@ -87,10 +90,12 @@ class DrawerSessionActions(
 )
 
 /**
- * The navigation drawer: the name that opens Home, the top-level destinations, the pinned and
- * recent sessions, and one bottom row with Settings, Search, and New session. The Sessions
- * destination carries the count of sessions that need the user. [now] is the time the relative
- * times are taken from.
+ * The navigation drawer: the name that opens Home with a pencil beside it, the top-level
+ * destinations, the pinned and recent sessions, and one bottom row with Settings, Search, and New
+ * session. The pencil opens a sheet ([DrawerEditSheet]) that edits what the drawer shows through
+ * [preferences]. The Recents heading always shows while sessions are on, with a line when there
+ * are none. The Sessions destination carries the count of sessions that need the user. [now] is
+ * the time the relative times are taken from.
  */
 @Composable
 fun HomeDrawer(
@@ -101,7 +106,9 @@ fun HomeDrawer(
     now: Long,
     links: DrawerLinks,
     actions: DrawerSessionActions,
+    preferences: DrawerPreferences,
 ) {
+    var editing by rememberSaveable { mutableStateOf(false) }
     ModalDrawerSheet(
         modifier = Modifier.width(TetherSize.paneList),
         drawerContainerColor = TetherTheme.colors.surface,
@@ -114,7 +121,7 @@ fun HomeDrawer(
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
         ) {
-            DrawerHeader(onOpenHome = links.onOpenHome)
+            DrawerHeader(onOpenHome = links.onOpenHome, onEdit = { editing = true })
             DrawerList(
                 sessions = sessions,
                 currentRoute = currentRoute,
@@ -132,33 +139,50 @@ fun HomeDrawer(
             )
         }
     }
+    if (editing) DrawerEditSheet(preferences = preferences, onDismiss = { editing = false })
 }
 
 @Composable
-private fun DrawerHeader(onOpenHome: () -> Unit) {
+private fun DrawerHeader(
+    onOpenHome: () -> Unit,
+    onEdit: () -> Unit,
+) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = stringResource(R.string.drawer_home_action),
-                    onClick = onOpenHome,
-                ).padding(horizontal = TetherSpace.space4, vertical = TetherSpace.space3),
+                .padding(start = TetherSpace.space4, end = TetherSpace.space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_monochrome),
-            contentDescription = null,
-            modifier = Modifier.width(TetherSize.icon),
-            colorFilter = ColorFilter.tint(TetherTheme.colors.text),
-        )
-        Spacer(Modifier.width(TetherSpace.space2))
-        Text(
-            text = stringResource(R.string.about_app_name),
-            style = MaterialTheme.typography.titleMedium,
-            color = TetherTheme.colors.text,
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.drawer_home_action),
+                        onClick = onOpenHome,
+                    ).padding(vertical = TetherSpace.space3),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_monochrome),
+                contentDescription = null,
+                modifier = Modifier.width(TetherSize.icon),
+                colorFilter = ColorFilter.tint(TetherTheme.colors.text),
+            )
+            Spacer(Modifier.width(TetherSpace.space2))
+            Text(
+                text = stringResource(R.string.about_app_name),
+                style = MaterialTheme.typography.titleMedium,
+                color = TetherTheme.colors.text,
+            )
+        }
+        TetherIconButton(
+            icon = TetherIcons.Pencil,
+            contentDescription = stringResource(R.string.drawer_edit),
+            onClick = onEdit,
         )
     }
 }
@@ -178,7 +202,7 @@ private fun DrawerList(
     var pinnedOpen by rememberSaveable { mutableStateOf(true) }
     LazyColumn(modifier = modifier.fillMaxWidth()) {
         destinationItems(currentRoute, attentionCount, visibility, links)
-        if (visibility.sessions && (lists.pinned.isNotEmpty() || lists.recent.isNotEmpty())) {
+        if (visibility.sessions) {
             item {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = TetherSpace.space2),
@@ -241,8 +265,21 @@ private fun LazyListScope.recentItems(
     links: DrawerLinks,
     actions: DrawerSessionActions,
 ) {
-    if (lists.recent.isEmpty()) return
     item(key = "recents-title") { SectionTitle(text = stringResource(R.string.drawer_recents)) }
+    if (lists.recent.isEmpty()) {
+        item(key = "recents-empty") {
+            Text(
+                text = stringResource(R.string.drawer_recents_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TetherTheme.colors.text2,
+                modifier =
+                    Modifier.padding(
+                        horizontal = TetherSpace.space4,
+                        vertical = TetherSpace.space2,
+                    ),
+            )
+        }
+    }
     items(lists.recent, key = { "recent-${it.id}" }) { session ->
         DrawerSessionRow(session, now, actions)
     }

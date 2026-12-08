@@ -218,6 +218,7 @@ private fun DrawerHost(
                 onRenameSession = { rename.start(it.id, it.title) },
                 onNewSession = { nav.closeThen { nav.newChat() } },
             ),
+        preferences = module.drawerPreferences,
     )
     SessionRenameHost(rename = rename, onRenamed = { reloads.intValue++ })
 }

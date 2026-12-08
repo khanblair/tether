@@ -7,7 +7,10 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use flate2::{Compression, write::GzEncoder};
 use tar::{Builder, EntryType, Header};
@@ -24,7 +27,28 @@ pub(crate) fn fake_proot(root: &Path, workspace: &Path) -> PathBuf {
     let mut permissions = fs::metadata(&path).unwrap().permissions();
     std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
     fs::set_permissions(&path, permissions).unwrap();
+    verify_fake_proot_starts(&path);
     path
+}
+
+/// Runs the fresh script once and retries while the system says the file is busy (ETXTBSY, error
+/// 26). Another test thread can fork while this one still holds the script open for writing, and
+/// the forked child keeps that handle until it runs its own program. Once this run starts, no
+/// later start of the script can hit the race.
+fn verify_fake_proot_starts(path: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        match Command::new(path).arg("true").status() {
+            Ok(status) => {
+                assert!(status.success(), "fake PRoot warm-up failed: {status}");
+                return;
+            }
+            Err(error) if error.raw_os_error() == Some(26) && Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(1));
+            }
+            Err(error) => panic!("could not start fake PRoot: {error}"),
+        }
+    }
 }
 
 pub(crate) fn config(root: &Path, workspace: Option<PathBuf>, proot: PathBuf) -> ProotConfig {

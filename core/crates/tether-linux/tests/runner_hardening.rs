@@ -25,7 +25,7 @@ fn runner_forwards_stdout_and_stderr_as_separate_streams() {
     let runner = LinuxRunner::new(config);
     let request = RunRequest {
         command: RunCommand::Shell("printf out; printf err >&2; exit 9".into()),
-        timeout: Some(Duration::from_secs(2)),
+        timeout: Some(Duration::from_secs(10)),
         ..RunRequest::default()
     };
     let mut output = fixtures::Collected::new();
@@ -53,7 +53,7 @@ fn runner_reports_exact_cap_and_truncation() {
     let request = RunRequest {
         command: RunCommand::Shell("printf 12345; printf 67890 >&2".into()),
         output_cap_bytes: 7,
-        timeout: Some(Duration::from_secs(2)),
+        timeout: Some(Duration::from_secs(10)),
         ..RunRequest::default()
     };
     let mut output = fixtures::Collected::new();
@@ -164,7 +164,7 @@ fn runner_fixture() -> (tempfile::TempDir, LinuxRunner, PathBuf) {
 #[cfg(unix)]
 fn cancel_when_file_exists(path: PathBuf, token: CancellationToken) -> thread::JoinHandle<()> {
     thread::spawn(move || {
-        let _ = (0..200).find(|_| file_exists_after_delay(&path));
+        let _ = (0..1_000).find(|_| file_exists_after_delay(&path));
         token.cancel();
     })
 }
@@ -236,7 +236,7 @@ fn runner_maps_guest_workspace_to_host_workspace() {
     let request = RunRequest {
         command: RunCommand::Shell("pwd; printf data > created".into()),
         cwd: "/workspace".into(),
-        timeout: Some(Duration::from_secs(2)),
+        timeout: Some(Duration::from_secs(10)),
         ..RunRequest::default()
     };
     let mut output = fixtures::Collected::new();

@@ -2,12 +2,15 @@ package app.tether.artifacts
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
@@ -21,6 +24,8 @@ import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.StartGreeting
 
 private const val MILLIS_PER_SECOND = 1000L
 
@@ -121,29 +126,20 @@ internal fun LoadFailed(onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun EmptyLibrary(searching: Boolean) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(TetherSpace.space4),
-        verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
-    ) {
+internal fun ColumnScope.EmptyLibrary(
+    searching: Boolean,
+    onSuggestion: (String) -> Unit,
+) {
+    if (searching) {
         Text(
-            text =
-                stringResource(
-                    if (searching) {
-                        R.string.artifacts_empty_search
-                    } else {
-                        R.string.artifact_agent_empty_title
-                    },
-                ),
+            text = stringResource(R.string.artifacts_empty_search),
             style = MaterialTheme.typography.titleMedium,
             color = TetherTheme.colors.text,
+            modifier = Modifier.fillMaxWidth().padding(TetherSpace.space4),
         )
-        if (!searching) {
-            Text(
-                text = stringResource(R.string.artifact_agent_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TetherTheme.colors.text2,
-            )
+    } else {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            StartGreeting(kind = GreetingKind.Artifacts, onSuggestion = onSuggestion)
         }
     }
 }

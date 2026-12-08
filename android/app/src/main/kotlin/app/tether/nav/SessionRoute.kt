@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -16,6 +17,10 @@ import app.tether.R
 import app.tether.core.generated.SessionRuntimeException
 import app.tether.di.AppModule
 import app.tether.di.createReviewGateway
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.StartGreeting
+import app.tether.greeting.Suggestion
+import app.tether.greeting.SuggestionSaver
 import app.tether.session.FirstMessageSaver
 import app.tether.session.SessionConnection
 import app.tether.session.SessionSheetEnv
@@ -68,6 +73,9 @@ internal fun SessionRoute(
     val isChat = connection?.isChat == true
     val projectId = connection?.projectId.takeUnless { isChat }
     val reviewGateway = remember(module) { createReviewGateway(module) }
+    var suggestion by rememberSaveable(stateSaver = SuggestionSaver) {
+        mutableStateOf(Suggestion(""))
+    }
     val unavailable = open as? SessionOpen.Unavailable
     if (unavailable != null) {
         SessionUnavailableScreen(onBack = onBack, reason = unavailable.reason)
@@ -120,7 +128,14 @@ internal fun SessionRoute(
                 ),
             onOpenBudgets = { nav.open(SETTINGS_BUDGETS_ROUTE) },
             onOpenBattery = { nav.open(SETTINGS_BATTERY_ROUTE) },
-            initialDraft = draft,
+            emptyState = {
+                StartGreeting(
+                    kind = if (isChat) GreetingKind.Chat else GreetingKind.Project,
+                    onSuggestion = { text -> suggestion = suggestion.next(text) },
+                )
+            },
+            composerKey = suggestion.version,
+            initialDraft = suggestion.text.ifEmpty { draft },
             startDraft = startDraft,
             initialImage = image,
             artifactGateway = module.textArtifactGateway,

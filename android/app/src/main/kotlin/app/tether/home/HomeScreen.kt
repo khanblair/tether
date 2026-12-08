@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
@@ -32,6 +33,8 @@ import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.StartGreeting
 import app.tether.session.Composer
 import app.tether.session.FirstMessage
 import app.tether.storage.backup.RestoreBanner
@@ -107,8 +110,10 @@ internal fun HomeScreen(
             HomeBody(
                 state = state,
                 hasKey = hasKey,
+                kind = if (project == null) GreetingKind.Chat else GreetingKind.Project,
                 handlers = handlers,
                 start = start,
+                onSuggestion = { text -> givenBack = GivenBack(text, givenBack.version + 1) },
                 onDismissRestoreBanner = onDismissRestoreBanner,
                 modifier = Modifier.weight(1f),
             )
@@ -240,15 +245,26 @@ private fun StartChips(
 private fun HomeBody(
     state: DashboardUiState,
     hasKey: Boolean,
+    kind: GreetingKind,
     handlers: HomeHandlers,
     start: HomeStartActions,
+    onSuggestion: (String) -> Unit,
     onDismissRestoreBanner: () -> Unit,
     modifier: Modifier,
 ) {
+    val hasNotices =
+        state.restoreBanner != null ||
+            !hasKey ||
+            state.attention.isNotEmpty() ||
+            state.running.isNotEmpty()
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(TetherSpace.space4),
-        verticalArrangement = Arrangement.spacedBy(TetherSpace.space4),
+        verticalArrangement =
+            Arrangement.spacedBy(
+                TetherSpace.space4,
+                if (hasNotices) Alignment.Top else Alignment.CenterVertically,
+            ),
     ) {
         state.restoreBanner?.let { banner ->
             item { RestoreBannerRow(banner, onDismissRestoreBanner) }
@@ -264,6 +280,7 @@ private fun HomeBody(
                 )
             }
         }
+        item { StartGreeting(kind = kind, onSuggestion = onSuggestion) }
     }
 }
 

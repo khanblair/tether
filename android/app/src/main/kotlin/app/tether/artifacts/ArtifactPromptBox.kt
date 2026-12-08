@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.components.TetherChip
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.Suggestion
 import app.tether.session.Composer
 import app.tether.session.FirstMessage
 
@@ -31,15 +33,20 @@ private data class GivenBack(
  * The prompt box at the bottom of the artifact library. A format chip sits above the real session
  * composer. The person can change the format at any time before a message is sent; after that the
  * artifact keeps its format. [onStart] gets the format, the first message, and a callback to run
- * when nothing started, so the text goes back into the composer.
+ * when nothing started, so the text goes back into the composer. A new [suggestion] puts its
+ * text in the composer.
  */
 @Composable
 fun ArtifactPromptBox(
     format: ArtifactFormat,
     onFormatChange: (ArtifactFormat) -> Unit,
     onStart: (ArtifactFormat, FirstMessage, () -> Unit) -> Unit,
+    suggestion: Suggestion = Suggestion(""),
 ) {
     var givenBack by remember { mutableStateOf(GivenBack("", 0)) }
+    LaunchedEffect(suggestion.version) {
+        if (suggestion.version > 0) givenBack = GivenBack(suggestion.text, givenBack.version + 1)
+    }
     var formatOpen by rememberSaveable { mutableStateOf(false) }
     val send: (FirstMessage) -> Unit = { message ->
         onStart(format, message) {

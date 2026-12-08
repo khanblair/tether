@@ -15,6 +15,7 @@ import { shell, type Page } from "./layout.ts";
 import { checkSite } from "./checks.ts";
 import { landing } from "./pages/landing.ts";
 import { download } from "./pages/download.ts";
+import { latestRelease, type Release } from "./release.ts";
 import { security } from "./pages/security.ts";
 import { connectors, google } from "./pages/connectors.ts";
 import { legalPages } from "./pages/legal.ts";
@@ -27,11 +28,11 @@ const docsDir = resolve(root, "docs");
 const out = resolve(root, "site-dist");
 const tokens = JSON.parse(readFileSync(resolve(root, "tokens/tokens.json"), "utf8"));
 
-function collectPages(): Page[] {
+function collectPages(release: Release | null): Page[] {
   const docs = loadDocs(docsDir);
   return [
     landing(),
-    download(),
+    download(release),
     security(),
     connectors(),
     google(),
@@ -115,7 +116,7 @@ function copyAssets(): void {
   write("assets/site.webmanifest", manifest());
 }
 
-const pages = collectPages();
+const pages = collectPages(await latestRelease());
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 for (const page of pages) write(page.path, shell(page));

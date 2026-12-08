@@ -21,6 +21,10 @@
 .topnav a:not(.btn):hover, .theme-btn:hover { background: var(--tt-color-accent-soft); color: var(--tt-color-text); }
 .topnav a[aria-current="page"] { background: var(--tt-color-accent-soft); color: var(--tt-color-text); }
 .theme-btn { border: 1px solid var(--tt-color-line-input); background: none; cursor: pointer; }
+/* An icon button: round, with the icon of the chosen theme. No theme set on the page means "system". */
+.theme-btn { justify-content: center; width: 40px; padding: 0; }
+.theme-btn svg { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html:not([data-theme]) .theme-btn .i-system, html[data-theme="light"] .theme-btn .i-light, html[data-theme="dark"] .theme-btn .i-dark { display: block; }
 .nav-cta { margin-left: var(--tt-space-2); }
 
 html:not(.js) .theme-btn { display: none; }
@@ -29,6 +33,7 @@ html:not(.js) .theme-btn { display: none; }
   .js .menu-btn { display: inline-flex; align-items: center; }
   html:not(.js) .topnav { width: 100%; margin-left: 0; padding-bottom: var(--tt-space-2); }
   .topnav a:not(.btn), .theme-btn, .nav-cta { min-height: 44px; }
+  .theme-btn { width: 44px; }
   .foot-group a, .sidebar a { min-height: 44px; }
   .js .topnav {
     display: none; position: absolute; left: 0; right: 0; top: var(--site-bar);
@@ -38,9 +43,10 @@ html:not(.js) .theme-btn { display: none; }
     background: var(--tt-color-bg); border-bottom: 1px solid var(--tt-color-line);
   }
   .js .topnav[data-open="true"] { display: flex; }
-  .js .topnav a:not(.btn), .js .topnav .theme-btn { min-height: 48px; border-radius: var(--tt-radius-md); font-size: 16px; }
+  .js .topnav a:not(.btn) { min-height: 48px; border-radius: var(--tt-radius-md); font-size: 16px; }
+  .js .topnav .theme-btn { width: 48px; min-height: 48px; }
   .js .nav-cta { order: 5; margin: var(--tt-space-2) 0 0; }
-  .js .theme-btn { order: 6; justify-content: flex-start; }
+  .js .theme-btn { order: 6; align-self: flex-start; }
 }
 
 /* Footer. */
@@ -97,7 +103,7 @@ html:not(.js) .theme-btn { display: none; }
   .bar { flex-wrap: nowrap; }
 }
 @media (min-width: 768px) and (max-width: 1023.98px) {
-  .topnav a:not(.btn), .theme-btn { padding: 0 var(--tt-space-2); }
+  .topnav a:not(.btn) { padding: 0 var(--tt-space-2); }
 }
 @media (min-width: 1024px) {
   .docs { grid-template-columns: 232px minmax(0, 1fr); gap: var(--tt-space-10); }

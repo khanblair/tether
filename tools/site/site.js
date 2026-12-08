@@ -1,5 +1,6 @@
 // Theme switch and the small-screen menu. The site works without this file: the navigation
-// stays visible and the theme follows the system.
+// stays visible and the theme follows the system. The theme button shows an icon (CSS picks it from
+// the theme on the page); this file keeps its name and tooltip current for screen readers.
 (function () {
   var root = document.documentElement;
   var themeButton = document.getElementById("theme-btn");
@@ -15,20 +16,25 @@
     }
   }
 
+  function describe(value) {
+    themeButton.setAttribute("aria-label", "Theme: " + value);
+    themeButton.title = "Theme: " + value + ". Press to change.";
+  }
+
   function applyTheme(value) {
     if (value === "system") {
       delete root.dataset.theme;
     } else {
       root.dataset.theme = value;
     }
-    themeButton.textContent = "Theme: " + value;
+    describe(value);
     try {
       localStorage.setItem("tether-theme", value);
     } catch (e) {}
   }
 
   if (themeButton) {
-    themeButton.textContent = "Theme: " + storedTheme();
+    describe(storedTheme());
     themeButton.addEventListener("click", function () {
       var next = themes[(themes.indexOf(storedTheme()) + 1) % themes.length];
       applyTheme(next);

@@ -1,6 +1,6 @@
 # Greetings on empty start screens
 
-Status: built for P13-33 on `feat/p13-empty-chat`. The words are in `android/app/src/main/res/values/strings_greetings.xml`.
+Status: built for P13-33 on `feat/p13-ui-polish`. The words are in `android/app/src/main/res/values/strings_greetings.xml`.
 
 ## 1. Why
 

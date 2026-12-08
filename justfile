@@ -44,9 +44,10 @@ test-android:
 screenshots-record:
     cd android && ./gradlew :designsystem:recordRoborazziDebug
 
-# Tests for slop-lint, the version scripts, and the APK size script.
+# Tests for slop-lint, the version scripts, the APK size script, and the site's release lookup.
 test-tools:
     cd tools/slop-lint && cargo test
+    node --test tools/site/release.test.ts
     tools/bump-version.sh --self-test
     tools/release-version.sh --self-test
     tools/apk-size.sh --self-test

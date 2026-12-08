@@ -9,6 +9,11 @@ on:
       - "tokens/**"
       - "tools/site/**"
       - ".github/workflows/pages.yml"
+  # The download page links to the newest release, so the site is rebuilt when a Release run ends.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +25,8 @@ concurrency:
 
 jobs:
   build:
+    # A Release run that failed published nothing new, so it needs no rebuild.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,6 +40,8 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+          # Only raises the rate limit of the release lookup.
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site-dist

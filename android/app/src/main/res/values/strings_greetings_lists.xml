@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="greetings_list_sessions">
+        <item>A quiet start. Nothing here yet.</item>
+        <item>Your conversations will gather here.</item>
+        <item>Nothing to look back on yet, and that is fine.</item>
+        <item>The first chat is the hardest. After that it flows.</item>
+        <item>An empty list is room to begin.</item>
+        <item>No sessions yet. Take your time.</item>
+        <item>Everything you start will show up here.</item>
+    </string-array>
+    <string-array name="greetings_list_sessions_named">
+        <item>A quiet start, %1$s. Nothing here yet.</item>
+        <item>Your conversations will gather here, %1$s.</item>
+        <item>Nothing to look back on yet, %1$s, and that is fine.</item>
+        <item>No sessions yet, %1$s. Take your time.</item>
+        <item>An empty list is room to begin, %1$s.</item>
+        <item>%1$s, everything you start will show up here.</item>
+        <item>The first chat is the hardest, %1$s. After that it flows.</item>
+    </string-array>
+    <string-array name="greetings_list_projects">
+        <item>No projects yet. A fresh page.</item>
+        <item>Your first project starts with one folder.</item>
+        <item>Nothing here yet, and that is fine.</item>
+        <item>Big work begins with an empty project.</item>
+        <item>Bring a repository, or start from nothing.</item>
+        <item>A calm place to keep your work.</item>
+        <item>When you are ready, add the first one.</item>
+    </string-array>
+    <string-array name="greetings_list_projects_named">
+        <item>No projects yet, %1$s. A fresh page.</item>
+        <item>Your first project starts with one folder, %1$s.</item>
+        <item>Nothing here yet, %1$s, and that is fine.</item>
+        <item>Big work begins with an empty project, %1$s.</item>
+        <item>%1$s, bring a repository, or start from nothing.</item>
+        <item>A calm place to keep your work, %1$s.</item>
+        <item>When you are ready, %1$s, add the first one.</item>
+    </string-array>
+    <string-array name="greetings_list_tasks">
+        <item>No tasks scheduled. All is quiet.</item>
+        <item>Let the routine work run by itself.</item>
+        <item>Nothing planned yet, and that is fine.</item>
+        <item>Small repeated jobs are a good place to start.</item>
+        <item>Set it once and let it run.</item>
+        <item>A quiet schedule is a calm one.</item>
+        <item>When something repeats, it can live here.</item>
+    </string-array>
+    <string-array name="greetings_list_tasks_named">
+        <item>No tasks scheduled, %1$s. All is quiet.</item>
+        <item>Let the routine work run by itself, %1$s.</item>
+        <item>Nothing planned yet, %1$s, and that is fine.</item>
+        <item>Small repeated jobs are a good start, %1$s.</item>
+        <item>Set it once, %1$s, and let it run.</item>
+        <item>A quiet schedule is a calm one, %1$s.</item>
+        <item>%1$s, when something repeats, it can live here.</item>
+    </string-array>
+    <string-array name="greetings_list_knowledge">
+        <item>Nothing saved yet. It will grow with you.</item>
+        <item>A good memory starts with one note.</item>
+        <item>What you teach the agent stays here.</item>
+        <item>Start small. One entry is enough.</item>
+        <item>Empty for now, and that is fine.</item>
+        <item>Little by little, this becomes yours.</item>
+        <item>Keep what is worth keeping.</item>
+    </string-array>
+    <string-array name="greetings_list_knowledge_named">
+        <item>Nothing saved yet, %1$s. It will grow with you.</item>
+        <item>A good memory starts with one note, %1$s.</item>
+        <item>What you teach the agent stays here, %1$s.</item>
+        <item>Start small, %1$s. One entry is enough.</item>
+        <item>Empty for now, %1$s, and that is fine.</item>
+        <item>Little by little, %1$s, this becomes yours.</item>
+        <item>%1$s, keep what is worth keeping.</item>
+    </string-array>
+    <string-array name="greetings_list_tools">
+        <item>No extra tools yet. The agent has what it needs.</item>
+        <item>Add a tool when a task calls for one.</item>
+        <item>Nothing connected yet, and that is fine.</item>
+        <item>Each tool you add gives the agent a new skill.</item>
+        <item>Keep it simple. Add one when you need it.</item>
+        <item>A small toolbox is easy to trust.</item>
+        <item>Connect a server when you are ready.</item>
+    </string-array>
+    <string-array name="greetings_list_tools_named">
+        <item>No extra tools yet, %1$s. The agent has what it needs.</item>
+        <item>Add a tool when a task calls for one, %1$s.</item>
+        <item>Nothing connected yet, %1$s, and that is fine.</item>
+        <item>Each tool you add gives the agent a new skill, %1$s.</item>
+        <item>Keep it simple, %1$s. Add one when you need it.</item>
+        <item>A small toolbox is easy to trust, %1$s.</item>
+        <item>%1$s, connect a server when you are ready.</item>
+    </string-array>
+    <string-array name="greetings_list_runs">
+        <item>Nothing has run yet. All is calm.</item>
+        <item>Commands the agent runs will appear here.</item>
+        <item>A quiet history so far.</item>
+        <item>No runs yet, and that is fine.</item>
+        <item>When something runs, you will see it here.</item>
+        <item>Nothing in motion right now.</item>
+        <item>The first run will start the list.</item>
+    </string-array>
+    <string-array name="greetings_list_runs_named">
+        <item>Nothing has run yet, %1$s. All is calm.</item>
+        <item>Commands the agent runs will appear here, %1$s.</item>
+        <item>A quiet history so far, %1$s.</item>
+        <item>No runs yet, %1$s, and that is fine.</item>
+        <item>When something runs, %1$s, you will see it here.</item>
+        <item>Nothing in motion right now, %1$s.</item>
+        <item>The first run will start the list, %1$s.</item>
+    </string-array>
+    <string-array name="greetings_list_usage">
+        <item>Nothing to count yet.</item>
+        <item>No usage yet. A clean slate.</item>
+        <item>The numbers start with your first session.</item>
+        <item>Quiet so far, and that is fine.</item>
+        <item>Your usage will add up here.</item>
+        <item>Nothing spent yet.</item>
+        <item>A fresh page for the numbers.</item>
+    </string-array>
+    <string-array name="greetings_list_usage_named">
+        <item>Nothing to count yet, %1$s.</item>
+        <item>No usage yet, %1$s. A clean slate.</item>
+        <item>The numbers start with your first session, %1$s.</item>
+        <item>Quiet so far, %1$s, and that is fine.</item>
+        <item>Your usage will add up here, %1$s.</item>
+        <item>Nothing spent yet, %1$s.</item>
+        <item>%1$s, a fresh page for the numbers.</item>
+    </string-array>
+</resources>

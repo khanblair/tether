@@ -47,6 +47,8 @@ import app.tether.design.components.TetherPopoverItem
 import app.tether.design.components.TetherPopoverMenu
 import app.tether.design.components.TetherSearchField
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.ListGreeting
 
 /**
  * Sessions: every session in one list, in three groups: Needs you, Running, and Earlier. The
@@ -321,6 +323,18 @@ private fun LazyListScope.group(
 
 @Composable
 private fun SessionsEmpty(state: SessionsUiState) {
+    if (state.query.isBlank() && state.filter == SessionsFilter.All) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(TetherSpace.space4),
+            contentAlignment = Alignment.Center,
+        ) {
+            ListGreeting(
+                kind = GreetingKind.ListSessions,
+                body = stringResource(R.string.sessions_empty_body),
+            )
+        }
+        return
+    }
     val text =
         when {
             state.query.isNotBlank() ->
@@ -330,9 +344,7 @@ private fun SessionsEmpty(state: SessionsUiState) {
                 )
             state.filter == SessionsFilter.Pinned -> stringResource(R.string.sessions_empty_pinned)
             state.filter == SessionsFilter.Archived ->
-                stringResource(
-                    R.string.sessions_empty_archived,
-                )
+                stringResource(R.string.sessions_empty_archived)
             else -> stringResource(R.string.sessions_empty_title)
         }
     Box(
@@ -348,13 +360,6 @@ private fun SessionsEmpty(state: SessionsUiState) {
                 style = MaterialTheme.typography.titleMedium,
                 color = TetherTheme.colors.text,
             )
-            if (state.query.isBlank() && state.filter == SessionsFilter.All) {
-                Text(
-                    text = stringResource(R.string.sessions_empty_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = TetherTheme.colors.text2,
-                )
-            }
         }
     }
 }

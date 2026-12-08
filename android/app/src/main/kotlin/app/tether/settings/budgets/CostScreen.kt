@@ -2,10 +2,12 @@ package app.tether.settings.budgets
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
@@ -18,6 +20,8 @@ import app.tether.design.components.StatItem
 import app.tether.design.components.StatRow
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.ListGreeting
 import app.tether.home.formatTokens
 import app.tether.settings.SettingsPage
 
@@ -86,10 +90,10 @@ private fun CostBody(
             ),
     )
     if (state.empty) {
-        Text(
-            text = stringResource(R.string.budgets_cost_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = TetherTheme.colors.text2,
+        ListGreeting(
+            kind = GreetingKind.ListUsage,
+            modifier = Modifier.padding(vertical = TetherSpace.space6),
+            body = stringResource(R.string.budgets_cost_empty),
         )
         return
     }

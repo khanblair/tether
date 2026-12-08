@@ -9,11 +9,15 @@ import androidx.compose.ui.res.stringArrayResource
 import app.tether.R
 import app.tether.design.components.GreetingBlock
 
-/** The kind of start screen. Each kind has its own greetings and suggestions. */
+/**
+ * The kind of empty screen. Each kind has its own greetings. The start kinds (Chat, Project,
+ * Artifacts) also have suggestions, because they have a composer to put them in. The list kinds
+ * have none.
+ */
 enum class GreetingKind(
     @ArrayRes val plain: Int,
     @ArrayRes val named: Int,
-    @ArrayRes val suggestions: Int,
+    @ArrayRes val suggestions: Int? = null,
 ) {
     /** A chat with no project: Home, and the empty screen of a new chat. */
     Chat(R.array.greetings_chat, R.array.greetings_chat_named, R.array.suggestions_chat),
@@ -31,6 +35,27 @@ enum class GreetingKind(
         R.array.greetings_artifacts_named,
         R.array.suggestions_artifacts,
     ),
+
+    /** The Sessions screen with no session. */
+    ListSessions(R.array.greetings_list_sessions, R.array.greetings_list_sessions_named),
+
+    /** The Projects screen with no project. */
+    ListProjects(R.array.greetings_list_projects, R.array.greetings_list_projects_named),
+
+    /** The Scheduled tasks screen with no task. */
+    ListTasks(R.array.greetings_list_tasks, R.array.greetings_list_tasks_named),
+
+    /** The Skills and Memory screens with nothing saved. */
+    ListKnowledge(R.array.greetings_list_knowledge, R.array.greetings_list_knowledge_named),
+
+    /** The MCP servers screen with no server. */
+    ListTools(R.array.greetings_list_tools, R.array.greetings_list_tools_named),
+
+    /** The Runs screen with nothing run. */
+    ListRuns(R.array.greetings_list_runs, R.array.greetings_list_runs_named),
+
+    /** The Usage and cost screen before any usage. */
+    ListUsage(R.array.greetings_list_usage, R.array.greetings_list_usage_named),
 }
 
 /** A suggestion the person tapped, handed to a composer. [version] re-keys the composer. */
@@ -60,18 +85,35 @@ fun StartGreeting(
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val suggestions = kind.suggestions?.let { stringArrayResource(it).toList() }.orEmpty()
+    GreetingBlock(
+        greeting = rememberGreeting(kind),
+        modifier = modifier,
+        suggestions = suggestions,
+        onSuggestion = onSuggestion,
+    )
+}
+
+/**
+ * The greeting for an empty list of [kind], with the screen's own [body] under it when that says
+ * what to do. A list has no composer, so there are no chips. The greeting replaces the old plain
+ * "nothing here yet" line.
+ */
+@Composable
+fun ListGreeting(
+    kind: GreetingKind,
+    modifier: Modifier = Modifier,
+    body: String? = null,
+) {
+    GreetingBlock(greeting = rememberGreeting(kind), modifier = modifier, body = body)
+}
+
+@Composable
+private fun rememberGreeting(kind: GreetingKind): String {
     val source = LocalGreetingSource.current
     val plain = stringArrayResource(kind.plain).toList()
     val named = stringArrayResource(kind.named).toList()
-    val suggestions = stringArrayResource(kind.suggestions).toList()
     val name = remember(source) { source.name() }
     val seed = remember(source) { source.seed() }
-    val greeting =
-        remember(kind, name, seed) { pickGreeting(plain, named, name, seed + kind.ordinal) }
-    GreetingBlock(
-        greeting = greeting,
-        suggestions = suggestions,
-        onSuggestion = onSuggestion,
-        modifier = modifier,
-    )
+    return remember(kind, name, seed) { pickGreeting(plain, named, name, seed + kind.ordinal) }
 }

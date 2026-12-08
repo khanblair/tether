@@ -11,7 +11,6 @@
     <string name="schedules_search">Search tasks</string>
     <string name="schedules_search_clear">Clear search</string>
     <string name="schedules_new">New task</string>
-    <string name="schedules_empty">No scheduled tasks yet</string>
     <string name="schedules_empty_body">Create a task or start from a template. It stays off until you enable it.</string>
     <string name="schedules_no_results">No tasks match your search</string>
     <string name="schedules_no_results_body">Try another word or clear the filter.</string>

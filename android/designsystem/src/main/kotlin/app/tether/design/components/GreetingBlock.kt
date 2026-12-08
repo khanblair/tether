@@ -20,18 +20,20 @@ import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 
 /**
- * The body of a start screen that has nothing in it yet: one calm [greeting] and a few
- * [suggestions] as chips under it. A tap on a chip calls [onSuggestion] with its text, and the
- * screen puts that text in its composer for the person to edit and send. The block is centered and
- * never wider than [TetherSize.transcriptMax]. It holds no state, so the screen decides the words.
+ * The body of a screen that has nothing in it yet: one calm [greeting], then an optional [body]
+ * that says what to do, then a few [suggestions] as chips. A tap on a chip calls [onSuggestion]
+ * with its text, and the screen puts that text in its composer for the person to edit and send. A
+ * list screen has no composer, so it passes no suggestions. The block is centered and never wider
+ * than [TetherSize.transcriptMax]. It holds no state, so the screen decides the words.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GreetingBlock(
     greeting: String,
-    suggestions: List<String>,
-    onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
+    body: String? = null,
+    suggestions: List<String> = emptyList(),
+    onSuggestion: (String) -> Unit = {},
 ) {
     Column(
         modifier =
@@ -49,13 +51,23 @@ fun GreetingBlock(
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
-        FlowRow(
-            horizontalArrangement =
-                Arrangement.spacedBy(TetherSpace.space2, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
-        ) {
-            suggestions.forEach { text ->
-                TetherChip(label = text, onClick = { onSuggestion(text) })
+        if (body != null) {
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TetherTheme.colors.text2,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (suggestions.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement =
+                    Arrangement.spacedBy(TetherSpace.space2, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
+            ) {
+                suggestions.forEach { text ->
+                    TetherChip(label = text, onClick = { onSuggestion(text) })
+                }
             }
         }
     }

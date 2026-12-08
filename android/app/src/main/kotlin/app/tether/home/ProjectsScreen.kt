@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +37,8 @@ import app.tether.design.components.TetherSearchField
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSpace
+import app.tether.greeting.GreetingKind
+import app.tether.greeting.ListGreeting
 
 /**
  * The Projects screen, a drawer destination. The top bar opens the drawer and searches projects
@@ -157,12 +160,12 @@ private fun ProjectsBody(
         return
     }
     if (state.totalCount == 0) {
-        Text(
-            text = stringResource(R.string.home_empty_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = TetherTheme.colors.text2,
-            modifier = modifier.padding(TetherSpace.space4),
-        )
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            ListGreeting(
+                kind = GreetingKind.ListProjects,
+                body = stringResource(R.string.home_empty_body),
+            )
+        }
         return
     }
     LazyColumn(

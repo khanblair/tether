@@ -16,6 +16,12 @@ interface UpdateStore {
         atMs: Long,
         available: String?,
     )
+
+    /** The version whose update prompt the person closed with Not now, or null. */
+    fun dismissedPromptVersion(): String?
+
+    /** Remembers that the person closed the update prompt for [version]. */
+    fun dismissPrompt(version: String)
 }
 
 /** Keeps the check time and the known newer version in a private preferences file. */
@@ -37,9 +43,14 @@ class PrefsUpdateStore(
         if (available == null) remove(AVAILABLE) else putString(AVAILABLE, available)
     }
 
+    override fun dismissedPromptVersion(): String? = prefs.getString(DISMISSED, null)
+
+    override fun dismissPrompt(version: String) = prefs.edit { putString(DISMISSED, version) }
+
     private companion object {
         const val FILE = "updates"
         const val LAST_CHECK = "last_check_ms"
         const val AVAILABLE = "available_version"
+        const val DISMISSED = "dismissed_prompt_version"
     }
 }

@@ -70,17 +70,36 @@ class UpdatesController(
         if (!enabled) return
         scope.launch {
             val known = withContext(io) { store.availableVersion() }
-            if (known != null && isNewerVersion(known, currentVersion)) {
-                mutableState.update {
-                    if (it.release ==
-                        null
-                    ) {
-                        it.copy(knownNewerVersion = known)
-                    } else {
-                        it
-                    }
-                }
+            val dismissed = withContext(io) { store.dismissedPromptVersion() }
+            val newer = known != null && isNewerVersion(known, currentVersion)
+            mutableState.update {
+                val withKnown =
+                    if (newer && it.release == null) it.copy(knownNewerVersion = known) else it
+                withKnown.copy(promptDismissedVersion = dismissed)
             }
+        }
+    }
+
+    /** Closes the update prompt for the release it shows, and remembers that across launches. */
+    fun dismissPrompt() {
+        val version = state.value.release?.version ?: return
+        mutableState.update { it.copy(promptDismissedVersion = version) }
+        scope.launch { call { store.dismissPrompt(version) } }
+    }
+
+    /**
+     * Shows the update prompt with a sample [release]. A development build never checks, so this
+     * is the only way to see the prompt there. It does nothing in any other build.
+     */
+    fun previewPrompt(release: ReleaseSummary) {
+        if (!state.value.developmentBuild) return
+        mutableState.update {
+            it.copy(
+                phase = UpdatePhase.Available,
+                release = release,
+                promptDismissedVersion = null,
+                problem = null,
+            )
         }
     }
 
@@ -193,26 +212,28 @@ class UpdatesController(
         try {
             val result = call { gateway.check(currentVersion) }
             // The store is written before the lock, which only covers quick state changes.
-            remember(knownVersionAfter(result))
+            remember(
+                // The newer version to remember: the one found, none when up to date, else the old.
+                result.fold(
+                    onSuccess = { (it as? UpdateCheckView.Available)?.release?.version },
+                    onFailure = { state.value.release?.version ?: state.value.knownNewerVersion },
+                ),
+            )
             synchronized(checkLock) {
                 // Free the slot first: a state collector that runs inline may ask for a new check
                 // the moment the result is published, and it must find the slot free.
                 checkInFlight = false
                 result
-                    .onSuccess { applyCheck(it) }
-                    .onFailure { onCheckFailed(it, manual, before) }
+                    .onSuccess { view ->
+                        mutableState.update {
+                            if (it.phase in CHECK_RESULT_PHASES) it.afterCheck(view) else it
+                        }
+                    }.onFailure { onCheckFailed(it, manual, before) }
             }
         } finally {
             synchronized(checkLock) { checkInFlight = false }
         }
     }
-
-    /** The newer version to remember: the one found, none when up to date, else the old one. */
-    private fun knownVersionAfter(result: Result<UpdateCheckView>): String? =
-        result.fold(
-            onSuccess = { (it as? UpdateCheckView.Available)?.release?.version },
-            onFailure = { state.value.let { s -> s.release?.version ?: s.knownNewerVersion } },
-        )
 
     private fun onCheckFailed(
         failure: Throwable,
@@ -226,31 +247,6 @@ class UpdatesController(
                 manual || it.phase == UpdatePhase.Checking ->
                     it.copy(phase = UpdatePhase.Failed, problem = problemFor(failure))
                 else -> it.copy(phase = before)
-            }
-        }
-    }
-
-    private fun applyCheck(view: UpdateCheckView) {
-        mutableState.update {
-            if (it.phase !in CHECK_RESULT_PHASES) {
-                it
-            } else {
-                when (view) {
-                    is UpdateCheckView.UpToDate ->
-                        it.copy(
-                            phase = UpdatePhase.UpToDate,
-                            release = null,
-                            knownNewerVersion = null,
-                            problem = null,
-                        )
-                    is UpdateCheckView.Available ->
-                        it.copy(
-                            phase = UpdatePhase.Available,
-                            release = summaryOf(view.release),
-                            knownNewerVersion = null,
-                            problem = null,
-                        )
-                }
             }
         }
     }

@@ -78,7 +78,24 @@ data class UpdatesUiState(
     val problem: UpdateProblem? = null,
     /** True in a debuggable build. The flow never checks, so no update is ever offered. */
     val developmentBuild: Boolean = false,
+    /** The version whose prompt the person closed with Not now, or null. */
+    val promptDismissedVersion: String? = null,
 ) {
+    /**
+     * True when the update prompt should be on screen: a release is known, the person has not
+     * closed the prompt for that version, and the flow is at a step the prompt can show. A step
+     * that ends the flow (Installed) or has no release to name (Idle, Checking, UpToDate) is not
+     * one.
+     */
+    val showPrompt: Boolean
+        get() {
+            val version = release?.version
+            return showUpdateBanner &&
+                version != null &&
+                version != promptDismissedVersion &&
+                phase in PROMPT_PHASES
+        }
+
     /** True when a newer version is known, even before its notes are loaded. */
     val updateAvailable: Boolean
         get() =
@@ -108,5 +125,14 @@ data class UpdatesUiState(
 
     private companion object {
         const val PERCENT = 100
+        val PROMPT_PHASES =
+            setOf(
+                UpdatePhase.Available,
+                UpdatePhase.Downloading,
+                UpdatePhase.Ready,
+                UpdatePhase.NeedsPermission,
+                UpdatePhase.Installing,
+                UpdatePhase.Failed,
+            )
     }
 }

@@ -1,6 +1,7 @@
 package app.tether.updates
 
 import app.tether.core.generated.ReleaseView
+import app.tether.core.generated.UpdateCheckView
 import app.tether.core.generated.UpdaterException
 
 /** Converts the core release to the model shown by the update screens. */
@@ -11,6 +12,25 @@ internal fun summaryOf(view: ReleaseView) =
         publishedAt = view.publishedAt,
         apkSizeBytes = view.apkSizeBytes.toLong(),
     )
+
+/** The state after a finished check: up to date, or a newer release with its notes. */
+internal fun UpdatesUiState.afterCheck(view: UpdateCheckView): UpdatesUiState =
+    when (view) {
+        is UpdateCheckView.UpToDate ->
+            copy(
+                phase = UpdatePhase.UpToDate,
+                release = null,
+                knownNewerVersion = null,
+                problem = null,
+            )
+        is UpdateCheckView.Available ->
+            copy(
+                phase = UpdatePhase.Available,
+                release = summaryOf(view.release),
+                knownNewerVersion = null,
+                problem = null,
+            )
+    }
 
 /** Maps core update failures to screen problems. */
 internal fun problemFor(failure: Throwable): UpdateProblem =

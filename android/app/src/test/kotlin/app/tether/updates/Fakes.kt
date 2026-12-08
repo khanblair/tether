@@ -95,6 +95,7 @@ class FakeUpdateInstaller(
 class FakeUpdateStore : UpdateStore {
     var last: Long? = null
     var available: String? = null
+    var dismissed: String? = null
 
     override fun lastCheckMs() = last
 
@@ -106,5 +107,11 @@ class FakeUpdateStore : UpdateStore {
     ) {
         last = atMs
         this.available = available
+    }
+
+    override fun dismissedPromptVersion() = dismissed
+
+    override fun dismissPrompt(version: String) {
+        dismissed = version
     }
 }

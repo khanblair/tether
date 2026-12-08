@@ -38,7 +38,7 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `ScheduleEditorScreen` | Edit recurrence, time zone, model, permissions, and budget | task or template, save/back | draft, validation, saving | N2-02 | In progress |
 | `ScheduleDetailScreen` | Enable, run, stop, and inspect history | task ID, actions | disabled, running, blocked, failed, completed | N2-02 | In progress |
 | `DrawerSettingsScreen` | Toggle optional drawer entries and restore defaults | preferences, save/reset | default, customized | N2-04 | In progress |
-| `DrawerEditSheet` | The bottom sheet the drawer's pencil opens: the same switches and Restore defaults as `DrawerSettingsScreen`, from one shared list. App module | `preferences`, `onDismiss` | default, customized | P13 | Built |
+| `DrawerEditSheet` | The bottom sheet the drawer's pencil opens: the same switches and Restore defaults as `DrawerSettingsScreen`, from one shared list. The switches scroll inside the sheet. App module | `preferences`, `onDismiss` | default, customized | P13 | Built |
 
 
 | Name | Purpose | Props | States | Phase | Status |

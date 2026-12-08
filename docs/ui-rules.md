@@ -58,6 +58,7 @@ Compact (phone portrait), from top to bottom:
   2. **What is missing.** No provider key: "No provider key yet. Add one to start a session." with **Add a key**.
   3. **Needs you now.** Up to three Needs you items, then the sessions running now. **See all** opens Sessions.
 - Home has no Continue row and no card of what a new session loads, so an empty chat is a clean screen. The drawer lists the recent sessions, and a session's menu has **What is loaded**.
+- With nothing else to show, the body is one greeting and four suggestion chips (`StartGreeting`, `docs/specs/greetings.md`). A tap on a chip puts its text in the composer and sends nothing. The greeting is about mood, never the time of day, and has the profile name in about half of the lines. It changes from day to day and when the app starts, and holds still in between. A restore banner, the missing key notice, and the Needs you card stay above it.
 - Home has no cards for usage, today, recent projects, or providers. Usage and cost is a drawer destination, providers are in Settings, and projects are in Projects.
 - Every build shows only real data, never sample numbers.
 

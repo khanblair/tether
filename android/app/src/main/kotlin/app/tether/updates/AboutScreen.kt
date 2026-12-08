@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -52,7 +51,6 @@ import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.messages.AppMessages
-import app.tether.session.MarkdownBlocks
 import app.tether.settings.ChevronTrailing
 import app.tether.shell.BackButton
 
@@ -91,6 +89,7 @@ fun AboutScreen(
         coreCard = if (showCoreCard) coreCard else null,
         onShowWelcome = onShowWelcome,
         crashCard = crashCard,
+        onPreviewPrompt = { controller.previewPrompt(previewRelease) },
     )
 }
 
@@ -98,6 +97,8 @@ fun AboutScreen(
  * The stateless About screen. [AboutScreen] supplies the state and the actions. [coreCard] is an
  * optional card shown below the updates card. [onShowWelcome] adds the row that replays the
  * first-run flow. [crashCard] draws the last crash, if there is one, under the updates card.
+ * [onPreviewPrompt] adds a button, in a development build only, that shows the update prompt
+ * with a sample release.
  */
 @Composable
 fun AboutContent(
@@ -107,6 +108,7 @@ fun AboutContent(
     coreCard: (@Composable () -> Unit)? = null,
     onShowWelcome: (() -> Unit)? = null,
     crashCard: (@Composable () -> Unit)? = null,
+    onPreviewPrompt: (() -> Unit)? = null,
 ) {
     Scaffold(
         containerColor = TetherTheme.colors.bg,
@@ -133,6 +135,12 @@ fun AboutContent(
                 AppHeader(version = state.currentVersion, versionLabel = versionLabelFor(state))
                 if (state.developmentBuild) {
                     BodyText(text = stringResource(R.string.dev_build_updates_off))
+                    onPreviewPrompt?.let {
+                        TetherTextButton(
+                            label = stringResource(R.string.dev_build_preview_prompt),
+                            onClick = it,
+                        )
+                    }
                 } else if (state.playStoreUpdates) {
                     PlayUpdatesCard(
                         state = state,
@@ -161,7 +169,7 @@ private fun ShowWelcomeRow(onShow: () -> Unit) {
     }
 }
 
-private fun UpdatesController.perform(action: UpdateAction) =
+internal fun UpdatesController.perform(action: UpdateAction) =
     when (action) {
         UpdateAction.Check -> checkNow()
         UpdateAction.Download -> download()
@@ -210,7 +218,9 @@ internal fun UpdateCard(
         if (card.failed) FailedBanner(card) else TitleRow(state = state, card = card)
         card.body?.let { BodyText(text = bodyText(state, it)) }
         if (card.showSize) SizeText(state)
-        if (card.showNotes) state.release?.let { NotesBox(notes = it.notes) }
+        if (card.showNotes) {
+            state.release?.let { ReleaseNotes(notes = it.notes, maxHeight = TetherSize.notesMax) }
+        }
         if (card.showProgress) ProgressRow(state)
         if (card.showSpinner) SpinnerRow()
         card.primary?.let { action ->
@@ -230,7 +240,7 @@ internal fun UpdateCard(
 }
 
 @Composable
-private fun FailedBanner(card: UpdateCardUi) {
+internal fun FailedBanner(card: UpdateCardUi) {
     InlineBanner(
         text = stringResource(card.problem ?: card.title),
         title = stringResource(card.title),
@@ -265,7 +275,7 @@ private fun TitleRow(
 }
 
 @Composable
-private fun BodyText(text: String) {
+internal fun BodyText(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
@@ -274,7 +284,7 @@ private fun BodyText(text: String) {
 }
 
 @Composable
-private fun SizeText(state: UpdatesUiState) {
+internal fun SizeText(state: UpdatesUiState) {
     val release = state.release ?: return
     val size = Formatter.formatShortFileSize(LocalContext.current, release.apkSizeBytes)
     Text(
@@ -285,25 +295,7 @@ private fun SizeText(state: UpdatesUiState) {
 }
 
 @Composable
-private fun NotesBox(notes: String) {
-    val shape = RoundedCornerShape(TetherRadius.sm)
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = TetherSize.notesMax)
-                .clip(shape)
-                .background(TetherTheme.colors.surfaceSunken)
-                .border(TetherBorder.hairline, TetherTheme.colors.line, shape)
-                .verticalScroll(rememberScrollState())
-                .padding(TetherSpace.space3),
-    ) {
-        MarkdownBlocks(source = notes)
-    }
-}
-
-@Composable
-private fun ProgressRow(state: UpdatesUiState) {
+internal fun ProgressRow(state: UpdatesUiState) {
     val percent = state.percent
     val barColor = TetherTheme.colors.text2
     val trackColor = TetherTheme.colors.surfaceSunken
@@ -334,7 +326,7 @@ private fun ProgressRow(state: UpdatesUiState) {
 }
 
 @Composable
-private fun SpinnerRow() {
+internal fun SpinnerRow() {
     CircularProgressIndicator(
         modifier = Modifier.size(TetherSize.iconS),
         color = TetherTheme.colors.text2,
@@ -343,18 +335,18 @@ private fun SpinnerRow() {
 }
 
 @Composable
-private fun titleText(
+internal fun titleText(
     state: UpdatesUiState,
     @StringRes title: Int,
 ): String =
     if (state.phase in VERSIONED_TITLES) {
-        stringResource(title, state.newerVersion.orEmpty())
+        stringResource(title, (state.release?.version ?: state.newerVersion).orEmpty())
     } else {
         stringResource(title)
     }
 
 @Composable
-private fun bodyText(
+internal fun bodyText(
     state: UpdatesUiState,
     @StringRes body: Int,
 ): String =
@@ -365,7 +357,7 @@ private fun bodyText(
     }
 
 @StringRes
-private fun labelFor(action: UpdateAction): Int =
+internal fun labelFor(action: UpdateAction): Int =
     when (action) {
         UpdateAction.Check -> R.string.updates_check_action
         UpdateAction.Download -> R.string.updates_download_action

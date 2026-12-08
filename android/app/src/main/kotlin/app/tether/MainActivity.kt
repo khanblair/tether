@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     SystemBars(dark = TetherTheme.isDark)
                     AppLockLayers(locked = locked, onUnlock = ::requestUnlock) {
-                        TetherNavHost(module = module)
+                        TetherNavHost(module = module, updatePromptAllowed = !locked)
                     }
                 }
             }

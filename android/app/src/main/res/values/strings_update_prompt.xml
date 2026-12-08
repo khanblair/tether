@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updates_prompt_current">You have version %1$s</string>
+    <string name="updates_not_now_action">Not now</string>
+</resources>

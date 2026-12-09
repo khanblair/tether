@@ -94,6 +94,9 @@ async fn get_page(
     .await
 }
 
+// These model types support generation but are not chat models.
+const BLOCKED_MODEL_WORDS: &[&str] = &["image", "tts", "embedding", "native-audio", "aqa"];
+
 fn add_model(result: &mut Vec<ModelInfo>, seen: &mut HashSet<String>, model: &Model) {
     let Some(id) = model.name.strip_prefix("models/") else {
         return;
@@ -102,6 +105,7 @@ fn add_model(result: &mut Vec<ModelInfo>, seen: &mut HashSet<String>, model: &Mo
         .methods
         .iter()
         .any(|method| method == "generateContent")
+        || BLOCKED_MODEL_WORDS.iter().any(|word| id.contains(word))
         || !seen.insert(id.to_owned())
     {
         return;

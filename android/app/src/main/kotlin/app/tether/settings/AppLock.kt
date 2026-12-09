@@ -17,13 +17,28 @@ class AppLock(
     private val mutableLocked = MutableStateFlow(isEnabled())
     private var leftAt: Long? = null
     private var prompting = false
+    private var promptedThisVisit = false
 
     /** True while the lock screen must cover the app. */
     val locked: StateFlow<Boolean> = mutableLocked.asStateFlow()
 
     /** The activity left the foreground. Starts the timer unless a prompt is open. */
     fun onStopped() {
-        if (!prompting) leftAt = clock()
+        if (!prompting) {
+            leftAt = clock()
+            promptedThisVisit = false
+        }
+    }
+
+    /**
+     * True once for each visit to the foreground while the lock screen is up, so the app can open
+     * the biometric prompt by itself. A cancelled prompt does not ask again until the app has been
+     * away; the Unlock button is the way to try again.
+     */
+    fun takeAutoPrompt(): Boolean {
+        val due = mutableLocked.value && !prompting && !promptedThisVisit
+        if (due) promptedThisVisit = true
+        return due
     }
 
     /** The activity came back. Locks when the lock is on and the app was away long enough. */

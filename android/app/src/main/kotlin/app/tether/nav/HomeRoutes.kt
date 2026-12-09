@@ -89,7 +89,8 @@ private fun HomeRoute(
         state = state,
         attentionCount = sessionsNeedingYou(attentionItems.value),
         project = project,
-        handlers = homeHandlers(nav) { menuOpen = true },
+        handlers =
+            homeHandlers(nav, onDismissFailure = module::dismissFailure) { menuOpen = true },
         start = homeStartActions(module, nav, project?.id, choice) { chosenId = it },
         onDismissRestoreBanner = dashboard::dismissRestoreBanner,
     )
@@ -105,8 +106,15 @@ private fun HomeRoute(
     }
 }
 
+/** Hides one failure from Needs you and tells the screens to read the sessions again. */
+private fun AppModule.dismissFailure(failure: AttentionItem.Failure) {
+    home.dismissals.dismiss(failure.sessionId, failure.updatedAt)
+    sessionChanges.notifySessionsChanged()
+}
+
 private fun homeHandlers(
     nav: TetherNav,
+    onDismissFailure: (AttentionItem.Failure) -> Unit,
     onOpenHomeMenu: () -> Unit,
 ) = HomeHandlers(
     onOpenMenu = nav::openDrawer,
@@ -115,6 +123,7 @@ private fun homeHandlers(
     onOpenSession = { nav.open("session/${Uri.encode(it)}") },
     onOpenSessions = { nav.go(Route.Sessions) },
     onOpenAbout = { nav.go(Route.About) },
+    onDismissFailure = onDismissFailure,
 )
 
 @Composable

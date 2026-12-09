@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.tether.R
 import app.tether.design.EllipsisVertical
 import app.tether.design.TetherIcons
@@ -49,6 +50,7 @@ internal class HomeHandlers(
     val onOpenSession: (String) -> Unit,
     val onOpenSessions: () -> Unit,
     val onOpenAbout: () -> Unit,
+    val onDismissFailure: (AttentionItem.Failure) -> Unit,
 )
 
 /**
@@ -269,10 +271,12 @@ private fun HomeBody(
                     onOpenAttention = handlers.onOpenSessions,
                     onOpenSession = handlers.onOpenSession,
                     onOpenAbout = handlers.onOpenAbout,
+                    onDismissFailure = handlers.onDismissFailure,
                 )
             }
         }
-        item { StartGreeting(kind = kind, onSuggestion = onSuggestion) }
+        // The list pads its own sides, so the greeting adds none and the rows match the cards.
+        item { StartGreeting(kind = kind, onSuggestion = onSuggestion, sidePadding = 0.dp) }
     }
 }
 

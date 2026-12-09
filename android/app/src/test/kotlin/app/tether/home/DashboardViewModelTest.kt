@@ -54,6 +54,18 @@ class DashboardViewModelTest {
                 object : UsageSource {
                     override fun usage() = UsageSnapshot.Empty
                 },
+            dismissals =
+                object : FailureDismissals {
+                    override fun isDismissed(
+                        sessionId: String,
+                        updatedAt: Long,
+                    ) = false
+
+                    override fun dismiss(
+                        sessionId: String,
+                        updatedAt: Long,
+                    ) = Unit
+                },
         )
 
     @Before

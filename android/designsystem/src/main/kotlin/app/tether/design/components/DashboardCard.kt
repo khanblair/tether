@@ -25,16 +25,28 @@ import app.tether.design.tokens.TetherSpace
 /**
  * A home card: a surface with a hairline border and no shadow. An optional [title] heads the
  * card, with an [action] slot at its end. Children stack [TetherSpace.space3] apart.
+ *
+ * Set [rows] when the content is list rows. A row brings its own 16 dp side padding and its own
+ * height, so the card adds neither: the title and the row text share one left edge, the rows run
+ * to the card edge (a pressed row fills it), and nothing stacks a second gap on the row's own.
  */
 @Composable
 fun DashboardCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     action: (@Composable () -> Unit)? = null,
+    rows: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = TetherTheme.colors
     val shape = RoundedCornerShape(TetherRadius.md)
+    val frame =
+        if (rows) {
+            Modifier.padding(vertical = TetherSpace.space1)
+        } else {
+            Modifier.padding(TetherSpace.space4)
+        }
+    val gap = if (rows) Arrangement.Top else Arrangement.spacedBy(TetherSpace.space3)
     Column(
         modifier =
             modifier
@@ -42,12 +54,19 @@ fun DashboardCard(
                 .clip(shape)
                 .background(colors.surface)
                 .border(TetherBorder.hairline, colors.line, shape)
-                .padding(TetherSpace.space4),
-        verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
+                .then(frame),
+        verticalArrangement = gap,
     ) {
         if (title != null) {
+            // The action is a text button with its own inner padding, so the end gap is smaller.
+            val header =
+                if (rows) {
+                    Modifier.padding(start = TetherSpace.space4, end = TetherSpace.space2)
+                } else {
+                    Modifier
+                }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(header),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(

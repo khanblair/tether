@@ -11,6 +11,7 @@
     <string name="states_retry">Retry</string>
     <string name="states_network_title">Network problem</string>
     <string name="states_network_body">The connection failed or timed out. Check the network, then retry.</string>
+    <string name="states_failed_title">The reply failed</string>
     <string name="states_stopped_title">Stopped</string>
     <string name="states_stopped_body">The turn stopped before it finished.</string>
     <string name="states_stopped_running">Stopped while running %1$s: %2$s.</string>

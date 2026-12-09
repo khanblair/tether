@@ -125,15 +125,16 @@ object TetherIcons {
         }
     }
 
+    /** Three lines that shorten from top to bottom, centered on the 24 grid. */
     val Menu: ImageVector by lazy {
         tetherIcon("Menu") {
             strokePath {
-                moveTo(4f, 5f)
-                lineTo(20f, 5f)
+                moveTo(4f, 6f)
+                lineTo(20f, 6f)
                 moveTo(4f, 12f)
-                lineTo(20f, 12f)
-                moveTo(4f, 19f)
-                lineTo(20f, 19f)
+                lineTo(16f, 12f)
+                moveTo(4f, 18f)
+                lineTo(12f, 18f)
             }
         }
     }

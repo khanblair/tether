@@ -97,13 +97,27 @@ private fun TurnProblemBlock(
             )
         TurnProblem.Other ->
             InlineBanner(
-                text = error.message.ifBlank { stringResource(R.string.transcript_turn_failed) },
+                text =
+                    failureDetail(
+                        error.message,
+                        stringResource(R.string.transcript_turn_failed),
+                    ),
                 tone = BannerTone.Danger,
+                title = stringResource(R.string.states_failed_title),
                 actionLabel = stringResource(R.string.states_retry),
                 onAction = retry,
             )
     }
 }
+
+/**
+ * The detail line of a failed reply. The core's message starts in lower case, because it is a
+ * clause of a longer log line, so the first letter is raised. A blank message says [fallback].
+ */
+internal fun failureDetail(
+    message: String,
+    fallback: String,
+): String = message.trim().ifEmpty { fallback }.replaceFirstChar { it.uppercase() }
 
 @Composable
 private fun StoppedBlock(

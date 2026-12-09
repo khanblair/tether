@@ -107,6 +107,30 @@ async fn lists_generation_models_in_page_order() {
 }
 
 #[tokio::test]
+async fn filters_non_chat_generation_models() {
+    let page = r#"{
+        "models": [
+            {"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-2.5-flash-image","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-3-pro-image-preview","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/text-embedding-004","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-2.5-pro","supportedGenerationMethods":["generateContent"]}
+        ]
+    }"#;
+    let server = start_many(vec![Reply::json("200 OK", &[], page)]).await;
+    let provider = provider(server.base_url);
+
+    let actual = provider
+        .list_models(CancellationToken::new())
+        .await
+        .unwrap();
+    let ids: Vec<_> = actual.into_iter().map(|model| model.id).collect();
+
+    assert_eq!(ids, ["gemini-2.5-flash", "gemini-2.5-pro"]);
+}
+
+#[tokio::test]
 async fn percent_encodes_page_token_and_stops_at_ten_pages() {
     let page = r#"{"models":[],"nextPageToken":"a+b/c=d&e"}"#;
     let replies = (0..11).map(|_| Reply::json("200 OK", &[], page)).collect();

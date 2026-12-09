@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class FakeSettingsStore(
     var name: String = "",
     var model: DefaultModel? = null,
-    var mode: SessionMode = SessionMode.ACCEPT_EDITS,
+    var mode: SessionMode = SessionMode.ASK,
     var lock: Boolean = false,
     var hideScreenshots: Boolean = false,
     var finished: Boolean = false,

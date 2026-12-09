@@ -84,7 +84,7 @@ class SessionStarter(
         return SessionStartPreview(
             modelId = model?.modelId,
             provider = model?.provider,
-            mode = resolved.mode ?: SessionMode.ACCEPT_EDITS,
+            mode = resolved.mode ?: SessionMode.ASK,
         )
     }
 

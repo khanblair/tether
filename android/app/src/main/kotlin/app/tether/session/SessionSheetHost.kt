@@ -105,7 +105,7 @@ fun SessionSheetsSlot(
     sheets: SessionSheetEnv?,
     control: SessionSheetControl,
     isRunning: () -> Boolean,
-    mode: SessionMode = SessionMode.ACCEPT_EDITS,
+    mode: SessionMode = SessionMode.ASK,
     modelLabel: String = "",
     isChat: Boolean = false,
 ) {
@@ -131,10 +131,12 @@ fun SessionSheetsSlot(
         modelLabel = modelLabel,
         isChat = isChat,
         authenticate = { onSuccess, onError ->
-            if (activity == null) {
-                onError()
-            } else {
-                activity.authenticateForKeyReveal(bypassTitle, onSuccess, onError)
+            when {
+                activity == null -> onError()
+                // No lock and no fingerprint: the system has nothing to ask, so the sheet's own
+                // button is the confirmation.
+                !activity.hasScreenLock() -> onSuccess()
+                else -> activity.authenticateForKeyReveal(bypassTitle, onSuccess, onError)
             }
         },
         onOpen = control::openSheet,
@@ -159,7 +161,7 @@ fun SessionSheetHost(
     onExport: () -> Unit,
     onApplied: () -> Unit,
     onDismiss: () -> Unit,
-    mode: SessionMode = SessionMode.ACCEPT_EDITS,
+    mode: SessionMode = SessionMode.ASK,
     modelLabel: String = "",
     isChat: Boolean = false,
 ) {

@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 data class SettingsSummary(
     val profileName: String = "",
     val defaultModel: DefaultModel? = null,
-    val defaultMode: SessionMode = SessionMode.ACCEPT_EDITS,
+    val defaultMode: SessionMode = SessionMode.ASK,
     val appLock: Boolean = false,
     val notificationsOn: Boolean = true,
     val storageBytes: Long? = null,

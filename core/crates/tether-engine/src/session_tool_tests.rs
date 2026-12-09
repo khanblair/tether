@@ -394,3 +394,48 @@ async fn bypass_active_does_not_wait_for_a_running_turn() {
     drop(handle);
     task.await.unwrap();
 }
+
+#[tokio::test]
+async fn context_usage_does_not_wait_for_a_running_turn() {
+    let root = tempfile::tempdir().unwrap();
+    let workspace = root.path().join("workspace");
+    fs::create_dir(&workspace).unwrap();
+    let (store, id) = seeded_store(&root.path().join("store.db"));
+    let started = Arc::new(Notify::new());
+    let gate = Arc::new(Notify::new());
+    let provider: Arc<dyn ChatProvider> = Arc::new(BlockingProvider {
+        started: Arc::clone(&started),
+        gate: Arc::clone(&gate),
+    });
+    let factory: ProviderFactory = Arc::new(move || Ok(Arc::clone(&provider)));
+    let mode = Arc::new(std::sync::Mutex::new(PermissionMode::Ask));
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let (actor, handle) = SessionActor::new_with_tool_runtime(
+        store,
+        &id,
+        factory,
+        Arc::new(Recorder(tx)),
+        ToolRuntime {
+            guard: PathGuard::new(&workspace).unwrap(),
+            blobs: BlobStore::open(root.path().join("blobs")).unwrap(),
+            approver: Arc::new(|_: &str, _: &str| false),
+            mode,
+            handlers: Vec::new(),
+            linter: None,
+        },
+    )
+    .unwrap();
+    let task = tokio::spawn(actor.run());
+    handle.send_message("Hi".into()).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(2), started.notified())
+        .await
+        .unwrap();
+    let usage = tokio::time::timeout(Duration::from_millis(200), handle.context_usage())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(usage.context_tokens, 0);
+    gate.notify_one();
+    drop(handle);
+    task.await.unwrap();
+}

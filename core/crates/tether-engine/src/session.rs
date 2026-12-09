@@ -249,13 +249,6 @@ impl SessionActor {
         Ok(())
     }
 
-    pub(crate) fn context_usage(&self) -> SessionContextUsage {
-        self.context_usage
-            .lock()
-            .map(|usage| *usage)
-            .unwrap_or_default()
-    }
-
     pub(crate) fn record_context_tokens(&self, tokens: u64) {
         let tokens = u32::try_from(tokens).unwrap_or(u32::MAX);
         if let Ok(mut usage) = self.context_usage.lock() {

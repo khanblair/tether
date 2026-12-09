@@ -4,6 +4,7 @@ import app.tether.core.generated.CoreErrorView
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.ErrorKindView
 import app.tether.core.generated.SessionStatusView
+import app.tether.core.generated.ToolCallStatusView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -58,6 +59,48 @@ class TurnStateTest {
         assertFalse(after.running)
         assertEquals(StoppedTurn("run" to "npm test"), after.stopped)
     }
+
+    @Test fun theToolBarClearsWhenThatCallFinishes() {
+        val proposed =
+            TurnState(running = true)
+                .onEvent(CoreEventView.ToolProposed("s1", "t1", "run", "npm test"), nowMs = 0L)
+        assertEquals("run" to "npm test", proposed.proposedTool)
+
+        val after = proposed.onEvent(finished("t1"), nowMs = 1L)
+
+        assertNull(after.proposedTool)
+        assertNull(after.proposedToolId)
+        assertTrue(after.running)
+    }
+
+    @Test fun anotherCallFinishingLeavesTheToolBarAlone() {
+        val proposed =
+            TurnState(running = true)
+                .onEvent(CoreEventView.ToolProposed("s1", "t2", "write_file", "a.txt"), nowMs = 0L)
+
+        val after = proposed.onEvent(finished("t1"), nowMs = 1L)
+
+        assertEquals("write_file" to "a.txt", after.proposedTool)
+    }
+
+    @Test fun theToolBarClearsWhenTheTurnEnds() {
+        val running = TurnState(running = true, proposedTool = "run" to "x", proposedToolId = "t1")
+
+        assertNull(running.onEvent(CoreEventView.TurnFinished("s1"), nowMs = 0L).proposedTool)
+        assertNull(running.onEvent(CoreEventView.TurnFailed("s1", error), nowMs = 0L).proposedTool)
+    }
+
+    @Test fun aStoppedTurnNamesItsToolButLeavesNoToolBar() {
+        val running = TurnState(running = true, proposedTool = "run" to "x", proposedToolId = "t1")
+
+        val after = running.onEvent(CoreEventView.TurnInterrupted("s1"), nowMs = 0L)
+
+        assertEquals(StoppedTurn("run" to "x"), after.stopped)
+        assertNull(after.proposedTool)
+    }
+
+    private fun finished(id: String) =
+        CoreEventView.ToolFinished("s1", id, ToolCallStatusView.SUCCEEDED, null, null)
 
     @Test fun anInterruptedTurnWithNoToolHasNoToolToName() {
         val after = TurnState(running = true).onEvent(CoreEventView.TurnInterrupted("s1"), 0L)

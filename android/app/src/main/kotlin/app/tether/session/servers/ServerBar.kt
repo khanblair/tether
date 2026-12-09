@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +36,13 @@ import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 
-/** The compact process bar above the composer and its optional preview-ready line. */
+/**
+ * The compact process bar above the composer and its optional preview-ready line. The bar is
+ * chrome that takes room from the transcript, so it stays small: one 48 dp row per line. A running
+ * server already has a Preview button, so the preview-ready line shows only for a file preview.
+ * [preview] clears when it is opened or the next turn starts. The close button hides the bar
+ * until a new server or a new file preview shows up; it never stops a server.
+ */
 @Composable
 fun ServerBar(
     state: ServerState,
@@ -44,17 +51,26 @@ fun ServerBar(
     onStop: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val running = state.running
-    if (running.isEmpty() && preview !is ServerPreviewTarget.File) return
+    var hiddenIds by remember { mutableStateOf(emptySet<String>()) }
+    var hiddenFile by remember { mutableStateOf<ServerPreviewTarget.File?>(null) }
+    val requested = preview as? ServerPreviewTarget.File
+    // A later request for the same file is a new request, so it shows again.
+    LaunchedEffect(requested) { if (requested == null) hiddenFile = null }
+    val running = state.running.filter { it.id !in hiddenIds }
+    val file = requested.takeUnless { it == hiddenFile }
+    if (running.isEmpty() && file == null) return
     var expanded by remember(running.size) { mutableStateOf(false) }
+    val dismiss = {
+        hiddenIds = hiddenIds + running.map { it.id }
+        hiddenFile = file ?: hiddenFile
+    }
     val shape = RoundedCornerShape(TetherRadius.md)
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .border(TetherBorder.hairline, TetherTheme.colors.line, shape)
-                .padding(TetherSpace.space3),
-        verticalArrangement = Arrangement.spacedBy(TetherSpace.space1),
+                .padding(horizontal = TetherSpace.space3, vertical = TetherSpace.space1),
     ) {
         if (running.isNotEmpty()) {
             RunningServers(
@@ -63,17 +79,23 @@ fun ServerBar(
                 onToggleExpanded = { expanded = !expanded },
                 onPreview = onPreview,
                 onStop = onStop,
+                onDismiss = dismiss,
             )
             if (expanded && running.size > 1) {
                 running.forEach { process -> ProcessRow(process) }
             }
         }
-        preview?.let { target -> PreviewReady(onOpen = { onPreview(target) }) }
+        file?.let { target ->
+            PreviewReady(
+                onOpen = { onPreview(target) },
+                onDismiss = dismiss.takeIf { running.isEmpty() },
+            )
+        }
     }
 }
 
-/** The narrowest bar width, in dp, that holds the title and both actions on one line. */
-private val SAME_LINE_MIN_WIDTH = 260.dp
+/** The narrowest bar width, in dp, that holds the title, both actions and close on one line. */
+private val SAME_LINE_MIN_WIDTH = 320.dp
 
 @Composable
 private fun RunningServers(
@@ -82,6 +104,7 @@ private fun RunningServers(
     onToggleExpanded: () -> Unit,
     onPreview: (ServerPreviewTarget) -> Unit,
     onStop: (String) -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val first = running.first()
     val preview = running.firstNotNullOfOrNull { it.previewTarget() }
@@ -94,6 +117,7 @@ private fun RunningServers(
     val chevron: @Composable () -> Unit = {
         if (running.size > 1) ExpandButton(expanded = expanded, onClick = onToggleExpanded)
     }
+    val close: @Composable () -> Unit = { DismissButton(onDismiss) }
     val actions: @Composable () -> Unit = {
         ServerActions(
             canPreview = preview != null,
@@ -107,12 +131,14 @@ private fun RunningServers(
                 ServerTitle(title = title, modifier = Modifier.weight(1f))
                 chevron()
                 actions()
+                close()
             }
         } else {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ServerTitle(title = title, modifier = Modifier.weight(1f))
                     chevron()
+                    close()
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -146,6 +172,15 @@ private fun ServerTitle(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun DismissButton(onClick: () -> Unit) {
+    TetherIconButton(
+        icon = TetherIcons.X,
+        contentDescription = stringResource(R.string.server_dismiss),
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -202,9 +237,12 @@ private fun ProcessRow(process: ServerProcess) {
 }
 
 @Composable
-private fun PreviewReady(onOpen: () -> Unit) {
+private fun PreviewReady(
+    onOpen: () -> Unit,
+    onDismiss: (() -> Unit)?,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = TetherSpace.space2),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -214,6 +252,7 @@ private fun PreviewReady(onOpen: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         TetherTextButton(label = stringResource(R.string.server_open), onClick = onOpen)
+        onDismiss?.let { DismissButton(it) }
     }
 }
 

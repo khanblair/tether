@@ -12,6 +12,7 @@
     <string name="server_stop_failed">Could not stop the server.</string>
     <string name="server_expand">Show servers</string>
     <string name="server_collapse">Hide servers</string>
+    <string name="server_dismiss">Hide server bar</string>
     <string name="server_preview_ready">Preview ready</string>
     <string name="server_open">Open</string>
     <string name="server_stopped_code">Server stopped (code %1$d)</string>

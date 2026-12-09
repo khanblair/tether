@@ -360,7 +360,10 @@ impl ToolLoop {
             }
         }
         if limits.max_exchanges == MAX_EXCHANGES {
-            Err(invalid("tool exchange limit reached"))
+            Err(invalid(format!(
+                "tool exchange limit reached after {} steps in one turn. Send a message such as \"continue\" to keep going.",
+                limits.max_exchanges
+            )))
         } else {
             Err(invalid(format!(
                 "explore exchange limit reached after {} exchanges",

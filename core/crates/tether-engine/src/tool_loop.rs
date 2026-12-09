@@ -54,7 +54,8 @@ mod review_tests;
 #[cfg(test)]
 mod tests;
 
-const MAX_EXCHANGES: usize = 12;
+/// One exchange is one provider response that asks for tools, plus running those calls.
+const MAX_EXCHANGES: usize = 60;
 const MAX_CALLS_PER_EXCHANGE: usize = 16;
 const MAX_ARGUMENT_BYTES: usize = 16 * 1024;
 const MAX_RESULT_CHARS: usize = 16 * 1024;

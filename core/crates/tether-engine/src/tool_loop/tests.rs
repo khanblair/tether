@@ -5,7 +5,7 @@ use tether_providers::{
     BoxFuture, ChatProvider, ChatRequest, ProviderError, StopReason, StreamEvent,
 };
 use tether_store::{BlobStore, Store};
-use tether_types::{CoreEvent, MessagePart, Role, SessionId, ToolCallId};
+use tether_types::{CoreError, CoreEvent, MessagePart, Role, SessionId, ToolCallId};
 use tether_workspace::PathGuard;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -125,6 +125,55 @@ impl ChatProvider for Script {
     }
 }
 
+#[derive(Default)]
+struct EndlessListScript(Mutex<usize>);
+
+impl EndlessListScript {
+    fn next_step(&self) -> usize {
+        let mut count = self.0.lock().unwrap();
+        *count += 1;
+        *count
+    }
+}
+
+impl ChatProvider for EndlessListScript {
+    fn stream_chat<'a>(
+        &'a self,
+        _request: &'a ChatRequest,
+        events: mpsc::Sender<StreamEvent>,
+        _cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<(), ProviderError>> {
+        Box::pin(async move {
+            let step = self.next_step();
+            let id = ToolCallId::new(format!("call-{step}"));
+            send(
+                &events,
+                StreamEvent::ToolCallStarted {
+                    id: id.clone(),
+                    name: "list_dir".into(),
+                },
+            )
+            .await?;
+            send(
+                &events,
+                StreamEvent::ToolCallArgsDelta {
+                    id: id.clone(),
+                    json_fragment: "{}".into(),
+                },
+            )
+            .await?;
+            send(&events, StreamEvent::ToolCallFinished { id }).await?;
+            send(
+                &events,
+                StreamEvent::Finished {
+                    stop_reason: StopReason::ToolUse,
+                },
+            )
+            .await
+        })
+    }
+}
+
 async fn send(events: &mpsc::Sender<StreamEvent>, event: StreamEvent) -> Result<(), ProviderError> {
     events
         .send(event)
@@ -219,6 +268,69 @@ async fn five_step_read_and_edit_fixture_completes() {
             .unwrap(),
         b"old\n"
     );
+}
+
+#[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the fixture keeps setup and assertions together"
+)]
+async fn tool_exchange_limit_allows_sixty_provider_responses() {
+    let root = tempfile::tempdir().unwrap();
+    let workspace = root.path().join("workspace");
+    fs::create_dir(&workspace).unwrap();
+    let database = root.path().join("store.db");
+    drop(Store::open(&database).unwrap());
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO projects (id, name, path, created_at) VALUES ('project', 'fixture', 'fixture', 1);
+             INSERT INTO sessions (id, project_id, provider, model_id, mode, status, created_at, updated_at)
+             VALUES ('fixture', 'project', 'openai', 'fixture', 'ask', 'idle', 1, 1);",
+        )
+        .unwrap();
+    drop(connection);
+    let mut store = Store::open(&database).unwrap();
+    let blobs = BlobStore::open(root.path().join("blobs")).unwrap();
+    let id = SessionId::new("fixture");
+    let loop_runner = ToolLoop::new(PathGuard::new(&workspace).unwrap());
+    let approve = |_: &str, _: &str| true;
+    let provider = Arc::new(EndlessListScript::default());
+    let mut context = ToolLoopContext {
+        session_id: &id,
+        store: &mut store,
+        blobs: &blobs,
+        cancel: CancellationToken::new(),
+        approver: &approve,
+        mode: &super::ask_mode,
+        sink: None,
+    };
+    let error = loop_runner
+        .run(
+            Arc::clone(&provider) as Arc<dyn ChatProvider>,
+            ChatRequest {
+                model_id: "fixture".into(),
+                system: String::new(),
+                messages: Vec::new(),
+                tools: Vec::new(),
+                max_output_tokens: 100,
+                reasoning: None,
+            },
+            &mut context,
+        )
+        .await
+        .unwrap_err();
+    drop(context);
+    match error {
+        CoreError::InvalidInput { message } => {
+            assert!(
+                message.starts_with("tool exchange limit reached after 60 steps"),
+                "unexpected error: {message}"
+            );
+        }
+        other => panic!("unexpected error: {other:?}"),
+    }
+    assert_eq!(*provider.0.lock().unwrap(), 60);
 }
 
 #[test]

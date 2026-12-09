@@ -100,9 +100,10 @@ fun liveItems(
     quality: List<QualityUi>,
     question: QuestionUi?,
     plan: PlanUi?,
+    settled: Set<String> = emptySet(),
 ): List<LiveItem> {
     val items = mutableListOf<LiveItem>()
-    groupCalls(calls).mapTo(items) { LiveItem.Tools(it) }
+    groupCalls(calls.filterNot { it.id in settled }).mapTo(items) { LiveItem.Tools(it) }
     val lastId = calls.lastOrNull()?.id
     quality.forEachIndexed { index, report ->
         if (report.toolCallId == lastId && report.findings.isNotEmpty()) {
@@ -114,9 +115,12 @@ fun liveItems(
     return items
 }
 
-/** The live section of [ui]. Empty when there is nothing live. */
-fun AgentScreenUi.liveSection(): List<LiveItem> =
-    liveItems(state.calls, state.quality, cards.question, cards.plan)
+/**
+ * The live section of [ui]. Empty when there is nothing live. A call in [settled] is drawn in its
+ * saved message instead, so it is left out here.
+ */
+fun AgentScreenUi.liveSection(settled: Set<String> = emptySet()): List<LiveItem> =
+    liveItems(state.calls, state.quality, cards.question, cards.plan, settled)
 
 /**
  * The budget limit the cost meter compares against. It prefers the session budget, then the day

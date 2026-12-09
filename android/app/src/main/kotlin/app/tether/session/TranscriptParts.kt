@@ -99,6 +99,7 @@ internal fun TranscriptList(
     onLongPress: ((MessageView) -> Unit)?,
     agent: AgentScreenUi? = null,
     tools: ToolCardState = ToolCardState.Empty,
+    settled: Set<String> = emptySet(),
     onSendPlanEdit: (String) -> Unit = {},
     onEditMessage: ((MessageView) -> Unit)? = null,
     onRegenerate: (() -> Unit)? = null,
@@ -109,7 +110,7 @@ internal fun TranscriptList(
 ) {
     val footer = turn.hasFooter
     val rowModifier = Modifier.widthIn(max = TetherSize.transcriptMax).fillMaxWidth()
-    val hasLive = agent?.liveSection()?.isNotEmpty() == true
+    val hasLive = agent?.liveSection(settled)?.isNotEmpty() == true
     val anchors = remember(messages, turn.running) { turnAnchors(messages, turn.running) }
     val copy = rememberCopyMessage(toasts)
     val liveId = if (turn.running) messages.lastOrNull()?.id else null
@@ -138,7 +139,7 @@ internal fun TranscriptList(
                 onOpenFinding = onOpenFinding,
             )
         }
-        if (agent != null) agentLiveItems(agent, tools, rowModifier, onSendPlanEdit)
+        if (agent != null) agentLiveItems(agent, tools, rowModifier, settled, onSendPlanEdit)
         if (footer) {
             item(key = TURN_FOOTER_KEY) {
                 TurnFooter(
@@ -338,7 +339,7 @@ internal fun MessagePartBody(
     onPreviewHtml: ((String) -> Unit)? = null,
 ) {
     when (part) {
-        is MessagePartView.Text -> MarkdownBlocks(part.text, onPreviewHtml)
+        is MessagePartView.Text -> MarkdownBlocks(part.text, onPreviewHtml, rememberLinkHandler())
         is MessagePartView.ImageRef ->
             LocalImageThumbnail(
                 uri = Uri.fromFile(File(part.path)),

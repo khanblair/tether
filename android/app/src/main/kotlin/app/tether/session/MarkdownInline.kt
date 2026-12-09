@@ -10,8 +10,9 @@ import androidx.compose.ui.text.withStyle
 
 /**
  * Styles inline Markdown in one line of prose. Code spans come first, so their text is never
- * styled. A link shows only its text. Delimiters that do not close stay as plain characters, so
- * unfinished syntax while a reply streams never throws and never disappears.
+ * styled. A link shows only its text, and a bare web address is a link too. Delimiters that do
+ * not close stay as plain characters, so unfinished syntax while a reply streams never throws and
+ * never disappears.
  */
 internal fun inlineMarkdown(
     source: String,
@@ -31,6 +32,7 @@ private fun AnnotatedString.Builder.appendInline(
                 text.startsWith("~~", i) -> appendEmphasis(text, i, "~~", styles.strike, styles)
                 text[i] == '*' -> appendEmphasis(text, i, "*", styles.italic, styles)
                 text[i] == '[' -> appendLink(text, i, styles)
+                text[i] == 'h' -> appendBareUrl(text, i, styles)
                 else -> 0
             }
         if (used == 0) {
@@ -128,3 +130,70 @@ private fun linkClose(
     val url = if (close < 0) "" else text.substring(labelEnd + 2, close)
     return if (url.isEmpty() || url.any(Char::isWhitespace)) -1 else close
 }
+
+private val URL_SCHEMES = listOf("https://", "http://")
+
+/** Characters that end a bare address when they trail it, as in "see https://a.dev." */
+private const val URL_TRAILING = ".,;:!?'\"*_~"
+
+/**
+ * A bare web address starting at [start], made tappable. It needs a handler, so a screen that
+ * cannot open links shows the address as plain text. It starts at a word boundary and stops at
+ * whitespace, with trailing punctuation and an unmatched closing bracket left outside the link.
+ * Returns the characters used, or 0.
+ */
+private fun AnnotatedString.Builder.appendBareUrl(
+    text: String,
+    start: Int,
+    styles: InlineStyles,
+): Int {
+    val onLink = styles.onLink
+    val scheme = URL_SCHEMES.firstOrNull { text.startsWith(it, start, ignoreCase = true) }
+    val boundary = start == 0 || !text[start - 1].isLetterOrDigit()
+    val url =
+        if (boundary) trimUrlEnd(text.substring(start, urlEnd(text, start))) else ""
+    if (onLink == null || scheme == null || url.length <= scheme.length) return 0
+    val link =
+        LinkAnnotation.Clickable(
+            tag = url,
+            styles = TextLinkStyles(styles.link),
+            linkInteractionListener = { onLink(url) },
+        )
+    withLink(link) { append(url) }
+    return url.length
+}
+
+private fun urlEnd(
+    text: String,
+    start: Int,
+): Int {
+    var end = start
+    while (end < text.length && !text[end].isWhitespace() && text[end] !in "<>`\"") end++
+    return end
+}
+
+/** Drops trailing punctuation and a closing bracket that has no opener inside the address. */
+private fun trimUrlEnd(url: String): String {
+    var end = url.length
+    while (end > 0 && endsOutsideUrl(url, end)) end--
+    return url.substring(0, end)
+}
+
+private fun endsOutsideUrl(
+    url: String,
+    end: Int,
+): Boolean {
+    val last = url[end - 1]
+    return when (last) {
+        ')' -> unmatched(url, end, '(', ')')
+        ']' -> unmatched(url, end, '[', ']')
+        else -> last in URL_TRAILING
+    }
+}
+
+private fun unmatched(
+    url: String,
+    end: Int,
+    open: Char,
+    close: Char,
+): Boolean = url.take(end).count { it == close } > url.take(end).count { it == open }

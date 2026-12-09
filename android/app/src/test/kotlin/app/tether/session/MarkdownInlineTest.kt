@@ -133,4 +133,66 @@ class MarkdownInlineTest {
         (annotation as LinkAnnotation.Clickable).linkInteractionListener?.onClick(annotation)
         assertEquals(listOf("vault-note:0"), taps)
     }
+
+    private fun linkedUrls(text: String): List<String> {
+        val result = inlineMarkdown(text, InlineStyles(onLink = {}))
+        return result
+            .getLinkAnnotations(0, result.length)
+            .map { (it.item as LinkAnnotation.Clickable).tag }
+    }
+
+    @Test fun aBareWebAddressWithAHandlerIsClickable() {
+        val text = "Live at https://example.com/app now"
+        val result = inlineMarkdown(text, InlineStyles(onLink = {}))
+        val link = result.getLinkAnnotations(0, result.length).single()
+
+        assertEquals(text, result.text)
+        assertEquals(8, link.start)
+        assertEquals(31, link.end)
+        assertEquals(listOf("https://example.com/app"), linkedUrls(text))
+    }
+
+    @Test fun aBareLocalAddressIsClickable() {
+        assertEquals(
+            listOf("http://localhost:5173/"),
+            linkedUrls("Preview: http://localhost:5173/ is up"),
+        )
+    }
+
+    @Test fun aBareWebAddressWithoutAHandlerStaysPlain() {
+        val result = inlineMarkdown("Live at https://example.com/app")
+
+        assertEquals("Live at https://example.com/app", result.text)
+        assertEquals(0, result.getLinkAnnotations(0, result.length).size)
+    }
+
+    @Test fun trailingPunctuationStaysOutsideABareAddress() {
+        assertEquals(listOf("https://a.dev/x"), linkedUrls("Open https://a.dev/x."))
+        assertEquals(listOf("https://a.dev/x"), linkedUrls("Open https://a.dev/x, then go"))
+        assertEquals(listOf("https://a.dev/x"), linkedUrls("Is it https://a.dev/x?"))
+    }
+
+    @Test fun aClosingBracketWithoutAnOpenerLeavesTheAddress() {
+        assertEquals(listOf("https://a.dev/x"), linkedUrls("(see https://a.dev/x)"))
+        assertEquals(
+            listOf("https://en.wikipedia.org/wiki/Vite_(tool)"),
+            linkedUrls("https://en.wikipedia.org/wiki/Vite_(tool)"),
+        )
+    }
+
+    @Test fun aSchemeInsideAWordIsNotAnAddress() {
+        assertEquals(emptyList<String>(), linkedUrls("nothttps://a.dev and https://"))
+    }
+
+    @Test fun aBoldAddressKeepsTheStarsOutsideTheLink() {
+        assertEquals(listOf("https://a.dev"), linkedUrls("**https://a.dev**"))
+    }
+
+    @Test fun aBareAddressInsideCodeIsNotALink() {
+        assertEquals(emptyList<String>(), linkedUrls("run `curl https://a.dev` now"))
+    }
+
+    @Test fun aMarkdownLinkKeepsItsLabelAndIsNotLinkedTwice() {
+        assertEquals(listOf("https://a.dev"), linkedUrls("[the site](https://a.dev)"))
+    }
 }

@@ -3,6 +3,7 @@ package app.tether.session
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -85,6 +86,7 @@ fun TranscriptScreen(
     val openServerPreview = serverPreviewAction(sheets)
     val stopServer =
         serverStopAction(scope, connection) { sheets?.messages?.show(stopFailed) }
+    val linkOpener = rememberServerLinkOpener(servers, openServerPreview)
     val onSnapshotLoaded: (TranscriptSnapshot) -> Unit = {
         serverState.loadOnce(it.processes)
         snapshot = it
@@ -95,6 +97,8 @@ fun TranscriptScreen(
         val now = android.os.SystemClock.elapsedRealtime()
         turnStartedAt = now
         agent?.onNewTurn()
+        // The last turn's preview line is old once a new turn starts.
+        serverPreview = null
         turn = turn.onSendStarted()
         offerBatteryGuidanceIfDue(
             store = batteryOfferStore,
@@ -183,76 +187,82 @@ fun TranscriptScreen(
         onLoaded = onSnapshotLoaded,
         onFailed = { failed = true },
     )
-    TranscriptContent(
-        messages = messages,
-        failed = failed,
-        title = topBarTitle(snapshot?.details?.title),
-        subtitle = transcriptSubtitle(isChat, project),
-        status = snapshot?.let { it.status.shownWith(it.bypass) },
-        modelName = snapshot?.modelName,
-        usage = snapshot?.usage,
-        turn = turn,
-        provider = snapshot?.details?.provider,
-        offline = offline,
-        onBack = onBack,
-        onOpenDrawer = sheets?.openDrawer,
-        onReviewChanges = reviewOpener(sheets, isChat),
-        onOpenCost = screenOpener(sheets, CommandScreen.Cost),
-        onModelClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Model),
-        onModeClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Mode),
-        onMore = sheetOpener(sheets, sheetControl, SessionSheetKind.Menu),
-        onRetry = retryAction(connection, messages, ::retryLast),
-        onOpenProviders = sheets?.openProviders,
-        onDismissStopped = { turn = turn.onDismissStopped() },
-        onLongPress = { actionsFor = it },
-        onEditMessage = chat.onEditMessage,
-        onRegenerate = chat.onRegenerate,
-        toasts = sheets?.messages,
-        onPreviewFile = sheets?.openPreview,
-        onPreviewHtml = sheets?.openInlinePreview,
-        agent = agentUi,
-        onSendPlanEdit =
-            connection?.let { active ->
-                { text: String -> sendPlanEdit(active, text) }
+    CompositionLocalProvider(LocalLinkOpener provides linkOpener) {
+        TranscriptContent(
+            messages = messages,
+            failed = failed,
+            title = topBarTitle(snapshot?.details?.title),
+            subtitle = transcriptSubtitle(isChat, project),
+            status = snapshot?.let { it.status.shownWith(it.bypass) },
+            modelName = snapshot?.modelName,
+            usage = snapshot?.usage,
+            turn = turn,
+            provider = snapshot?.details?.provider,
+            offline = offline,
+            onBack = onBack,
+            onOpenDrawer = sheets?.openDrawer,
+            onReviewChanges = reviewOpener(sheets, isChat),
+            onOpenCost = screenOpener(sheets, CommandScreen.Cost),
+            onModelClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Model),
+            onModeClick = sheetOpener(sheets, sheetControl, SessionSheetKind.Mode),
+            onMore = sheetOpener(sheets, sheetControl, SessionSheetKind.Menu),
+            onRetry = retryAction(connection, messages, ::retryLast),
+            onOpenProviders = sheets?.openProviders,
+            onDismissStopped = { turn = turn.onDismissStopped() },
+            onLongPress = { actionsFor = it },
+            onEditMessage = chat.onEditMessage,
+            onRegenerate = chat.onRegenerate,
+            toasts = sheets?.messages,
+            onPreviewFile = sheets?.openPreview,
+            onPreviewHtml = sheets?.openInlinePreview,
+            agent = agentUi,
+            onSendPlanEdit =
+                connection?.let { active ->
+                    { text: String -> sendPlanEdit(active, text) }
+                },
+            onOpenBudgets = onOpenBudgets ?: {},
+            emptyState = emptyState.takeIf { snapshot != null },
+            servers = servers,
+            serverPreview = serverPreview,
+            onPreviewServer = { target ->
+                // Opened, so the line has done its job.
+                if (serverPreview == target) serverPreview = null
+                openServerPreview(target)
             },
-        onOpenBudgets = onOpenBudgets ?: {},
-        emptyState = emptyState.takeIf { snapshot != null },
-        servers = servers,
-        serverPreview = serverPreview,
-        onPreviewServer = openServerPreview,
-        onStopServer = stopServer,
-        composer =
-            connection?.let { active ->
-                {
-                    ComposerControls(
-                        connection = active,
-                        running = turn.running,
-                        onSendStart = { startTurn() },
-                        onSendFailed = { turn = turn.onSendFailed() },
-                        sendBlocked = agentUi?.approvalsWaiting == true,
-                        files = sheets?.files,
-                        messages = sheets?.messages,
-                        commands =
-                            sheets?.let {
-                                commandHooksOf(
-                                    it,
-                                    sheetControl,
-                                    review = reviewGateway,
-                                    reviewStarted = { turn = turn.onSendStarted() },
-                                    reviewFinished = { turn = turn.copy(running = false) },
-                                )
-                            },
-                        supportsImages = snapshot?.supportsImages == true,
-                        webSearchSupported = snapshot?.details?.webSearchSupported == true,
-                        webSearch = snapshot?.details?.webSearch == true,
-                        initialDraft = initialDraft,
-                        initialImage = initialImage,
-                        suggestion = suggestion,
-                    )
-                }
-            },
-        onOpenFinding = onOpenFinding,
-    )
+            onStopServer = stopServer,
+            composer =
+                connection?.let { active ->
+                    {
+                        ComposerControls(
+                            connection = active,
+                            running = turn.running,
+                            onSendStart = { startTurn() },
+                            onSendFailed = { turn = turn.onSendFailed() },
+                            sendBlocked = agentUi?.approvalsWaiting == true,
+                            files = sheets?.files,
+                            messages = sheets?.messages,
+                            commands =
+                                sheets?.let {
+                                    commandHooksOf(
+                                        it,
+                                        sheetControl,
+                                        review = reviewGateway,
+                                        reviewStarted = { turn = turn.onSendStarted() },
+                                        reviewFinished = { turn = turn.copy(running = false) },
+                                    )
+                                },
+                            supportsImages = snapshot?.supportsImages == true,
+                            webSearchSupported = snapshot?.details?.webSearchSupported == true,
+                            webSearch = snapshot?.details?.webSearch == true,
+                            initialDraft = initialDraft,
+                            initialImage = initialImage,
+                            suggestion = suggestion,
+                        )
+                    }
+                },
+            onOpenFinding = onOpenFinding,
+        )
+    }
     MessageSheetSlot(
         message = actionsFor,
         toasts = sheets?.messages,

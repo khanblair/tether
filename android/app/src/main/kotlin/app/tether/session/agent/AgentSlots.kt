@@ -98,16 +98,20 @@ private fun ChecklistSlot(ui: AgentScreenUi) {
 
 /**
  * The live section of the current turn, as lazy items after the last message. [rowModifier] is the
- * width the transcript rows use. [tools] gives the expansion state of the tool cards.
+ * width the transcript rows use. [tools] gives the expansion state of the tool cards. Calls in
+ * [settled] show in their saved message, not here.
  */
 internal fun LazyListScope.agentLiveItems(
     ui: AgentScreenUi,
     tools: ToolCardState,
     rowModifier: Modifier,
+    settled: Set<String>,
     onSendPlanEdit: (String) -> Unit,
 ) {
-    items(ui.liveSection(), key = LiveItem::key) { item ->
-        LiveItemContent(item, ui, tools, rowModifier, onSendPlanEdit)
+    // The rows of a saved message sit inside the same side padding.
+    val inset = rowModifier.padding(horizontal = TetherSpace.space4)
+    items(ui.liveSection(settled), key = LiveItem::key) { item ->
+        LiveItemContent(item, ui, tools, inset, onSendPlanEdit)
     }
 }
 

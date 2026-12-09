@@ -37,6 +37,7 @@ import app.tether.session.agent.expandedCardsSaver
 import app.tether.session.agent.isToolResultOnly
 import app.tether.session.agent.liveSection
 import app.tether.session.agent.savedPreviewPaths
+import app.tether.session.agent.settledCalls
 import app.tether.session.agent.toolCallsFromMessages
 import app.tether.session.servers.ServerBar
 import app.tether.session.servers.ServerPreviewTarget
@@ -88,22 +89,18 @@ fun TranscriptContent(
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
     val visible = remember(messages) { messages.filterNot { it.isToolResultOnly() } }
-    val live = agent?.liveSection().orEmpty()
+    val liveCalls = agent?.state?.calls.orEmpty()
+    val saved = remember(messages) { toolCallsFromMessages(messages) }
+    val turnOpen = turn.running || agent?.approvalsWaiting == true
+    val settled = remember(liveCalls, saved, turnOpen) { settledCalls(liveCalls, saved, turnOpen) }
+    val live = agent?.liveSection(settled.keys).orEmpty()
     val footerRows = if (turn.hasFooter) 1 else 0
     val jump =
         followTail(listState, visible, footerRows + live.size, liveKey = agent?.state?.calls)
     val expanded = rememberSaveable(saver = expandedCardsSaver) { ExpandedCards() }
-    val liveIds =
-        agent
-            ?.state
-            ?.calls
-            .orEmpty()
-            .map { it.id }
-            .toSet()
+    val liveIds = liveCalls.map { it.id }.filterNot { it in settled }.toSet()
     val persisted =
-        remember(messages, liveIds) {
-            toolCallsFromMessages(messages).filterKeys { id -> id !in liveIds }
-        }
+        remember(saved, liveIds, settled) { saved.filterKeys { id -> id !in liveIds } + settled }
     val previewPaths = remember(messages, liveIds) { savedPreviewPaths(messages) }
     val tools =
         ToolCardState(
@@ -118,7 +115,6 @@ fun TranscriptContent(
         )
     val opener = LocalArtifactOpener.current
     var artifactOpened by rememberSaveable { mutableStateOf(false) }
-    val liveCalls = agent?.state?.calls.orEmpty()
     LaunchedEffect(liveCalls) {
         val id = artifactToAutoOpen(persisted.values, liveCalls, artifactOpened)
         if (id != null) {
@@ -154,6 +150,7 @@ fun TranscriptContent(
                     onDismissStopped = onDismissStopped,
                     onLongPress = onLongPress,
                     agent = agent,
+                    settled = settled.keys,
                     tools = tools,
                     onSendPlanEdit = onSendPlanEdit ?: {},
                     onEditMessage = onEditMessage,

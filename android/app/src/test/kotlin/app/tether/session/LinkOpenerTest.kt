@@ -102,7 +102,8 @@ class LinkOpenerTest {
 
         links.forEach { link ->
             val url = previewForLink(link, ServerState())!!.url
-            assertEquals(link, RequestDecision.Pass, requestDecision(url, false, ServerOrigin(5173)))
+            val decision = requestDecision(url, false, ServerOrigin(5173))
+            assertEquals(link, RequestDecision.Pass, decision)
         }
     }
 

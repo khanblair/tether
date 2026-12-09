@@ -42,6 +42,32 @@ class SessionListsTest {
     }
 
     @Test
+    fun see_all_waits_for_show_more_when_the_list_is_long() {
+        val sessions = (1..DRAWER_RECENT_LIMIT + 5).map { session("s$it", it * 10L) }
+        val lists = drawerSessions(sessions)
+
+        assertEquals(DRAWER_RECENT_LIMIT, lists.recent.size)
+        assertEquals(false, lists.showsSeeAll(expanded = false))
+        assertEquals(true, lists.showsSeeAll(expanded = true))
+    }
+
+    @Test
+    fun see_all_shows_at_once_when_the_list_is_too_short_to_collapse() {
+        val sessions = (1..DRAWER_RECENT_COLLAPSED).map { session("s$it", it * 10L) }
+        val lists = drawerSessions(sessions, limit = DRAWER_RECENT_COLLAPSED - 2)
+
+        assertEquals(true, lists.hiddenCount > 0)
+        assertEquals(true, lists.showsSeeAll(expanded = false))
+    }
+
+    @Test
+    fun see_all_never_shows_when_nothing_is_left_out() {
+        val lists = drawerSessions((1..3).map { session("s$it", it * 10L) })
+
+        assertEquals(false, lists.showsSeeAll(expanded = true))
+    }
+
+    @Test
     fun a_pinned_session_never_counts_against_the_limit() {
         val sessions =
             listOf(session("p", 1, pinned = true)) + (1..3).map { session("s$it", it * 10L) }

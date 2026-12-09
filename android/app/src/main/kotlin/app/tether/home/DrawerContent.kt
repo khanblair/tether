@@ -47,7 +47,10 @@ import app.tether.design.components.DrawerItem
 import app.tether.design.components.ListRow
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.SessionRow
+import app.tether.design.components.ShowMoreRow
 import app.tether.design.components.TetherIconButton
+import app.tether.design.components.hiddenBeyond
+import app.tether.design.components.limitedTo
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
@@ -200,6 +203,7 @@ private fun DrawerList(
 ) {
     val lists = remember(sessions) { drawerSessions(sessions) }
     var pinnedOpen by rememberSaveable { mutableStateOf(true) }
+    var recentsOpen by rememberSaveable { mutableStateOf(false) }
     LazyColumn(modifier = modifier.fillMaxWidth()) {
         destinationItems(currentRoute, attentionCount, visibility, links)
         if (visibility.sessions) {
@@ -211,7 +215,8 @@ private fun DrawerList(
                 )
             }
             pinnedItems(lists.pinned, pinnedOpen, { pinnedOpen = !pinnedOpen }, now, actions)
-            recentItems(lists, now, links, actions)
+            val recentsToggle = ListToggle(recentsOpen) { recentsOpen = !recentsOpen }
+            recentItems(lists, recentsToggle, now, links, actions)
         }
     }
 }
@@ -259,8 +264,15 @@ private fun LazyListScope.pinnedItems(
     }
 }
 
+/** Whether a collapsible list is open, and how to flip it. */
+private class ListToggle(
+    val open: Boolean,
+    val onToggle: () -> Unit,
+)
+
 private fun LazyListScope.recentItems(
     lists: DrawerSessions,
+    toggle: ListToggle,
     now: Long,
     links: DrawerLinks,
     actions: DrawerSessionActions,
@@ -280,10 +292,21 @@ private fun LazyListScope.recentItems(
             )
         }
     }
-    items(lists.recent, key = { "recent-${it.id}" }) { session ->
+    val shown = lists.recent.limitedTo(DRAWER_RECENT_COLLAPSED, toggle.open)
+    items(shown, key = { "recent-${it.id}" }) { session ->
         DrawerSessionRow(session, now, actions)
     }
-    if (lists.hiddenCount > 0) {
+    val collapsedHidden = lists.recent.hiddenBeyond(DRAWER_RECENT_COLLAPSED)
+    if (collapsedHidden > 0) {
+        item(key = "show-more") {
+            ShowMoreRow(
+                label = showMoreLabel(toggle.open, collapsedHidden),
+                expanded = toggle.open,
+                onClick = toggle.onToggle,
+            )
+        }
+    }
+    if (lists.showsSeeAll(toggle.open)) {
         item(key = "see-all") {
             ListRow(
                 title =

@@ -5,6 +5,9 @@ import app.tether.design.components.SessionState
 /** How many unpinned sessions the drawer lists before it points to the Sessions screen. */
 const val DRAWER_RECENT_LIMIT = 20
 
+/** How many unpinned sessions the drawer shows before Show more. */
+const val DRAWER_RECENT_COLLAPSED = 8
+
 /** What the drawer shows of the sessions: the pinned ones, then the newest others. */
 data class DrawerSessions(
     val pinned: List<SessionSummary>,
@@ -26,6 +29,13 @@ fun drawerSessions(
         hiddenCount = (others.size - limit).coerceAtLeast(0),
     )
 }
+
+/**
+ * Whether the "See all sessions" row shows. It waits until Show more has opened the list, so the
+ * two rows never compete. A list too short to collapse shows it at once.
+ */
+fun DrawerSessions.showsSeeAll(expanded: Boolean): Boolean =
+    hiddenCount > 0 && (expanded || recent.size <= DRAWER_RECENT_COLLAPSED)
 
 /** The scope the Sessions screen shows. Chats keeps only the sessions that are chats. */
 enum class SessionsFilter { All, Pinned, Chats, Archived }

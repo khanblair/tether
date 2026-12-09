@@ -5,10 +5,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,9 +23,14 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.SectionTitle
+import app.tether.design.components.ShowMoreRow
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.hiddenBeyond
+import app.tether.design.components.limitedTo
+import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSpace
+import app.tether.home.showMoreLabel
 import app.tether.providers.providerNameRes
 import app.tether.session.ThinkingEffort
 import app.tether.session.labelRes
@@ -190,6 +199,9 @@ private fun ModelPickSheet(
     }
 }
 
+/** How many models of one provider show before Show more. */
+private const val MODELS_SHOWN = 6
+
 @Composable
 private fun ProviderGroup(
     group: ProviderModels,
@@ -197,14 +209,30 @@ private fun ProviderGroup(
     onPick: (DefaultModel?) -> Unit,
 ) {
     SectionTitle(text = stringResource(providerNameRes(group.provider)))
+    // A catalog can list hundreds of models, so a long one starts collapsed. It starts open when
+    // the chosen model would be hidden, so the choice is never out of sight.
+    val chosenIndex =
+        group.models.indexOfFirst { current?.provider == it.provider && current.modelId == it.id }
+    var expanded by rememberSaveable(group.provider) {
+        mutableStateOf(chosenIndex >= MODELS_SHOWN)
+    }
+    val hidden = group.models.hiddenBeyond(MODELS_SHOWN)
     ListGroup {
-        group.models.forEach { model ->
+        group.models.limitedTo(MODELS_SHOWN, expanded).forEach { model ->
             val selected = current?.provider == model.provider && current.modelId == model.id
             ListRow(
                 title = model.displayName,
                 subtitle = model.id,
                 trailing = selectedTrailing(selected),
                 onClick = { onPick(DefaultModel(model.provider, model.id)) },
+            )
+        }
+        if (hidden > 0) {
+            HorizontalDivider(thickness = TetherBorder.hairline, color = TetherTheme.colors.line)
+            ShowMoreRow(
+                label = showMoreLabel(expanded, hidden),
+                expanded = expanded,
+                onClick = { expanded = !expanded },
             )
         }
     }

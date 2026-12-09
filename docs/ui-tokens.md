@@ -72,7 +72,7 @@ Names below are token names. In Kotlin they are camel case: `color.accent-ink` i
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `color.danger` | `#B42318` | `#F97066` | Errors, destructive actions, Bypass status line |
+| `color.danger` | `#B42318` | `#F97066` | Errors, destructive actions |
 | `color.danger-soft` | `#FBE9E7` | `#3A1714` | Error backgrounds |
 | `color.success` | `#1F6B3A` | `#6CCB8F` | Passed runs, connected status |
 | `color.success-soft` | `#E6F4EA` | `#133022` | Success backgrounds |

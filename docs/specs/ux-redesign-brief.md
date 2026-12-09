@@ -203,7 +203,7 @@ Placement rules:
 
 ## 10. Rules that stay
 
-- Cost, model, mode, and context stay visible in a session (rule 4). Bypass still turns the status line red.
+- Cost, model, mode, and context stay visible in a session (rule 4). Bypass shows as the mode name only, with no red status line (Blair, 9 Dec).
 - The approval bar stays the strongest element above the composer. Nothing folds it.
 - No bottom navigation bar. The drawer stays the only navigation.
 - Touch targets stay at 48 dp, except the message action row (decision D41).

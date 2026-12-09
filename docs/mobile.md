@@ -69,7 +69,7 @@ The offline banner appears under the status line. Turns never fail only because 
 | Partial wake lock | `PowerManager.PARTIAL_WAKE_LOCK`, held only during an active turn, released on finish, 30-minute timeout renewed per tool call | Keep CPU awake for long tool runs with the screen off |
 | Notifications with actions | `NotificationCompat` with `PendingIntent`s | Approvals, run status |
 | Keystore | AES-GCM key, StrongBox when available | Wrap secrets |
-| Biometric | Platform `BiometricPrompt` (`android.hardware.biometrics`). Biometric, and from Android 11 also the screen lock (PIN, pattern, or password), so a phone with no enrolled fingerprint still works | Reveal keys, Bypass, app lock |
+| Biometric | Platform `BiometricPrompt` (`android.hardware.biometrics`). Biometric, and from Android 11 also the screen lock (PIN, pattern, or password), so a phone with no enrolled fingerprint still works. A phone with no screen lock at all skips the prompt for Bypass | Reveal keys, Bypass, app lock |
 | Speech input | `SpeechRecognizer` | Voice prompts |
 | Photo picker and camera intent | `PickVisualMedia`, `ACTION_IMAGE_CAPTURE` | Image attachments, no storage permission needed |
 | Storage Access Framework | `OpenDocument`, `CreateDocument`, `OpenDocumentTree` | Zip import and export; the shared folder for vault sync (the Kotlin layer copies files, because the Rust core cannot open content URIs) |
@@ -151,7 +151,7 @@ Predictive back is supported. Back from a running session leaves the turn runnin
 The full model is in architecture.md section 10. Mobile-specific points:
 
 - Secrets are wrapped with a Keystore key that requires no user authentication for use (so background turns can call providers), and are revealed in the UI only after biometric authentication.
-- App lock (optional) requires biometric or device credential when the app comes to the foreground after 5 minutes away.
+- App lock (optional) requires biometric or device credential when the app starts, and when it comes to the foreground after 30 seconds away (`AppLock.LOCK_AFTER_MS`). The prompt opens by itself, once for each visit to the foreground; after a cancel, the button on the lock screen asks again.
 - Android cloud backup and phone-to-phone transfer are off (`allowBackup="false"` and two rule files, `data_extraction_rules.xml` and `backup_rules.xml`, that exclude every domain, decision D52; lint wants both files even when backup is off): a cloud restore returned chat history without its projects, checkpoint blobs, or keys, and Android caps cloud backup at 25 MB. Backup is manual and local, in the app (Settings > Storage): a `.tetherbackup` file saved to a place you choose, with an optional passphrase. It holds the database, memory, vault, skills, and the projects you pick, and Rewind data if you choose. It never holds keys, Linux mode, runtime packs, or caches. Keys are wrapped by this phone's Keystore, so after a restore you enter them again. A backup lives on the same phone unless you copy it somewhere else, so the screen says so.
 - Network security config forbids cleartext traffic.
 - Exported components: only the main activity, the share intent filter, and the notification action receiver (which accepts only our signed `PendingIntent`s).

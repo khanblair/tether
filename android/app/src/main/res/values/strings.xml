@@ -195,6 +195,11 @@
     <string name="dashboard_summary_welcome">Welcome to Tether. Add a key and open a project to begin.</string>
     <string name="dashboard_needs_title">Needs you now</string>
     <string name="dashboard_see_all">See all</string>
+    <plurals name="show_more_count">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
+    </plurals>
+    <string name="show_less">Show less</string>
     <string name="dashboard_running_title">Running now</string>
     <string name="dashboard_today_title">Today</string>
     <string name="dashboard_stat_sessions">Sessions</string>
@@ -273,6 +278,7 @@
     <!-- Needs attention -->
     <string name="attention_approval_sub">%1$s · Needs approval</string>
     <string name="attention_failed_sub">%1$s · %2$s</string>
+    <string name="attention_failed_dismiss">Dismiss</string>
     <string name="attention_update_sub">You have %1$s</string>
 
     <!-- About and updates -->
@@ -320,7 +326,7 @@
     <string name="updates_problem_download_missing">The downloaded update is no longer there. Download it again.</string>
     <string name="transcript_empty">No messages in this session yet.</string>
     <string name="transcript_load_failed">Could not load this session.</string>
-    <string name="transcript_turn_failed">The reply failed.</string>
+    <string name="transcript_turn_failed">Something went wrong. Try again.</string>
     <string name="transcript_send_failed">The message could not be sent.</string>
     <string name="transcript_tool">Tool</string>
     <string name="transcript_attachment">Attachment</string>

@@ -10,6 +10,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -21,8 +25,11 @@ import app.tether.design.components.ListGroup
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SessionRow
 import app.tether.design.components.SessionState
+import app.tether.design.components.ShowMoreRow
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
+import app.tether.design.components.hiddenBeyond
+import app.tether.design.components.limitedTo
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSpace
 import app.tether.providers.ConnectionMessage
@@ -161,6 +168,14 @@ private fun ProjectHomeBody(
     }
 }
 
+/** How many of a project's sessions show before Show more. */
+private const val PROJECT_SESSIONS_SHOWN = 5
+
+@Composable
+private fun SessionDivider() {
+    HorizontalDivider(thickness = TetherBorder.hairline, color = TetherTheme.colors.line)
+}
+
 /** The sessions of the project, newest first. An empty list says so in one sentence. */
 @Composable
 private fun SessionList(
@@ -181,20 +196,25 @@ private fun SessionList(
         )
         return
     }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val hidden = sessions.hiddenBeyond(PROJECT_SESSIONS_SHOWN)
     ListGroup {
-        sessions.forEachIndexed { index, session ->
-            if (index > 0) {
-                HorizontalDivider(
-                    thickness = TetherBorder.hairline,
-                    color = TetherTheme.colors.line,
-                )
-            }
+        sessions.limitedTo(PROJECT_SESSIONS_SHOWN, expanded).forEachIndexed { index, session ->
+            if (index > 0) SessionDivider()
             SessionRow(
                 title = sessionTitleText(session.title),
                 subtitle = sessionSubtitle(session.state),
                 state = session.state,
                 onClick = { onOpenSession(session.id) },
                 onLongClick = { onRenameSession(session) },
+            )
+        }
+        if (hidden > 0) {
+            SessionDivider()
+            ShowMoreRow(
+                label = showMoreLabel(expanded, hidden),
+                expanded = expanded,
+                onClick = { expanded = !expanded },
             )
         }
     }

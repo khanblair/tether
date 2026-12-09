@@ -10,7 +10,7 @@ A new chat or session used to open with dashboard blocks: a Continue row and a c
 
 | Question | Answer |
 |---|---|
-| What does an empty screen show? | A greeting, and 3 or 4 suggestion chips under it. A tap on a chip puts its text in the composer. |
+| What does an empty screen show? | A greeting, and 3 or 4 suggestions under it, drawn as full-width tonal rows (not outlined pills, which stacked ragged). A tap on a suggestion puts its text in the composer. |
 | What happens to Continue and the loaded context? | Continue is dropped from Home. The loaded context is a row in the session menu. |
 | How is the line chosen? | One shared component. Each kind of screen has its own set. The line is picked when the app opens, and it must change from day to day. |
 | What is the line about? | Mood or feeling. Never the time of day. |

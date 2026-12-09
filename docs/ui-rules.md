@@ -7,7 +7,7 @@ Status: draft 0.1, 18 Nov 2026. Values come from ui-tokens.md; components from u
 1. **The transcript is the product.** Every screen either feeds the transcript (composer, pickers) or explains something in it (diff, files, runs).
 2. **The accent means your move.** Only actions the user must take, or is taking, use the accent. The agent's own activity stays neutral. The accent is plum in the light theme and mint in the dark theme (see ui-tokens.md).
 3. **Show before doing.** Any action that changes files, runs code, or touches the network shows its exact target before it happens: the path, the command, the URL.
-4. **Never hide cost or risk.** Model, mode, context, and cost are always visible in the status line during a session. Bypass mode turns the status line red.
+4. **Never hide cost or risk.** Model, mode, context, and cost are always visible in the status line during a session. Bypass shows as the mode name, like every other mode, and adds no banner or color.
 5. **One primary action per screen.** Secondary actions go in overflow menus or as text buttons.
 6. **Everything by thumb.** Primary actions sit in the bottom half of the screen. Nothing needed often lives only in the top bar.
 7. **No gesture-only features.** Every swipe or long press has a visible equivalent.
@@ -56,9 +56,9 @@ Compact (phone portrait), from top to bottom:
 - The body, top to bottom, each part only when it has content:
   1. **Restore banner**, after a backup restore.
   2. **What is missing.** No provider key: "No provider key yet. Add one to start a session." with **Add a key**.
-  3. **Needs you now.** Up to three Needs you items, then the sessions running now. **See all** opens Sessions.
+  3. **Needs you now.** Up to three Needs you items, then the sessions running now. **See all** opens Sessions. A failed session's row ends in a dismiss button instead of a chevron: it hides that failure from Home, the menu dot, and the Sessions Needs you group until the session fails again, and the row still opens the session.
 - Home has no Continue row and no card of what a new session loads, so an empty chat is a clean screen. The drawer lists the recent sessions, and a session's menu has **What is loaded**.
-- With nothing else to show, the body is one greeting and four suggestion chips (`StartGreeting`, `docs/specs/greetings.md`). A tap on a chip puts its text in the composer and sends nothing. The greeting is about mood, never the time of day, and has the profile name in about half of the lines. It changes from day to day and when the app starts, and holds still in between. A restore banner, the missing key notice, and the Needs you card stay above it.
+- With nothing else to show, the body is one greeting and four suggestions (`StartGreeting`, `docs/specs/greetings.md`). Each suggestion is a full-width tonal row with its text at the start and no outline, so the rows share one width and one left edge with the cards above them. A tap on a row puts its text in the composer and sends nothing. The greeting is about mood, never the time of day, and has the profile name in about half of the lines. It changes from day to day and when the app starts, and holds still in between. A restore banner, the missing key notice, and the Needs you card stay above it.
 - An empty list (Sessions, Projects, Scheduled tasks, Skills, Memory, MCP servers, Runs, Usage and cost) shows a greeting of its own kind (`ListGreeting`) in place of the plain "nothing here yet" line, with the screen's hint under it when the hint says what to do. It has no chips, because a list has no composer. A filtered list, a search with no match, and an empty section inside a bigger screen keep their plain text.
 - Home has no cards for usage, today, recent projects, or providers. Usage and cost is a drawer destination, providers are in Settings, and projects are in Projects.
 - Every build shows only real data, never sample numbers.
@@ -66,7 +66,7 @@ Compact (phone portrait), from top to bottom:
 ### Drawer
 - Header: the logo and "Tether", which open Home, and a **pencil** icon at the right edge. The pencil opens a bottom sheet, Edit drawer (`DrawerEditSheet`), with the same switches as Settings, Edit drawer and Restore defaults. A switch changes the drawer behind the sheet at once. The theme choice is not here; it lives in Settings, Appearance.
 - Destinations, current one highlighted with `tonal`: **Projects**, **Sessions** (with the count of sessions that need the user when it is not zero), **Runs**, **Usage and cost**, **Artifacts**, **Scheduled tasks**, and **Skills and memory**. Edit drawer can hide the optional ones. Usage and cost and Skills and memory leave the drawer when the Usage screen and the Settings regroup ship (brief steps R6).
-- Then a **Pinned** group, which collapses, and **Recents**: one flat list of sessions, newest first, with the project name and the state as the subtitle ("tether · Needs approval"). Recents show the 20 newest unpinned sessions, then "See all sessions" with the count that is left, which opens Sessions. A pin never counts against the 20. Long press renames a session; Sessions has the same action in a visible menu. While Recent sessions is on in Edit drawer, the **Recents** heading always shows, and with no session to list it has one line under it: "No recent chats or sessions".
+- Then a **Pinned** group, which collapses, and **Recents**: one flat list of sessions, newest first, with the project name and the state as the subtitle ("tether · Needs approval"). Recents show the 8 newest unpinned sessions, then **Show N more**, which opens the list in place to the 20 newest (**Show less** closes it). Once the list is open, "See all sessions" with the count that is left shows below the 20 and opens Sessions. A pin never counts against the 20. Long press renames a session; Sessions has the same action in a visible menu. While Recent sessions is on in Edit drawer, the **Recents** heading always shows, and with no session to list it has one line under it: "No recent chats or sessions".
 - One bottom row, always in the same place: **Settings** (round), **Search** (wide, opens search everything), and **New chat** (round, the accent, opens Home as an empty chat). All three are as tall as a text field (`size.composer-min`), and Search has a field's fill, icon, and text. Edit drawer is also in Settings.
 - Choosing a destination clears the screens above Home, so Back from any of them goes Home. The drawer opens by swipe only on Home, Projects, and Sessions. On every screen an open drawer closes when the dimmed area is tapped, when it is swiped away, or with Back.
 
@@ -90,7 +90,7 @@ Compact (phone portrait), from top to bottom:
 - The old Needs attention route opens this screen. System notifications (approvals in the background, run results) are separate and stay in the Android shade.
 
 ### Project home
-- Shows repo and branch, uncommitted changes (tap opens the diff), default executor, and recent sessions.
+- Shows repo and branch, uncommitted changes (tap opens the diff), default executor, and the project's sessions: the 5 newest, then **Show N more** and **Show less**.
 - Primary action: **New session**. The composer is visible at the bottom so the user can start typing at once.
 
 ### New empty project
@@ -111,14 +111,15 @@ Compact (phone portrait), from top to bottom:
 ### Session
 - The transcript reads like a chat, with no "You" or "Agent" labels: the side says who wrote it (decision D39, which replaces the prototype's inset user message).
 - User messages: a bubble aligned to the end, at most 85% of the row, `surface-sunken` background, `radius.lg`, plain text. The accent color is never used for it.
-- Agent text: full width, aligned to the start, no background and no bubble, `type.body-m`, with Markdown: bold, italic, strikethrough, inline code, headings (levels 3 to 6 share one style), nested lists, quotes, horizontal rules, pipe tables, and fenced code. A table has a soft hairline border and a sunken header row, columns as wide as their content up to 40% of the transcript width, wrapping cells, column alignment from the delimiter row, and sideways scrolling when it is wider than the screen. A link shows its text only.
+- Agent text: full width, aligned to the start, no background and no bubble, `type.body-m`, with Markdown: bold, italic, strikethrough, inline code, headings (levels 3 to 6 share one style), nested lists, quotes, horizontal rules, pipe tables, and fenced code. Links are tappable: `[text](url)` and bare http or https addresses open in the browser, and a link to this phone (localhost or 127.0.0.1) always opens the in-app preview, which says "The server stopped" when no running session server owns the port. Other schemes and relative paths never open. A table has a soft hairline border and a sunken header row, columns as wide as their content up to 40% of the transcript width, wrapping cells, column alignment from the delimiter row, and sideways scrolling when it is wider than the screen. A link shows its text only.
 - Reasoning is one collapsed row, "Thinking" with a chevron, also while the reply streams. Tapping it shows the text. The state is kept per message.
 - Under a user bubble: Copy and Edit. Under the last message of each finished agent turn: Copy, and Regenerate on the newest turn only. Edit and Regenerate are off while a turn runs. Edit rewinds the conversation to that message and sends the new text; files are not restored.
 - Tool calls, diffs, runs, plans, and reports are cards: full width, `surface-sunken` in light mode or `surface` in dark mode, `radius.md`, no border.
 - Consecutive read-only tool calls (read, list, glob, grep) group into one collapsed card: "Read 6 files, searched 2 times." Tapping expands the list.
+- While a turn runs, its tool cards sit after the messages, inset by the same 16 dp as a message. When the turn ends, each card the transcript saved moves into its message, so a reply reads after the cards it follows without reopening the session.
 - The newest running card shows a running indicator in its header. Nothing else animates.
 - A "Jump to latest" button appears whenever the last row is out of view, in any session. It is a round arrow button, and it becomes a pill with the count of new items when rows arrived since the reader scrolled up.
-- A running local server appears in a compact bar above the composer. The bar names its port and offers Preview and Stop. It disappears when the process exits or stops. Server preview shows the exact loopback URL, keeps other hosts blocked until network is enabled, and never restarts a stopped process.
+- A running local server appears in a compact bar above the composer. The bar names its port and offers Preview and Stop. It disappears when the process exits or stops, and a close button hides it until a new server or file preview shows up (closing it never stops the server). The bar is 48 dp per line, so the replies above stay readable, and a stale preview line clears when it is opened or the next turn starts. Server preview shows the exact loopback URL, keeps other hosts blocked until network is enabled, and never restarts a stopped process.
 
 ### Diff view
 - Unified diff on compact and medium widths; side-by-side only on expanded and wider.
@@ -260,7 +261,7 @@ One line, in a session and on Home alike, like the Claude app. There are no chip
 
 ### Status line
 
-`Sonnet · Accept edits · 34% · $0.21` in `type.caption`, `text-3`. Tapping any part opens its picker or detail. In Bypass: `danger-soft` background and the word "Bypass" first.
+`Sonnet · Accept edits · 34% · $0.21` in `type.caption`, `text-3`. Tapping any part opens its picker or detail. Bypass is the mode name "Bypass" in the same style as the other modes: no fill, no red text. Blair chose this on 9 Dec, because the confirmation sheet already asks once.
 
 ### Diff card
 
@@ -277,6 +278,7 @@ These follow the shapes of a chat app, so a form feels the same on every screen.
 - **Composer.** A rounded box with a corner radius of half `size.composer-min`, so one line is a pill like the chips above it and a taller box keeps the same soft corner. It has the sunken fill of the drawer's search pill, no line at rest, and an accent line while it has focus. The plus button, the field, voice, and send share one row in a session and on Home, so an idle composer is one line and grows with the text. The composer has no mode or model chip.
 - **Form fields.** `TetherTextField`: the label sits above the field and never moves, the field is a pill with the sunken fill of the drawer's search pill and no line at rest, an accent line shows on focus, and an error shows in the danger color with text under the field. Placeholders show an example of real input. Search fields (`TetherSearchField`) are pills (`radius.full`) with a search icon.
 - **Buttons.** The primary button and the outlined test button are pills (`radius.full`). One primary button per screen, at the bottom, full width on a form. A disabled primary button shows why in the text under the field above it.
+- **Long lists.** A list that can run long inside a card, a group, or the drawer shows its first rows and ends in `ShowMoreRow`: **Show N more** while collapsed and **Show less** while open, with a chevron that points the way the list will move. The row is quiet (secondary text, no accent) and at least 48 dp tall, and its open state survives rotation. A list that fits shows no row. A list whose chosen item would be hidden starts open. Where a limit is set: Recents 8 (20 open), Home running sessions 3, a project's sessions 5, each provider's models 6. Scrolling lists such as Sessions and Artifacts do not use it.
 - **Chips.** Pills (`radius.full`) with an icon on the left and a caret when they open a choice.
 - **Menus and choices.** A short list of actions or one choice opens a popover at its button, with the destructive item last. A choice that needs a sentence of explanation, or a form, opens a sheet.
 - **Dialogs.** A dialog (`TetherDialog`) is for an interruption that asks for one answer, such as an update that is ready. It has a title, an optional line under it, content that scrolls inside it, one primary button, and a quiet way out. Back and a tap outside close it like the quiet button. It is as wide as the screen minus `space4` on each side, up to `size.dialog-max`, and never taller than `ratio.dialog-max` of the window, so it holds at 200% text. Everything else, including forms and long lists, is a sheet.
@@ -389,7 +391,6 @@ Rotation and foldable posture changes keep the session state and scroll position
 | Show the full command in the approval bar | "The agent wants to run a command" |
 | "Key rejected by Gemini. Check the key in Settings." | "Oops! Something went wrong." |
 | Collapse six reads into "Read 6 files" | Six separate cards for six reads |
-| Red status line in Bypass | A small icon that is easy to miss |
 | Skeleton rows while loading the session list | A centered spinner on an empty screen |
 | "Run this plan" | "Let's go!" |
 | Text summary above each chart | A chart with no explanation |

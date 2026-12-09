@@ -149,7 +149,7 @@ Background runs use the same Linux-mode approval as other host runs. The approva
 - The mode chip in the composer shows the current mode; tapping it opens a picker. `/mode` does the same.
 - An approval appears as a bar above the composer with the exact action: the command text, the file and diff, or the URL. Buttons: **Allow**, **Deny**, and **Always allow this** (adds a rule scoped to the project, such as "allow `pytest` in sandbox").
 - When the app is in the background, approvals arrive as high-priority notifications with Allow and Deny actions. Edits show a short diff summary in the notification; the full diff opens the app.
-- Bypass needs biometric confirmation to turn on, shows a red status line while on, and switches off when the session ends.
+- Bypass asks for the phone's screen lock (fingerprint, face, PIN, pattern, or password) to turn on. A phone with no screen lock turns it on after one plain confirmation, because there is nothing to ask for. Bypass shows the mode name Bypass in the status line while on (no banner or red fill), and switches off when the session ends.
 - Deny can include a reason, which goes back to the agent.
 
 **Why.** Desktop users rely on these modes to balance speed and control. Approvals from notifications matter more on a phone, where the user is often doing something else.

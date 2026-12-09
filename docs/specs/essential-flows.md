@@ -116,7 +116,7 @@ Rename and titles:
 Mode and Bypass (follows `product-scope.md:136`):
 
 - Core: add `SessionRuntime.bypass_active(session_id) -> bool` (read of the in-memory mode, FFI, bindings). `enable_bypass` and `disable_bypass` stay. Reopening a runner clears Bypass, and the status line must show that.
-- App: choosing Bypass in the mode sheet runs the biometric check, then `AgentLoopGateway.enableBypass`. The status line reads `bypass_active` and shows the red fill. Leaving the session or reopening turns it off. Remove Bypass from the app-default and project-default pickers (D1 items 2 and 3), with the reason shown.
+- App: choosing Bypass in the mode sheet runs the screen lock check (skipped on a phone with no lock), then `AgentLoopGateway.enableBypass`. The status line reads `bypass_active` and shows the mode as Bypass (the red fill was removed on 9 Dec). Leaving the session or reopening turns it off. Remove Bypass from the app-default and project-default pickers (D1 items 2 and 3), with the reason shown.
 - Other modes: unchanged. They are saved with `setMode` and reopen the runner (`ModeSheetViewModel`).
 
 Model and provider (already built; verify and close gaps):

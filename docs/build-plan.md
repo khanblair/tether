@@ -113,7 +113,7 @@ Goal: permission modes, approvals, plan mode, commands.
 |---|---|---|---|---|
 | P3-01 | Permission table and rule matching in the engine | F5 | Every cell of the mode table in product-scope.md has a test | P2-06 |
 | P3-02 | Approval bar UI with Allow, Deny, Always allow, deny reason | F5 | Rules created by Always allow apply in later turns | P3-01 |
-| P3-03 | Mode chip and picker; Bypass with biometric and red status line | F5 | Bypass turns off at session end | P3-01 |
+| P3-03 | Mode chip and picker; Bypass asks for the screen lock when the phone has one (shown as the mode name only, no red status line, since 9 Dec) | F5 | Bypass turns off at session end | P3-01 |
 | P3-04 | Plan mode and plan card with Run, Edit, Keep planning | F6 | Plan mode blocks edits in tests; Run switches mode | P3-01 |
 | P3-05 | `todo_write` and pinned checklist | F6 | Checklist updates live and collapses to the current step | P2-06 |
 | P3-06 | `ask_user` tool with tappable options | F4 | Answer returns to the model as the tool result | P2-06 |

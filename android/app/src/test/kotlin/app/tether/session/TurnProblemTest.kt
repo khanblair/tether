@@ -102,4 +102,15 @@ class TurnProblemTest {
 
         assertNull(lastUserText(messages))
     }
+
+    @Test fun failureDetailRaisesTheFirstLetterOfTheCoreMessage() {
+        assertEquals(
+            "The provider rejected the request: invalid request (400)",
+            failureDetail("the provider rejected the request: invalid request (400)", "Try again."),
+        )
+    }
+
+    @Test fun failureDetailSaysTheFallbackForABlankMessage() {
+        assertEquals("Try again.", failureDetail("  ", "Try again."))
+    }
 }

@@ -6,8 +6,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.unit.Dp
 import app.tether.R
 import app.tether.design.components.GreetingBlock
+import app.tether.design.tokens.TetherSpace
 
 /**
  * The kind of empty screen. Each kind has its own greetings. The start kinds (Chat, Project,
@@ -77,13 +79,15 @@ val SuggestionSaver =
 /**
  * The greeting and the suggestion chips for a start screen of [kind]. The line comes from
  * [LocalGreetingSource], so it holds still while the app is open. A tap on a chip calls
- * [onSuggestion] with the chip's text.
+ * [onSuggestion] with the chip's text. A screen that pads its own content passes a zero
+ * [sidePadding].
  */
 @Composable
 fun StartGreeting(
     kind: GreetingKind,
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
+    sidePadding: Dp = TetherSpace.space4,
 ) {
     val suggestions = kind.suggestions?.let { stringArrayResource(it).toList() }.orEmpty()
     GreetingBlock(
@@ -91,6 +95,7 @@ fun StartGreeting(
         modifier = modifier,
         suggestions = suggestions,
         onSuggestion = onSuggestion,
+        sidePadding = sidePadding,
     )
 }
 

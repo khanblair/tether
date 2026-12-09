@@ -8,15 +8,7 @@ class StatusLinePartsTest {
     fun normalLineIsModelModeContextCost() {
         assertEquals(
             listOf(StatusPart.Model, StatusPart.Mode, StatusPart.Context, StatusPart.Cost),
-            statusLineParts(bypass = false, hasContext = true, hasCost = true),
-        )
-    }
-
-    @Test
-    fun bypassLineStartsWithBypassAndDropsTheMode() {
-        assertEquals(
-            listOf(StatusPart.Bypass, StatusPart.Model, StatusPart.Context, StatusPart.Cost),
-            statusLineParts(bypass = true, hasContext = true, hasCost = true),
+            statusLineParts(hasContext = true, hasCost = true),
         )
     }
 
@@ -24,15 +16,15 @@ class StatusLinePartsTest {
     fun unknownContextIsLeftOut() {
         assertEquals(
             listOf(StatusPart.Model, StatusPart.Mode, StatusPart.Cost),
-            statusLineParts(bypass = false, hasContext = false, hasCost = true),
+            statusLineParts(hasContext = false, hasCost = true),
         )
     }
 
     @Test
-    fun unknownCostIsLeftOutInBypass() {
+    fun unknownCostIsLeftOut() {
         assertEquals(
-            listOf(StatusPart.Bypass, StatusPart.Model, StatusPart.Context),
-            statusLineParts(bypass = true, hasContext = true, hasCost = false),
+            listOf(StatusPart.Model, StatusPart.Mode, StatusPart.Context),
+            statusLineParts(hasContext = true, hasCost = false),
         )
     }
 
@@ -45,6 +37,23 @@ class StatusLinePartsTest {
     @Test
     fun modelIdIsUsedWhenTheModelIsNotListed() {
         assertEquals("claude-sonnet-5-5", modelDisplayName("claude-sonnet-5-5", emptyList()))
+    }
+
+    @Test
+    fun theVendorPrefixIsCutFromTheStatusLineName() {
+        assertEquals("DeepSeek V4.1 Flash", shortModelName("DeepSeek: DeepSeek V4.1 Flash"))
+        assertEquals("Nano Banana 3", shortModelName("Google: Nano Banana 3"))
+    }
+
+    @Test
+    fun aNameWithoutAPrefixIsKept() {
+        assertEquals("Sonnet 5.5", shortModelName("Sonnet 5.5"))
+        assertEquals("claude-sonnet-5-5", shortModelName("claude-sonnet-5-5"))
+    }
+
+    @Test
+    fun aNameThatEndsAtTheColonIsKept() {
+        assertEquals("Vendor: ", shortModelName("Vendor: "))
     }
 
     private fun choice(

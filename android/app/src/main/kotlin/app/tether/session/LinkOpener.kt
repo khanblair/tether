@@ -24,6 +24,8 @@ private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "0.0.0.0", "[::1]")
 
 private const val DEFAULT_HTTP_PORT = 80
 
+private const val LOOPBACK_HOST = "127.0.0.1"
+
 /** The process id of a local link that no running process owns. No process has this id. */
 internal const val NO_PROCESS = "no-process"
 
@@ -31,25 +33,44 @@ internal const val NO_PROCESS = "no-process"
 internal fun isOpenableLink(url: String): Boolean =
     url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
 
-/** The port of a plain-http link to this phone (localhost, 127.0.0.1), or null for others. */
-internal fun localLinkPort(url: String): Int? {
+/** The parsed link when it is plain http to this phone (localhost, 127.0.0.1), else null. */
+private fun localUri(url: String): URI? {
     val uri = runCatching { URI(url) }.getOrNull() ?: return null
     val local = uri.scheme.equals("http", ignoreCase = true) && uri.host?.lowercase() in LOCAL_HOSTS
-    return if (local) uri.port.takeIf { it > 0 } ?: DEFAULT_HTTP_PORT else null
+    return uri.takeIf { local }
+}
+
+/** The port of a plain-http link to this phone (localhost, 127.0.0.1), or null for others. */
+internal fun localLinkPort(url: String): Int? = localUri(url)?.let(::portOf)
+
+private fun portOf(uri: URI): Int = uri.port.takeIf { it > 0 } ?: DEFAULT_HTTP_PORT
+
+/**
+ * The same page on the one origin the preview allows, http://127.0.0.1 with the port. The path and
+ * query stay. User info and the fragment go, because the preview blocks a request that has them.
+ */
+private fun loopbackUrl(
+    uri: URI,
+    port: Int,
+): String {
+    val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+    return "http://$LOOPBACK_HOST:$port${uri.rawPath.orEmpty()}$query"
 }
 
 /**
  * The in-app preview for a local link, or null for a link that is not local. A local link always
- * stays in the app, where the preview knows whether the server runs. When no running process owns
- * the port, the preview opens with [NO_PROCESS] and shows that the server stopped.
+ * stays in the app, where the preview knows whether the server runs. The link is rewritten to the
+ * loopback origin the preview allows, so localhost and 0.0.0.0 load too. When no running process
+ * owns the port, the preview opens with [NO_PROCESS] and shows that the server stopped.
  */
 internal fun previewForLink(
     url: String,
     servers: ServerState,
 ): ServerPreviewTarget.Server? {
-    val port = localLinkPort(url) ?: return null
+    val uri = localUri(url) ?: return null
+    val port = portOf(uri)
     val owner = servers.running.firstOrNull { it.port?.toInt() == port }
-    return ServerPreviewTarget.Server(url, owner?.id ?: NO_PROCESS)
+    return ServerPreviewTarget.Server(loopbackUrl(uri, port), owner?.id ?: NO_PROCESS)
 }
 
 /**

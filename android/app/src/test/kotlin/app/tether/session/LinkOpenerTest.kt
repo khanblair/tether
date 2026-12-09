@@ -1,5 +1,8 @@
 package app.tether.session
 
+import app.tether.preview.RequestDecision
+import app.tether.preview.ServerOrigin
+import app.tether.preview.requestDecision
 import app.tether.session.servers.ServerPreviewTarget
 import app.tether.session.servers.ServerProcess
 import app.tether.session.servers.ServerState
@@ -45,7 +48,7 @@ class LinkOpenerTest {
         val state = ServerState(processes = listOf(server("p1", 5173)))
 
         assertEquals(
-            ServerPreviewTarget.Server("http://localhost:5173/", "p1"),
+            ServerPreviewTarget.Server("http://127.0.0.1:5173/", "p1"),
             previewForLink("http://localhost:5173/", state),
         )
     }
@@ -57,7 +60,7 @@ class LinkOpenerTest {
             )
 
         assertEquals(
-            ServerPreviewTarget.Server("http://localhost:5173/", NO_PROCESS),
+            ServerPreviewTarget.Server("http://127.0.0.1:5173/", NO_PROCESS),
             previewForLink("http://localhost:5173/", state),
         )
         assertEquals(
@@ -71,6 +74,36 @@ class LinkOpenerTest {
             ServerPreviewTarget.Server("http://127.0.0.1:5173/", NO_PROCESS),
             previewForLink("http://127.0.0.1:5173/", ServerState()),
         )
+    }
+
+    @Test fun everyLocalHostIsRewrittenToTheLoopbackOriginKeepingPathAndQuery() {
+        val state = ServerState()
+
+        assertEquals(
+            "http://127.0.0.1:5173/docs/a%20b?x=1&y=2",
+            previewForLink("http://localhost:5173/docs/a%20b?x=1&y=2", state)?.url,
+        )
+        assertEquals("http://127.0.0.1:8080", previewForLink("http://0.0.0.0:8080", state)?.url)
+        assertEquals("http://127.0.0.1:3000/", previewForLink("http://[::1]:3000/", state)?.url)
+        assertEquals(
+            "http://127.0.0.1:5173/app",
+            previewForLink("http://user:pw@localhost:5173/app#section", state)?.url,
+        )
+    }
+
+    @Test fun aRewrittenLinkPassesThePreviewRequestPolicy() {
+        val links =
+            listOf(
+                "http://localhost:5173/",
+                "http://0.0.0.0:5173/app?x=1",
+                "http://[::1]:5173/",
+                "http://127.0.0.1:5173",
+            )
+
+        links.forEach { link ->
+            val url = previewForLink(link, ServerState())!!.url
+            assertEquals(link, RequestDecision.Pass, requestDecision(url, false, ServerOrigin(5173)))
+        }
     }
 
     @Test fun aWebLinkNeverOpensThePreview() {

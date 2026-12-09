@@ -23,6 +23,7 @@ impl PushProgress for Progress {
 struct GitBackedTransport {
     bare: PathBuf,
     posts: AtomicUsize,
+    smart_http_advertisement: bool,
 }
 
 impl GitBackedTransport {
@@ -31,7 +32,13 @@ impl GitBackedTransport {
         Self {
             bare: root.join("remote.git"),
             posts: AtomicUsize::new(0),
+            smart_http_advertisement: false,
         }
+    }
+
+    fn with_smart_http_advertisement(mut self) -> Self {
+        self.smart_http_advertisement = true;
+        self
     }
 
     fn post_count(&self) -> usize {
@@ -54,11 +61,17 @@ impl Transport for GitBackedTransport {
             .arg(&self.bare)
             .output()
             .map_err(|_| TransportError)?;
-        output
+        let advertisement = output
             .status
             .success()
             .then_some(output.stdout)
-            .ok_or(TransportError)
+            .ok_or(TransportError)?;
+        if !self.smart_http_advertisement {
+            return Ok(advertisement);
+        }
+        let mut stream = b"001f# service=git-receive-pack\n0000".to_vec();
+        stream.extend(advertisement);
+        Ok(stream)
     }
 
     fn post(
@@ -139,6 +152,36 @@ fn push_creates_updates_forces_and_deletes_refs() {
     assert!(branch.updates[0].accepted);
 
     diverged_force_and_delete(&local_dir, &local, &transport);
+}
+
+#[test]
+fn push_reads_refs_after_smart_http_service_header() {
+    let (local_dir, local) = init_repo("push-smart-http");
+    write(&local_dir.path().join("file"), b"one\n");
+    add_commit(local_dir.path(), "one");
+    let remote_root = TempDir::new("push-smart-http-remote");
+    let transport = GitBackedTransport::new(remote_root.path()).with_smart_http_advertisement();
+
+    push_one(
+        &local,
+        &transport,
+        &push_request("refs/heads/main", Some("HEAD"), false),
+    );
+    write(&local_dir.path().join("file"), b"two\n");
+    let second = add_commit(local_dir.path(), "two");
+
+    push_one(
+        &local,
+        &transport,
+        &push_request("refs/heads/main", Some("HEAD"), false),
+    );
+
+    assert_eq!(
+        String::from_utf8(git_ok(&transport.bare, &["rev-parse", "refs/heads/main"],))
+            .expect("remote sha")
+            .trim(),
+        second
+    );
 }
 
 fn diverged_force_and_delete(

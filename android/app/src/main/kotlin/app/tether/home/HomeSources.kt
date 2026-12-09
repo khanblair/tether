@@ -1,5 +1,7 @@
 package app.tether.home
 
+import android.content.Context
+import app.tether.R
 import app.tether.git.GitGateway
 import app.tether.session.SessionGateway
 
@@ -34,6 +36,8 @@ data class HomeSources(
     val projects: ProjectsSource,
     val sessions: SessionsSource,
     val usage: UsageSource,
+    /** The failed sessions the person dismissed. [sessions] already shows them as Idle. */
+    val dismissals: FailureDismissals,
 )
 
 /**
@@ -42,17 +46,22 @@ data class HomeSources(
  * honest empty state for it and never made-up numbers.
  */
 fun createHomeSources(
+    context: Context,
     projects: ProjectGateway,
     sessions: SessionGateway,
     git: GitGateway? = null,
     executors: ProjectExecutorSource? = null,
-    chatLabel: String = "Chat",
-): HomeSources =
-    HomeSources(
+): HomeSources {
+    val dismissals = PrefsFailureDismissals(context)
+    val chatLabel = context.getString(R.string.chat_row_label)
+    return HomeSources(
         projects = CoreProjectsSource(projects, sessions, git, executors),
-        sessions = CoreSessionsSource(projects, sessions, chatLabel),
+        sessions =
+            DismissingSessionsSource(CoreSessionsSource(projects, sessions, chatLabel), dismissals),
         usage =
             object : UsageSource {
                 override fun usage(): UsageSnapshot = UsageSnapshot.Empty
             },
+        dismissals = dismissals,
     )
+}

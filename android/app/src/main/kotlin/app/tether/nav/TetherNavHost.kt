@@ -4,9 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -87,6 +86,9 @@ fun TetherNavHost(
             ?.destination
             ?.route
     LaunchedEffect(currentRoute) { attentionModel.refresh() }
+    LaunchedEffect(attentionModel) {
+        module.sessionChanges.changes.collect { attentionModel.refresh() }
+    }
     val snackbars = remember { SnackbarHostState() }
     val toasts = remember { SnackbarHostState() }
     val shared by module.shareInbox.pending.collectAsStateWithLifecycle()
@@ -125,13 +127,10 @@ fun TetherNavHost(
             )
         },
     ) {
-        // Keyboard space above the navigation bar. The screens' Scaffolds pad the bar already.
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
-        ) {
+        // The whole keyboard height, so the screen ends at the top of the keyboard. The keyboard
+        // covers the navigation bar, and this padding counts that space as used, so the screens'
+        // Scaffolds add no bar padding of their own while the keyboard is up.
+        Box(modifier = Modifier.fillMaxSize().imePadding()) {
             CompositionLocalProvider(
                 LocalArtifactOpener provides { id -> nav.open(artifactViewPath(id)) },
             ) {

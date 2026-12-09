@@ -1,6 +1,7 @@
 package app.tether.home
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,18 +25,25 @@ import app.tether.design.components.SectionTitle
 import app.tether.design.components.SessionRow
 import app.tether.design.components.SessionState
 import app.tether.design.components.ShareRow
+import app.tether.design.components.ShowMoreRow
 import app.tether.design.components.StatItem
 import app.tether.design.components.StatRow
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.UsageBarChart
+import app.tether.design.components.hiddenBeyond
+import app.tether.design.components.limitedTo
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSize
+import app.tether.design.tokens.TetherSpace
 import app.tether.providers.providerNameRes
 import app.tether.session.sessionTitleText
 
 /** How many attention items the Needs you card lists. */
 private const val NEEDS_ROWS = 3
+
+/** How many running sessions the Needs you card shows before Show more. */
+private const val RUNNING_ROWS = 3
 
 /** Needs you now: up to three attention items, then the sessions running now. Hidden when empty. */
 @Composable
@@ -44,10 +52,12 @@ internal fun NeedsCard(
     onOpenAttention: () -> Unit,
     onOpenSession: (String) -> Unit,
     onOpenAbout: () -> Unit,
+    onDismissFailure: (AttentionItem.Failure) -> Unit,
     onRenameSession: (SessionSummary) -> Unit = {},
 ) {
     DashboardCard(
         title = stringResource(R.string.dashboard_needs_title),
+        rows = true,
         action = {
             TetherTextButton(
                 label = stringResource(R.string.dashboard_see_all),
@@ -56,18 +66,20 @@ internal fun NeedsCard(
         },
     ) {
         state.attention.take(NEEDS_ROWS).forEachIndexed { index, item ->
-            if (index > 0) RowDivider()
+            if (index > 0) RowDivider(inset = true)
             AttentionItemRow(
                 item = item,
                 now = state.now,
                 onOpenSession = onOpenSession,
                 onOpenAbout = onOpenAbout,
+                onDismissFailure = onDismissFailure,
             )
         }
         if (state.running.isNotEmpty()) {
+            var runningOpen by rememberSaveable { mutableStateOf(false) }
             SectionTitle(text = stringResource(R.string.dashboard_running_title))
-            state.running.forEachIndexed { index, session ->
-                if (index > 0) RowDivider()
+            state.running.limitedTo(RUNNING_ROWS, runningOpen).forEachIndexed { index, session ->
+                if (index > 0) RowDivider(inset = true)
                 SessionRow(
                     title = sessionTitleText(session.title),
                     subtitle = stringResource(R.string.drawer_state_running),
@@ -76,13 +88,27 @@ internal fun NeedsCard(
                     onLongClick = { onRenameSession(session) },
                 )
             }
+            val hidden = state.running.hiddenBeyond(RUNNING_ROWS)
+            if (hidden > 0) {
+                RowDivider(inset = true)
+                ShowMoreRow(
+                    label = showMoreLabel(runningOpen, hidden),
+                    expanded = runningOpen,
+                    onClick = { runningOpen = !runningOpen },
+                )
+            }
         }
     }
 }
 
+/** A hairline between rows. [inset] lines it up with the text of rows that pad their own sides. */
 @Composable
-private fun RowDivider() {
-    HorizontalDivider(thickness = TetherBorder.hairline, color = TetherTheme.colors.line)
+private fun RowDivider(inset: Boolean = false) {
+    HorizontalDivider(
+        modifier = if (inset) Modifier.padding(horizontal = TetherSpace.space4) else Modifier,
+        thickness = TetherBorder.hairline,
+        color = TetherTheme.colors.line,
+    )
 }
 
 /** Today: sessions, tokens, and files changed, each with its comparison to yesterday. */
@@ -197,6 +223,8 @@ internal fun RecentProjectsCard(
 ) {
     DashboardCard(
         title = stringResource(R.string.dashboard_recent_title),
+        // Project rows pad their own sides. The empty hint and its button do not.
+        rows = state.recentProjects.isNotEmpty(),
         action = {
             TetherTextButton(
                 label = stringResource(R.string.dashboard_all_projects),
@@ -217,7 +245,7 @@ internal fun RecentProjectsCard(
             return@DashboardCard
         }
         state.recentProjects.forEachIndexed { index, project ->
-            if (index > 0) RowDivider()
+            if (index > 0) RowDivider(inset = true)
             val runningBadge: @Composable () -> Unit = { RunningProjectBadge() }
             ProjectRow(
                 name = project.name,

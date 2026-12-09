@@ -137,6 +137,23 @@ class SessionStarterDefaultsTest {
     }
 
     @Test
+    fun the_preview_shows_ask_when_no_mode_is_saved() {
+        providers.keys[ProviderView.ANTHROPIC] = "key"
+        sessions.models[ProviderView.ANTHROPIC] = "first-saved"
+
+        assertEquals(SessionMode.ASK, starter.preview("p1", StartChoice()).mode)
+    }
+
+    @Test
+    fun the_preview_shows_the_saved_app_mode() {
+        providers.keys[ProviderView.ANTHROPIC] = "key"
+        sessions.models[ProviderView.ANTHROPIC] = "first-saved"
+        appDefault.mode = SessionMode.PLAN
+
+        assertEquals(SessionMode.PLAN, starter.preview("p1", StartChoice()).mode)
+    }
+
+    @Test
     fun a_refused_mode_call_still_starts_the_session_in_the_core_mode() {
         providers.keys[ProviderView.ANTHROPIC] = "key"
         sessions.models[ProviderView.ANTHROPIC] = "first-saved"

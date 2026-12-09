@@ -36,7 +36,7 @@ sealed interface ModeTarget {
 /** What the permissions screen shows. */
 @Immutable
 data class PermissionsUiState(
-    val defaultMode: SessionMode = SessionMode.ACCEPT_EDITS,
+    val defaultMode: SessionMode = SessionMode.ASK,
     val projects: List<ProjectModeRow> = emptyList(),
     val failed: Boolean = false,
     val picking: ModeTarget? = null,

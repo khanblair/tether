@@ -50,10 +50,11 @@
     <string name="session_mode_ask_desc">Asks before every edit and every command.</string>
     <string name="session_mode_accept_edits_desc">Edits files without asking. Asks before commands.</string>
     <string name="session_mode_auto_desc">Runs allowed commands without asking and asks for anything new. The quality gate blocks bad commits.</string>
-    <string name="session_mode_bypass_desc">Asks for nothing except pushes. The status line turns red. Needs a fingerprint or screen lock.</string>
+    <string name="session_mode_bypass_desc">Asks for nothing except force pushes. Your fingerprint or screen lock confirms it, if the phone has one.</string>
     <string name="session_bypass_title">Turn on Bypass for this session?</string>
     <string name="session_bypass_body">The agent will edit files and run commands without asking. It still asks before pushing. Every action is logged in the transcript.</string>
     <string name="session_bypass_confirm">Confirm with fingerprint</string>
+    <string name="session_bypass_enable">Turn on Bypass</string>
     <string name="session_bypass_cancel">Cancel</string>
     <string name="session_bypass_denied">Bypass was not turned on.</string>
     <string name="session_bypass_failed">Bypass could not be turned on. It needs a project session that is open.</string>

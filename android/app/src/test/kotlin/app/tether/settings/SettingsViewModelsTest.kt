@@ -358,8 +358,8 @@ class PermissionsViewModelTest {
         vm.choose(SessionMode.BYPASS)
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(SessionMode.ACCEPT_EDITS, store.mode)
-        assertEquals(SessionMode.ACCEPT_EDITS, vm.state.value.defaultMode)
+        assertEquals(SessionMode.ASK, store.mode)
+        assertEquals(SessionMode.ASK, vm.state.value.defaultMode)
     }
 
     @Test

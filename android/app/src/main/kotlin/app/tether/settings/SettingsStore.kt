@@ -84,7 +84,7 @@ class PrefsSettingsStore(
         }
     }
 
-    override fun defaultMode(): SessionMode = savedDefaultMode() ?: SessionMode.ACCEPT_EDITS
+    override fun defaultMode(): SessionMode = savedDefaultMode() ?: SessionMode.ASK
 
     override fun savedDefaultMode(): SessionMode? =
         defaultModeNamed(prefs.getString(DEFAULT_MODE, null))

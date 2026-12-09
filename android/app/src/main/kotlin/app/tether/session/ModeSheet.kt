@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -158,7 +159,10 @@ private fun ModeRow(
     }
 }
 
-/** The Bypass confirmation: what changes, the biometric button, and a way back. */
+/**
+ * The Bypass confirmation: what changes, the confirm button, and a way back. The button asks for
+ * the fingerprint or screen lock when the phone has one, and just turns Bypass on when it has not.
+ */
 @Composable
 private fun BypassConfirmation(
     state: ModeSheetState,
@@ -185,8 +189,14 @@ private fun BypassConfirmation(
                 tone = BannerTone.Warning,
             )
         }
+        val confirmLabel =
+            if (LocalContext.current.hasScreenLock()) {
+                R.string.session_bypass_confirm
+            } else {
+                R.string.session_bypass_enable
+            }
         PrimaryButton(
-            label = stringResource(R.string.session_bypass_confirm),
+            label = stringResource(confirmLabel),
             onClick = onConfirm,
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.saving,

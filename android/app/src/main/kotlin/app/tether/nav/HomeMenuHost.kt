@@ -71,7 +71,7 @@ internal fun HomeMenuHost(
     val preview by produceState<SessionStartPreview?>(null, projectId, choice) {
         value = previewOf(module, projectId, choice)
     }
-    val mode = preview?.mode ?: SessionMode.ACCEPT_EDITS
+    val mode = preview?.mode ?: SessionMode.ASK
     when (page) {
         HomeMenuPage.Menu ->
             HomeMenuSheet(

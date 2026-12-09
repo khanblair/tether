@@ -47,9 +47,6 @@ impl SessionActor {
                 let result = self.compact(focus).await;
                 drop(reply.send(result));
             }
-            Command::ContextUsage { reply } => {
-                reply.send(self.context_usage()).unwrap_or(());
-            }
         }
     }
 

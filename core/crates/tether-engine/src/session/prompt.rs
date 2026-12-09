@@ -79,6 +79,7 @@ impl SessionActor {
             active: Arc::clone(&active),
             budget: Arc::clone(&budget),
             bypass_mode,
+            context_usage: Arc::clone(&context_usage),
         };
         Ok((
             Self {

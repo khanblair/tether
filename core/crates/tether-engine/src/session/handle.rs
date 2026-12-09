@@ -57,9 +57,6 @@ pub(super) enum Command {
         focus: Option<String>,
         reply: oneshot::Sender<Result<(), SessionActorError>>,
     },
-    ContextUsage {
-        reply: oneshot::Sender<SessionContextUsage>,
-    },
 }
 
 /// Commands for one running session. Clones share its queue and interrupt token.
@@ -69,6 +66,7 @@ pub struct SessionHandle {
     pub(super) active: Arc<Mutex<Option<CancellationToken>>>,
     pub(super) budget: Arc<crate::budget::BudgetGate>,
     pub(super) bypass_mode: Option<Arc<Mutex<PermissionMode>>>,
+    pub(super) context_usage: Arc<Mutex<SessionContextUsage>>,
 }
 
 impl SessionHandle {
@@ -307,13 +305,16 @@ impl SessionHandle {
     /// Reads the last provider request size held by the actor.
     ///
     /// # Errors
-    /// Returns an error when the actor has stopped.
+    /// Returns an error when the usage lock is poisoned.
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "Keep the async handle contract while reading the shared lock directly"
+    )]
     pub async fn context_usage(&self) -> Result<SessionContextUsage, SessionActorError> {
-        let (reply, result) = oneshot::channel();
-        self.tx
-            .send(Command::ContextUsage { reply })
-            .await
-            .map_err(|_| SessionActorError::Stopped)?;
-        result.await.map_err(|_| SessionActorError::Stopped)
+        self.context_usage
+            .lock()
+            .map(|usage| *usage)
+            .map_err(|_| SessionActorError::Stopped)
     }
 }

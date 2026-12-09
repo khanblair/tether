@@ -43,6 +43,16 @@ fn chat_block_says_private_folder_and_no_commands() {
 }
 
 #[test]
+fn artifact_instruction_blocks_copying_files_and_app_previews() {
+    let instruction = super::environment_text::ARTIFACT_INSTRUCTION;
+    assert!(instruction.contains("never copy them into an artifact"));
+    assert!(instruction.contains("stand-in for a preview"));
+
+    let chat_block = chat_report().render_block();
+    assert!(chat_block.contains(instruction));
+}
+
+#[test]
 fn chat_block_has_no_run_git_ci_or_linux_line() {
     let text = chat_report().render_block();
     for line in text.lines() {

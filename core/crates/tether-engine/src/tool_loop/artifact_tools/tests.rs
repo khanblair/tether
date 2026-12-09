@@ -163,6 +163,13 @@ fn specs_list_only_the_three_artifact_tools() {
 }
 
 #[test]
+fn artifact_create_description_rejects_working_folder_copies_and_app_previews() {
+    let description = &tools().specs()[0].description;
+    assert!(description.contains("Do not use it to copy files from the working folder"));
+    assert!(!description.contains("or build something"));
+}
+
+#[test]
 fn prepare_rejects_invalid_artifact_arguments() {
     let tools = tools();
     let (_directory, guard) = context();

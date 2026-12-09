@@ -1,6 +1,6 @@
 use tether_types::PermissionMode;
 
-pub(crate) const ARTIFACT_INSTRUCTION: &str = "You can make documents, web pages, images, code files, and tables the person opens in the app: use artifact_create for them.";
+pub(crate) const ARTIFACT_INSTRUCTION: &str = "You can make documents, web pages, images, code files, and tables the person opens in the app: use artifact_create for them, only when the person asks for such a standalone item. Files you write in the working folder stay there: never copy them into an artifact, and never use an artifact as a stand-in for a preview of an app or site. If something cannot run, say what is missing.";
 
 pub(super) fn moved_chat_line(folder: Option<&str>) -> Option<String> {
     folder.map(|folder| {

@@ -126,7 +126,7 @@ impl ToolHandler for ArtifactTools {
         vec![
             ToolSpec {
                 name: CREATE_TOOL.into(),
-                description: "Make a document, web page, SVG image, code file, or table the person can open, read, copy, and export in the app. Use it when the person asks you to write or build something they will keep or use, instead of pasting the whole thing in your reply. Say in your reply what you made, in one or two sentences. document is Markdown. webpage is one self-contained HTML file with inline CSS and JS and no network calls. image is one SVG with a viewBox and no scripts. code is one file, with language. table is CSV with a header row. The body is at most 5 MiB and should be as short as the job needs.".into(),
+                description: "Make a document, web page, SVG image, code file, or table the person can open, read, copy, and export in the app. Use it when the person asks for a document, page, image, code file, or table they will keep or use, instead of pasting the whole thing in your reply. Do not use it to copy files from the working folder or to stand in for a preview of an app or site: write those as files, and if they cannot run, say what is missing. Say in your reply what you made, in one or two sentences. document is Markdown. webpage is one self-contained HTML file with inline CSS and JS and no network calls. image is one SVG with a viewBox and no scripts. code is one file, with language. table is CSV with a header row. The body is at most 5 MiB and should be as short as the job needs.".into(),
                 input_schema_json: create_schema().to_string(),
             },
             ToolSpec {

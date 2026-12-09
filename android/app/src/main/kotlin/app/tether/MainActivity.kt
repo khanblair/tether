@@ -147,6 +147,12 @@ class MainActivity : ComponentActivity() {
         (application as TetherApp).appLock.onStarted()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The prompt opens by itself, so a locked app does not wait for a tap on Unlock.
+        if ((application as TetherApp).appLock.takeAutoPrompt()) requestUnlock()
+    }
+
     override fun onStop() {
         (application as TetherApp).module.platform.setAppForeground(false)
         (application as TetherApp).appLock.onStopped()

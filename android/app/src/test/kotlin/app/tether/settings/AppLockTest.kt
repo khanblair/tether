@@ -113,4 +113,50 @@ class AppLockTest {
             appLockLayers(locked = false),
         )
     }
+
+    @Test
+    fun a_locked_app_asks_for_the_prompt_once_per_visit() {
+        val lock = lock()
+
+        assertTrue(lock.takeAutoPrompt())
+        assertFalse(lock.takeAutoPrompt())
+    }
+
+    @Test
+    fun a_cancelled_prompt_does_not_ask_again_until_the_app_was_away() {
+        val lock = lock()
+        assertTrue(lock.takeAutoPrompt())
+        lock.beginPrompt()
+        lock.endPrompt(unlocked = false)
+
+        assertFalse(lock.takeAutoPrompt())
+
+        lock.onStopped()
+        now += AppLock.LOCK_AFTER_MS
+        lock.onStarted()
+        assertTrue(lock.takeAutoPrompt())
+    }
+
+    @Test
+    fun an_unlocked_app_and_an_open_prompt_never_ask() {
+        enabled = false
+        assertFalse(lock().takeAutoPrompt())
+
+        enabled = true
+        val lock = lock()
+        lock.beginPrompt()
+        assertFalse(lock.takeAutoPrompt())
+    }
+
+    @Test
+    fun time_in_a_prompt_that_stops_the_activity_keeps_the_visit() {
+        val lock = lock()
+        assertTrue(lock.takeAutoPrompt())
+        lock.beginPrompt()
+        lock.onStopped()
+        lock.onStarted()
+        lock.endPrompt(unlocked = false)
+
+        assertFalse(lock.takeAutoPrompt())
+    }
 }

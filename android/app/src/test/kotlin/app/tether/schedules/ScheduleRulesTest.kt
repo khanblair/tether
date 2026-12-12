@@ -1,11 +1,30 @@
 package app.tether.schedules
 
+import app.tether.core.generated.ProviderView
+import app.tether.session.ModelRef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduleRulesTest {
+    @Test
+    fun a_template_draft_takes_the_provider_and_id_of_the_model_it_is_given() {
+        val template =
+            task("template", ScheduleRunStatus.Completed, 0L).draft.copy(
+                provider = "",
+                modelId = "",
+                templateId = "daily-project-briefing",
+            )
+
+        val filled = template.withModel(ModelRef(ProviderView.OPEN_AI, "model-1"))
+
+        assertEquals("OPEN_AI", filled.provider)
+        assertEquals("model-1", filled.modelId)
+        assertEquals("daily-project-briefing", filled.templateId)
+        assertEquals(template.prompt, filled.prompt)
+    }
+
     @Test
     fun only_a_project_or_a_model_is_fixed_in_the_editor() {
         val fixed = ScheduleRequirement.entries.filter { it.fixedInEditor() }

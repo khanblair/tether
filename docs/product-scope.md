@@ -121,7 +121,8 @@ with other apps or a computer when needed.
 | `ask_user` | Ask the user a question with tappable options | No |
 | MCP tools | Tools from connected MCP servers (F16) | Yes |
 | `skills_list` / `skill_view` | List skills and load one or one of its files (F21) | No |
-| `skill_manage` | Create, patch, or delete a skill (F21) | Yes, staged as a diff |
+| `skill_manage` | Create, patch, or delete a skill, for the user or for the current project (F21) | Yes, staged as a diff; a project skill asks as a protected edit |
+| `skill_install` | Install a skill from a GitHub URL or a .zip link after a static scan (F21) | Yes, and network access when the project's setting is off |
 | `memory` | Add, patch, or remove an entry in `MEMORY.md` or `USER.md` (F22) | No; shown in the transcript, and a setting can ask first |
 | `session_search` | Search past sessions (F22) | No |
 | `vault_search` / `vault_read` / `vault_links` / `vault_map` / `vault_orphans` | Read the vault (F23) | No |
@@ -149,7 +150,7 @@ Background runs use the same Linux-mode approval as other host runs. The approva
 - The mode chip in the composer shows the current mode; tapping it opens a picker. `/mode` does the same.
 - An approval appears as a bar above the composer with the exact action: the command text, the file and diff, or the URL. Buttons: **Allow**, **Deny**, and **Always allow this** (adds a rule scoped to the project, such as "allow `pytest` in sandbox").
 - When the app is in the background, approvals arrive as high-priority notifications with Allow and Deny actions. Edits show a short diff summary in the notification; the full diff opens the app.
-- Bypass asks for the phone's screen lock (fingerprint, face, PIN, pattern, or password) to turn on. A phone with no screen lock turns it on after one plain confirmation, because there is nothing to ask for. Bypass shows the mode name Bypass in the status line while on (no banner or red fill), and switches off when the session ends.
+- Bypass asks for the phone's screen lock (fingerprint, face, PIN, pattern, or password) to turn on. A phone with no screen lock turns it on after one plain confirmation, because there is nothing to ask for. Bypass shows the mode name Bypass in the status line while on (no banner or red fill). A session remembers that it was in Bypass. Bypass stays on while the app runs, through a model, thinking, or web search change and when the session is closed and opened again. After the app restarts it does not come back by itself: the session opens on the Bypass confirmation, and the same screen lock turns it back on, or Cancel keeps the saved mode. Choosing any other mode ends it. Bypass is never a default for new sessions or projects.
 - Deny can include a reason, which goes back to the agent.
 
 **Why.** Desktop users rely on these modes to balance speed and control. Approvals from notifications matter more on a phone, where the user is often doing something else.
@@ -357,7 +358,7 @@ Background runs use the same Linux-mode approval as other host runs. The approva
 - The system prompt holds only an index of names and descriptions. The agent calls `skill_view` to load a skill and again to load one of its reference files. The index has a size budget, so a hundred skills cost about the same as ten.
 - The agent creates and improves skills with `skill_manage`, preferring small patches over rewrites. It is told to save a skill after a multi-step workflow worth repeating, after working around an error, and after the user corrects it. Content rule: lessons, not logs.
 - Agent-written skills are staged and shown as a diff for approval. A setting turns this off.
-- Install from a GitHub URL or a zip goes through quarantine: Tether shows the files and the result of a static scan, and installs only on approval. Skill scripts run only inside the executors, under the permission mode.
+- Install from a GitHub URL, an https link to a .zip, a picked ZIP file, or pasted SKILL.md text goes through quarantine: Tether shows the files and the result of a static scan, and installs only on approval. Skill scripts run only inside the executors, under the permission mode.
 - A prune-only job marks unused skills stale after 14 days and archives them after 30. It never deletes and makes no model calls.
 - `/skills` lists and opens skills. The user can also edit a skill in the file viewer.
 - Every installed user skill is also a slash command named like the skill: `/tdd fix the bug` sends a message that tells the agent to load the skill with `skill_view` and follow it. Built-in commands win a name clash, and a skill that is turned off is not a command. The core marks these commands with the kind `skill`, so the app can run them and still refuse any other unknown name.

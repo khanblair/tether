@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Preview screen: top bar, network chip, and states. -->
+    <!-- Preview screen: top bar, network button, three-dots menu, and states. -->
     <string name="preview_title">Preview</string>
     <string name="preview_reload">Reload preview</string>
     <string name="preview_network_on">Network on</string>
     <string name="preview_network_off">Network off</string>
+    <string name="preview_menu">More preview actions</string>
+    <string name="preview_copy_address">Copy address</string>
+    <string name="preview_copy_path">Copy file path</string>
+    <string name="preview_stop_server">Stop server</string>
+    <string name="preview_address_copied">Address copied</string>
+    <string name="preview_path_copied">Path copied</string>
     <plurals name="preview_blocked">
         <item quantity="one">%1$d request blocked. Turn on network to allow them.</item>
         <item quantity="other">%1$d requests blocked. Turn on network to allow them.</item>

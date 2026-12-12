@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,14 +18,18 @@ import app.tether.messages.AppMessages
 import app.tether.preview.INDEX_FILE
 import app.tether.preview.InlinePreviews
 import app.tether.preview.PreviewLoad
+import app.tether.preview.PreviewMenu
 import app.tether.preview.PreviewScreen
 import app.tether.preview.PreviewTarget
 import app.tether.preview.PreviewUiState
 import app.tether.preview.PreviewViewModel
 import app.tether.preview.PreviewWebView
 import app.tether.preview.encodeQueryValue
+import app.tether.preview.previewMenu
 import app.tether.session.servers.ServerProcessRegistry
 import app.tether.session.servers.ServerStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** One file in the preview. The arguments are the project id and the file's path, both encoded. */
 const val PREVIEW_ROUTE = "preview/{projectId}?path={path}"
@@ -118,7 +123,13 @@ private fun NavGraphBuilder.previewFileRoute(
                         module.executorsGateway.projectNetwork(id)
                     },
             )
-        PreviewPage(viewModel, path.substringAfterLast('/'), nav, messages)
+        PreviewPage(
+            viewModel = viewModel,
+            title = path.substringAfterLast('/'),
+            nav = nav,
+            messages = messages,
+            menu = previewMenu(messages, path = path),
+        )
     }
 }
 
@@ -175,14 +186,30 @@ private fun NavGraphBuilder.previewServerRoute(
         val statuses by ServerProcessRegistry.statuses.collectAsStateWithLifecycle()
         val running = statuses[processId] == ServerStatus.Running
         LaunchedEffect(viewModel, running) { viewModel.setServerRunning(running) }
+        val stop = stopServerAction(processId, messages).takeIf { running }
         PreviewPage(
             viewModel = viewModel,
             title = null,
             nav = nav,
             messages = messages,
-            banner = stringResource(R.string.preview_server_banner, url),
+            menu = previewMenu(messages, address = url, onStopServer = stop),
             serverStopped = !running,
         )
+    }
+}
+
+/** Stops the server process [processId] off the main thread, and says so when it cannot. */
+@Composable
+private fun stopServerAction(
+    processId: String,
+    messages: AppMessages,
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val stopFailed = stringResource(R.string.server_stop_failed)
+    return {
+        scope.launch(Dispatchers.IO) {
+            if (!ServerProcessRegistry.stopOwned(processId)) messages.show(stopFailed)
+        }
     }
 }
 
@@ -193,7 +220,7 @@ private fun PreviewPage(
     title: String?,
     nav: TetherNav,
     messages: AppMessages,
-    banner: String? = null,
+    menu: PreviewMenu = PreviewMenu(),
     serverStopped: Boolean = false,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -204,7 +231,7 @@ private fun PreviewPage(
         onBack = nav::back,
         onReload = viewModel::reload,
         onNetworkChange = viewModel::setNetworkAllowed,
-        banner = banner,
+        menu = menu,
         serverStopped = serverStopped,
         page = { load ->
             PreviewWebView(

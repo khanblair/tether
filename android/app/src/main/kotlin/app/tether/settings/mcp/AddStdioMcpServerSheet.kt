@@ -26,10 +26,10 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SecretField
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherSheet
-import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
 
@@ -189,10 +189,11 @@ private fun EnvironmentFields(
         EnvironmentRow(index, draft, state, callbacks)
     }
     if (state.addedId == null && state.canAddEnvironment) {
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.mcp_stdio_environment_add),
             onClick = callbacks.onAddEnvironment,
             icon = TetherIcons.Plus,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

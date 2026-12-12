@@ -19,8 +19,8 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.settings.SettingsPage
 
@@ -110,9 +110,10 @@ private fun SandboxSection(
                         style = MaterialTheme.typography.bodySmall,
                         color = TetherTheme.colors.text2,
                     )
-                    TetherTextButton(
+                    SecondaryButton(
                         label = stringResource(R.string.executors_try_again),
                         onClick = onRetry,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

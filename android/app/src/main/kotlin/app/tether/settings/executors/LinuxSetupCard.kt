@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SessionState
 import app.tether.design.components.StatusMark
 import app.tether.design.components.TetherTextButton
@@ -71,9 +72,10 @@ fun LinuxSetupCard(
                     color = colors.text2,
                 )
                 SourceLine(source)
-                TetherTextButton(
+                SecondaryButton(
                     label = stringResource(R.string.executors_install),
                     onClick = onInstall,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             is LinuxState.SettingUp -> SettingUpBody(state)

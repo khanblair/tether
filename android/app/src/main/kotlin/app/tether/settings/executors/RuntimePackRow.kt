@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
-import app.tether.design.components.TetherTextButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.session.tools.ExecutorBadge
 import app.tether.session.tools.RunExecutor
@@ -84,7 +84,7 @@ private fun PackStateBody(
                 )
             }
             SourceLine(source)
-            TetherTextButton(
+            SecondaryButton(
                 label = stringResource(R.string.executors_install),
                 onClick = onInstall,
             )
@@ -103,7 +103,7 @@ private fun PackStateBody(
             } else {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            TetherTextButton(label = stringResource(R.string.executors_cancel), onClick = onCancel)
+            SecondaryButton(label = stringResource(R.string.executors_cancel), onClick = onCancel)
         }
         PackState.Verifying -> {
             Text(
@@ -133,7 +133,7 @@ private fun PackStateBody(
             )
             Text(text = state.failure.text(), style = body, color = colors.text2)
             SourceLine(source)
-            TetherTextButton(
+            SecondaryButton(
                 label = stringResource(R.string.executors_try_again),
                 onClick = onInstall,
             )

@@ -18,6 +18,7 @@ import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 
@@ -42,10 +43,10 @@ internal fun CiSection(
             }
             is CiState.Failed -> {
                 SectionNote(text = state.failure.text())
-                TetherTextButton(
+                SecondaryButton(
                     label = stringResource(R.string.executors_try_again),
                     onClick = onRetry,
-                    modifier = Modifier.padding(horizontal = TetherSpace.space2),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = TetherSpace.space2),
                 )
             }
         }

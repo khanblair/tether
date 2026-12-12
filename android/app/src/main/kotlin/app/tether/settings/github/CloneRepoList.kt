@@ -18,10 +18,10 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSearchField
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSpace
 
@@ -106,9 +106,10 @@ fun CloneRepoList(
                 }
         }
         if (hasMore && !loading) {
-            TetherTextButton(
+            SecondaryButton(
                 label = stringResource(R.string.github_clone_load_more),
                 onClick = onLoadMore,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

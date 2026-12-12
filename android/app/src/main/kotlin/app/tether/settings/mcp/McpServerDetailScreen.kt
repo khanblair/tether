@@ -15,12 +15,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSpace
 import app.tether.settings.SettingsPage
@@ -188,21 +189,23 @@ private fun ServerBody(
             style = MaterialTheme.typography.bodySmall,
         )
     }
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.mcp_test),
         onClick = onTest,
         enabled = !state.busy,
+        modifier = Modifier.fillMaxWidth(),
     )
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.mcp_refresh_tools),
         onClick = onRefresh,
         enabled = !state.busy,
+        modifier = Modifier.fillMaxWidth(),
     )
-    TetherTextButton(
+    DangerButton(
         label = stringResource(R.string.mcp_remove_server),
         onClick = onAskRemove,
         enabled = !state.busy,
-        tone = TextButtonTone.Danger,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -228,11 +231,11 @@ private fun RemoveServerSheet(
             modifier = Modifier.padding(horizontal = TetherSpace.space4),
         )
         Column(modifier = Modifier.padding(horizontal = TetherSpace.space4)) {
-            TetherTextButton(
+            DangerButton(
                 label = stringResource(R.string.mcp_remove_confirm),
                 onClick = onConfirm,
                 enabled = !busy,
-                tone = TextButtonTone.Danger,
+                filled = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             TetherTextButton(

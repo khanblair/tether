@@ -11,10 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.DangerButton
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
-import app.tether.design.components.TetherTextButton
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSpace
 
@@ -87,11 +86,10 @@ fun GitHubAccountCard(
             if (access.scopePresentation == GithubScopePresentation.FineGrained) {
                 AccessHint(R.string.github_account_fine_grained_access_hint)
             }
-            TetherTextButton(
+            DangerButton(
                 label = stringResource(R.string.github_account_sign_out),
                 onClick = onSignOut,
-                tone = TextButtonTone.Danger,
-                modifier = Modifier.padding(top = TetherSpace.space2),
+                modifier = Modifier.fillMaxWidth().padding(top = TetherSpace.space2),
             )
         } else {
             Text(

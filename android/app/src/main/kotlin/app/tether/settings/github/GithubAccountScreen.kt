@@ -2,17 +2,19 @@ package app.tether.settings.github
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
-import app.tether.design.components.TetherTextButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.settings.SettingsPage
 
@@ -43,9 +45,10 @@ fun GithubAccountScreen(
     ) {
         if (state.loading) return@SettingsPage
         GitHubAccountCard(status = state.status, onSignOut = onSignOut)
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.github_account_edit_identity),
             onClick = onOpenIdentity,
+            modifier = Modifier.fillMaxWidth(),
         )
         if (!state.status.signedIn) {
             DeviceSection(

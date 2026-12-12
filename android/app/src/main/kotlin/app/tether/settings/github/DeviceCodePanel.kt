@@ -24,8 +24,8 @@ import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherIcon
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSpace
 import kotlinx.coroutines.delay
@@ -80,7 +80,7 @@ fun DeviceCodePanel(
                     ).padding(TetherSpace.space4),
         )
         CountdownLine(expiresAtMillis)
-        TetherTextButton(
+        SecondaryButton(
             label =
                 stringResource(
                     if (copied) R.string.github_device_copied else R.string.github_device_copy,
@@ -89,10 +89,12 @@ fun DeviceCodePanel(
                 copyToClipboard(context, grant.userCode)
                 copied = true
             },
+            modifier = Modifier.fillMaxWidth(),
         )
         PrimaryButton(
             label = stringResource(R.string.github_device_open),
             onClick = onOpen,
+            modifier = Modifier.fillMaxWidth(),
         )
         Text(
             text = stringResource(R.string.github_device_open_target, grant.verificationUri),

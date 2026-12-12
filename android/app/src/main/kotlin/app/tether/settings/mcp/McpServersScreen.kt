@@ -17,7 +17,7 @@ import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.PrimaryButton
-import app.tether.design.components.TetherTextButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherSpace
 import app.tether.greeting.GreetingKind
@@ -133,13 +133,13 @@ private fun ServerList(
             )
         }
     }
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.mcp_add_server),
         onClick = onAddServer,
         icon = TetherIcons.Plus,
         modifier = Modifier.fillMaxWidth(),
     )
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.mcp_add_stdio_server),
         onClick = onAddStdioServer,
         icon = TetherIcons.Terminal,
@@ -163,7 +163,7 @@ private fun EmptyList(
         onClick = onAddServer,
         modifier = Modifier.fillMaxWidth(),
     )
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.mcp_add_stdio_server),
         onClick = onAddStdioServer,
         icon = TetherIcons.Terminal,
@@ -175,5 +175,9 @@ private fun EmptyList(
 @Composable
 private fun LoadFailed(onRetry: () -> Unit) {
     InlineBanner(text = stringResource(R.string.mcp_load_failed), tone = BannerTone.Danger)
-    TetherTextButton(label = stringResource(R.string.mcp_try_again), onClick = onRetry)
+    SecondaryButton(
+        label = stringResource(R.string.mcp_try_again),
+        onClick = onRetry,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }

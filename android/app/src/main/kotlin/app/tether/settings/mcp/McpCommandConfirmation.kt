@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TextButtonTone
 
@@ -31,7 +32,7 @@ internal fun McpCommandConfirmationDialog(
             }
         },
         confirmButton = {
-            TetherTextButton(
+            PrimaryButton(
                 label = stringResource(R.string.mcp_stdio_run),
                 onClick = onConfirm,
             )

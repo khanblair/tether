@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
+import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
@@ -100,9 +102,10 @@ private fun ScrollableMessage(
                     color = TetherTheme.colors.text2,
                 )
                 if (content is CiRunsContent.Failed) {
-                    TetherTextButton(
+                    SecondaryButton(
                         label = stringResource(R.string.executors_try_again),
                         onClick = onRetry,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -158,7 +161,7 @@ private fun WorkflowProposalContent(
                     label = stringResource(R.string.executors_workflow_cancel),
                     onClick = onCancel,
                 )
-                TetherTextButton(
+                PrimaryButton(
                     label = stringResource(R.string.executors_workflow_add),
                     onClick = onAdd,
                 )

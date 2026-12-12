@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::QUARANTINE_TTL_MS;
-use super::preview::inspect_content;
+use super::preview::{inspect_content, inspect_content_at};
 use super::views::ScanReportView;
 use crate::skills::{SkillsRuntime, SkillsRuntimeError};
 
@@ -24,7 +24,16 @@ impl SkillsRuntime {
         if !id_dir.is_dir() {
             return Err(SkillsRuntimeError::Unavailable);
         }
-        let inspected = inspect_content(&id_dir.join("content"))?;
+        let content = id_dir.join("content");
+        let selected = match fs::read_to_string(id_dir.join("selected")) {
+            Ok(folder) => Some(folder),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(_) => return Err(SkillsRuntimeError::Unavailable),
+        };
+        let inspected = selected.as_deref().map_or_else(
+            || inspect_content(&content),
+            |folder| inspect_content_at(&content, folder),
+        )?;
         Ok(InstallRecord {
             id_dir,
             skill_dir: inspected.skill_dir,

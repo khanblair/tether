@@ -11,6 +11,7 @@ class AppearanceStoreTest {
             put("interface_percent", appearance.interfacePercent)
             put("text_percent", appearance.textPercent)
             appearance.accentArgb?.let { put("accent", it) }
+            put("tool_details", appearance.toolDetails.name)
         }
 
     @Test
@@ -63,5 +64,25 @@ class AppearanceStoreTest {
         val raw =
             mapOf<String, Any?>("interface_percent" to 87, "text_percent" to 77, "accent" to 0)
         assertEquals(Appearance(interfacePercent = 90), appearanceFromValues { raw[it] })
+    }
+
+    @Test
+    fun tool_details_default_to_compact_and_round_trip() {
+        assertEquals(ToolDetails.Compact, appearanceFromValues { null }.toolDetails)
+        val saved = Appearance(toolDetails = ToolDetails.Full)
+        val raw = rawValuesFor(saved)
+        assertEquals(ToolDetails.Full, appearanceFromValues { raw[it] }.toolDetails)
+    }
+
+    @Test
+    fun an_unknown_tool_details_name_loads_as_compact() {
+        val raw = mapOf<String, Any?>("tool_details" to "Loud")
+        assertEquals(ToolDetails.Compact, appearanceFromValues { raw[it] }.toolDetails)
+    }
+
+    @Test
+    fun a_tool_details_value_of_the_wrong_type_loads_the_defaults() {
+        val raw = mapOf<String, Any?>("interface_percent" to 110, "tool_details" to 3)
+        assertEquals(Appearance(), appearanceFromValues { raw[it] })
     }
 }

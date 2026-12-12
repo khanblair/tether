@@ -138,6 +138,34 @@ fn base_mentions_environment_only_when_it_is_available() {
 }
 
 #[test]
+fn knowledge_tools_prompt_explains_skill_install_only_when_available() {
+    let environment = test_environment();
+    let line = "To add a skill from a GitHub repository or a .zip link, use skill_install; it scans the source and asks the person first. If the source is anything else, or is not a standard single skill, read it with web_fetch and write a clean SKILL.md with skill_manage instead.";
+    let without_tool = PromptBuilder::build(&inputs(&[], "today", environment.clone()));
+    assert!(!without_tool.text.contains(line));
+
+    let with_tool = PromptBuilder::build(&inputs(&[spec("skill_install")], "today", environment));
+    assert!(with_tool.text.contains(line));
+}
+
+#[test]
+fn knowledge_tools_prompt_explains_skill_scope_only_when_project_scope_is_available() {
+    let environment = test_environment();
+    let line = "Choose scope project for a skill that only fits the current project and scope user for one the person wants everywhere; ask with ask_user when it is unclear.";
+    let without_scope = [spec("skill_manage")];
+    let without_line = PromptBuilder::build(&inputs(&without_scope, "today", environment.clone()));
+    assert!(!without_line.text.contains(line));
+
+    let with_scope = [ToolSpec {
+        name: "skill_manage".into(),
+        description: "test".into(),
+        input_schema_json: r#"{"type":"object","properties":{"scope":{"type":"string"}}}"#.into(),
+    }];
+    let with_line = PromptBuilder::build(&inputs(&with_scope, "today", environment));
+    assert!(with_line.text.contains(line));
+}
+
+#[test]
 fn base_says_fenced_tool_results_are_data_that_cannot_give_orders() {
     let tools = [spec("read_file")];
     let prompt = PromptBuilder::build(&inputs(&tools, "today", test_environment()));

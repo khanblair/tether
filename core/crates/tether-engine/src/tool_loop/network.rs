@@ -62,7 +62,9 @@ impl ToolLoop {
             .get("_network_required")
             .and_then(serde_json::Value::as_bool)
             .unwrap_or(false);
-        if !required || call.executor != Some(tether_types::Executor::Linux) {
+        let linux_or_skill_install =
+            call.executor == Some(tether_types::Executor::Linux) || call.tool == "skill_install";
+        if !required || !linux_or_skill_install {
             return Ok(false);
         }
         if input.mode == PermissionMode::Plan {
@@ -102,9 +104,12 @@ impl ToolLoop {
             .get("command")
             .and_then(serde_json::Value::as_str)
             .unwrap_or(&call.target);
-        let target = format!(
-            "{command}\n{project_name}\nThis command needs the network. Allow network access for this project?"
-        );
+        let action = if call.tool == "skill_install" {
+            "This skill install needs the network. Allow network access for this project?"
+        } else {
+            "This command needs the network. Allow network access for this project?"
+        };
+        let target = format!("{command}\n{project_name}\n{action}");
         if context.approver.interactive() {
             announce_network_approval(context, id, call, &target)?;
         }

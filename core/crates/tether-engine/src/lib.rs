@@ -67,6 +67,7 @@ pub use session::{
 };
 pub use session_provider::{model_supports_native_web_search, provider_for};
 pub use tether_providers::ChatProvider;
+pub use tether_providers::ToolSpec;
 pub use tool_loop::artifact_tools::{
     ArtifactInfo, ArtifactSource, ArtifactText, ArtifactToolError, ArtifactTools, NewArtifact,
 };

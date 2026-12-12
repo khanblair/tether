@@ -25,7 +25,7 @@ use super::super::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler};
 use super::KnowledgeTools;
 use crate::{ToolLoop, ToolLoopContext};
 
-fn live_source(
+pub(super) fn live_source(
     database: &Path,
     user_dir: &Path,
     project_root: Option<&Path>,
@@ -53,7 +53,7 @@ fn live_source(
     })
 }
 
-fn handler_fixture(
+pub(super) fn handler_fixture(
     project_root: Option<&Path>,
     project_id: Option<&tether_types::ProjectId>,
 ) -> (tempfile::TempDir, KnowledgeTools, PathGuard) {
@@ -74,7 +74,7 @@ fn handler_fixture(
     (directory, tools, guard)
 }
 
-fn write_skill(root: &Path, name: &str) {
+pub(super) fn write_skill(root: &Path, name: &str) {
     let folder = root.join(name);
     fs::create_dir_all(&folder).unwrap();
     fs::write(
@@ -84,7 +84,7 @@ fn write_skill(root: &Path, name: &str) {
     .unwrap();
 }
 
-async fn execute(
+pub(super) async fn execute(
     tools: &KnowledgeTools,
     call: PreparedCall,
     guard: &PathGuard,

@@ -12,7 +12,7 @@ use tether_workspace::PathGuard;
 
 #[test]
 fn skill_manage_describes_the_agent_skills_file_format() {
-    let description = skill_specs()
+    let description = skill_specs(false)
         .into_iter()
         .find(|spec| spec.name == "skill_manage")
         .map(|spec| spec.description)
@@ -22,6 +22,23 @@ fn skill_manage_describes_the_agent_skills_file_format() {
     assert!(description.contains("description"));
     assert!(description.contains("SKILL.md"));
     assert!(description.chars().count() < 600);
+}
+
+#[test]
+fn project_scope_is_only_exposed_to_project_sessions() {
+    let chat = skill_specs(false)
+        .into_iter()
+        .find(|spec| spec.name == "skill_manage")
+        .unwrap();
+    assert!(!chat.description.contains("scope"));
+    assert!(!chat.input_schema_json.contains("scope"));
+
+    let project = skill_specs(true)
+        .into_iter()
+        .find(|spec| spec.name == "skill_manage")
+        .unwrap();
+    assert!(project.description.contains("scope"));
+    assert!(project.input_schema_json.contains("scope"));
 }
 
 fn knowledge_tools() -> (KnowledgeTools, PathBuf) {

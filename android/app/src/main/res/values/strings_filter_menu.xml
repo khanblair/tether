@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_menu_action">Filter and sort</string>
+    <string name="filter_menu_filter_action">Filter</string>
+    <string name="filter_menu_show">Show</string>
+    <string name="filter_menu_sort">Sort by</string>
+</resources>

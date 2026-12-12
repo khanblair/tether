@@ -37,7 +37,6 @@ import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SegmentedControl
 import app.tether.design.components.TetherSearchField
 import app.tether.design.components.TetherSheet
-import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.shell.BackButton
@@ -56,7 +55,6 @@ fun ScheduleLibraryScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
     val yoursLabel = stringResource(R.string.schedules_yours)
     val templatesLabel = stringResource(R.string.schedules_templates)
-    var sortOpen by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<ScheduleTemplate?>(null) }
 
     Scaffold(
@@ -66,10 +64,7 @@ fun ScheduleLibraryScreen(
                 title = stringResource(R.string.schedules_title),
                 navigationIcon = { BackButton(onBack) },
                 actions = {
-                    TetherTextButton(
-                        label = stringResource(R.string.schedules_sort),
-                        onClick = { sortOpen = true },
-                    )
+                    if (state.tab == ScheduleListTab.Yours) ScheduleFilterMenu(state, model)
                 },
             )
         },
@@ -101,21 +96,9 @@ fun ScheduleLibraryScreen(
                 clearLabel = stringResource(R.string.schedules_search_clear),
                 modifier = Modifier.padding(horizontal = TetherSpace.space4),
             )
-            if (state.tab == ScheduleListTab.Yours) {
-                ScheduleFilters(state.filter, model::setFilter)
-            }
             LibraryFailure(state, model::refresh)
             LibraryBody(state, model, onOpenTask) { template -> preview = template }
         }
-    }
-    if (sortOpen) {
-        SortSheet(
-            onDismiss = { sortOpen = false },
-            onPick = { sort ->
-                model.setSort(sort)
-                sortOpen = false
-            },
-        )
     }
     preview?.let { template ->
         TemplatePreviewSheet(
@@ -242,24 +225,6 @@ private fun visibleTemplates(state: ScheduleLibraryState): List<ScheduleTemplate
     }
 
 @Composable
-private fun SortSheet(
-    onDismiss: () -> Unit,
-    onPick: (ScheduleListSort) -> Unit,
-) {
-    TetherSheet(
-        title = stringResource(R.string.schedules_sort),
-        onDismiss = onDismiss,
-    ) {
-        ScheduleListSort.entries.forEach { sort ->
-            ListRow(
-                title = stringResource(sort.labelRes()),
-                onClick = { onPick(sort) },
-            )
-        }
-    }
-}
-
-@Composable
 private fun TemplatePreviewSheet(
     template: ScheduleTemplate,
     onDismiss: () -> Unit,
@@ -304,13 +269,6 @@ private fun TemplatePreviewSheet(
         }
     }
 }
-
-private fun ScheduleListSort.labelRes(): Int =
-    when (this) {
-        ScheduleListSort.NextRun -> R.string.schedules_sort_next
-        ScheduleListSort.Recent -> R.string.schedules_sort_recent
-        ScheduleListSort.Title -> R.string.schedules_sort_title
-    }
 
 internal fun ScheduleRunStatus.labelRes(): Int =
     when (this) {

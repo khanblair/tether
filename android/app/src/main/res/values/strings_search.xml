@@ -7,9 +7,10 @@
     <string name="search_nothing_found">Nothing found for \'%1$s\'</string>
     <string name="search_nothing_detail">Searched sessions, projects, files, artifacts, notes, schedules, and settings.</string>
 
-    <!-- Scope and filter chips. -->
+    <!-- The scope and group choices of the filter menu. -->
     <string name="search_scope_project">This project</string>
     <string name="search_scope_all">All projects</string>
+    <string name="search_menu_scope">Search in</string>
     <string name="search_chip_all">All</string>
     <string name="search_chip_count">%1$s %2$d</string>
 

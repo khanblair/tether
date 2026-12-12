@@ -1,15 +1,11 @@
 package app.tether.artifacts
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -30,9 +26,7 @@ import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
-import app.tether.design.components.ChipTone
 import app.tether.design.components.InlineBanner
-import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSearchField
 import app.tether.design.components.TetherTopBar
@@ -43,10 +37,10 @@ import app.tether.session.FirstMessage
 import app.tether.shell.BackButton
 
 /**
- * The artifact library. A filter row sits under the search field, the list is below it, and a
- * prompt box at the bottom starts an agent that makes a new artifact in the chosen format. Rows of
- * agent-made artifacts open in the viewer ([onOpenText]); the old editor kinds open in their editor
- * ([onOpenArtifact]).
+ * The artifact library. The filter and sort button sits in the top bar, the search field and the
+ * list are below it, and a prompt box at the bottom starts an agent that makes a new artifact in
+ * the chosen format. Rows of agent-made artifacts open in the viewer ([onOpenText]); the old editor
+ * kinds open in their editor ([onOpenArtifact]).
  */
 @Composable
 fun ArtifactLibraryScreen(
@@ -66,7 +60,6 @@ fun ArtifactLibraryScreen(
     var suggestion by rememberSaveable(stateSaver = SuggestionSaver) {
         mutableStateOf(Suggestion(""))
     }
-    var sortOpen by remember { mutableStateOf(false) }
     var actionId by remember { mutableStateOf<String?>(null) }
     var renameId by remember { mutableStateOf<String?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
@@ -76,7 +69,6 @@ fun ArtifactLibraryScreen(
     val actions =
         LibraryActions(
             onOpen = { artifact -> openArtifact(artifact.id, artifact.kind) },
-            onSort = { sortOpen = true },
             onMore = { actionId = it },
             onSuggestion = { suggestion = suggestion.next(it) },
         )
@@ -87,6 +79,7 @@ fun ArtifactLibraryScreen(
             TetherTopBar(
                 title = stringResource(R.string.artifacts_title),
                 navigationIcon = { BackButton(onBack) },
+                actions = { ArtifactFilterMenu(state, model) },
             )
         },
         bottomBar = {
@@ -99,9 +92,6 @@ fun ArtifactLibraryScreen(
         },
     ) { padding ->
         LibraryColumn(padding, state, model, actions)
-    }
-    if (sortOpen) {
-        SortSheet(model = model, onDismiss = { sortOpen = false })
     }
     val selected = state.artifacts.firstOrNull { it.id == actionId }
     if (selected != null) {
@@ -145,7 +135,6 @@ fun ArtifactLibraryScreen(
 /** Callbacks from the library body that open a sheet or an artifact on the screen. */
 private class LibraryActions(
     val onOpen: (ArtifactSummary) -> Unit,
-    val onSort: () -> Unit,
     val onMore: (String) -> Unit,
     val onSuggestion: (String) -> Unit,
 )
@@ -168,8 +157,6 @@ private fun LibraryColumn(
             clearLabel = stringResource(R.string.artifacts_clear_search),
             modifier = Modifier.padding(horizontal = TetherSpace.space4),
         )
-        FilterChips(state.filter, model::setFilter)
-        SortChip(state.sort, actions.onSort)
         if (state.actionFailed) {
             InlineBanner(
                 text = stringResource(R.string.artifacts_action_failed),
@@ -179,49 +166,6 @@ private fun LibraryColumn(
         }
         LibraryListSection(state, model, actions)
     }
-}
-
-/** The filter row: All, the five formats, then Editor for the old artifacts. */
-@Composable
-private fun FilterChips(
-    selected: LibraryFilter,
-    onSelect: (LibraryFilter) -> Unit,
-) {
-    val filters =
-        listOf<LibraryFilter>(LibraryFilter.All) +
-            ArtifactFormat.entries.map { LibraryFilter.Format(it) } +
-            LibraryFilter.Editor
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = TetherSpace.space4),
-        horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2),
-    ) {
-        filters.forEach { filter ->
-            val isSelected = filter == selected
-            TetherChip(
-                label = stringResource(filter.labelRes()),
-                tone = if (isSelected) ChipTone.Accent else ChipTone.Neutral,
-                leadingIcon = if (isSelected) TetherIcons.CircleCheck else null,
-                onClick = { onSelect(filter) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SortChip(
-    sort: ArtifactSort,
-    onClick: () -> Unit,
-) {
-    TetherChip(
-        label = stringResource(sortLabelRes(sort)),
-        trailingChevron = true,
-        onClick = onClick,
-        modifier = Modifier.padding(horizontal = TetherSpace.space4),
-    )
 }
 
 @Composable
@@ -266,7 +210,7 @@ internal fun ArtifactKindIcon(kind: ArtifactKind) {
     TetherIcon(icon = icon, contentDescription = null, tint = TetherTheme.colors.text2)
 }
 
-private fun LibraryFilter.labelRes(): Int =
+internal fun LibraryFilter.labelRes(): Int =
     when (this) {
         LibraryFilter.All -> R.string.artifacts_all
         is LibraryFilter.Format -> format.labelRes()

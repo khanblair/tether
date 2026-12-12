@@ -50,24 +50,6 @@ internal fun NewArtifactSheet(
     }
 }
 
-@Composable
-internal fun SortSheet(
-    model: ArtifactLibraryViewModel,
-    onDismiss: () -> Unit,
-) {
-    TetherSheet(title = stringResource(R.string.artifacts_sort), onDismiss = onDismiss) {
-        ArtifactSort.entries.forEach { sort ->
-            ListRow(
-                title = stringResource(sortLabelRes(sort)),
-                onClick = {
-                    model.setSort(sort)
-                    onDismiss()
-                },
-            )
-        }
-    }
-}
-
 internal fun sortLabelRes(sort: ArtifactSort): Int =
     when (sort) {
         ArtifactSort.Recent -> R.string.artifacts_sort_recent

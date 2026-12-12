@@ -1,13 +1,10 @@
 package app.tether.runs
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -18,8 +15,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
-import app.tether.design.components.ChipTone
-import app.tether.design.components.TetherChip
+import app.tether.design.components.FilterGroup
+import app.tether.design.components.FilterOption
+import app.tether.design.components.TetherFilterMenu
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
@@ -48,6 +46,7 @@ fun RunsScreen(
                 subtitle = projectName,
                 navigationIcon = { BackButton(onBack) },
                 actions = {
+                    RunsFilterMenu(state.filter, viewModel::setFilter)
                     TetherIconButton(
                         icon = TetherIcons.Folder,
                         contentDescription = stringResource(R.string.runs_choose_project),
@@ -60,8 +59,6 @@ fun RunsScreen(
         RunsBody(
             state = state,
             viewModel = viewModel,
-            projectName = projectName,
-            onOpenProjectPicker = onOpenProjectPicker,
             onOpenLocal = onOpenLocal,
             onOpenCi = onOpenCi,
             onRestart = onRestart,
@@ -74,8 +71,6 @@ fun RunsScreen(
 private fun RunsBody(
     state: RunsUiState,
     viewModel: RunsViewModel,
-    projectName: String?,
-    onOpenProjectPicker: () -> Unit,
     onOpenLocal: (String) -> Unit,
     onOpenCi: (String) -> Unit,
     onRestart: (RunRow.Local) -> Unit,
@@ -92,12 +87,6 @@ private fun RunsBody(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
     ) {
-        RunsFilterChips(
-            selected = state.filter,
-            onSelect = viewModel::setFilter,
-            projectName = projectName,
-            onOpenProjectPicker = onOpenProjectPicker,
-        )
         PullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = viewModel::refresh,
@@ -118,38 +107,28 @@ private fun RunsBody(
     }
 }
 
-/** The project chip, then the four executor filters from the prototype. */
+/** The filter button at the top right: All, Sandbox, Linux, and CI. The dot shows off All. */
 @Composable
-fun RunsFilterChips(
+private fun RunsFilterMenu(
     selected: RunsFilter,
     onSelect: (RunsFilter) -> Unit,
-    projectName: String?,
-    onOpenProjectPicker: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = TetherSpace.space4),
-        horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2),
-    ) {
-        projectName?.let { name ->
-            TetherChip(
-                label = name,
-                trailingChevron = true,
-                onClick = onOpenProjectPicker,
-            )
-        }
-        RunsFilter.entries.forEach { filter ->
-            TetherChip(
-                label = stringResource(filter.labelRes()),
-                tone = if (filter == selected) ChipTone.Accent else ChipTone.Neutral,
-                onClick = { onSelect(filter) },
-            )
-        }
-    }
+    TetherFilterMenu(
+        contentDescription = stringResource(R.string.filter_menu_filter_action),
+        active = selected != RunsFilter.All,
+        groups =
+            listOf(
+                FilterGroup(
+                    title = null,
+                    options =
+                        RunsFilter.entries.map { filter ->
+                            FilterOption(stringResource(filter.labelRes()), filter == selected) {
+                                onSelect(filter)
+                            }
+                        },
+                ),
+            ),
+    )
 }
 
 private fun RunsFilter.labelRes(): Int =

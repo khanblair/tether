@@ -29,7 +29,8 @@ import app.tether.shell.BackButton
 
 /**
  * The search screen for everything in the app. It searches every source at once and shows the
- * results in one list, grouped, with filter chips. [hasProject] offers the "This project" scope.
+ * results in one list, grouped, with a filter menu at the top right. [hasProject] offers the
+ * "This project" scope.
  * A tap on a result calls [onOpen] with what the result opens.
  */
 @Composable
@@ -48,6 +49,14 @@ fun GlobalSearchScreen(
             TetherTopBar(
                 title = stringResource(R.string.search_title),
                 navigationIcon = { BackButton(onBack) },
+                actions = {
+                    SearchFilterMenu(
+                        state = state,
+                        hasProject = hasProject,
+                        onScope = viewModel::setScope,
+                        onPick = viewModel::setFilter,
+                    )
+                },
             )
         },
     ) { padding ->
@@ -62,18 +71,6 @@ fun GlobalSearchScreen(
                 clearLabel = stringResource(R.string.home_search_clear),
                 modifier = Modifier.padding(horizontal = TetherSpace.space4).focusRequester(focus),
                 keyboardActions = KeyboardActions(onSearch = { viewModel.submit() }),
-            )
-            if (hasProject) {
-                SearchScopeChips(
-                    selected = state.scope,
-                    onScope = viewModel::setScope,
-                    modifier = Modifier.padding(horizontal = TetherSpace.space4),
-                )
-            }
-            SearchFilterChips(
-                state = state,
-                onPick = viewModel::setFilter,
-                modifier = Modifier.padding(horizontal = TetherSpace.space4),
             )
             SearchBody(state = state, viewModel = viewModel, onOpen = onOpen)
         }

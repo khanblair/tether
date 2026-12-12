@@ -15,7 +15,6 @@
     <string name="artifacts_text">Made by the agent</string>
     <string name="artifacts_sort_recent">Recently edited</string>
     <string name="artifacts_sort_title">Title</string>
-    <string name="artifacts_sort">Sort artifacts</string>
     <string name="artifacts_new_docs">Untitled doc</string>
     <string name="artifacts_new_slides">Untitled slides</string>
     <string name="artifacts_new_sheets">Untitled sheet</string>

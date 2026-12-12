@@ -20,12 +20,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.core.generated.ScanSeverityView
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
+import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
+import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 
 /** The quarantine preview and explicit approval controls. */
@@ -34,6 +38,7 @@ fun SkillInstallSheet(
     state: SkillInstallUiState,
     viewModel: SkillInstallViewModel,
     onDismiss: () -> Unit,
+    onSamples: () -> Unit,
     onInstalled: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -67,6 +72,24 @@ fun SkillInstallSheet(
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
         ) {
             if (preview == null) {
+                item {
+                    ListRow(
+                        title = stringResource(R.string.skill_samples_title),
+                        subtitle = stringResource(R.string.skills_install_samples_body),
+                        onClick = {
+                            viewModel.cancel()
+                            onSamples()
+                        },
+                        trailing = {
+                            TetherIcon(
+                                icon = TetherIcons.ChevronRight,
+                                contentDescription = null,
+                                tint = TetherTheme.colors.text2,
+                                size = TetherSize.iconXs,
+                            )
+                        },
+                    )
+                }
                 item {
                     AreaTextField(
                         value = state.url,

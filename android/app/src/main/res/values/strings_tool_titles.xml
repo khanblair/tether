@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tool titles for skills, memory, notes, sessions, web, and explore. -->
+    <string name="tools_verb_skills_list_imperative">Look up skills</string>
+    <string name="tools_verb_skills_list_present">Looking up skills</string>
+    <string name="tools_verb_skills_list_past">Looked up skills</string>
+    <string name="tools_verb_skill_view_imperative">Read skill</string>
+    <string name="tools_verb_skill_view_present">Reading skill</string>
+    <string name="tools_verb_skill_view_past">Read skill</string>
+    <string name="tools_verb_session_search_imperative">Search past sessions for</string>
+    <string name="tools_verb_session_search_present">Searching past sessions for</string>
+    <string name="tools_verb_session_search_past">Searched past sessions for</string>
+    <string name="tools_verb_vault_search_imperative">Search notes</string>
+    <string name="tools_verb_vault_search_present">Searching notes</string>
+    <string name="tools_verb_vault_search_past">Searched notes</string>
+    <string name="tools_verb_vault_read_imperative">Read note</string>
+    <string name="tools_verb_vault_read_present">Reading note</string>
+    <string name="tools_verb_vault_read_past">Read note</string>
+    <string name="tools_verb_vault_map_imperative">Map notes from</string>
+    <string name="tools_verb_vault_map_present">Mapping notes from</string>
+    <string name="tools_verb_vault_map_past">Mapped notes from</string>
+    <string name="tools_verb_vault_links_imperative">Check links of</string>
+    <string name="tools_verb_vault_links_present">Checking links of</string>
+    <string name="tools_verb_vault_links_past">Checked links of</string>
+    <string name="tools_verb_vault_orphans_imperative">Find unlinked notes</string>
+    <string name="tools_verb_vault_orphans_present">Finding unlinked notes</string>
+    <string name="tools_verb_vault_orphans_past">Found unlinked notes</string>
+    <string name="tools_verb_vault_write_imperative">Write note</string>
+    <string name="tools_verb_vault_write_present">Writing note</string>
+    <string name="tools_verb_vault_write_past">Wrote note</string>
+    <string name="tools_verb_vault_append_imperative">Add to note</string>
+    <string name="tools_verb_vault_append_present">Adding to note</string>
+    <string name="tools_verb_vault_append_past">Added to note</string>
+    <string name="tools_verb_web_fetch_imperative">Fetch</string>
+    <string name="tools_verb_web_fetch_present">Fetching</string>
+    <string name="tools_verb_web_fetch_past">Fetched</string>
+    <string name="tools_verb_tool_result_read_imperative">Read earlier output</string>
+    <string name="tools_verb_tool_result_read_present">Reading earlier output</string>
+    <string name="tools_verb_tool_result_read_past">Read earlier output</string>
+    <string name="tools_verb_explore_imperative">Explore</string>
+    <string name="tools_verb_explore_present">Exploring</string>
+    <string name="tools_verb_explore_past">Explored</string>
+    <string name="tools_title_skill_manage">Skill change</string>
+    <string name="tools_title_skill_install">Skill install</string>
+    <string name="tools_title_memory">Memory update</string>
+</resources>

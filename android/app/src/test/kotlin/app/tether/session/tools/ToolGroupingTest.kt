@@ -1,5 +1,6 @@
 package app.tether.session.tools
 
+import app.tether.appearance.ToolDetails
 import app.tether.session.agent.ToolCallUi
 import app.tether.session.agent.ToolStatus
 import org.junit.Assert.assertEquals
@@ -160,6 +161,77 @@ class ToolGroupingTest {
         val summary = GroupSummary(files = 4, folders = 0, searches = 2, checks = 0)
         assertEquals(
             listOf(GroupPart.Files to 4, GroupPart.Searches to 2),
+            summary.parts(),
+        )
+    }
+
+    @Test
+    fun in_compact_mode_lookups_merge_with_reads() {
+        val rows =
+            groupCalls(
+                listOf(
+                    call("a", "skills_list"),
+                    call("b", "skill_view"),
+                    call("c", "read_file"),
+                    call("d", "process_list"),
+                ),
+                ToolDetails.Compact,
+            )
+        assertEquals(1, rows.size)
+        assertEquals(listOf("a", "b", "c", "d"), ids(rows))
+        assertTrue(rows.single() is CallRow.Group)
+    }
+
+    @Test
+    fun in_full_mode_lookups_stay_single_cards() {
+        val rows =
+            groupCalls(listOf(call("a", "skills_list"), call("b", "skill_view")), ToolDetails.Full)
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it is CallRow.Single })
+    }
+
+    @Test
+    fun a_lone_lookup_stays_one_single_row_in_compact_mode() {
+        val rows = groupCalls(listOf(call("a", "skills_list")), ToolDetails.Compact)
+        assertTrue(rows.single() is CallRow.Single)
+    }
+
+    @Test
+    fun a_failed_lookup_stays_visible_in_compact_mode() {
+        val rows =
+            groupCalls(
+                listOf(
+                    call("a", "skills_list"),
+                    call("b", "skill_view", ToolStatus.Failed),
+                    call("c", "skills_list"),
+                ),
+                ToolDetails.Compact,
+            )
+        assertEquals(3, rows.size)
+        assertTrue(rows.all { it is CallRow.Single })
+    }
+
+    @Test
+    fun tools_that_change_things_or_use_the_network_never_merge() {
+        val tools = listOf("skill_manage", "skill_install", "memory", "web_fetch", "vault_write")
+        for (tool in tools) {
+            val rows = groupCalls(listOf(call("a", tool), call("b", tool)), ToolDetails.Compact)
+            assertTrue("$tool must stay a single card", rows.all { it is CallRow.Single })
+        }
+    }
+
+    @Test
+    fun the_summary_counts_lookups_apart_from_reads() {
+        val summary =
+            groupSummary(
+                listOf(call("a", "skills_list"), call("b", "vault_read"), call("c", "read_file")),
+            )
+        assertEquals(
+            GroupSummary(files = 1, folders = 0, searches = 0, checks = 0, lookups = 2),
+            summary,
+        )
+        assertEquals(
+            listOf(GroupPart.Files to 1, GroupPart.Lookups to 2),
             summary.parts(),
         )
     }

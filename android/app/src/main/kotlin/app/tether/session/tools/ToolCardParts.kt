@@ -115,7 +115,8 @@ internal fun ToolTitleText(
             verbs != null -> stringResource(verbs.forTense(title.tense))
             else -> ""
         }
-    val subject = if (title.kind == ToolTitleKind.Unknown) title.tool else title.target
+    val subject =
+        if (title.kind == ToolTitleKind.Unknown) humanToolName(title.tool) else title.target
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = verb,

@@ -110,7 +110,7 @@ internal fun TranscriptList(
 ) {
     val footer = turn.hasFooter
     val rowModifier = Modifier.widthIn(max = TetherSize.transcriptMax).fillMaxWidth()
-    val hasLive = agent?.liveSection(settled)?.isNotEmpty() == true
+    val hasLive = agent?.liveSection(settled, tools.details)?.isNotEmpty() == true
     val anchors = remember(messages, turn.running) { turnAnchors(messages, turn.running) }
     val copy = rememberCopyMessage(toasts)
     val liveId = if (turn.running) messages.lastOrNull()?.id else null

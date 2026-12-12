@@ -155,6 +155,84 @@ private val VERB_TABLE: Map<ToolTitleKind, VerbRes> =
                 R.string.artifact_tool_read_present,
                 R.string.artifact_tool_read_past,
             ),
+        ToolTitleKind.SkillsList to
+            VerbRes(
+                R.string.tools_verb_skills_list_imperative,
+                R.string.tools_verb_skills_list_present,
+                R.string.tools_verb_skills_list_past,
+            ),
+        ToolTitleKind.SkillView to
+            VerbRes(
+                R.string.tools_verb_skill_view_imperative,
+                R.string.tools_verb_skill_view_present,
+                R.string.tools_verb_skill_view_past,
+            ),
+        ToolTitleKind.SessionSearch to
+            VerbRes(
+                R.string.tools_verb_session_search_imperative,
+                R.string.tools_verb_session_search_present,
+                R.string.tools_verb_session_search_past,
+            ),
+        ToolTitleKind.VaultSearch to
+            VerbRes(
+                R.string.tools_verb_vault_search_imperative,
+                R.string.tools_verb_vault_search_present,
+                R.string.tools_verb_vault_search_past,
+            ),
+        ToolTitleKind.VaultRead to
+            VerbRes(
+                R.string.tools_verb_vault_read_imperative,
+                R.string.tools_verb_vault_read_present,
+                R.string.tools_verb_vault_read_past,
+            ),
+        ToolTitleKind.VaultMap to
+            VerbRes(
+                R.string.tools_verb_vault_map_imperative,
+                R.string.tools_verb_vault_map_present,
+                R.string.tools_verb_vault_map_past,
+            ),
+        ToolTitleKind.VaultLinks to
+            VerbRes(
+                R.string.tools_verb_vault_links_imperative,
+                R.string.tools_verb_vault_links_present,
+                R.string.tools_verb_vault_links_past,
+            ),
+        ToolTitleKind.VaultOrphans to
+            VerbRes(
+                R.string.tools_verb_vault_orphans_imperative,
+                R.string.tools_verb_vault_orphans_present,
+                R.string.tools_verb_vault_orphans_past,
+            ),
+        ToolTitleKind.VaultWrite to
+            VerbRes(
+                R.string.tools_verb_vault_write_imperative,
+                R.string.tools_verb_vault_write_present,
+                R.string.tools_verb_vault_write_past,
+            ),
+        ToolTitleKind.VaultAppend to
+            VerbRes(
+                R.string.tools_verb_vault_append_imperative,
+                R.string.tools_verb_vault_append_present,
+                R.string.tools_verb_vault_append_past,
+            ),
+        ToolTitleKind.WebFetch to
+            VerbRes(
+                R.string.tools_verb_web_fetch_imperative,
+                R.string.tools_verb_web_fetch_present,
+                R.string.tools_verb_web_fetch_past,
+            ),
+        ToolTitleKind.ToolResultRead to
+            VerbRes(
+                R.string.tools_verb_tool_result_read_imperative,
+                R.string.tools_verb_tool_result_read_present,
+                R.string.tools_verb_tool_result_read_past,
+            ),
+        ToolTitleKind.Explore to
+            VerbRes(
+                R.string.tools_verb_explore_imperative,
+                R.string.tools_verb_explore_present,
+                R.string.tools_verb_explore_past,
+            ),
         ToolTitleKind.Unknown to
             VerbRes(
                 R.string.tools_verb_unknown_imperative,
@@ -175,6 +253,22 @@ internal fun fixedTitleRes(kind: ToolTitleKind): Int? =
         ToolTitleKind.PrCreate -> R.string.tools_title_pr_create
         ToolTitleKind.PrStatus -> R.string.tools_title_pr_status
         ToolTitleKind.CiLogs -> R.string.tools_title_ci_logs
+        ToolTitleKind.SkillManage -> R.string.tools_title_skill_manage
+        ToolTitleKind.SkillInstall -> R.string.tools_title_skill_install
+        ToolTitleKind.Memory -> R.string.tools_title_memory
+        ToolTitleKind.SkillsList,
+        ToolTitleKind.SkillView,
+        ToolTitleKind.SessionSearch,
+        ToolTitleKind.VaultSearch,
+        ToolTitleKind.VaultRead,
+        ToolTitleKind.VaultMap,
+        ToolTitleKind.VaultLinks,
+        ToolTitleKind.VaultOrphans,
+        ToolTitleKind.VaultWrite,
+        ToolTitleKind.VaultAppend,
+        ToolTitleKind.WebFetch,
+        ToolTitleKind.ToolResultRead,
+        ToolTitleKind.Explore,
         ToolTitleKind.ReadFile,
         ToolTitleKind.WriteFile,
         ToolTitleKind.EditFile,

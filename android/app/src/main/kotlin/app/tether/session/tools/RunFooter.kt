@@ -63,6 +63,27 @@ fun parseRunFooter(output: String): RunFooter? {
     }
 }
 
+private const val REASON_PREFIX = "reason: "
+
+/**
+ * The output of a finished run without the header lines that the card already shows. The
+ * executor shows as the badge, and the exit code and time show in the footer, so the header
+ * would say each twice. The reason line is bookkeeping for the model. A line the card does not
+ * show, such as a timeout, stays. Output with no header is returned as it is.
+ */
+fun stripRunHeader(output: String): String {
+    val footer = parseRunFooter(output) ?: return output
+    val lines = output.lines()
+    val kept =
+        lines.take(HEADER_LINES).filterNot { line ->
+            line.startsWith(EXECUTOR_PREFIX) ||
+                line.startsWith(REASON_PREFIX) ||
+                (footer.exitCode != null && line == "$EXIT_CODE_PREFIX${footer.exitCode}") ||
+                (footer.durationMs != null && line == "$DURATION_PREFIX${footer.durationMs} ms")
+        }
+    return (kept + lines.drop(HEADER_LINES)).joinToString("\n")
+}
+
 /** Splits [durationMs] into minutes, seconds, and tenths. Tenths are cut, not rounded. */
 fun elapsedOf(durationMs: Long): Elapsed =
     Elapsed(

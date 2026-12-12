@@ -110,7 +110,7 @@ internal fun LazyListScope.agentLiveItems(
 ) {
     // The rows of a saved message sit inside the same side padding.
     val inset = rowModifier.padding(horizontal = TetherSpace.space4)
-    items(ui.liveSection(settled), key = LiveItem::key) { item ->
+    items(ui.liveSection(settled, tools.details), key = LiveItem::key) { item ->
         LiveItemContent(item, ui, tools, inset, onSendPlanEdit)
     }
 }

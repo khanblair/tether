@@ -29,6 +29,8 @@ fun ToolGroupCard(
     onToggleCall: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRunElsewhere: (String) -> Unit = {},
+    fullOutputStates: Map<String, FullOutputState> = emptyMap(),
+    onLoadFullOutput: ((String) -> Unit)? = null,
 ) {
     Column(
         modifier = modifier,
@@ -53,6 +55,9 @@ fun ToolGroupCard(
                     expanded = isCallExpanded(call.id),
                     onToggle = { onToggleCall(call.id) },
                     onRunElsewhere = onRunElsewhere,
+                    fullOutput =
+                        call.resultRef?.let { fullOutputStates[it] } ?: FullOutputState.Idle,
+                    onLoadFullOutput = if (call.resultRef != null) onLoadFullOutput else null,
                 )
             }
         }
@@ -80,6 +85,8 @@ private fun GroupSummaryText(calls: List<ToolCallUi>) {
                         count,
                     )
                 GroupPart.Checks -> pluralStringResource(R.plurals.tools_group_checks, count, count)
+                GroupPart.Lookups ->
+                    pluralStringResource(R.plurals.tools_group_lookups, count, count)
             }
         }
     Text(

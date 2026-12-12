@@ -1,5 +1,6 @@
 package app.tether.session.agent
 
+import app.tether.appearance.ToolDetails
 import app.tether.session.tools.FullOutputState
 
 /**
@@ -20,6 +21,8 @@ data class ToolCardState(
     val fullOutputStates: Map<String, FullOutputState> = emptyMap(),
     /** Loads one offloaded output by blob id. */
     val onLoadFullOutput: ((String) -> Unit)? = null,
+    /** How much tool activity shows: compact lines and merged lookups, or every call as a card. */
+    val details: ToolDetails = ToolDetails.Full,
 ) {
     companion object {
         /** No saved calls and nothing expanded. */

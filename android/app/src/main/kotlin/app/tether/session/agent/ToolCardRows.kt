@@ -2,6 +2,7 @@ package app.tether.session.agent
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.tether.appearance.ToolDetails
 import app.tether.artifacts.ARTIFACT_UPDATE_TOOL
 import app.tether.session.tools.ArtifactCard
 import app.tether.session.tools.CallRow
@@ -22,7 +23,7 @@ internal fun ToolCallRows(
     calls: List<ToolCallUi>,
     tools: ToolCardState,
 ) {
-    groupCalls(calls).forEach { row -> ToolRow(row, tools) }
+    groupCalls(calls, tools.details).forEach { row -> ToolRow(row, tools) }
 }
 
 /** One row of tool cards: a single call, or a group of read-only calls. */
@@ -44,10 +45,6 @@ private fun ToolGroupOrCards(
     tools: ToolCardState,
     modifier: Modifier,
 ) {
-    if (row.calls.any { it.resultRef != null }) {
-        row.calls.forEach { call -> ToolCardFor(call, tools, modifier) }
-        return
-    }
     ToolGroupCard(
         calls = row.calls,
         groupId = groupCardId(row),
@@ -56,6 +53,8 @@ private fun ToolGroupOrCards(
         isCallExpanded = { it in tools.expanded },
         onToggleCall = tools.onToggle,
         modifier = modifier,
+        fullOutputStates = tools.fullOutputStates,
+        onLoadFullOutput = tools.onLoadFullOutput,
     )
 }
 
@@ -89,6 +88,7 @@ private fun ToolCardFor(
             animateRunning = running,
             fullOutput = fullOutput,
             onLoadFullOutput = loadFullOutput,
+            compact = tools.details == ToolDetails.Compact,
         )
     } else {
         ToolCallCard(

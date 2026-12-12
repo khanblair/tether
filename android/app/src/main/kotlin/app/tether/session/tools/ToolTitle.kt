@@ -33,6 +33,22 @@ enum class ToolTitleKind {
     ArtifactCreate,
     ArtifactUpdate,
     ArtifactRead,
+    SkillsList,
+    SkillView,
+    SkillManage,
+    SkillInstall,
+    Memory,
+    SessionSearch,
+    VaultSearch,
+    VaultRead,
+    VaultMap,
+    VaultLinks,
+    VaultOrphans,
+    VaultWrite,
+    VaultAppend,
+    WebFetch,
+    ToolResultRead,
+    Explore,
     Unknown,
 }
 
@@ -84,6 +100,22 @@ private val TITLE_KINDS: Map<String, ToolTitleKind> =
         "artifact_create" to ToolTitleKind.ArtifactCreate,
         "artifact_update" to ToolTitleKind.ArtifactUpdate,
         "artifact_read" to ToolTitleKind.ArtifactRead,
+        "skills_list" to ToolTitleKind.SkillsList,
+        "skill_view" to ToolTitleKind.SkillView,
+        "skill_manage" to ToolTitleKind.SkillManage,
+        "skill_install" to ToolTitleKind.SkillInstall,
+        "memory" to ToolTitleKind.Memory,
+        "session_search" to ToolTitleKind.SessionSearch,
+        "vault_search" to ToolTitleKind.VaultSearch,
+        "vault_read" to ToolTitleKind.VaultRead,
+        "vault_map" to ToolTitleKind.VaultMap,
+        "vault_links" to ToolTitleKind.VaultLinks,
+        "vault_orphans" to ToolTitleKind.VaultOrphans,
+        "vault_write" to ToolTitleKind.VaultWrite,
+        "vault_append" to ToolTitleKind.VaultAppend,
+        "web_fetch" to ToolTitleKind.WebFetch,
+        "tool_result_read" to ToolTitleKind.ToolResultRead,
+        "explore" to ToolTitleKind.Explore,
     )
 
 /** The prefix the engine puts in front of an artifact's id or title in a call's target. */
@@ -91,6 +123,9 @@ private const val ARTIFACT_TARGET_PREFIX = "artifact: "
 
 /** The kind of action for a core tool name. An unknown name gives [ToolTitleKind.Unknown]. */
 fun toolTitleKind(tool: String): ToolTitleKind = TITLE_KINDS[tool] ?: ToolTitleKind.Unknown
+
+/** A tool name in plain words, for tools with no title: `skills_list` becomes `skills list`. */
+fun humanToolName(tool: String): String = tool.replace('_', ' ').lowercase()
 
 /**
  * The tense for a status: imperative while the user can still act (proposed or allowed, and
@@ -121,25 +156,39 @@ fun toolTitle(call: ToolCallUi): ToolTitle {
         } else {
             baseKind
         }
-    val target =
-        when (kind) {
-            ToolTitleKind.Run -> parseRunTarget(call.target).command
-            ToolTitleKind.RunServer ->
-                parseRunTarget(call.target).command.removeSuffix(BACKGROUND_SUFFIX)
-            ToolTitleKind.ProcessList -> ""
-            ToolTitleKind.ProcessLogs, ToolTitleKind.ProcessStop -> call.target
-            ToolTitleKind.Preview -> previewTargetLabel(call.target)
-            ToolTitleKind.GitInit -> gitInitTarget(call.target, call.output)
-            ToolTitleKind.GithubRepoCreate -> githubRepoTarget(call.target, call.output)
-            ToolTitleKind.GithubApi -> githubApiTarget(call.target)
-            ToolTitleKind.ArtifactCreate,
-            ToolTitleKind.ArtifactUpdate,
-            ToolTitleKind.ArtifactRead,
-            -> call.target.removePrefix(ARTIFACT_TARGET_PREFIX)
-            else -> call.target
-        }
+    val target = titleTarget(kind, call)
     return ToolTitle(kind, toolTense(call.status), target, call.tool)
 }
+
+/** The part of a title that names what the call acts on. */
+private fun titleTarget(
+    kind: ToolTitleKind,
+    call: ToolCallUi,
+): String =
+    when (kind) {
+        ToolTitleKind.Run -> parseRunTarget(call.target).command
+        ToolTitleKind.RunServer ->
+            parseRunTarget(call.target).command.removeSuffix(BACKGROUND_SUFFIX)
+        ToolTitleKind.ProcessLogs, ToolTitleKind.ProcessStop -> call.target
+        ToolTitleKind.Preview -> previewTargetLabel(call.target)
+        ToolTitleKind.GitInit -> gitInitTarget(call.target, call.output)
+        ToolTitleKind.GithubRepoCreate -> githubRepoTarget(call.target, call.output)
+        ToolTitleKind.GithubApi -> githubApiTarget(call.target)
+        ToolTitleKind.ArtifactCreate,
+        ToolTitleKind.ArtifactUpdate,
+        ToolTitleKind.ArtifactRead,
+        -> call.target.removePrefix(ARTIFACT_TARGET_PREFIX)
+        ToolTitleKind.ProcessList,
+        ToolTitleKind.SkillsList,
+        ToolTitleKind.VaultSearch,
+        ToolTitleKind.VaultOrphans,
+        ToolTitleKind.ToolResultRead,
+        -> ""
+        ToolTitleKind.SkillManage -> call.target.removePrefix("skill ")
+        ToolTitleKind.SkillInstall -> call.target.removePrefix("skill install ")
+        ToolTitleKind.Memory -> call.target.removePrefix("memory: ")
+        else -> call.target
+    }
 
 /** Rebuilds the target of a saved tool call from its stored arguments and result. */
 internal fun savedToolTarget(
@@ -262,7 +311,7 @@ private val CREATE_TARGET = Regex("""create GitHub repository (.+) \((private|pu
 private val WEB_URL = Regex("""web (https://\S+)""")
 private val CLONE_URL = Regex("""clone (https://\S+)""")
 
-private fun isBackgroundRun(target: String): Boolean = target.endsWith(BACKGROUND_SUFFIX)
+internal fun isBackgroundRun(target: String): Boolean = target.endsWith(BACKGROUND_SUFFIX)
 
 private fun previewTargetLabel(target: String): String =
     if (target.startsWith("http://127.0.0.1:")) {

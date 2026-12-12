@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
+import app.tether.appearance.LocalToolDetails
 import app.tether.artifacts.LocalArtifactOpener
 import app.tether.core.generated.MessageView
 import app.tether.core.generated.ProviderView
@@ -93,7 +94,8 @@ fun TranscriptContent(
     val saved = remember(messages) { toolCallsFromMessages(messages) }
     val turnOpen = turn.running || agent?.approvalsWaiting == true
     val settled = remember(liveCalls, saved, turnOpen) { settledCalls(liveCalls, saved, turnOpen) }
-    val live = agent?.liveSection(settled.keys).orEmpty()
+    val details = LocalToolDetails.current
+    val live = agent?.liveSection(settled.keys, details).orEmpty()
     val footerRows = if (turn.hasFooter) 1 else 0
     val jump =
         followTail(listState, visible, footerRows + live.size, liveKey = agent?.state?.calls)
@@ -112,6 +114,7 @@ fun TranscriptContent(
             ciProgress = agent?.state?.ciProgress,
             fullOutputStates = agent?.fullOutputStates.orEmpty(),
             onLoadFullOutput = agent?.loop?.fullOutput?.let { loader -> loader::load },
+            details = details,
         )
     val opener = LocalArtifactOpener.current
     var artifactOpened by rememberSaveable { mutableStateOf(false) }

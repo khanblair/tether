@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSize
@@ -39,8 +40,11 @@ fun RunCard(
     onRunElsewhere: (String) -> Unit = {},
     fullOutput: FullOutputState = FullOutputState.Idle,
     onLoadFullOutput: ((String) -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val target = parseRunTarget(call.target)
+    val summary = collapsesToSummary(call, compact)
+    val showCommand = summary && !isPlainCommand(target.command) && !call.isServerStart()
     ToolCardSurface(modifier = modifier) {
         RunHeader(
             call = call,
@@ -48,17 +52,21 @@ fun RunCard(
             expanded = expanded,
             onToggle = onToggle,
             animateRunning = animateRunning,
+            summary = summary,
         )
-        RunOutput(
-            call = call,
-            expanded = expanded,
-            onToggle = onToggle,
-            fullOutput = fullOutput,
-            onLoadFullOutput = onLoadFullOutput,
-        )
-        RunFooterLine(call = call)
+        if (!summary || expanded) {
+            if (showCommand) RunCommandText(target.command)
+            RunOutput(
+                call = call,
+                expanded = expanded,
+                onToggle = onToggle,
+                fullOutput = fullOutput,
+                onLoadFullOutput = onLoadFullOutput,
+            )
+            RunFooterLine(call = call)
+        }
         if (canRunElsewhere(call.status, target.executor)) {
-            TetherTextButton(
+            SecondaryButton(
                 label = stringResource(R.string.tools_run_elsewhere),
                 onClick = { onRunElsewhere(call.id) },
                 modifier = Modifier.toolBodyPadding(),
@@ -85,7 +93,11 @@ private fun runLines(
     )
 }
 
-/** The command, with its executor badge and status. Tapping it expands or collapses the output. */
+/**
+ * The command, with its executor badge and status. Tapping it expands or collapses the output.
+ * With [summary], a command that is not plain shows as "Ran a command", and the card always
+ * expands to the command and its output.
+ */
 @Composable
 private fun RunHeader(
     call: ToolCallUi,
@@ -93,15 +105,22 @@ private fun RunHeader(
     expanded: Boolean,
     onToggle: () -> Unit,
     animateRunning: Boolean,
+    summary: Boolean,
 ) {
     ToolHeader(
         icon = TetherIcons.Terminal,
-        expandable = runLines(call, expanded = false).hiddenLines > 0,
+        expandable = summary || runLines(call, expanded = false).hiddenLines > 0,
         expanded = expanded,
         onToggle = onToggle,
     ) {
-        if (toolTitle(call).kind == ToolTitleKind.RunServer) {
+        if (call.isServerStart()) {
             ToolTitleText(title = toolTitle(call))
+        } else if (summary && !isPlainCommand(target.command)) {
+            Text(
+                text = stringResource(R.string.tools_run_command_summary),
+                style = MaterialTheme.typography.labelLarge,
+                color = TetherTheme.colors.text,
+            )
         } else {
             Text(
                 text = target.command,
@@ -119,6 +138,20 @@ private fun RunHeader(
     }
 }
 
+/** True for a run that starts a background server. Its title shows the command. */
+private fun ToolCallUi.isServerStart(): Boolean = toolTitle(this).kind == ToolTitleKind.RunServer
+
+/** The full command, shown above the output when a collapsed run card is opened. */
+@Composable
+private fun RunCommandText(command: String) {
+    Text(
+        text = command,
+        style = TetherTheme.monoLabel,
+        color = TetherTheme.colors.text2,
+        modifier = Modifier.toolBodyPadding(),
+    )
+}
+
 /** The output: the live tail while the run goes, or the collapsed output once it has finished. */
 @Composable
 private fun RunOutput(
@@ -129,7 +162,7 @@ private fun RunOutput(
     onLoadFullOutput: ((String) -> Unit)?,
 ) {
     val colors = TetherTheme.colors
-    if (call.output.isEmpty()) {
+    if (stripRunHeader(call.output).isEmpty()) {
         if (call.status == ToolStatus.Running) {
             Text(
                 text = stringResource(R.string.tools_output_none),
@@ -146,8 +179,9 @@ private fun RunOutput(
         onLoadFullOutput = onLoadFullOutput,
         modifier = Modifier,
     ) { displayText ->
-        val shown = runLines(call, expanded, output = displayText)
-        val collapsed = runLines(call, expanded = false, output = displayText)
+        val body = stripRunHeader(displayText)
+        val shown = runLines(call, expanded, output = body)
+        val collapsed = runLines(call, expanded = false, output = body)
         Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space1)) {
             if (call.outputTruncated) {
                 Text(

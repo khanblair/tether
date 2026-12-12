@@ -3,6 +3,7 @@ package app.tether.session.agent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import app.tether.appearance.ToolDetails
 import app.tether.session.approval.ApprovalScreenState
 import app.tether.session.cards.CardsViewState
 import app.tether.session.notices.NoticesState
@@ -101,9 +102,10 @@ fun liveItems(
     question: QuestionUi?,
     plan: PlanUi?,
     settled: Set<String> = emptySet(),
+    details: ToolDetails = ToolDetails.Full,
 ): List<LiveItem> {
     val items = mutableListOf<LiveItem>()
-    groupCalls(calls.filterNot { it.id in settled }).mapTo(items) { LiveItem.Tools(it) }
+    groupCalls(calls.filterNot { it.id in settled }, details).mapTo(items) { LiveItem.Tools(it) }
     val lastId = calls.lastOrNull()?.id
     quality.forEachIndexed { index, report ->
         if (report.toolCallId == lastId && report.findings.isNotEmpty()) {
@@ -119,8 +121,11 @@ fun liveItems(
  * The live section of [ui]. Empty when there is nothing live. A call in [settled] is drawn in its
  * saved message instead, so it is left out here.
  */
-fun AgentScreenUi.liveSection(settled: Set<String> = emptySet()): List<LiveItem> =
-    liveItems(state.calls, state.quality, cards.question, cards.plan, settled)
+fun AgentScreenUi.liveSection(
+    settled: Set<String> = emptySet(),
+    details: ToolDetails = ToolDetails.Full,
+): List<LiveItem> =
+    liveItems(state.calls, state.quality, cards.question, cards.plan, settled, details)
 
 /**
  * The budget limit the cost meter compares against. It prefers the session budget, then the day

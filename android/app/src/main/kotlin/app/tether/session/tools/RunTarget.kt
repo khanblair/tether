@@ -1,5 +1,6 @@
 package app.tether.session.tools
 
+import app.tether.session.agent.ToolCallUi
 import app.tether.session.agent.ToolStatus
 
 /** Where a `run` call executes. The core writes the label in front of the command. */
@@ -76,3 +77,30 @@ fun canRunElsewhere(
             status == ToolStatus.Failed ||
                 status == ToolStatus.TimedOut
         )
+
+/** The longest command that still shows as itself on a collapsed run card. */
+private const val PLAIN_COMMAND_MAX = 40
+
+private val PLAIN_COMMAND = Regex("[A-Za-z0-9 ._:=@+,/-]+")
+
+/**
+ * True for a short command made only of words, flags, and paths, such as `npm test` or
+ * `cargo build --release`. A command with pipes, quotes, substitutions, or more than one line is
+ * not plain: a collapsed run card shows "Ran a command" for it and keeps the text for the
+ * expanded card.
+ */
+fun isPlainCommand(command: String): Boolean =
+    command.length <= PLAIN_COMMAND_MAX && PLAIN_COMMAND.matches(command)
+
+/**
+ * True when a run card shows as one quiet line until it is opened: compact mode and a finished
+ * run that exited cleanly. A background server collapses too, and its title keeps the command.
+ * A run that is waiting for approval, running, failed, timed out, or denied is never collapsed.
+ */
+fun collapsesToSummary(
+    call: ToolCallUi,
+    compact: Boolean,
+): Boolean =
+    compact &&
+        call.status == ToolStatus.Succeeded &&
+        (call.exitCode ?: 0) == 0

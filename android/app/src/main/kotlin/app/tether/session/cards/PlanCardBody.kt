@@ -28,8 +28,8 @@ import app.tether.R
 import app.tether.core.generated.PermissionModeView
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherIcon
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
@@ -210,9 +210,10 @@ internal fun RunModeChoice(
         RUN_PLAN_MODES.forEach { mode ->
             RunModeRow(mode = mode, enabled = enabled, onClick = { onChoose(mode) })
         }
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.cards_action_cancel),
             onClick = onCancel,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

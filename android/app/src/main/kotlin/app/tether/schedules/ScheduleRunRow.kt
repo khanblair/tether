@@ -10,7 +10,7 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
-import app.tether.design.components.TetherTextButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.tokens.TetherSpace
 
 @Composable
@@ -37,7 +37,7 @@ internal fun ScheduleRunRow(
             )
         }
         run.sessionId?.let { id ->
-            TetherTextButton(
+            SecondaryButton(
                 label = stringResource(R.string.schedules_open_session),
                 onClick = { onOpenSession(id) },
                 modifier = Modifier.padding(horizontal = TetherSpace.space4),

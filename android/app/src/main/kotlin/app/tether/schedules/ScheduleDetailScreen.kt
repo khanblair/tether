@@ -31,8 +31,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.tether.R
+import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
@@ -41,7 +43,6 @@ import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSpace
 import app.tether.shell.BackButton
 
@@ -145,10 +146,9 @@ private fun RunOrStopButton(
     onRunNow: () -> Unit,
 ) {
     if (running) {
-        TetherTextButton(
+        DangerButton(
             label = stringResource(R.string.schedules_stop),
             onClick = onStop,
-            tone = TextButtonTone.Danger,
             enabled = !busy,
             modifier = Modifier.fillMaxWidth().padding(TetherSpace.space4),
         )
@@ -219,10 +219,11 @@ private fun DetailList(
         }
         historyItems(state.history, onOpenSession)
         item {
-            TetherTextButton(
+            DangerButton(
                 label = stringResource(R.string.schedules_delete),
                 onClick = onDelete,
-                tone = TextButtonTone.Danger,
+                icon = TetherIcons.Trash2,
+                modifier = Modifier.fillMaxWidth().padding(top = TetherSpace.space4),
             )
         }
     }
@@ -321,10 +322,10 @@ private fun DeleteSheet(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
-                TetherTextButton(
+                DangerButton(
                     label = stringResource(R.string.schedules_delete),
                     onClick = onConfirm,
-                    tone = TextButtonTone.Danger,
+                    filled = true,
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -12,7 +12,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -198,9 +197,10 @@ private fun FilesConfirmation(
         title = { Text(stringResource(R.string.session_rewind_confirm_title)) },
         text = { Text(stringResource(R.string.session_rewind_confirm_body)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.session_rewind_confirm_action))
-            }
+            PrimaryButton(
+                label = stringResource(R.string.session_rewind_confirm_action),
+                onClick = onConfirm,
+            )
         },
         dismissButton = {
             TetherTextButton(

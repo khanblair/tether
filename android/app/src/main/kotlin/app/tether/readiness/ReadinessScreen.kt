@@ -24,9 +24,9 @@ import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIconButton
-import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.shell.BackButton
@@ -138,7 +138,11 @@ private fun ReadinessMessage(
         ) {
             Text(text = text, color = TetherTheme.colors.text2)
             if (action != null && onAction != null) {
-                TetherTextButton(label = action, onClick = onAction)
+                SecondaryButton(
+                    label = action,
+                    onClick = onAction,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

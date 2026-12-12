@@ -25,8 +25,8 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSpace
 import app.tether.home.formatTokens
@@ -67,7 +67,11 @@ internal fun RetryBlock(
     onRetry: () -> Unit,
 ) {
     InlineBanner(text = message, tone = BannerTone.Danger)
-    TetherTextButton(label = stringResource(R.string.context_help_retry), onClick = onRetry)
+    SecondaryButton(
+        label = stringResource(R.string.context_help_retry),
+        onClick = onRetry,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** A spinner that TalkBack names by [label]. */

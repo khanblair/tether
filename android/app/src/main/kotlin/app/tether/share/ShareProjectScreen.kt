@@ -5,15 +5,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.ListGroup
+import app.tether.design.components.ListRow
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
 import app.tether.home.ProjectSummary
@@ -50,20 +50,25 @@ fun ShareProjectScreen(
                     modifier = Modifier.padding(top = TetherSpace.space4),
                 )
             } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    items(projects, key = ProjectSummary::id) { project ->
-                        TextButton(onClick = { onChoose(project.id) }) {
-                            Text(
-                                text =
-                                    if (selected == project.id) {
-                                        stringResource(
-                                            R.string.share_selected_project,
-                                            project.name,
-                                        )
-                                    } else {
-                                        project.name
-                                    },
-                            )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().padding(top = TetherSpace.space4),
+                ) {
+                    item {
+                        ListGroup {
+                            projects.forEach { project ->
+                                ListRow(
+                                    title =
+                                        if (selected == project.id) {
+                                            stringResource(
+                                                R.string.share_selected_project,
+                                                project.name,
+                                            )
+                                        } else {
+                                            project.name
+                                        },
+                                    onClick = { onChoose(project.id) },
+                                )
+                            }
                         }
                     }
                 }

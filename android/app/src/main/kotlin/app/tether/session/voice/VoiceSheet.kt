@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherEase
@@ -160,7 +161,11 @@ private fun ButtonRow(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TetherTextButton(label = stringResource(R.string.voice_cancel), onClick = onCancel)
+        if (primary == null) {
+            SecondaryButton(label = stringResource(R.string.voice_cancel), onClick = onCancel)
+        } else {
+            TetherTextButton(label = stringResource(R.string.voice_cancel), onClick = onCancel)
+        }
         if (primary != null) {
             Spacer(Modifier.width(TetherSpace.space2))
             PrimaryButton(

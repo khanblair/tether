@@ -19,7 +19,7 @@ impl Store {
     ) -> Result<Option<SessionId>, StoreError> {
         let mut statement = self.conn.prepare(
             "SELECT s.id FROM sessions s
-             WHERE s.project_id = ?1 AND s.archived = 0 AND s.pinned = 0
+             WHERE s.project_id = ?1 AND s.archived = 0 AND s.origin = 'user' AND s.pinned = 0
                AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id)
              ORDER BY s.updated_at DESC, s.id DESC",
         )?;

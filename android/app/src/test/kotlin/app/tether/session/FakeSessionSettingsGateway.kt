@@ -25,6 +25,9 @@ class FakeSessionSettingsGateway(
     /** Whether the fake session has Bypass on. */
     var bypass = false
 
+    /** Whether the fake session remembers that it was in Bypass. */
+    var bypassRemembered = false
+
     /** Throws this from the next call of any kind, then clears itself. */
     var failNext: Exception? = null
 
@@ -76,14 +79,21 @@ class FakeSessionSettingsGateway(
         return bypass
     }
 
+    override fun bypassSaved(sessionId: String): Boolean {
+        record("bypassSaved")
+        return bypassRemembered
+    }
+
     override fun enableBypass(sessionId: String) {
         record("enableBypass")
         bypass = true
+        bypassRemembered = true
     }
 
     override fun disableBypass(sessionId: String) {
         record("disableBypass")
         bypass = false
+        bypassRemembered = false
     }
 
     override fun setEffort(

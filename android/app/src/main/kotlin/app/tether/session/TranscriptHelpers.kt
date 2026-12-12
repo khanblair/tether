@@ -1,5 +1,11 @@
 package app.tether.session
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import app.tether.core.generated.CoreEventView
 import app.tether.session.compose.CommandScreen
 import app.tether.session.servers.ServerPreviewTarget
@@ -37,4 +43,26 @@ internal fun handleServerEvent(
         }
     }
     event.serverPreviewTarget()?.let(onPreviewReady)
+}
+
+/**
+ * Opens the mode sheet on the Bypass confirmation, once, when the session remembers Bypass but this
+ * app run has not unlocked it. Bypass does not turn itself on after the app closes, so the person
+ * confirms with the screen lock, or cancels and the session stays in its saved mode.
+ */
+@Composable
+internal fun BypassReturnPrompt(
+    snapshot: TranscriptSnapshot?,
+    control: SessionSheetControl,
+    enabled: Boolean,
+) {
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val pending = snapshot?.bypassPending == true
+    LaunchedEffect(pending, enabled) {
+        val ready = pending && enabled && !asked
+        if (ready && control.current == null) {
+            asked = true
+            control.openBypassReturn()
+        }
+    }
 }

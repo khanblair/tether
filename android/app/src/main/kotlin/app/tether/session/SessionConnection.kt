@@ -85,6 +85,10 @@ class SessionConnection(
         ServerProcessRegistry.attach(sessionId, this)
     }
 
+    init {
+        rearmBypass()
+    }
+
     /**
      * Model, mode, rename, and usage calls. They use this runtime, not a second one, because the
      * core drops a session's runner from the runtime that changed it.
@@ -178,7 +182,22 @@ class SessionConnection(
         val old = runner
         runner = coreCall { openRunner() }
         old.close()
+        rearmBypass()
         ServerProcessRegistry.register(sessionId, runner.listProcesses())
+    }
+
+    /**
+     * Turns Bypass back on in a new runner when the person unlocked it in this app run and the
+     * session still remembers it. A new runner starts with Bypass off, and a model or screen
+     * change should not end it. After an app restart nothing is unlocked, so the screen asks.
+     */
+    private fun rearmBypass() {
+        if (!BypassGrants.isGranted(sessionId)) return
+        try {
+            if (runtime.bypassSaved(sessionId)) runtime.enableBypass(sessionId)
+        } catch (_: SessionRuntimeException) {
+            // The session opens in its saved mode, and the mode sheet offers Bypass again.
+        }
     }
 
     override fun close() {

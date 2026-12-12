@@ -30,7 +30,12 @@ internal data class TranscriptSnapshot(
     val processes: List<ProcessView>,
     /** Whether Bypass is on in the open session. A failed read counts as off. */
     val bypass: Boolean,
-)
+    /** Whether the session was in Bypass when it was last used. A failed read counts as no. */
+    val bypassSaved: Boolean = false,
+) {
+    /** The session remembers Bypass but it is off now, so the person must unlock it again. */
+    val bypassPending: Boolean get() = bypassSaved && !bypass
+}
 
 /** The status the line shows: the saved mode, or Bypass while it is on in the open session. */
 internal fun SessionStatus.shownWith(bypass: Boolean): SessionStatus =
@@ -97,6 +102,9 @@ internal suspend fun SessionConnection.snapshot(): TranscriptSnapshot =
             processes = listProcesses(),
             bypass =
                 sessionCall(Dispatchers.IO) { settings.bypassActive(sessionId) }
+                    .getOrDefault(false),
+            bypassSaved =
+                sessionCall(Dispatchers.IO) { settings.bypassSaved(sessionId) }
                     .getOrDefault(false),
         )
     }

@@ -23,7 +23,7 @@ Blair asked the agent to "create an HTML file, simple website and open it". The 
 Behavior:
 - A Preview screen shows a project's HTML file in a WebView, served only from that project's folder. It opens `index.html`, or the file the user picked.
 - Entry points: the file view of an `.html` file, the "Preview" row in the session menu when the project has an `index.html`, and a Preview button on the tool card of a `write_file` or `edit_file` call on an `.html` file. A fenced `html` block in an agent message gets a Preview button in a later task, because the Markdown renderer is being changed.
-- The toolbar has Back, the file name, Reload, and a network chip. The chip starts from the project's network setting, which is off by default. A banner says when a request was blocked.
+- The toolbar has Back, the file name, Reload, a network icon button, and a three-dots menu. The network icon is a globe when on and a crossed wifi symbol when off, and it starts from the project's network setting, which is off by default. A banner says when a request was blocked. The menu has Copy file path for a file preview, and Copy address and Stop server for a server preview. An inline preview has no menu.
 
 How it is served (decision D40):
 - A new core call, `FilesRuntime.read_file_bytes(project_id, path, limit)`, returns the bytes of one file through `PathGuard`, up to 10 MiB. The WebView intercepts each request to the synthetic origin `https://preview.tether.invalid/` and answers it from that call. The mime type comes from the file extension on the Android side.

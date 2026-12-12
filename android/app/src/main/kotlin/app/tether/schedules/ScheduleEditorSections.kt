@@ -32,6 +32,7 @@ import app.tether.design.components.SegmentedControl
 import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
+import app.tether.session.nameRes
 
 private const val WEEKDAY_COUNT = 7
 
@@ -43,7 +44,7 @@ internal fun LazyListScope.editorBanners(
     state.failure?.let { failure ->
         item { EditorFailureBanner(failure, onRetry) }
     }
-    if (state.projects.isEmpty()) {
+    if (state.projects.isEmpty() && state.form.templateId != null) {
         item {
             InlineBanner(
                 text = stringResource(R.string.schedules_no_projects),
@@ -115,32 +116,50 @@ internal fun LazyListScope.projectAndModelItems(
     onPickModel: () -> Unit,
 ) {
     item { SectionTitle(text = stringResource(R.string.schedules_project)) }
-    item {
-        val chosen = state.projects.firstOrNull { it.id == form.projectId }
-        ListGroup {
-            ListRow(
-                title = chosen?.name ?: stringResource(R.string.schedules_choose_project),
-                onClick = onPickProject,
-            )
-        }
-    }
+    item { ProjectRow(state.projects.firstOrNull { it.id == form.projectId }, form, onPickProject) }
     item { SectionTitle(text = stringResource(R.string.schedules_model)) }
-    item {
-        val chosen =
-            state.models.firstOrNull {
-                it.provider == form.provider &&
-                    it.modelId == form.modelId
-            }
-        ListGroup {
-            ListRow(
-                title =
-                    chosen?.label ?: stringResource(
-                        R.string.schedules_choose_model,
-                    ),
-                subtitle = chosen?.provider,
-                onClick = onPickModel,
-            )
-        }
+    item { ModelRow(state, form, onPickModel) }
+}
+
+/**
+ * The project row. A task with no project runs as a chat, with no project files or shell, and the
+ * row says so. A task from a template needs a project, so it asks for one instead.
+ */
+@Composable
+private fun ProjectRow(
+    chosen: ScheduleProjectChoice?,
+    form: ScheduleForm,
+    onClick: () -> Unit,
+) {
+    val optional = form.projectId.isBlank() && form.templateId == null
+    ListGroup {
+        ListRow(
+            title =
+                when {
+                    chosen != null -> chosen.name
+                    optional -> stringResource(R.string.schedules_no_project)
+                    else -> stringResource(R.string.schedules_choose_project)
+                },
+            subtitle = if (optional) stringResource(R.string.schedules_no_project_body) else null,
+            onClick = onClick,
+        )
+    }
+}
+
+/** The model row names the model and its provider, as the shared model sheet does. */
+@Composable
+private fun ModelRow(
+    state: ScheduleEditorState,
+    form: ScheduleForm,
+    onClick: () -> Unit,
+) {
+    val chosen = state.models.findModel(form)
+    ListGroup {
+        ListRow(
+            title = chosen?.second?.displayName ?: stringResource(R.string.schedules_choose_model),
+            subtitle = chosen?.first?.let { stringResource(it.nameRes()) },
+            onClick = onClick,
+        )
     }
 }
 
@@ -256,6 +275,7 @@ internal fun LazyListScope.permissionItems(
             SchedulePermission.entries.forEach { permission ->
                 ListRow(
                     title = stringResource(permission.labelRes()),
+                    subtitle = permission.descriptionRes()?.let { stringResource(it) },
                     trailing = {
                         RadioButton(
                             selected =
@@ -334,13 +354,6 @@ private fun ScheduleEditorFailure.messageRes(): Int =
         ScheduleEditorFailure.Validation -> R.string.schedules_validation
         ScheduleEditorFailure.TimeZone -> R.string.schedules_invalid_timezone
         ScheduleEditorFailure.Save -> R.string.schedules_action_failed
-    }
-
-private fun SchedulePermission.labelRes(): Int =
-    when (this) {
-        SchedulePermission.Ask -> R.string.schedules_permission_ask
-        SchedulePermission.AcceptEdits -> R.string.schedules_permission_accept
-        SchedulePermission.Plan -> R.string.schedules_permission_plan
     }
 
 private val dayLabels =

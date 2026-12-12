@@ -29,6 +29,7 @@ internal fun NavGraphBuilder.scheduleRoutes(
             taskId = null,
             onBack = nav::back,
             onSaved = { id -> nav.openAfterBack(schedulePath(id)) },
+            onOpenProviders = { nav.go(Route.Providers) },
         )
     }
     composable(
@@ -40,6 +41,7 @@ internal fun NavGraphBuilder.scheduleRoutes(
             taskId = requireNotNull(entry.arguments?.getString("taskId")),
             onBack = nav::back,
             onSaved = { id -> nav.openAfterBack(schedulePath(id)) },
+            onOpenProviders = { nav.go(Route.Providers) },
         )
     }
     composable(

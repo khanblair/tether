@@ -7,6 +7,13 @@ import org.junit.Test
 
 class ScheduleRulesTest {
     @Test
+    fun only_a_project_or_a_model_is_fixed_in_the_editor() {
+        val fixed = ScheduleRequirement.entries.filter { it.fixedInEditor() }
+
+        assertEquals(listOf(ScheduleRequirement.Project, ScheduleRequirement.Model), fixed)
+    }
+
+    @Test
     fun valid_weekly_form_keeps_zone_day_budget_and_permission() {
         val draft =
             ScheduleForm(

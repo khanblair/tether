@@ -1,12 +1,9 @@
 package app.tether.schedules
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -16,41 +13,56 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.tether.R
-import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
-import app.tether.design.components.ChipTone
+import app.tether.design.components.FilterGroup
+import app.tether.design.components.FilterOption
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
-import app.tether.design.components.TetherChip
+import app.tether.design.components.TetherFilterMenu
 import app.tether.design.tokens.TetherSpace
 import app.tether.greeting.GreetingKind
 import app.tether.greeting.ListGreeting
 import java.text.DateFormat
 import java.util.Date
 
+/**
+ * The filter and sort button of the Yours list, at the top right. The dot shows while the filter
+ * is not All or the sort is not Next run.
+ */
 @Composable
-internal fun ScheduleFilters(
-    selected: ScheduleListFilter,
-    onSelect: (ScheduleListFilter) -> Unit,
+internal fun ScheduleFilterMenu(
+    state: ScheduleLibraryState,
+    model: ScheduleLibraryViewModel,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(
-                    rememberScrollState(),
-                ).padding(horizontal = TetherSpace.space4),
-        horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2),
-    ) {
-        ScheduleListFilter.entries.forEach { filter ->
-            TetherChip(
-                label = stringResource(filter.labelRes()),
-                tone = if (filter == selected) ChipTone.Accent else ChipTone.Neutral,
-                leadingIcon = if (filter == selected) TetherIcons.CircleCheck else null,
-                onClick = { onSelect(filter) },
-            )
-        }
-    }
+    TetherFilterMenu(
+        contentDescription = stringResource(R.string.filter_menu_action),
+        active =
+            state.filter != ScheduleListFilter.All || state.sort != ScheduleListSort.NextRun,
+        groups =
+            listOf(
+                FilterGroup(
+                    title = stringResource(R.string.filter_menu_show),
+                    options =
+                        ScheduleListFilter.entries.map { filter ->
+                            FilterOption(
+                                label = stringResource(filter.labelRes()),
+                                selected = filter == state.filter,
+                            ) {
+                                model.setFilter(filter)
+                            }
+                        },
+                ),
+                FilterGroup(
+                    title = stringResource(R.string.filter_menu_sort),
+                    options =
+                        ScheduleListSort.entries.map { sort ->
+                            FilterOption(stringResource(sort.labelRes()), sort == state.sort) {
+                                model.setSort(sort)
+                            }
+                        },
+                ),
+            ),
+    )
 }
 
 @Composable
@@ -135,4 +147,11 @@ internal fun ScheduleListFilter.labelRes(): Int =
         ScheduleListFilter.Enabled -> R.string.schedules_filter_enabled
         ScheduleListFilter.NeedsAttention -> R.string.schedules_filter_attention
         ScheduleListFilter.Disabled -> R.string.schedules_filter_disabled
+    }
+
+internal fun ScheduleListSort.labelRes(): Int =
+    when (this) {
+        ScheduleListSort.NextRun -> R.string.schedules_sort_next
+        ScheduleListSort.Recent -> R.string.schedules_sort_recent
+        ScheduleListSort.Title -> R.string.schedules_sort_title
     }

@@ -1303,6 +1303,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_bypass_active(
     ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_bypass_saved(
+    ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_delete_permission_rule(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_deny(
@@ -1512,6 +1514,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_skillsruntime_set_skill_archive_max_age_days(
     ): Int
     external fun uniffi_tether_core_checksum_method_skillsruntime_skill_archive_max_age_days(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_skillsruntime_skill_install_preview_text(
     ): Int
     external fun uniffi_tether_core_checksum_method_skillsruntime_skill_install_preview_url(
     ): Int
@@ -2193,6 +2197,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_bypass_active(`ptr`: Long,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    external fun uniffi_tether_core_fn_method_sessionruntime_bypass_saved(`ptr`: Long,`sessionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     external fun uniffi_tether_core_fn_method_sessionruntime_delete_permission_rule(`ptr`: Long,`projectId`: RustBuffer.ByValue,`ruleId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_deny(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`toolCallId`: RustBuffer.ByValue,`reason`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2421,6 +2427,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_tether_core_fn_method_skillsruntime_skill_archive_max_age_days(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
+    external fun uniffi_tether_core_fn_method_skillsruntime_skill_install_preview_text(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_skillsruntime_skill_install_preview_url(`ptr`: Long,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_skillsruntime_skill_install_preview_zip(`ptr`: Long,`zipPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -3217,6 +3225,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_bypass_active() and 0xFFFF) != 57755) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_bypass_saved() and 0xFFFF) != 48715) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_delete_permission_rule() and 0xFFFF) != 36017) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3532,7 +3543,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_skillsruntime_skill_archive_max_age_days() and 0xFFFF) != 39512) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_skillsruntime_skill_install_preview_url() and 0xFFFF) != 45078) {
+    if ((lib.uniffi_tether_core_checksum_method_skillsruntime_skill_install_preview_text() and 0xFFFF) != 17782) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_skillsruntime_skill_install_preview_url() and 0xFFFF) != 24721) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_skillsruntime_skill_install_preview_zip() and 0xFFFF) != 14644) {
@@ -16767,6 +16781,15 @@ public interface SessionRuntimeInterface {
     fun `bypassActive`(`sessionId`: kotlin.String): kotlin.Boolean
     
     /**
+     * Reports whether the session was in Bypass when it was last used. This is a saved reminder,
+     * not a permission: Bypass is only on after `enable_bypass` on the open session.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown session or `Unavailable` when storage cannot be read.
+     */
+    fun `bypassSaved`(`sessionId`: kotlin.String): kotlin.Boolean
+    
+    /**
      * Deletes one permission rule from one project.
      *
      * # Errors
@@ -17677,6 +17700,28 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
     callWithHandle {
     uniffiRustCallWithError(SessionRuntimeException) { _status ->
     UniffiLib.uniffi_tether_core_fn_method_sessionruntime_bypass_active(
+        it,
+        
+        FfiConverterString.lower(`sessionId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Reports whether the session was in Bypass when it was last used. This is a saved reminder,
+     * not a permission: Bypass is only on after `enable_bypass` on the open session.
+     *
+     * # Errors
+     * Returns `NotFound` for an unknown session or `Unavailable` when storage cannot be read.
+     */
+    @Throws(SessionRuntimeException::class)override fun `bypassSaved`(`sessionId`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_bypass_saved(
         it,
         
         FfiConverterString.lower(`sessionId`),_status)
@@ -19806,7 +19851,15 @@ public interface SkillsRuntimeInterface {
     fun `skillArchiveMaxAgeDays`(): kotlin.UInt
     
     /**
-     * Previews a GitHub skill in quarantine without installing it.
+     * Previews pasted skill text in quarantine without installing it.
+     *
+     * # Errors
+     * Returns a typed validation, scan, or storage error.
+     */
+    fun `skillInstallPreviewText`(`text`: kotlin.String): QuarantineView
+    
+    /**
+     * Previews a remote skill in quarantine without installing it.
      *
      * # Errors
      * Returns a typed URL, download, archive, scan, or storage error.
@@ -20150,7 +20203,28 @@ open class SkillsRuntime: Disposable, AutoCloseable, SkillsRuntimeInterface
 
     
     /**
-     * Previews a GitHub skill in quarantine without installing it.
+     * Previews pasted skill text in quarantine without installing it.
+     *
+     * # Errors
+     * Returns a typed validation, scan, or storage error.
+     */
+    @Throws(SkillsRuntimeException::class)override fun `skillInstallPreviewText`(`text`: kotlin.String): QuarantineView {
+            return FfiConverterTypeQuarantineView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SkillsRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_skillsruntime_skill_install_preview_text(
+        it,
+        
+        FfiConverterString.lower(`text`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Previews a remote skill in quarantine without installing it.
      *
      * # Errors
      * Returns a typed URL, download, archive, scan, or storage error.
@@ -39950,7 +40024,7 @@ sealed class SkillsRuntimeException: kotlin.Exception() {
     }
     
     /**
-     * The install source URL is not an allowed GitHub URL.
+     * The install source URL is not an allowed remote skill URL.
      */
     class InvalidUrl(
         ) : SkillsRuntimeException() {

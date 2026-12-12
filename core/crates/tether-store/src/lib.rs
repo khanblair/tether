@@ -57,6 +57,9 @@ mod schema_tests;
 mod session_archive;
 #[cfg(test)]
 mod session_archive_tests;
+mod session_bypass;
+#[cfg(test)]
+mod session_bypass_tests;
 mod session_context;
 mod session_empty;
 #[cfg(test)]

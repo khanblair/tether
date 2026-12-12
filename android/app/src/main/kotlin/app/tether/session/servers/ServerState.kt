@@ -3,6 +3,7 @@ package app.tether.session.servers
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.ProcessStatusView
 import app.tether.core.generated.ProcessView
+import app.tether.core.generated.SessionRuntimeException
 import app.tether.linux.LinuxActivity
 import app.tether.preview.PreviewTarget
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -202,6 +203,20 @@ object ServerProcessRegistry {
     ) {
         val control = synchronized(this) { controls[sessionId] }
         control?.stopProcess(processId)
+    }
+
+    /**
+     * Stops the process [processId] through the open session that owns it. Returns false when no
+     * open session owns it or the stop failed. Call it off the main thread.
+     */
+    fun stopOwned(processId: String): Boolean {
+        val control = synchronized(this) { owners[processId]?.let { controls[it] } } ?: return false
+        return try {
+            control.stopProcess(processId)
+            true
+        } catch (_: SessionRuntimeException) {
+            false
+        }
     }
 
     @Synchronized

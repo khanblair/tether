@@ -18,7 +18,6 @@
     <string name="server_stopped_code">Server stopped (code %1$d)</string>
 
     <!-- The preview requested message and server preview screen. -->
-    <string name="preview_server_banner">Showing a server on this phone: %1$s</string>
     <string name="preview_server_stopped">The server stopped</string>
     <string name="preview_server_reload">Reload</string>
 

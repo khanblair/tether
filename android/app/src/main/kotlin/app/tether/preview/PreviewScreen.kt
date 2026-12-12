@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -25,10 +24,8 @@ import app.tether.design.ThemeMode
 import app.tether.design.WifiOff
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
-import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTopBar
-import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.files.FilesProblem
 import app.tether.shell.BackButton
@@ -36,7 +33,8 @@ import app.tether.shell.BackButton
 /**
  * The preview screen. The title is the file name, or "Preview" when [title] is null. [page]
  * draws the WebView for a loaded page, and the caller rebuilds it when [PreviewUiState.reloadKey]
- * changes.
+ * changes. The top bar has Reload, the network switch as an icon, and the three-dots [menu] for
+ * the rest: the server address, the file path, and Stop server.
  */
 @Composable
 fun PreviewScreen(
@@ -47,7 +45,7 @@ fun PreviewScreen(
     onNetworkChange: (Boolean) -> Unit,
     page: @Composable (PreviewLoad) -> Unit,
     modifier: Modifier = Modifier,
-    banner: String? = null,
+    menu: PreviewMenu = PreviewMenu(),
     serverStopped: Boolean = false,
 ) {
     Scaffold(
@@ -65,24 +63,18 @@ fun PreviewScreen(
                             contentDescription = stringResource(R.string.preview_reload),
                             onClick = onReload,
                         )
-                        NetworkChip(
+                        NetworkButton(
                             allowed = state.networkAllowed,
                             locked = state.networkLocked,
                             onToggle = { onNetworkChange(!state.networkAllowed) },
                         )
+                        PreviewMenuButton(menu)
                     }
                 },
             )
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            banner?.let {
-                InlineBanner(
-                    text = it,
-                    tone = BannerTone.Info,
-                    modifier = Modifier.padding(horizontal = TetherSpace.space4),
-                )
-            }
             val blocked = state.blocked.size
             if (blocked > 0 && !state.networkAllowed && !state.networkLocked) {
                 InlineBanner(
@@ -117,20 +109,21 @@ private fun networkLabel(allowed: Boolean): Int =
     if (allowed) R.string.preview_network_on else R.string.preview_network_off
 
 /**
- * The network switch. Off is the default for each project. Accent is not used: it is a toggle. A
- * [locked] switch shows its state and takes no tap, as an inline preview has no network.
+ * The network switch, as an icon: a globe while the network is on, a crossed wifi symbol while it
+ * is off. Off is the default for each project. Accent is not used: it is a toggle. A [locked]
+ * switch shows its state and takes no tap, as an inline preview has no network.
  */
 @Composable
-private fun NetworkChip(
+private fun NetworkButton(
     allowed: Boolean,
     locked: Boolean,
     onToggle: () -> Unit,
 ) {
-    TetherChip(
-        label = stringResource(networkLabel(allowed)),
-        leadingIcon = if (allowed) TetherIcons.Globe else TetherIcons.WifiOff,
-        onClick = if (locked) null else onToggle,
-        modifier = Modifier.heightIn(min = TetherSize.touchMin).padding(end = TetherSpace.space2),
+    TetherIconButton(
+        icon = if (allowed) TetherIcons.Globe else TetherIcons.WifiOff,
+        contentDescription = stringResource(networkLabel(allowed)),
+        onClick = onToggle,
+        enabled = !locked,
     )
 }
 

@@ -26,7 +26,9 @@ internal class ScheduleRunChecks(
         val provider = ProviderView.entries.firstOrNull { it.name == draft.provider }
         return providerBlockReason(
             providerKnown = provider != null,
-            projectFound = { module.projectGateway.load(draft.projectId) != null },
+            projectFound = {
+                draft.projectId.isBlank() || module.projectGateway.load(draft.projectId) != null
+            },
             hasKey = { provider != null && module.providerGateway.hasKey(provider) },
             modelRunnable = {
                 provider != null &&

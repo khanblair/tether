@@ -6,6 +6,7 @@ import app.tether.core.generated.PermissionModeView
 import app.tether.core.generated.ProviderView
 import app.tether.core.generated.SecretVault
 import app.tether.core.generated.SessionRuntime
+import app.tether.core.generated.SessionRuntimeException
 import app.tether.core.generated.SessionStatusView
 
 /** One saved session as the project and home screens use it. */
@@ -85,6 +86,32 @@ interface SessionGateway {
         provider: ProviderView,
         modelId: String,
     ): String
+
+    /**
+     * Starts a session for a scheduled run in the project [projectId] and returns its id. It is
+     * always new, never an unused empty session, and every list leaves it out. The schedule's run
+     * history opens it by id.
+     */
+    fun createScheduledSession(
+        projectId: String,
+        provider: ProviderView,
+        modelId: String,
+    ): String
+
+    /**
+     * Starts a session for a scheduled run that has no project: a chat, with no project files or
+     * shell. It is always new, and every list leaves it out, like [createScheduledSession].
+     */
+    fun createScheduledChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String
+
+    /** Leaves the sessions of earlier scheduled runs out of every list. Safe to repeat. */
+    fun hideScheduledSessions(sessionIds: List<String>)
+
+    /** The status of [sessionId], found even when no list shows it, or null when it is gone. */
+    fun sessionStatus(sessionId: String): SessionStatusView?
 
     /**
      * Deletes the sessions with no message that were last changed more than [minAgeMs] ago and are
@@ -204,6 +231,28 @@ class CoreSessionGateway(
         provider: ProviderView,
         modelId: String,
     ): String = runtime.startSession(projectId, provider, modelId).id
+
+    override fun createScheduledSession(
+        projectId: String,
+        provider: ProviderView,
+        modelId: String,
+    ): String = runtime.createScheduledSession(projectId, provider, modelId).id
+
+    override fun createScheduledChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String = runtime.createScheduledChatSession(provider, modelId).id
+
+    override fun hideScheduledSessions(sessionIds: List<String>) {
+        if (sessionIds.isNotEmpty()) coreCall { runtime.markSessionsScheduled(sessionIds) }
+    }
+
+    override fun sessionStatus(sessionId: String): SessionStatusView? =
+        try {
+            runtime.loadSession(sessionId).status
+        } catch (_: SessionRuntimeException.NotFound) {
+            null
+        }
 
     override fun discardEmptySessions(minAgeMs: Long): Int =
         coreCall { runtime.discardEmptySessions(minAgeMs) }.toInt()

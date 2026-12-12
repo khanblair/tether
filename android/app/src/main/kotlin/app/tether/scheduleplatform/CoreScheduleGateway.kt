@@ -10,7 +10,6 @@ import app.tether.schedules.MissingScheduleRequirement
 import app.tether.schedules.ScheduleDraft
 import app.tether.schedules.ScheduleFrequency
 import app.tether.schedules.ScheduleGateway
-import app.tether.schedules.ScheduleModelChoice
 import app.tether.schedules.SchedulePermission
 import app.tether.schedules.ScheduleProjectChoice
 import app.tether.schedules.ScheduleRecurrence
@@ -19,6 +18,7 @@ import app.tether.schedules.ScheduleRun
 import app.tether.schedules.ScheduleRunStatus
 import app.tether.schedules.ScheduleTask
 import app.tether.schedules.ScheduleTemplate
+import app.tether.session.ModelGroup
 import app.tether.settings.executors.CiReadiness
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -130,18 +130,12 @@ class CoreScheduleGateway(
             projects.list().map { ScheduleProjectChoice(it.id, it.name) }
         }
 
-    override suspend fun models(): List<ScheduleModelChoice> =
+    override suspend fun models(): List<ModelGroup> =
         io {
             ProviderView.entries
                 .filter(providers::hasKey)
-                .flatMap { provider ->
-                    sessions
-                        .models(provider)
-                        .filter { it.tools != false }
-                        .map { model ->
-                            ScheduleModelChoice(provider.name, model.id, model.displayName)
-                        }
-                }
+                .map { ModelGroup(it, sessions.models(it)) }
+                .filter { it.models.isNotEmpty() }
         }
 
     /** Recovers interrupted runs and registers enabled tasks after process start. */
@@ -149,6 +143,7 @@ class CoreScheduleGateway(
         io {
             runtime.recoverInterrupted(now())
             reconcileApprovalRuns(runtime.list())
+            hideRunSessions(runtime.list())
             alarms.sync(runtime.list().map(ScheduleTaskView::toTask))
         }
 
@@ -157,17 +152,25 @@ class CoreScheduleGateway(
 
     private fun now(): Long = platform.clock()
 
+    /**
+     * Leaves the sessions of earlier runs out of the lists. Runs from before scheduled sessions
+     * were hidden made normal sessions, and this is safe to repeat for the ones already hidden.
+     */
+    private fun hideRunSessions(tasks: List<ScheduleTaskView>) {
+        val ids = tasks.flatMap { task -> runtime.history(task.id).mapNotNull { it.sessionId } }
+        runCatching { sessionHistory.hideScheduledSessions(ids.distinct()) }
+    }
+
     private fun reconcileApprovalRuns(tasks: List<ScheduleTaskView>) {
         tasks.forEach { task ->
             val runId = task.runningRunId ?: return@forEach
             val run = runtime.history(task.id).firstOrNull { it.id == runId } ?: return@forEach
             if (run.status != "waiting_approval") return@forEach
             val sessionId = run.sessionId ?: return@forEach
-            val session =
-                runCatching { sessionHistory.listSessions(task.draft.projectId) }
-                    .getOrNull()
-                    ?.firstOrNull { it.id == sessionId } ?: return@forEach
-            val terminal = approvalRunOutcome(session.status) ?: return@forEach
+            val status =
+                runCatching { sessionHistory.sessionStatus(sessionId) }.getOrNull()
+                    ?: return@forEach
+            val terminal = approvalRunOutcome(status) ?: return@forEach
             runCatching { runtime.finishRun(runId, terminal, null, sessionId, now()) }
         }
     }
@@ -182,11 +185,13 @@ class CoreScheduleGateway(
     }
 
     private fun projectRequirement(draft: ScheduleDraft): ScheduleRequirement? =
-        if (draft.projectId.isBlank() || projects.list().none { it.id == draft.projectId }) {
+        if (projectMissing(draft.projectId, draft.templateId) { projectExists(draft.projectId) }) {
             ScheduleRequirement.Project
         } else {
             null
         }
+
+    private fun projectExists(id: String): Boolean = projects.list().any { it.id == id }
 
     private fun providerRequirement(draft: ScheduleDraft): ScheduleRequirement? {
         val provider =
@@ -228,6 +233,16 @@ internal fun approvalRunOutcome(status: SessionStatusView): String? =
         SessionStatusView.INTERRUPTED -> "stopped"
         else -> null
     }
+
+/**
+ * True when the task names a project that is gone, or is from a template and names none. A task
+ * the user wrote may have no project at all: it runs as a chat.
+ */
+internal fun projectMissing(
+    projectId: String,
+    templateId: String?,
+    exists: () -> Boolean,
+): Boolean = if (projectId.isBlank()) templateId != null else !exists()
 
 /** The capability a template needs, or an empty string when the task has no template. */
 internal fun requiredCapability(
@@ -285,6 +300,7 @@ internal fun ScheduleDraftView.toDraft(): ScheduleDraft =
             when (permissionMode) {
                 "plan" -> SchedulePermission.Plan
                 "accept_edits" -> SchedulePermission.AcceptEdits
+                "bypass" -> SchedulePermission.Bypass
                 else -> SchedulePermission.Ask
             },
         maxSpendMinor = maxSpendMinor?.toLong(),

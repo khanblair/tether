@@ -4,6 +4,7 @@ import app.tether.core.generated.PermissionModeView
 import app.tether.core.generated.SessionStatusView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,5 +50,80 @@ class ScheduleRunOutcomeTest {
         assertEquals(PermissionModeView.ACCEPT_EDITS, "accept_edits".toCoreMode())
         assertEquals(PermissionModeView.ASK, "ask".toCoreMode())
         assertEquals(PermissionModeView.ASK, "unknown".toCoreMode())
+    }
+
+    @Test
+    fun a_bypass_run_never_ends_on_an_approval_pause() {
+        assertFalse(sessionEndsRun(SessionStatusView.AWAITING_APPROVAL, refusesApprovals = true))
+        assertFalse(
+            turnEnded(
+                observedActive = true,
+                status = SessionStatusView.AWAITING_APPROVAL,
+                refusesApprovals = true,
+            ),
+        )
+    }
+
+    @Test
+    fun a_bypass_run_still_ends_on_every_other_terminal_status() {
+        assertTrue(sessionEndsRun(SessionStatusView.PAUSED, refusesApprovals = true))
+        assertTrue(sessionEndsRun(SessionStatusView.FAILED, refusesApprovals = true))
+        assertTrue(sessionEndsRun(SessionStatusView.INTERRUPTED, refusesApprovals = true))
+        assertTrue(
+            turnEnded(
+                observedActive = true,
+                status = SessionStatusView.IDLE,
+                refusesApprovals = true,
+            ),
+        )
+    }
+
+    @Test
+    fun bypass_is_never_saved_on_the_session_but_turned_on_in_the_open_one() {
+        assertEquals(PermissionModeView.ASK, "bypass".toCoreMode())
+        assertTrue("bypass".runsInBypass())
+        assertFalse("ask".runsInBypass())
+        assertFalse("plan".runsInBypass())
+        assertFalse("accept_edits".runsInBypass())
+    }
+
+    @Test
+    fun a_bypass_poll_refuses_the_waiting_calls_and_keeps_going_until_the_turn_ends() {
+        val poll = RunPoll(refusesApprovals = true)
+        var refused = 0
+
+        assertNull(poll.next(SessionStatusView.STREAMING) { 0 })
+        assertNull(poll.next(SessionStatusView.AWAITING_APPROVAL) { ++refused })
+        assertNull(poll.next(SessionStatusView.STREAMING) { 0 })
+
+        assertEquals(1, refused)
+        assertEquals(SessionStatusView.IDLE, poll.next(SessionStatusView.IDLE) { 0 })
+    }
+
+    @Test
+    fun a_bypass_poll_that_can_refuse_nothing_ends_as_waiting_after_the_limit() {
+        val poll = RunPoll(refusesApprovals = true)
+        poll.next(SessionStatusView.STREAMING) { 0 }
+
+        repeat(MAX_UNANSWERED_POLLS - 1) {
+            assertNull(poll.next(SessionStatusView.AWAITING_APPROVAL) { 0 })
+        }
+
+        assertEquals(
+            SessionStatusView.AWAITING_APPROVAL,
+            poll.next(SessionStatusView.AWAITING_APPROVAL) { 0 },
+        )
+    }
+
+    @Test
+    fun a_poll_for_a_task_that_may_ask_ends_on_an_approval_pause_and_never_refuses() {
+        val poll = RunPoll(refusesApprovals = false)
+        var refused = 0
+        poll.next(SessionStatusView.STREAMING) { 0 }
+
+        val ended = poll.next(SessionStatusView.AWAITING_APPROVAL) { ++refused }
+
+        assertEquals(SessionStatusView.AWAITING_APPROVAL, ended)
+        assertEquals(0, refused)
     }
 }

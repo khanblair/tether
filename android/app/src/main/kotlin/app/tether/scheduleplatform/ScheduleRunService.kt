@@ -8,7 +8,6 @@ import androidx.core.content.ContextCompat
 import app.tether.R
 import app.tether.TetherApp
 import app.tether.core.generated.CoreEventView
-import app.tether.core.generated.PermissionModeView
 import app.tether.core.generated.ProviderView
 import app.tether.core.generated.ScheduleRunView
 import app.tether.core.generated.ScheduleTaskView
@@ -163,12 +162,17 @@ class ScheduleRunService : Service() {
         var sessionId: String? = null
         try {
             val provider = ProviderView.valueOf(task.draft.provider)
+            val chat = task.draft.projectId.isBlank()
             sessionId =
-                module.sessionGateway.createSession(
-                    task.draft.projectId,
-                    provider,
-                    task.draft.modelId,
-                )
+                if (chat) {
+                    module.sessionGateway.createScheduledChatSession(provider, task.draft.modelId)
+                } else {
+                    module.sessionGateway.createScheduledSession(
+                        task.draft.projectId,
+                        provider,
+                        task.draft.modelId,
+                    )
+                }
             module.sessionGateway.setMode(sessionId, task.draft.permissionMode.toCoreMode())
             task.draft.maxSpendMinor?.let { minor ->
                 val micros = Math.multiplyExact(minor.toLong(), MICROS_PER_MINOR)
@@ -180,11 +184,13 @@ class ScheduleRunService : Service() {
                     vault = module.vault,
                     sessionId = sessionId,
                     workspacesRoot = module.workspacesRoot,
-                    requireWorkspace = true,
+                    requireWorkspace = !chat,
                 )
             connections[taskId] = connection
+            val bypass = task.draft.permissionMode.runsInBypass()
+            if (bypass && !chat) connection.settings.enableBypass(sessionId)
             val prompt = groundedPrompt(task.draft, module.databasePath)
-            val status = runTurnAndWait(connection, prompt).toRunStatus()
+            val status = runTurnAndWait(connection, prompt, bypass).toRunStatus()
             finish(run, status, approvalReason(status), sessionId)
             notices.finished(
                 taskId,
@@ -202,19 +208,24 @@ class ScheduleRunService : Service() {
     private fun approvalReason(status: String): String? =
         if (status == "waiting_approval") getString(R.string.scheduled_approval_body) else null
 
-    /** Sends [prompt] and waits until the session reaches a status that ends the run. */
+    /**
+     * Sends [prompt] and waits until the session reaches a status that ends the run. A run that
+     * [refusesApprovals] (Bypass) never stops for an approval: the few calls Bypass still asks
+     * about are refused and the turn goes on.
+     */
     private suspend fun runTurnAndWait(
         connection: SessionConnection,
         prompt: String,
+        refusesApprovals: Boolean,
     ): SessionStatusView =
         coroutineScope {
             val terminal =
                 async(start = CoroutineStart.UNDISPATCHED) {
-                    connection.changes.first { event -> event.endsRun() }
+                    connection.changes.first { event -> event.endsRun(refusesApprovals) }
                 }
             try {
                 connection.send(prompt)
-                awaitTerminalStatus(connection, terminal)
+                awaitTerminalStatus(connection, terminal, refusesApprovals)
             } finally {
                 terminal.cancel()
             }
@@ -224,19 +235,29 @@ class ScheduleRunService : Service() {
     private suspend fun awaitTerminalStatus(
         connection: SessionConnection,
         terminal: Deferred<CoreEventView>,
+        refusesApprovals: Boolean,
     ): SessionStatusView {
-        var observedActive = false
+        val poll = RunPoll(refusesApprovals)
         while (true) {
             if (terminal.isCompleted) {
                 terminal.await()
                 return connection.status()
             }
-            val status = connection.status()
-            if (status !in TERMINAL_STATUSES) observedActive = true
-            if (turnEnded(observedActive, status)) return status
+            poll.next(connection.status()) { refuseApprovals(connection) }?.let { return it }
             delay(STATUS_POLL_MILLIS)
         }
     }
+
+    /** Denies every call waiting for approval, with a reason the agent reads. Returns the count. */
+    private fun refuseApprovals(connection: SessionConnection): Int =
+        runCatching {
+            val reason = getString(R.string.scheduled_approval_refused)
+            val waiting = connection.agent.pendingApprovals(connection.sessionId)
+            waiting.forEach { call ->
+                connection.agent.deny(connection.sessionId, call.toolCallId, reason)
+            }
+            waiting.size
+        }.getOrDefault(0)
 
     private fun finish(
         run: ScheduleRunView,
@@ -265,13 +286,13 @@ class ScheduleRunService : Service() {
         private const val STATUS_POLL_MILLIS = 500L
 
         /** An event that ends a turn. Idle is not an end: the turn may still be starting. */
-        private fun CoreEventView.endsRun(): Boolean =
+        private fun CoreEventView.endsRun(refusesApprovals: Boolean): Boolean =
             when (this) {
                 is CoreEventView.TurnFinished,
                 is CoreEventView.TurnFailed,
                 is CoreEventView.TurnInterrupted,
                 -> true
-                is CoreEventView.SessionUpdated -> sessionEndsRun(status)
+                is CoreEventView.SessionUpdated -> sessionEndsRun(status, refusesApprovals)
                 else -> false
             }
 
@@ -306,61 +327,3 @@ class ScheduleRunService : Service() {
         }
     }
 }
-
-/** The session statuses that stop a turn from running. Idle is one of them. */
-internal val TERMINAL_STATUSES =
-    setOf(
-        SessionStatusView.IDLE,
-        SessionStatusView.AWAITING_APPROVAL,
-        SessionStatusView.PAUSED,
-        SessionStatusView.FAILED,
-        SessionStatusView.INTERRUPTED,
-    )
-
-/** What the service does with a start or stop command. */
-internal enum class RunCommand { Stop, Start, Ignore }
-
-/**
- * Stop always stops. Run starts a task only when it is not already running, so a duplicate
- * trigger never starts a second copy of the same work.
- */
-internal fun runCommand(
-    action: String?,
-    alreadyRunning: Boolean,
-): RunCommand =
-    when {
-        action == ScheduleRunService.ACTION_STOP -> RunCommand.Stop
-        action == ScheduleRunService.ACTION_RUN && !alreadyRunning -> RunCommand.Start
-        else -> RunCommand.Ignore
-    }
-
-/** A run the store marked missed. It does no work; it only reports a failure. */
-internal fun isMissedRun(status: String): Boolean = status == "missed"
-
-/** True once a turn has been seen active and the session then reports a terminal status. */
-internal fun turnEnded(
-    observedActive: Boolean,
-    status: SessionStatusView,
-): Boolean = observedActive && status in TERMINAL_STATUSES
-
-/** A session status update that ends the run. Idle alone does not end it. */
-internal fun sessionEndsRun(status: SessionStatusView): Boolean =
-    status in TERMINAL_STATUSES && status != SessionStatusView.IDLE
-
-/** Maps the session status at the end of a turn to the durable run status. */
-internal fun SessionStatusView.toRunStatus(): String =
-    when (this) {
-        SessionStatusView.AWAITING_APPROVAL -> "waiting_approval"
-        SessionStatusView.PAUSED -> "blocked"
-        SessionStatusView.FAILED -> "failed"
-        SessionStatusView.INTERRUPTED -> "stopped"
-        SessionStatusView.IDLE -> "completed"
-        else -> "failed"
-    }
-
-internal fun String.toCoreMode(): PermissionModeView =
-    when (this) {
-        "plan" -> PermissionModeView.PLAN
-        "accept_edits" -> PermissionModeView.ACCEPT_EDITS
-        else -> PermissionModeView.ASK
-    }

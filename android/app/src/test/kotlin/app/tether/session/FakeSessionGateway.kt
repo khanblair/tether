@@ -126,6 +126,43 @@ class FakeSessionGateway : SessionGateway {
         return nextSessionId
     }
 
+    /**
+     * The scheduled sessions made, in order, as project id, provider, and model id. A scheduled
+     * chat has no project, so its project id is blank.
+     */
+    val scheduledCreated = mutableListOf<Triple<String, ProviderView, String>>()
+
+    override fun createScheduledSession(
+        projectId: String,
+        provider: ProviderView,
+        modelId: String,
+    ): String {
+        maybeFail()
+        scheduledCreated += Triple(projectId, provider, modelId)
+        return nextSessionId
+    }
+
+    override fun createScheduledChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String = createScheduledSession("", provider, modelId)
+
+    /** Every batch [hideScheduledSessions] was called with. */
+    val hiddenScheduled = mutableListOf<List<String>>()
+
+    override fun hideScheduledSessions(sessionIds: List<String>) {
+        maybeFail()
+        hiddenScheduled += sessionIds
+    }
+
+    /** The statuses [sessionStatus] reports, by session id. */
+    val statuses = mutableMapOf<String, SessionStatusView>()
+
+    override fun sessionStatus(sessionId: String): SessionStatusView? {
+        maybeFail()
+        return statuses[sessionId]
+    }
+
     /** The minimum ages [discardEmptySessions] was called with. */
     val discards = mutableListOf<Long>()
 

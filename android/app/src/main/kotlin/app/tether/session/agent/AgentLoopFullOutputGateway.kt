@@ -2,6 +2,7 @@ package app.tether.session.agent
 
 import app.tether.core.generated.PermissionModeView
 import app.tether.core.generated.ProviderView
+import app.tether.core.generated.SessionStatusView
 import app.tether.session.FullToolOutput
 import app.tether.session.SessionGateway
 import app.tether.session.SessionInfo
@@ -46,6 +47,21 @@ internal class AgentLoopFullOutputGateway(
         provider: ProviderView,
         modelId: String,
     ): String = unsupported()
+
+    override fun createScheduledSession(
+        projectId: String,
+        provider: ProviderView,
+        modelId: String,
+    ): String = unsupported()
+
+    override fun createScheduledChatSession(
+        provider: ProviderView,
+        modelId: String,
+    ): String = unsupported()
+
+    override fun hideScheduledSessions(sessionIds: List<String>) = unsupported<Unit>()
+
+    override fun sessionStatus(sessionId: String): SessionStatusView? = unsupported()
 
     override fun discardEmptySessions(minAgeMs: Long): Int = unsupported()
 

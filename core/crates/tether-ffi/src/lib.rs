@@ -53,6 +53,7 @@ mod session_control;
 mod sessions;
 mod shell;
 mod skills;
+mod skills_bundled;
 mod skills_install;
 mod skills_samples;
 mod storage;

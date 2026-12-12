@@ -11,8 +11,9 @@ use tether_workspace::archive::{ArchiveError, extract_zip};
 use super::LIMITS;
 use super::NEXT_ID;
 use super::download::SkillDownloader;
-use super::tree::{find_skill_dir, read_files};
+use super::tree::{find_skill_dir, find_skill_dir_at, read_files};
 use super::views::{QuarantineFileView, QuarantineView};
+use super::zip_url::parse_skill_install_url;
 use crate::skills::{SkillsRuntime, SkillsRuntimeError};
 
 /// A skill folder read from quarantine content, with its scan.
@@ -31,18 +32,24 @@ impl SkillsRuntime {
         downloader: Arc<dyn SkillDownloader>,
         label: String,
     ) -> Result<QuarantineView, SkillsRuntimeError> {
+        let source = parse_skill_install_url(&url)?;
+        let folder = source.folder();
         let bytes = std::thread::spawn(move || downloader.download(&url))
             .join()
             .map_err(|_| SkillsRuntimeError::Download)??;
         if bytes.len() > super::BODY_CAP {
             return Err(SkillsRuntimeError::TooLarge);
         }
-        self.preview_bytes(&bytes, label)
+        if !bytes.starts_with(b"PK\x03\x04") {
+            return Err(SkillsRuntimeError::NotASkill);
+        }
+        self.preview_bytes_at(&bytes, label, folder)
     }
 
-    pub(super) fn preview_bytes(
+    pub(super) fn preview_text(
         &self,
-        bytes: &[u8],
+        name: &str,
+        text: &str,
         label: String,
     ) -> Result<QuarantineView, SkillsRuntimeError> {
         self.expire_quarantine((self.clock)())?;
@@ -52,20 +59,57 @@ impl SkillsRuntime {
             NEXT_ID.fetch_add(1, Ordering::Relaxed)
         );
         let id_dir = self.quarantine_dir(&id)?;
-        fs::create_dir_all(&id_dir).map_err(|_| SkillsRuntimeError::Unavailable)?;
-        let result = self.extract_preview(&id, &id_dir, bytes, label);
+        if fs::create_dir_all(&id_dir).is_err() {
+            drop(fs::remove_dir_all(&id_dir));
+            return Err(SkillsRuntimeError::Unavailable);
+        }
+        let result = self.write_text_preview(&id, &id_dir, name, text, label);
         if result.is_err() {
             drop(fs::remove_dir_all(id_dir));
         }
         result
     }
 
+    pub(super) fn preview_bytes(
+        &self,
+        bytes: &[u8],
+        label: String,
+    ) -> Result<QuarantineView, SkillsRuntimeError> {
+        self.preview_bytes_at(bytes, label, None)
+    }
+
+    fn preview_bytes_at(
+        &self,
+        bytes: &[u8],
+        label: String,
+        folder: Option<&str>,
+    ) -> Result<QuarantineView, SkillsRuntimeError> {
+        self.expire_quarantine((self.clock)())?;
+        let id = format!(
+            "{}-{}",
+            (self.clock)(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        );
+        let id_dir = self.quarantine_dir(&id)?;
+        fs::create_dir_all(&id_dir).map_err(|_| SkillsRuntimeError::Unavailable)?;
+        let result = self.extract_preview(&id, &id_dir, bytes, label, folder);
+        if result.is_err() {
+            drop(fs::remove_dir_all(id_dir));
+        }
+        result
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the extraction inputs keep the quarantine write and scan together"
+    )]
     fn extract_preview(
         &self,
         id: &str,
         id_dir: &Path,
         bytes: &[u8],
         label: String,
+        folder: Option<&str>,
     ) -> Result<QuarantineView, SkillsRuntimeError> {
         fs::write(id_dir.join("created"), (self.clock)().to_string())
             .map_err(|_| SkillsRuntimeError::Unavailable)?;
@@ -79,22 +123,46 @@ impl SkillsRuntime {
         if report.skipped_symlinks > 0 {
             return Err(SkillsRuntimeError::NotASkill);
         }
-        let inspected = inspect_content(&content)?;
-        Ok(QuarantineView {
-            id: id.into(),
-            name: inspected.name,
-            description: inspected.description,
-            files: inspected.files.into_iter().map(file_view).collect(),
-            can_install: inspected.scan.verdict != ScanVerdict::Blocked,
-            scan: inspected.scan.into(),
-            source_label: label,
-        })
+        let inspected = folder.map_or_else(
+            || inspect_content(&content),
+            |folder| inspect_content_at(&content, folder),
+        )?;
+        Ok(quarantine_view(id, inspected, label))
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the text inputs keep the quarantine write and scan together"
+    )]
+    fn write_text_preview(
+        &self,
+        id: &str,
+        id_dir: &Path,
+        name: &str,
+        text: &str,
+        label: String,
+    ) -> Result<QuarantineView, SkillsRuntimeError> {
+        fs::write(id_dir.join("created"), (self.clock)().to_string())
+            .map_err(|_| SkillsRuntimeError::Unavailable)?;
+        let content = id_dir.join("content");
+        let skill_dir = content.join(name);
+        fs::create_dir_all(&skill_dir).map_err(|_| SkillsRuntimeError::Unavailable)?;
+        fs::write(skill_dir.join("SKILL.md"), text).map_err(|_| SkillsRuntimeError::Unavailable)?;
+        let inspected = inspect_skill_dir(&content, skill_dir)?;
+        Ok(quarantine_view(id, inspected, label))
     }
 }
 
 /// Finds the skill folder under quarantine content, parses it, and scans its files.
 pub(super) fn inspect_content(content: &Path) -> Result<Inspected, SkillsRuntimeError> {
-    let skill_dir = find_skill_dir(content)?;
+    inspect_skill_dir(content, find_skill_dir(content)?)
+}
+
+fn inspect_content_at(content: &Path, folder: &str) -> Result<Inspected, SkillsRuntimeError> {
+    inspect_skill_dir(content, find_skill_dir_at(content, folder)?)
+}
+
+fn inspect_skill_dir(content: &Path, skill_dir: PathBuf) -> Result<Inspected, SkillsRuntimeError> {
     let source = fs::read_to_string(skill_dir.join("SKILL.md"))
         .map_err(|_| SkillsRuntimeError::NotASkill)?;
     let folder = skill_folder_name(content, &skill_dir, &source)?;
@@ -138,7 +206,7 @@ fn skill_folder_name(
 }
 
 /// Reads the `name:` value from the front matter block at the top of a `SKILL.md`.
-fn declared_name(source: &str) -> Option<String> {
+pub(super) fn declared_name(source: &str) -> Option<String> {
     let mut lines = source.lines();
     if lines.next()?.trim() != "---" {
         return None;
@@ -147,6 +215,18 @@ fn declared_name(source: &str) -> Option<String> {
         .take_while(|line| line.trim() != "---")
         .find_map(|line| line.strip_prefix("name:"))
         .map(|value| value.trim().trim_matches('"').trim_matches('\'').to_owned())
+}
+
+fn quarantine_view(id: &str, inspected: Inspected, label: String) -> QuarantineView {
+    QuarantineView {
+        id: id.into(),
+        name: inspected.name,
+        description: inspected.description,
+        files: inspected.files.into_iter().map(file_view).collect(),
+        can_install: inspected.scan.verdict != ScanVerdict::Blocked,
+        scan: inspected.scan.into(),
+        source_label: label,
+    }
 }
 
 fn map_archive_error(error: &ArchiveError) -> SkillsRuntimeError {

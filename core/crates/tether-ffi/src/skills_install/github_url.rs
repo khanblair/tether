@@ -72,7 +72,7 @@ fn tree_parts(segments: &[String]) -> Result<(String, String), SkillsRuntimeErro
 }
 
 /// Returns owner, repo, optional ref, and optional folder path.
-pub(super) fn parse_github_url(
+pub(crate) fn parse_github_url(
     url: &str,
 ) -> Result<(String, String, Option<String>, Option<String>), SkillsRuntimeError> {
     let segments = url_segments(url)?;

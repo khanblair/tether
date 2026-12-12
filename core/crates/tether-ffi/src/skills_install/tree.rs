@@ -7,8 +7,38 @@ use crate::skills::SkillsRuntimeError;
 
 /// Finds the single folder that holds a `SKILL.md` file.
 pub(super) fn find_skill_dir(root: &Path) -> Result<PathBuf, SkillsRuntimeError> {
-    let mut found = Vec::new();
-    collect_skill_dirs(root, &mut found)?;
+    find_skill_dir_from(collect_skill_dirs(root)?)
+}
+
+/// Finds one skill folder whose archive path ends with the URL's folder path.
+pub(super) fn find_skill_dir_at(root: &Path, folder: &str) -> Result<PathBuf, SkillsRuntimeError> {
+    let folder = Path::new(folder);
+    let components = folder.components().collect::<Vec<_>>();
+    if components.is_empty()
+        || components
+            .iter()
+            .any(|component| !matches!(component, std::path::Component::Normal(_)))
+    {
+        return Err(SkillsRuntimeError::NotASkill);
+    }
+    let candidates = collect_skill_dirs(root)?
+        .into_iter()
+        .filter(|path| {
+            path.strip_prefix(root).is_ok_and(|relative| {
+                relative
+                    .components()
+                    .collect::<Vec<_>>()
+                    .ends_with(&components)
+            })
+        })
+        .collect::<Vec<_>>();
+    if candidates.len() != 1 {
+        return find_skill_dir_from(candidates);
+    }
+    find_skill_dir_from(collect_skill_dirs(&candidates[0])?)
+}
+
+fn find_skill_dir_from(mut found: Vec<PathBuf>) -> Result<PathBuf, SkillsRuntimeError> {
     found.sort();
     found.dedup();
     match found.as_slice() {
@@ -27,7 +57,16 @@ pub(super) fn find_skill_dir(root: &Path) -> Result<PathBuf, SkillsRuntimeError>
     }
 }
 
-fn collect_skill_dirs(root: &Path, found: &mut Vec<PathBuf>) -> Result<(), SkillsRuntimeError> {
+fn collect_skill_dirs(root: &Path) -> Result<Vec<PathBuf>, SkillsRuntimeError> {
+    let mut found = Vec::new();
+    collect_skill_dirs_into(root, &mut found)?;
+    Ok(found)
+}
+
+fn collect_skill_dirs_into(
+    root: &Path,
+    found: &mut Vec<PathBuf>,
+) -> Result<(), SkillsRuntimeError> {
     for entry in fs::read_dir(root)
         .map_err(|_| SkillsRuntimeError::NotASkill)?
         .flatten()
@@ -38,7 +77,7 @@ fn collect_skill_dirs(root: &Path, found: &mut Vec<PathBuf>) -> Result<(), Skill
             return Err(SkillsRuntimeError::NotASkill);
         }
         if metadata.is_dir() {
-            collect_skill_dirs(&path, found)?;
+            collect_skill_dirs_into(&path, found)?;
             continue;
         }
         if path.file_name().and_then(|name| name.to_str()) == Some("SKILL.md") {

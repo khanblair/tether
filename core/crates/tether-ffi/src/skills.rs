@@ -60,7 +60,7 @@ pub enum SkillsRuntimeError {
     /// Storage could not be read.
     #[error("skills are unavailable")]
     Unavailable,
-    /// The install source URL is not an allowed GitHub URL.
+    /// The install source URL is not an allowed remote skill URL.
     #[error("invalid skill URL")]
     InvalidUrl,
     /// The install source could not be downloaded.

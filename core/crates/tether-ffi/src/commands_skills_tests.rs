@@ -100,6 +100,20 @@ fn command_sheet_lists_skills_after_builtins_in_name_order() {
 }
 
 #[test]
+fn skill_commands_materializes_bundled_skills_in_the_files_root() {
+    let (dir, runtime) = fixture();
+
+    let commands = super::skill_commands(&runtime);
+
+    assert!(commands.iter().any(|command| command.name == "code-review"));
+    assert!(
+        dir.path()
+            .join("skills-bundled/code-review/SKILL.md")
+            .is_file()
+    );
+}
+
+#[test]
 fn resolving_a_skill_uses_the_skill_kind_and_prompt() {
     let (dir, runtime) = fixture();
     write_skill(dir.path(), "tdd", "Test first");

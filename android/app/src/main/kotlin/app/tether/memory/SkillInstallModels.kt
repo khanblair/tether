@@ -35,7 +35,6 @@ data class SkillInstallPreview(
 /** Specific install failures so the sheet can explain what the user can do next. */
 enum class SkillInstallProblem {
     BadUrl,
-    NotGithub,
     TooLarge,
     ScanBlocked,
     NameExists,
@@ -55,7 +54,6 @@ class SkillInstallFailure(
 fun SkillInstallProblem.messageRes(): Int =
     when (this) {
         SkillInstallProblem.BadUrl -> R.string.skills_install_error_bad_url
-        SkillInstallProblem.NotGithub -> R.string.skills_install_error_not_github
         SkillInstallProblem.TooLarge -> R.string.skills_install_error_too_large
         SkillInstallProblem.ScanBlocked -> R.string.skills_install_error_scan_blocked
         SkillInstallProblem.NameExists -> R.string.skills_install_error_name_exists

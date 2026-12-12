@@ -52,8 +52,11 @@ interface SkillsGateway {
     /** The sources and licenses text of the sample skills. */
     fun samplesNotice(): String
 
-    /** Previews a GitHub source in quarantine without installing it. */
+    /** Previews a GitHub or direct ZIP link in quarantine without installing it. */
     fun previewUrl(url: String): SkillInstallPreview
+
+    /** Previews pasted SKILL.md text in quarantine without installing it. */
+    fun previewText(text: String): SkillInstallPreview
 
     /** Previews a copied local ZIP in quarantine without installing it. */
     fun previewZip(path: String): SkillInstallPreview
@@ -147,6 +150,9 @@ class CoreSkillsGateway(
     override fun previewZip(path: String): SkillInstallPreview =
         installGuard { runtime.skillInstallPreviewZip(path).toPreview() }
 
+    override fun previewText(text: String): SkillInstallPreview =
+        installGuard { runtime.skillInstallPreviewText(text).toPreview() }
+
     override fun approveInstall(id: String): String =
         installGuard {
             runtime.approveSkillInstall(id, app.tether.core.generated.SkillScopeView.User).name
@@ -180,9 +186,6 @@ class CoreSkillsGateway(
         val uri = runCatching { URI(url) }.getOrNull()
         if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
             throw SkillInstallFailure(SkillInstallProblem.BadUrl)
-        }
-        if (uri.host != "github.com" && uri.host != "www.github.com") {
-            throw SkillInstallFailure(SkillInstallProblem.NotGithub)
         }
     }
 }

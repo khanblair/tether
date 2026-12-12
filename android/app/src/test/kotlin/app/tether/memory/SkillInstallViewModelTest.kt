@@ -42,6 +42,38 @@ class SkillInstallViewModelTest {
         }
 
     @Test
+    fun pasted_text_goes_to_the_gateway_untrimmed_and_then_waits_for_approval() =
+        runTest(dispatcher) {
+            val gateway = FakeSkillsGateway().also { it.preview = preview(canInstall = true) }
+            val vm = SkillInstallViewModel(gateway, dispatcher)
+            val text = "---\nname: fix-tests\ndescription: Fix tests\n---\nBody\n"
+
+            vm.showPaste(true)
+            vm.onTextChange(text)
+            vm.previewText()
+            advanceUntilIdle()
+
+            assertEquals(text, gateway.previewedText)
+            assertEquals(SkillInstallPhase.Preview, vm.state.value.phase)
+            assertTrue(vm.state.value.pasting)
+        }
+
+    @Test
+    fun a_failed_text_preview_keeps_the_text_and_shows_the_problem() =
+        runTest(dispatcher) {
+            val gateway = FakeSkillsGateway()
+            val vm = SkillInstallViewModel(gateway, dispatcher)
+
+            vm.onTextChange("not a skill")
+            vm.previewText()
+            advanceUntilIdle()
+
+            assertEquals("not a skill", vm.state.value.text)
+            assertEquals(SkillInstallProblem.Unavailable, vm.state.value.problem)
+            assertEquals(SkillInstallPhase.Idle, vm.state.value.phase)
+        }
+
+    @Test
     fun a_blocked_preview_cannot_be_approved() =
         runTest(dispatcher) {
             val gateway = FakeSkillsGateway().also { it.preview = preview(canInstall = false) }

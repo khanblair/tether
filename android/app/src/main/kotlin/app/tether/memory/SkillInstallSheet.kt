@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
@@ -72,46 +74,12 @@ fun SkillInstallSheet(
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
         ) {
             if (preview == null) {
-                item {
-                    ListRow(
-                        title = stringResource(R.string.skill_samples_title),
-                        subtitle = stringResource(R.string.skills_install_samples_body),
-                        onClick = {
-                            viewModel.cancel()
-                            onSamples()
-                        },
-                        trailing = {
-                            TetherIcon(
-                                icon = TetherIcons.ChevronRight,
-                                contentDescription = null,
-                                tint = TetherTheme.colors.text2,
-                                size = TetherSize.iconXs,
-                            )
-                        },
-                    )
-                }
-                item {
-                    AreaTextField(
-                        value = state.url,
-                        onValueChange = viewModel::onUrlChange,
-                        label = stringResource(R.string.skills_install_url_label),
-                        hint = stringResource(R.string.skills_install_url_hint),
-                    )
-                }
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
-                        PrimaryButton(
-                            label = stringResource(R.string.skills_install_preview),
-                            onClick = viewModel::previewUrl,
-                            enabled =
-                                state.url.isNotBlank() &&
-                                    state.phase != SkillInstallPhase.Loading,
-                        )
-                        TextButton(
-                            onClick = { launcher.launch(arrayOf("application/zip")) },
-                        ) { Text(stringResource(R.string.skills_install_pick_zip)) }
-                    }
-                }
+                sourceItems(
+                    state = state,
+                    viewModel = viewModel,
+                    onSamples = onSamples,
+                    onPickZip = { launcher.launch(arrayOf("application/zip")) },
+                )
             } else {
                 item { PreviewContent(preview) }
                 item {
@@ -157,6 +125,102 @@ fun SkillInstallSheet(
         }
     }
 }
+
+/** The first step of the sheet: the sample gallery, then a link or pasted text to preview. */
+private fun LazyListScope.sourceItems(
+    state: SkillInstallUiState,
+    viewModel: SkillInstallViewModel,
+    onSamples: () -> Unit,
+    onPickZip: () -> Unit,
+) {
+    item {
+        ListRow(
+            title = stringResource(R.string.skill_samples_title),
+            subtitle = stringResource(R.string.skills_install_samples_body),
+            onClick = {
+                viewModel.cancel()
+                onSamples()
+            },
+            trailing = {
+                TetherIcon(
+                    icon = TetherIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = TetherTheme.colors.text2,
+                    size = TetherSize.iconXs,
+                )
+            },
+        )
+    }
+    if (state.pasting) {
+        pasteItems(state, viewModel)
+    } else {
+        linkItems(state, viewModel, onPickZip)
+    }
+}
+
+private fun LazyListScope.pasteItems(
+    state: SkillInstallUiState,
+    viewModel: SkillInstallViewModel,
+) {
+    item {
+        AreaTextField(
+            value = state.text,
+            onValueChange = viewModel::onTextChange,
+            label = stringResource(R.string.skills_install_paste_label),
+            hint = stringResource(R.string.skills_install_paste_hint),
+            mono = true,
+            minLines = PASTE_MIN_LINES,
+        )
+    }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
+            PrimaryButton(
+                label = stringResource(R.string.skills_install_preview),
+                onClick = viewModel::previewText,
+                enabled = state.text.isNotBlank() && state.phase != SkillInstallPhase.Loading,
+            )
+            TextButton(onClick = { viewModel.showPaste(false) }) {
+                Text(stringResource(R.string.skills_install_use_link))
+            }
+        }
+    }
+}
+
+private fun LazyListScope.linkItems(
+    state: SkillInstallUiState,
+    viewModel: SkillInstallViewModel,
+    onPickZip: () -> Unit,
+) {
+    item {
+        AreaTextField(
+            value = state.url,
+            onValueChange = viewModel::onUrlChange,
+            label = stringResource(R.string.skills_install_url_label),
+            hint = stringResource(R.string.skills_install_url_hint),
+        )
+    }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
+            PrimaryButton(
+                label = stringResource(R.string.skills_install_preview),
+                onClick = viewModel::previewUrl,
+                enabled = state.url.isNotBlank() && state.phase != SkillInstallPhase.Loading,
+            )
+            TextButton(onClick = onPickZip) {
+                Text(stringResource(R.string.skills_install_pick_zip))
+            }
+        }
+    }
+    item {
+        SecondaryButton(
+            label = stringResource(R.string.skills_install_paste),
+            onClick = { viewModel.showPaste(true) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private const val PASTE_MIN_LINES = 6
 
 @Composable
 private fun PreviewContent(preview: SkillInstallPreview) {

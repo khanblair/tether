@@ -31,12 +31,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.DashboardCard
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
-import app.tether.design.components.TetherTextButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherTopBar
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.shell.BackButton
@@ -135,9 +135,10 @@ private fun ExportSection(
         working = state.working == VaultSyncAction.Export,
         report = state.reports[VaultSyncAction.Export],
     ) {
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.vault_sync_export_button),
             onClick = onPickExport,
+            modifier = Modifier.fillMaxWidth(),
             enabled = state.working == null,
         )
     }
@@ -154,9 +155,10 @@ private fun ImportSection(
         working = state.working == VaultSyncAction.Import,
         report = state.reports[VaultSyncAction.Import],
     ) {
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.vault_sync_import_button),
             onClick = onPickImport,
+            modifier = Modifier.fillMaxWidth(),
             enabled = state.working == null,
         )
     }
@@ -192,16 +194,17 @@ private fun FolderSection(
                 enabled = idle,
                 loading = state.working == VaultSyncAction.Sync,
             )
-            TetherTextButton(
+            SecondaryButton(
                 label = stringResource(R.string.vault_sync_folder_choose),
                 onClick = onPickFolder,
+                modifier = Modifier.fillMaxWidth(),
                 enabled = idle,
             )
-            TetherTextButton(
+            DangerButton(
                 label = stringResource(R.string.vault_sync_folder_stop),
                 onClick = onStop,
+                modifier = Modifier.fillMaxWidth(),
                 enabled = idle,
-                tone = TextButtonTone.Danger,
             )
         }
     }

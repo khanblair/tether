@@ -87,8 +87,10 @@ impl KnowledgeTools {
         catalog: &SkillsCatalog,
         name: &str,
         action: &str,
+        file: Option<&str>,
     ) -> Result<(), String> {
         if action == "create"
+            && file.is_none()
             && catalog
                 .listed()
                 .iter()

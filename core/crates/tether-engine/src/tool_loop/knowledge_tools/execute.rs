@@ -77,12 +77,12 @@ impl KnowledgeTools {
         let name = string(&call.payload, "name")?;
         let action = string(&call.payload, "action")?;
         let scope = parse_scope(&call.payload, self.project_root.is_some())?;
+        let file = call.payload.get("file").and_then(Value::as_str);
         if scope == SkillScope::User {
             Self::ensure_user_name_available(&self.catalog()?, name)?;
         } else {
-            Self::ensure_project_name_available(&self.catalog()?, name, action)?;
+            Self::ensure_project_name_available(&self.catalog()?, name, action, file)?;
         }
-        let file = call.payload.get("file").and_then(Value::as_str);
         if scope == SkillScope::Project {
             return self.execute_project_skill(action, name, file, &call.payload);
         }

@@ -55,6 +55,18 @@ fn project_create(
     )
 }
 
+fn project_reference_create(
+    tools: &KnowledgeTools,
+    guard: &PathGuard,
+    file: &str,
+) -> Result<crate::PreparedCall, String> {
+    tools.prepare(
+        "skill_manage",
+        &json!({"action":"create","name":"project-skill","content":"Reference body","file":file,"scope":"project"}).to_string(),
+        &PrepareContext { guard },
+    )
+}
+
 #[tokio::test]
 async fn project_create_writes_only_the_project_skill_folder() {
     let (directory, workspace, user_dir, tools, guard) = project_fixture(true);
@@ -162,6 +174,42 @@ fn project_create_rejects_an_existing_trusted_project_skill() {
         project_create(&tools, &guard).unwrap_err(),
         "skill already exists"
     );
+}
+
+#[tokio::test]
+async fn project_create_adds_a_reference_to_an_existing_trusted_project_skill() {
+    let (_directory, workspace, _user_dir, tools, guard) = project_fixture(true);
+    fs::create_dir_all(workspace.join(".tether/skills/project-skill")).unwrap();
+    fs::write(
+        workspace.join(".tether/skills/project-skill/SKILL.md"),
+        CONTENT,
+    )
+    .unwrap();
+
+    let call = project_reference_create(&tools, &guard, "references/guide.md").unwrap();
+    execute(&tools, call, &guard).await.unwrap();
+
+    assert_eq!(
+        fs::read_to_string(workspace.join(".tether/skills/project-skill/references/guide.md"))
+            .unwrap(),
+        "Reference body"
+    );
+}
+
+#[test]
+fn project_create_rejects_a_reference_outside_an_existing_skill() {
+    let (_directory, workspace, _user_dir, tools, guard) = project_fixture(true);
+    fs::create_dir_all(workspace.join(".tether/skills/project-skill")).unwrap();
+    fs::write(
+        workspace.join(".tether/skills/project-skill/SKILL.md"),
+        CONTENT,
+    )
+    .unwrap();
+
+    let error = project_reference_create(&tools, &guard, "../x").unwrap_err();
+
+    assert_eq!(error, "invalid skill path");
+    assert!(!workspace.join(".tether/skills/x").exists());
 }
 
 #[tokio::test]

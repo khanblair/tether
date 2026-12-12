@@ -60,6 +60,7 @@ class FakeSkillsGateway(
     val enabledCalls = mutableListOf<Pair<String, Boolean>>()
     val cancelled = mutableListOf<String>()
     var preview: SkillInstallPreview? = null
+    var previewedText: String? = null
     var upkeepArchived = 0
 
     /** Throws this from the next call of any kind, then clears itself. */
@@ -102,6 +103,12 @@ class FakeSkillsGateway(
 
     override fun previewUrl(url: String): SkillInstallPreview {
         failIfSet()
+        return preview ?: throw SkillInstallFailure(SkillInstallProblem.Unavailable)
+    }
+
+    override fun previewText(text: String): SkillInstallPreview {
+        failIfSet()
+        previewedText = text
         return preview ?: throw SkillInstallFailure(SkillInstallProblem.Unavailable)
     }
 

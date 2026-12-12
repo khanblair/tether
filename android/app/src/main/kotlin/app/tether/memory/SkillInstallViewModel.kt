@@ -19,6 +19,8 @@ enum class SkillInstallPhase { Idle, Loading, Preview, Installing }
 data class SkillInstallUiState(
     val phase: SkillInstallPhase = SkillInstallPhase.Idle,
     val url: String = "",
+    val text: String = "",
+    val pasting: Boolean = false,
     val preview: SkillInstallPreview? = null,
     val problem: SkillInstallProblem? = null,
     val installedName: String? = null,
@@ -35,29 +37,27 @@ class SkillInstallViewModel(
 
     fun onUrlChange(url: String) = mutableState.update { it.copy(url = url, problem = null) }
 
+    fun onTextChange(text: String) = mutableState.update { it.copy(text = text, problem = null) }
+
+    fun showPaste(pasting: Boolean) =
+        mutableState.update { it.copy(pasting = pasting, problem = null) }
+
     fun previewUrl() {
         val url = state.value.url.trim()
-        mutableState.update { it.copy(phase = SkillInstallPhase.Loading, problem = null) }
-        viewModelScope.launch {
-            callCore(io) { gateway.previewUrl(url) }.fold(
-                onSuccess = { preview ->
-                    mutableState.update {
-                        it.copy(
-                            phase = SkillInstallPhase.Preview,
-                            preview = preview,
-                            problem = null,
-                        )
-                    }
-                },
-                onFailure = { failure -> fail(failure) },
-            )
-        }
+        preview { gateway.previewUrl(url) }
     }
 
-    fun previewZip(path: String) {
+    fun previewText() {
+        val text = state.value.text
+        preview { gateway.previewText(text) }
+    }
+
+    fun previewZip(path: String) = preview { gateway.previewZip(path) }
+
+    private fun preview(load: () -> SkillInstallPreview) {
         mutableState.update { it.copy(phase = SkillInstallPhase.Loading, problem = null) }
         viewModelScope.launch {
-            callCore(io) { gateway.previewZip(path) }.fold(
+            callCore(io) { load() }.fold(
                 onSuccess = { preview ->
                     mutableState.update {
                         it.copy(

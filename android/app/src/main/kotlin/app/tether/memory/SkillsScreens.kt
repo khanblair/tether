@@ -3,6 +3,7 @@ package app.tether.memory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListRow
+import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherSearchField
 import app.tether.design.components.TetherTextButton
@@ -146,10 +148,12 @@ private fun SkillsContent(
             modifier = Modifier.padding(vertical = TetherSpace.space6),
             body = stringResource(R.string.skills_empty),
         )
-        TetherTextButton(
-            label = stringResource(R.string.skills_browse_samples),
-            onClick = onSamples,
-        )
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            PrimaryButton(
+                label = stringResource(R.string.skills_browse_samples),
+                onClick = onSamples,
+            )
+        }
         return
     }
     TetherSearchField(

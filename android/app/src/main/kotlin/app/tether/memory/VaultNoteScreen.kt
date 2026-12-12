@@ -31,6 +31,7 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListRow
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
@@ -116,7 +117,11 @@ private fun NoteContent(
     val note = state.note ?: return
     NoteHeader(description = note.description, type = note.noteType, tags = note.tags)
     NoteBody(parts = state.parts, onLink = { openLink(it, onOpenNote) })
-    TetherTextButton(label = stringResource(R.string.vault_note_map), onClick = onMap)
+    SecondaryButton(
+        label = stringResource(R.string.vault_note_map),
+        onClick = onMap,
+        modifier = Modifier.fillMaxWidth(),
+    )
     if (state.backlinks.isNotEmpty()) {
         SectionTitle(text = stringResource(R.string.vault_backlinks_title, state.backlinks.size))
         BacklinkGroup(paths = state.backlinks.map { it.from }, onOpen = onOpenNote)

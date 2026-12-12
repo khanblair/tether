@@ -189,7 +189,7 @@ class ScheduleRunService : Service() {
             connections[taskId] = connection
             val prompt = groundedPrompt(task.draft, module.databasePath)
             val bypass = task.draft.permissionMode.runsInBypass()
-            val status = runTurn(connection, prompt, bypass, workspace = !chat)
+            val status = runTurn(connection, prompt, bypass)
             finish(run, status, approvalReason(status), sessionId)
             notices.finished(
                 taskId,
@@ -205,21 +205,19 @@ class ScheduleRunService : Service() {
     }
 
     /**
-     * Runs the turn. A Bypass task in a project turns Bypass on first, and clears the saved
-     * reminder when the turn ends, however it ends.
+     * Runs the turn. A Bypass task, in a project or in a chat, turns Bypass on first and clears
+     * the saved reminder when the turn ends, however it ends.
      */
     private suspend fun runTurn(
         connection: SessionConnection,
         prompt: String,
         bypass: Boolean,
-        workspace: Boolean,
     ): String {
-        val inBypass = bypass && workspace
-        if (inBypass) connection.settings.enableBypass(connection.sessionId)
+        if (bypass) connection.settings.enableBypass(connection.sessionId)
         try {
             return runTurnAndWait(connection, prompt, bypass).toRunStatus()
         } finally {
-            if (inBypass) forgetBypass(connection)
+            if (bypass) forgetBypass(connection)
         }
     }
 

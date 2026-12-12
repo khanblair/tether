@@ -23,8 +23,8 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.di.LogGateway
 import app.tether.messages.AppMessages
@@ -329,7 +329,7 @@ private fun ClearCachesRow(onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = TetherSpace.space2),
         horizontalArrangement = Arrangement.End,
     ) {
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.storage_clear_caches),
             onClick = onClick,
         )

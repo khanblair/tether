@@ -3,6 +3,7 @@ package app.tether.storage.projects
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,9 +15,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.DangerButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSpace
 import app.tether.storage.ConfirmDestructiveSheet
 import app.tether.storage.DeleteFiles
@@ -88,20 +90,22 @@ private fun ProjectActionsSheet(
             )
             if (project.inPrivateStorage) {
                 if (project.isArchived) {
-                    TetherTextButton(
+                    SecondaryButton(
                         label = stringResource(R.string.restore_file_action),
                         onClick = { onChoose(ProjectSheetStep.RestoreFromFile) },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
-                    TetherTextButton(
+                    SecondaryButton(
                         label = stringResource(R.string.archive_file_action),
                         onClick = { onChoose(ProjectSheetStep.ArchiveToFile) },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                TetherTextButton(
+                DangerButton(
                     label = stringResource(R.string.storage_projects_action_delete),
                     onClick = { onChoose(ProjectSheetStep.ConfirmDelete) },
-                    tone = TextButtonTone.Danger,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 Text(
@@ -109,18 +113,20 @@ private fun ProjectActionsSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = TetherTheme.colors.text2,
                 )
-                TetherTextButton(
+                SecondaryButton(
                     label = stringResource(R.string.storage_projects_action_remove),
                     onClick = { onChoose(ProjectSheetStep.ConfirmKeep) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 TetherTextButton(
                     label = stringResource(R.string.storage_cancel),
                     onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                TetherTextButton(
+                DangerButton(
                     label = stringResource(R.string.storage_projects_action_delete_files),
                     onClick = { onChoose(ProjectSheetStep.ConfirmDelete) },
-                    tone = TextButtonTone.Danger,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

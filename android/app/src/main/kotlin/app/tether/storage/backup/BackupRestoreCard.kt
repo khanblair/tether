@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,8 +21,8 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.projectarchive.toArchiveUri
 import app.tether.storage.ConfirmDestructiveSheet
@@ -199,7 +201,11 @@ private fun StagedStep(onCancel: () -> Unit) {
         style = MaterialTheme.typography.bodyMedium,
         color = TetherTheme.colors.text,
     )
-    TetherTextButton(label = stringResource(R.string.backup_cancel_restore), onClick = onCancel)
+    SecondaryButton(
+        label = stringResource(R.string.backup_cancel_restore),
+        onClick = onCancel,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** The check stopped. Nothing live changed; the person can pick again. */
@@ -209,5 +215,9 @@ private fun FailedStep(
     onRetry: () -> Unit,
 ) {
     InlineBanner(text = backupFailureText(failure), tone = BannerTone.Danger)
-    TetherTextButton(label = stringResource(R.string.backup_try_again), onClick = onRetry)
+    SecondaryButton(
+        label = stringResource(R.string.backup_try_again),
+        onClick = onRetry,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }

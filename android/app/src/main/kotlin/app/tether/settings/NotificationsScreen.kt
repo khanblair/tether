@@ -2,8 +2,10 @@ package app.tether.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -15,9 +17,9 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.StatusBadge
-import app.tether.design.components.TetherTextButton
 
 /**
  * Notification channels and the permission state. When the system blocks notifications, the
@@ -80,9 +82,10 @@ private fun BlockedNotes(
             onClick = onAskForPermission,
         )
     }
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.settings_area_open_system_settings),
         onClick = onOpenAppSettings,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 

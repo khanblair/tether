@@ -1,5 +1,6 @@
 package app.tether.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,10 +24,10 @@ import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.ShowMoreRow
 import app.tether.design.components.TetherSheet
-import app.tether.design.components.TetherTextButton
 import app.tether.design.components.hiddenBeyond
 import app.tether.design.components.limitedTo
 import app.tether.design.tokens.TetherBorder
@@ -180,10 +182,12 @@ private fun ModelPickSheet(
                     color = TetherTheme.colors.text2,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TetherTextButton(
-                    label = stringResource(R.string.settings_area_open_providers),
-                    onClick = onOpenProviders,
-                )
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PrimaryButton(
+                        label = stringResource(R.string.settings_area_open_providers),
+                        onClick = onOpenProviders,
+                    )
+                }
             }
             if (target is ModelTarget.Project) {
                 ListGroup {

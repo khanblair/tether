@@ -2,6 +2,7 @@ package app.tether.storage.resources
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,8 +21,8 @@ import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 
 /**
@@ -55,10 +56,11 @@ fun ResourceUsageCard(viewModel: ResourceUsageViewModel) {
                 tone = BannerTone.Danger,
             )
         }
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.resource_refresh),
             onClick = viewModel::refresh,
             enabled = !state.loading,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

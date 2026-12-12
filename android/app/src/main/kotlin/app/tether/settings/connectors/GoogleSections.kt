@@ -13,13 +13,13 @@ import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.TetherTextButton
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSpace
 import app.tether.storage.ConfirmDestructiveSheet
 
@@ -132,10 +132,10 @@ internal fun GoogleSignedIn(
     notice?.let {
         InlineBanner(text = stringResource(it.messageRes()), tone = BannerTone.Danger)
     }
-    TetherTextButton(
+    DangerButton(
         label = stringResource(R.string.google_disconnect),
         onClick = onDisconnect,
-        tone = TextButtonTone.Danger,
+        modifier = Modifier.fillMaxWidth(),
         icon = TetherIcons.Trash2,
     )
 }

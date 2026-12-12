@@ -26,8 +26,8 @@ import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherSheet
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.projectarchive.ProgressWithText
 import app.tether.projectarchive.toArchiveUri
@@ -106,7 +106,11 @@ private fun WaitingContent(onCancel: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = TetherTheme.colors.text2,
         )
-        TetherTextButton(label = stringResource(R.string.archive_file_cancel), onClick = onCancel)
+        SecondaryButton(
+            label = stringResource(R.string.archive_file_cancel),
+            onClick = onCancel,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -131,7 +135,11 @@ private fun FailedRestoreContent(
         modifier = Modifier.fillMaxWidth().padding(horizontal = TetherSpace.space4),
     ) {
         InlineBanner(text = stringResource(problem.messageRes()), tone = BannerTone.Danger)
-        TetherTextButton(label = stringResource(R.string.archive_file_close), onClick = onClose)
+        SecondaryButton(
+            label = stringResource(R.string.archive_file_close),
+            onClick = onClose,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

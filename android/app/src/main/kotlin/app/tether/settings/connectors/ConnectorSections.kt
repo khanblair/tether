@@ -17,13 +17,13 @@ import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.DangerButton
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SecretField
 import app.tether.design.components.SectionTitle
-import app.tether.design.components.TetherTextButton
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSpace
 import app.tether.storage.ConfirmDestructiveSheet
 
@@ -134,9 +134,10 @@ internal fun PairSection(
     val canPair = status.configured && !state.busy
     val pairLabel =
         if (offer != null) R.string.connectors_pair_new_code else R.string.connectors_pair_button
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(pairLabel),
         onClick = handlers.onPair,
+        modifier = Modifier.fillMaxWidth(),
         enabled = canPair,
     )
     if (!status.configured) {
@@ -204,10 +205,10 @@ internal fun RemoveBotAction(
     busy: Boolean,
     onRemove: () -> Unit,
 ) {
-    TetherTextButton(
+    DangerButton(
         label = stringResource(R.string.connectors_remove),
         onClick = onRemove,
-        tone = TextButtonTone.Danger,
+        modifier = Modifier.fillMaxWidth(),
         icon = TetherIcons.Trash2,
         enabled = !busy,
     )

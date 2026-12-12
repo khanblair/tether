@@ -4,11 +4,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,8 +21,8 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.projectarchive.toArchiveUri
 import app.tether.storage.resources.byteLabel
@@ -207,11 +209,19 @@ private fun CreateStatus(
                 style = MaterialTheme.typography.bodyMedium,
                 color = TetherTheme.colors.text,
             )
-            TetherTextButton(label = stringResource(R.string.backup_dismiss), onClick = onDismiss)
+            SecondaryButton(
+                label = stringResource(R.string.backup_dismiss),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         is CreateStep.Failed -> {
             InlineBanner(text = backupFailureText(step.failure), tone = BannerTone.Danger)
-            TetherTextButton(label = stringResource(R.string.backup_try_again), onClick = onDismiss)
+            SecondaryButton(
+                label = stringResource(R.string.backup_try_again),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

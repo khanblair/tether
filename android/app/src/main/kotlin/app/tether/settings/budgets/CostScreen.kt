@@ -14,11 +14,11 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.DataTable
 import app.tether.design.components.InlineBanner
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.SegmentedControl
 import app.tether.design.components.StatItem
 import app.tether.design.components.StatRow
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.greeting.GreetingKind
 import app.tether.greeting.ListGreeting
@@ -44,7 +44,7 @@ fun CostScreen(
                     text = stringResource(R.string.budgets_cost_failed),
                     tone = BannerTone.Danger,
                 )
-                TetherTextButton(
+                SecondaryButton(
                     label = stringResource(R.string.budgets_try_again),
                     onClick = onRetry,
                 )

@@ -15,13 +15,26 @@ use crate::{
 mod runs;
 
 const FILE_NAME: &str = "schedules.json";
+const CURRENT_DATABASE_VERSION: u32 = 1;
 const MAX_MISSED_MS: i64 = 60 * 60 * 1000;
 const DELAYED_MS: i64 = 5 * 60 * 1000;
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Database {
+    #[serde(default)]
+    version: u32,
     tasks: Vec<ScheduleTask>,
     runs: Vec<Run>,
+}
+
+impl Default for Database {
+    fn default() -> Self {
+        Self {
+            version: CURRENT_DATABASE_VERSION,
+            tasks: Vec::new(),
+            runs: Vec::new(),
+        }
+    }
 }
 
 /// Durable local task definitions and run history.
@@ -41,11 +54,16 @@ impl ScheduleStore {
         if !path.exists() {
             fs::write(&path, serde_json::to_vec(&Database::default())?)?;
         }
-        let _: Database = serde_json::from_slice(&fs::read(&path)?)?;
-        Ok(Self {
+        let store = Self {
             path,
             lock: Mutex::new(()),
-        })
+        };
+        let mut database = store.read()?;
+        if database.version < CURRENT_DATABASE_VERSION {
+            migrate_database(&mut database);
+            store.write(&database)?;
+        }
+        Ok(store)
     }
 
     /// Lists tasks in title order.
@@ -259,7 +277,7 @@ impl ScheduleStore {
             time_zone_id: "UTC".into(),
             requires_network: template.required_capability.contains("network")
                 || template.required_capability.contains("GitHub"),
-            permission_mode: PermissionMode::Ask,
+            permission_mode: PermissionMode::Bypass,
             max_spend_minor: None,
         })
     }
@@ -274,6 +292,15 @@ impl ScheduleStore {
         fs::rename(temporary, &self.path)?;
         Ok(())
     }
+}
+
+fn migrate_database(database: &mut Database) {
+    for task in &mut database.tasks {
+        if task.draft.permission_mode == PermissionMode::Ask {
+            task.draft.permission_mode = PermissionMode::Bypass;
+        }
+    }
+    database.version = CURRENT_DATABASE_VERSION;
 }
 
 fn find_task_mut<'a>(
@@ -400,6 +427,128 @@ mod tests {
             assert_eq!(task.draft.template_id.as_deref(), Some(template.id));
             assert_ne!(task.id, another.id);
         }
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the migration fixture keeps the version-0 JSON shape explicit"
+    )]
+    fn v0_ask_tasks_migrate_once_and_preserve_later_ask_choice() {
+        let dir = tempfile::tempdir().unwrap();
+        let v0 = r#"{
+            "tasks": [
+                {
+                    "id": "ask-task",
+                    "draft": {
+                        "title": "Ask",
+                        "prompt": "Prompt",
+                        "project_id": "project-1",
+                        "provider": "provider",
+                        "model_id": "model",
+                        "recurrence": {"frequency": "daily", "hour": 9, "minute": 0, "day_of_week": null},
+                        "time_zone_id": "UTC",
+                        "requires_network": false,
+                        "permission_mode": "ask",
+                        "max_spend_minor": null
+                    },
+                    "enabled": false,
+                    "next_run_at_ms": null,
+                    "last_run_at_ms": null,
+                    "last_status": null,
+                    "running_run_id": null
+                },
+                {
+                    "id": "plan-task",
+                    "draft": {
+                        "title": "Plan",
+                        "prompt": "Prompt",
+                        "project_id": "project-1",
+                        "provider": "provider",
+                        "model_id": "model",
+                        "recurrence": {"frequency": "daily", "hour": 9, "minute": 0, "day_of_week": null},
+                        "time_zone_id": "UTC",
+                        "requires_network": false,
+                        "permission_mode": "plan",
+                        "max_spend_minor": null
+                    },
+                    "enabled": false,
+                    "next_run_at_ms": null,
+                    "last_run_at_ms": null,
+                    "last_status": null,
+                    "running_run_id": null
+                },
+                {
+                    "id": "accept-edits-task",
+                    "draft": {
+                        "title": "Accept edits",
+                        "prompt": "Prompt",
+                        "project_id": "project-1",
+                        "provider": "provider",
+                        "model_id": "model",
+                        "recurrence": {"frequency": "daily", "hour": 9, "minute": 0, "day_of_week": null},
+                        "time_zone_id": "UTC",
+                        "requires_network": false,
+                        "permission_mode": "accept_edits",
+                        "max_spend_minor": null
+                    },
+                    "enabled": false,
+                    "next_run_at_ms": null,
+                    "last_run_at_ms": null,
+                    "last_status": null,
+                    "running_run_id": null
+                }
+            ],
+            "runs": []
+        }"#;
+        fs::write(dir.path().join(FILE_NAME), v0).unwrap();
+
+        let store = ScheduleStore::open(dir.path()).unwrap();
+        assert_eq!(
+            store.get("ask-task").unwrap().draft.permission_mode,
+            PermissionMode::Bypass
+        );
+        assert_eq!(
+            store.get("plan-task").unwrap().draft.permission_mode,
+            PermissionMode::Plan
+        );
+        assert_eq!(
+            store
+                .get("accept-edits-task")
+                .unwrap()
+                .draft
+                .permission_mode,
+            PermissionMode::AcceptEdits
+        );
+        let saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.path().join(FILE_NAME)).unwrap()).unwrap();
+        assert_eq!(saved["version"], 1);
+
+        let mut ask_draft = store.get("ask-task").unwrap().draft;
+        ask_draft.permission_mode = PermissionMode::Ask;
+        store.update("ask-task", ask_draft, 0).unwrap();
+        drop(store);
+
+        let reopened = ScheduleStore::open(dir.path()).unwrap();
+        assert_eq!(
+            reopened.get("ask-task").unwrap().draft.permission_mode,
+            PermissionMode::Ask
+        );
+        let saved_again: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.path().join(FILE_NAME)).unwrap()).unwrap();
+        assert_eq!(saved_again["version"], 1);
+    }
+
+    #[test]
+    fn template_drafts_start_in_bypass() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ScheduleStore::open(dir.path()).unwrap();
+
+        let task = store
+            .create_from_template("daily-project-briefing")
+            .unwrap();
+
+        assert_eq!(task.draft.permission_mode, PermissionMode::Bypass);
     }
 
     #[test]

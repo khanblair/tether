@@ -9,11 +9,11 @@ use crate::approvals::ApprovalBroker;
 use crate::{CheckpointView, EventSink, MessageView, ProviderView, SecretVault, SessionRecordView};
 use tether_engine::SessionHandle;
 use tether_engine::prompt::PromptSources;
-use tether_store::SessionRecord;
 use tether_store::Store;
+use tether_store::{SessionOrigin, SessionRecord};
 #[cfg(test)]
-use tether_types::Provider;
-use tether_types::{ModelRef, PermissionMode, ProjectId, SessionId};
+use tether_types::{PermissionMode, Provider};
+use tether_types::{ProjectId, SessionId};
 
 #[path = "sessions/provider.rs"]
 mod provider;
@@ -52,6 +52,11 @@ mod recovery;
 mod rewind_message;
 mod runner_turns;
 mod runs;
+#[path = "sessions/scheduled.rs"]
+mod scheduled;
+#[cfg(test)]
+#[path = "sessions/scheduled_tests.rs"]
+mod scheduled_tests;
 #[path = "sessions/start.rs"]
 mod start;
 #[cfg(test)]
@@ -134,23 +139,7 @@ impl SessionRuntime {
         provider: ProviderView,
         model_id: &str,
     ) -> Result<SessionRecordView, SessionRuntimeError> {
-        if model_id.trim().is_empty() {
-            return Err(SessionRuntimeError::EmptyInput);
-        }
-        let mut store = self.store()?;
-        let mut session = store
-            .create_session(
-                &ProjectId::new(project_id),
-                &ModelRef {
-                    provider: provider.into(),
-                    model_id: model_id.into(),
-                },
-                PermissionMode::Ask,
-                now_ms(),
-            )
-            .map_err(|_| SessionRuntimeError::Unavailable)?;
-        chat::settle_native_search(&store, &mut session)?;
-        Ok(Self::session_view(&session))
+        self.create_session_with_origin(project_id, provider, model_id, SessionOrigin::User)
     }
 
     /// Reads saved session settings, including a recovered Interrupted status.

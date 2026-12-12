@@ -1439,6 +1439,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_list_runs(
     ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_create_scheduled_chat_session(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_create_scheduled_session(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_mark_sessions_scheduled(
+    ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_discard_empty_sessions(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_start_chat_session(
@@ -2323,6 +2329,12 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_list_runs(`ptr`: Long,`projectId`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_create_scheduled_chat_session(`ptr`: Long,`provider`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_create_scheduled_session(`ptr`: Long,`projectId`: RustBuffer.ByValue,`provider`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_mark_sessions_scheduled(`ptr`: Long,`sessionIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_discard_empty_sessions(`ptr`: Long,`minAgeMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
     external fun uniffi_tether_core_fn_method_sessionruntime_start_chat_session(`ptr`: Long,`provider`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -3407,6 +3419,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_list_runs() and 0xFFFF) != 1860) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_create_scheduled_chat_session() and 0xFFFF) != 40381) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_create_scheduled_session() and 0xFFFF) != 36983) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_mark_sessions_scheduled() and 0xFFFF) != 37272) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_discard_empty_sessions() and 0xFFFF) != 6871) {
@@ -17287,6 +17308,31 @@ public interface SessionRuntimeInterface {
     fun `listRuns`(`projectId`: kotlin.String, `limit`: kotlin.UInt): List<RunHistoryView>
     
     /**
+     * Creates a new scheduled session in the hidden chat workspace.
+     *
+     * # Errors
+     * Returns `EmptyInput` for an empty model, or `Unavailable` when chat storage fails.
+     */
+    fun `createScheduledChatSession`(`provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView
+    
+    /**
+     * Creates a session for one scheduled run. It is always new, and every session list, count,
+     * and search leaves it out. Loading it by id still works.
+     *
+     * # Errors
+     * Returns an error for an empty model or a missing project.
+     */
+    fun `createScheduledSession`(`projectId`: kotlin.String, `provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView
+    
+    /**
+     * Marks existing sessions as scheduled-run sessions. Unknown ids are ignored.
+     *
+     * # Errors
+     * Returns an error when the database cannot be opened or updated.
+     */
+    fun `markSessionsScheduled`(`sessionIds`: List<kotlin.String>)
+    
+    /**
      * Deletes old empty sessions, excluding sessions with open runners.
      *
      * # Errors
@@ -19046,6 +19092,72 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Creates a new scheduled session in the hidden chat workspace.
+     *
+     * # Errors
+     * Returns `EmptyInput` for an empty model, or `Unavailable` when chat storage fails.
+     */
+    @Throws(SessionRuntimeException::class)override fun `createScheduledChatSession`(`provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView {
+            return FfiConverterTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_create_scheduled_chat_session(
+        it,
+        
+        FfiConverterTypeProviderView.lower(`provider`),
+        FfiConverterString.lower(`modelId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Creates a session for one scheduled run. It is always new, and every session list, count,
+     * and search leaves it out. Loading it by id still works.
+     *
+     * # Errors
+     * Returns an error for an empty model or a missing project.
+     */
+    @Throws(SessionRuntimeException::class)override fun `createScheduledSession`(`projectId`: kotlin.String, `provider`: ProviderView, `modelId`: kotlin.String): SessionRecordView {
+            return FfiConverterTypeSessionRecordView.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_create_scheduled_session(
+        it,
+        
+        FfiConverterString.lower(`projectId`),
+        FfiConverterTypeProviderView.lower(`provider`),
+        FfiConverterString.lower(`modelId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Marks existing sessions as scheduled-run sessions. Unknown ids are ignored.
+     *
+     * # Errors
+     * Returns an error when the database cannot be opened or updated.
+     */
+    @Throws(SessionRuntimeException::class)override fun `markSessionsScheduled`(`sessionIds`: List<kotlin.String>)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_mark_sessions_scheduled(
+        it,
+        
+        FfiConverterSequenceString.lower(`sessionIds`),_status)
+}
+    }
+    
     
 
     
@@ -30351,7 +30463,7 @@ data class ScheduleDraftView (
     var `requiresNetwork`: kotlin.Boolean
     , 
     /**
-     * Ask, accept_edits, or plan.
+     * Ask, accept_edits, plan, or bypass.
      */
     var `permissionMode`: kotlin.String
     , 

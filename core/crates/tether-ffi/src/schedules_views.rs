@@ -33,7 +33,7 @@ pub struct ScheduleDraftView {
     pub time_zone_id: String,
     /// Require an active connection.
     pub requires_network: bool,
-    /// Ask, accept_edits, or plan.
+    /// Ask, accept_edits, plan, or bypass.
     pub permission_mode: String,
     /// Per-run spend cap in minor units.
     pub max_spend_minor: Option<u64>,
@@ -107,6 +107,7 @@ impl TryFrom<ScheduleDraftView> for ScheduleDraft {
             "ask" => PermissionMode::Ask,
             "acceptedits" | "accept_edits" => PermissionMode::AcceptEdits,
             "plan" => PermissionMode::Plan,
+            "bypass" => PermissionMode::Bypass,
             _ => return Err(ScheduleRuntimeError::Invalid),
         };
         Ok(Self {
@@ -153,6 +154,7 @@ impl From<ScheduleDraft> for ScheduleDraftView {
                 PermissionMode::Ask => "ask",
                 PermissionMode::AcceptEdits => "accept_edits",
                 PermissionMode::Plan => "plan",
+                PermissionMode::Bypass => "bypass",
             }
             .into(),
             max_spend_minor: value.max_spend_minor,
@@ -202,5 +204,37 @@ const fn status_name(status: RunStatus) -> &'static str {
         RunStatus::Completed => "completed",
         RunStatus::Stopped => "stopped",
         RunStatus::Missed => "missed",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn draft_view(permission_mode: &str) -> ScheduleDraftView {
+        ScheduleDraftView {
+            template_id: None,
+            title: "Briefing".into(),
+            prompt: "Summarize the project".into(),
+            project_id: String::new(),
+            provider: String::new(),
+            model_id: String::new(),
+            frequency: "DAILY".into(),
+            hour: 9,
+            minute: 0,
+            day_of_week: None,
+            time_zone_id: "UTC".into(),
+            requires_network: true,
+            permission_mode: permission_mode.into(),
+            max_spend_minor: None,
+        }
+    }
+
+    #[test]
+    fn bypass_permission_mode_round_trips() {
+        let draft: ScheduleDraft = draft_view("ByPaSs").try_into().unwrap();
+
+        assert_eq!(draft.permission_mode, PermissionMode::Bypass);
+        assert_eq!(ScheduleDraftView::from(draft).permission_mode, "bypass");
     }
 }

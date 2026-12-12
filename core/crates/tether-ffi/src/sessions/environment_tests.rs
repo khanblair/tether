@@ -6,6 +6,7 @@ use super::environment::LiveEnvironment;
 use super::open::skill_catalog;
 use crate::{CoreEventView, EventSink, SecretsPlatformFailure};
 use tether_engine::EnvironmentSource;
+use tether_skills::SkillSource;
 use tether_store::{GitIdentity, Store, project_dir};
 use tether_types::{PermissionMode, ProjectId, SessionId};
 
@@ -192,6 +193,27 @@ fn skills_count_uses_the_same_live_catalog() {
     let catalog = skill_catalog(&store, None, fixture.directory.path(), &fixture.project_id)
         .expect("catalog");
     assert_eq!(report.skills, catalog.skills.len());
+}
+
+#[test]
+fn bundled_skills_use_the_files_root_for_catalog() {
+    let fixture = Fixture::new();
+    let store = Store::open(&fixture.database).expect("store");
+
+    let catalog = skill_catalog(&store, None, fixture.directory.path(), &fixture.project_id)
+        .expect("catalog");
+    let bundled_root = fixture.directory.path().join("skills-bundled");
+
+    assert_eq!(catalog.skills.len(), 5);
+    assert!(catalog.skills.iter().all(|skill| {
+        skill.source == SkillSource::Bundled && skill.dir.starts_with(&bundled_root)
+    }));
+    assert!(
+        catalog
+            .skills
+            .iter()
+            .all(|skill| !skill.dir.starts_with(env!("CARGO_MANIFEST_DIR")))
+    );
 }
 
 #[test]

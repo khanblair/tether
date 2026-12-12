@@ -11,6 +11,7 @@ use tether_workspace::PathGuard;
 use super::artifact_source;
 use super::chat_tools::{chat_tool_runtime, session_root};
 use super::environment::LiveEnvironment;
+use super::skill_install_tool;
 use super::{
     ApprovalBroker, SessionRunner, SessionRuntime, SessionRuntimeError, open_registry,
     provider_key, session_provider_factory,
@@ -263,13 +264,20 @@ pub(super) fn session_tool_runtime(
     if let Some(handler) = google_handler(&wiring.vault) {
         handlers.push(handler);
     }
-    handlers.push(Arc::new(tether_engine::KnowledgeTools::new(
-        catalog_source,
-        wiring.files_root.join("skills"),
-        wiring.files_root.join("memory"),
-        wiring.files_root.join("memory").join("vault"),
-        Arc::new(Mutex::new(knowledge_store)),
-    )));
+    handlers.push(Arc::new(
+        tether_engine::KnowledgeTools::new(
+            catalog_source,
+            wiring.files_root.join("skills"),
+            wiring.files_root.join("memory"),
+            wiring.files_root.join("memory").join("vault"),
+            Arc::new(Mutex::new(knowledge_store)),
+        )
+        .with_project_skills(project_root.clone()),
+    ));
+    handlers.push(skill_install_tool::SkillInstallTool::from_wiring(
+        &wiring,
+        Some(session.project_id.as_str().to_owned()),
+    )?);
     handlers.push(artifact_source::handler(&wiring, session)?);
     handlers.push(Arc::new(tether_engine::ProcessTools::new(Arc::clone(
         &background,
@@ -305,7 +313,7 @@ pub(super) fn skill_catalog(
         project_root,
         project_trusted: trusted,
         user_dir: &files_root.join("skills"),
-        bundled: &tether_skills::bundled::discovery_skills(&tether_skills::bundled::package_root()),
+        bundled: &crate::skills_bundled::bundled_skills(files_root),
     });
     for name in store
         .disabled_skills()

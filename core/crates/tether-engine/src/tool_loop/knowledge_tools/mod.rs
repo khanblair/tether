@@ -141,16 +141,17 @@ impl KnowledgeTools {
         let scope = parse_scope(value, self.project_root.is_some())?;
         valid_skill_name(name)?;
         let catalog = self.catalog()?;
+        let file = value.get("file").and_then(Value::as_str);
         if scope == SkillScope::User {
             Self::ensure_user_name_available(&catalog, name)?;
         } else {
-            Self::ensure_project_name_available(&catalog, name, action)?;
+            Self::ensure_project_name_available(&catalog, name, action, file)?;
         }
         if scope == SkillScope::Project && action == "create" {
-            self.validate_project_target(name, value.get("file").and_then(Value::as_str), false)?;
+            self.validate_project_target(name, file, false)?;
         }
         match action {
-            "create" if value.get("file").is_none() => {
+            "create" if file.is_none() => {
                 validate_skill_content(name, string(value, "content")?)?;
             }
             "create" => validate_reference_content(string(value, "content")?)?,

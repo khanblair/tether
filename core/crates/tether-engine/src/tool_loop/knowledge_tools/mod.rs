@@ -12,13 +12,17 @@ use super::registry::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler,
 use crate::permissions::Effect;
 
 mod execute;
+mod project_scope;
 mod support;
 
+#[cfg(test)]
+mod project_scope_tests;
 #[cfg(test)]
 mod state_write_tests;
 #[cfg(test)]
 mod tests;
 
+use project_scope::{SkillScope, parse_scope, skill_specs, skill_target};
 use support::{
     count_lines, object, string, valid_skill_name, valid_vault_path, validate_reference_content,
     validate_skill_content,
@@ -40,6 +44,7 @@ pub struct KnowledgeTools {
     memory_root: PathBuf,
     vault_root: PathBuf,
     store: Arc<Mutex<Store>>,
+    project_root: Option<PathBuf>,
 }
 
 impl KnowledgeTools {
@@ -59,6 +64,7 @@ impl KnowledgeTools {
             memory_root,
             vault_root,
             store,
+            project_root: None,
         }
     }
 
@@ -69,7 +75,7 @@ impl KnowledgeTools {
 
 impl ToolHandler for KnowledgeTools {
     fn specs(&self) -> Vec<ToolSpec> {
-        skill_specs()
+        skill_specs(self.project_root.is_some())
             .into_iter()
             .chain(memory_specs())
             .chain(vault_specs())
@@ -132,18 +138,36 @@ impl KnowledgeTools {
     fn prepare_skill_manage(&self, value: &Value) -> Result<(String, Effect), String> {
         let action = string(value, "action")?;
         let name = string(value, "name")?;
+        let scope = parse_scope(value, self.project_root.is_some())?;
         valid_skill_name(name)?;
-        Self::ensure_user_name_available(&self.catalog()?, name)?;
+        let catalog = self.catalog()?;
+        if scope == SkillScope::User {
+            Self::ensure_user_name_available(&catalog, name)?;
+        } else {
+            Self::ensure_project_name_available(&catalog, name, action)?;
+        }
+        if scope == SkillScope::Project && action == "create" {
+            self.validate_project_target(name, value.get("file").and_then(Value::as_str), false)?;
+        }
         match action {
             "create" if value.get("file").is_none() => {
                 validate_skill_content(name, string(value, "content")?)?;
             }
             "create" => validate_reference_content(string(value, "content")?)?,
-            "patch" => self.validate_patch(value, name)?,
+            "patch" => self.validate_patch(value, name, scope)?,
+            "delete" if scope == SkillScope::Project => self.validate_project_target(
+                name,
+                value.get("file").and_then(Value::as_str),
+                value.get("file").is_none(),
+            )?,
             "delete" => {}
             _ => return Err("action must be create, patch, or delete".into()),
         }
-        let effect = if self.setting("skill_write_approval")? {
+        let effect = if scope == SkillScope::Project {
+            // `.tether/skills/` is a protected project path, so a project skill write asks the way
+            // a file edit there does: in Ask, AcceptEdits, and Auto, and never in Plan.
+            Effect::ProtectedEdit
+        } else if self.setting("skill_write_approval")? {
             Effect::StateWriteGated
         } else {
             Effect::StateWrite
@@ -154,15 +178,20 @@ impl KnowledgeTools {
             2
         };
         let target = match action {
-            "create" => format!("skill create {name} (+{lines} lines)"),
-            "patch" => format!("skill patch {name} (+2 -1 lines)"),
-            _ => format!("skill delete {name}"),
+            "create" => skill_target("create", name, scope, &format!("+{lines} lines")),
+            "patch" => skill_target("patch", name, scope, "+2 -1 lines"),
+            _ => skill_target("delete", name, scope, ""),
         };
         Ok((target, effect))
     }
 
-    fn validate_patch(&self, value: &Value, name: &str) -> Result<(), String> {
-        let current = self.read_user_file(name, value.get("file").and_then(Value::as_str))?;
+    fn validate_patch(&self, value: &Value, name: &str, scope: SkillScope) -> Result<(), String> {
+        let file = value.get("file").and_then(Value::as_str);
+        let current = if scope == SkillScope::Project {
+            self.read_project_file(name, file)?
+        } else {
+            self.read_user_file(name, file)?
+        };
         let patched = current.replacen(string(value, "old")?, string(value, "new")?, 1);
         if patched == current {
             return Err("old text was not found".into());
@@ -263,29 +292,6 @@ fn vault_path<'a>(name: &str, value: &'a Value) -> Result<&'a str, String> {
             .and_then(Value::as_str)
             .ok_or_else(|| "vault path is required".into())
     }
-}
-
-fn skill_specs() -> Vec<ToolSpec> {
-    vec![
-        spec(
-            SKILLS_LIST,
-            "List available skills and their descriptions.",
-            &json!({}),
-            &[],
-        ),
-        spec(
-            SKILL_VIEW,
-            "Load a skill body or one of its reference files when its instructions are needed.",
-            &json!({"name":"string","file":"string"}),
-            &["name"],
-        ),
-        spec(
-            SKILL_MANAGE,
-            "Create, patch, or delete a user skill. create without file writes SKILL.md: content must be a full file starting with a --- frontmatter block containing name (the skill name, lowercase letters, digits, hyphens, at most 64 characters) and description (what it does and when to use it, at most 1,024 characters), followed by Markdown instructions. create with file adds a reference or script such as references/guide.md or scripts/run.sh; patch replaces exact old with new; delete removes the skill or the named file.",
-            &json!({"action":"string","name":"string","content":"string","old":"string","new":"string","file":"string"}),
-            &["action", "name"],
-        ),
-    ]
 }
 
 #[cfg(test)]

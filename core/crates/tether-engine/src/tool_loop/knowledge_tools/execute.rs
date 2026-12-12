@@ -9,6 +9,7 @@ use tether_skills::redact_untrusted;
 use tether_types::SessionId;
 
 use super::super::registry::{ExecuteContext, PreparedCall, ToolOutput};
+use super::project_scope::{SkillScope, parse_scope, project_result_is_loaded};
 use super::support::{
     cut_chars, list_skills, memory_error, now_ms, read_user_file, skill_error, string, user_target,
     vault_error, write_user_file,
@@ -75,9 +76,21 @@ impl KnowledgeTools {
     fn execute_skill_manage(&self, call: &PreparedCall) -> Result<ToolOutput, String> {
         let name = string(&call.payload, "name")?;
         let action = string(&call.payload, "action")?;
-        Self::ensure_user_name_available(&self.catalog()?, name)?;
+        let scope = parse_scope(&call.payload, self.project_root.is_some())?;
+        if scope == SkillScope::User {
+            Self::ensure_user_name_available(&self.catalog()?, name)?;
+        } else {
+            Self::ensure_project_name_available(&self.catalog()?, name, action)?;
+        }
         let file = call.payload.get("file").and_then(Value::as_str);
-        let target = user_target(&self.user_dir, name, file)?;
+        if scope == SkillScope::Project {
+            return self.execute_project_skill(action, name, file, &call.payload);
+        }
+        let target = if action == "delete" && file.is_none() {
+            self.user_dir.join(name)
+        } else {
+            user_target(&self.user_dir, name, file)?
+        };
         if action == "delete" {
             Self::delete_skill_file(&target, file)?;
         } else if action == "create" {
@@ -87,8 +100,30 @@ impl KnowledgeTools {
             Self::patch_skill_file(&self.user_dir, &target, name, file, &call.payload)?;
         }
         Ok(ToolOutput {
-            text: skill_result(action, name, &call.payload),
+            text: skill_result(action, name, &call.payload, false),
         })
+    }
+
+    fn execute_project_skill(
+        &self,
+        action: &str,
+        name: &str,
+        file: Option<&str>,
+        payload: &Value,
+    ) -> Result<ToolOutput, String> {
+        match action {
+            "delete" => self.delete_project_file(name, file)?,
+            "create" => self.write_project_file(name, file, string(payload, "content")?)?,
+            _ => self.patch_project_file(name, file, payload)?,
+        }
+        let loaded = project_result_is_loaded(&self.catalog()?, name);
+        let text = skill_result(action, name, payload, true);
+        let text = if loaded || action == "delete" {
+            text
+        } else {
+            format!("{text}\nsaved in the project; it loads after the person trusts this project")
+        };
+        Ok(ToolOutput { text })
     }
 
     fn delete_skill_file(target: &std::path::Path, file: Option<&str>) -> Result<(), String> {
@@ -260,8 +295,9 @@ impl KnowledgeTools {
     }
 }
 
-fn skill_result(action: &str, name: &str, payload: &Value) -> String {
-    let base = format!("skill {action} completed: {name}");
+fn skill_result(action: &str, name: &str, payload: &Value, project: bool) -> String {
+    let scope = if project { " (project)" } else { "" };
+    let base = format!("skill {action} completed: {name}{scope}");
     let Some(content) = payload
         .get("content")
         .or_else(|| payload.get("new"))

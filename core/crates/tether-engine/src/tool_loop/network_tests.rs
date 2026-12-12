@@ -55,6 +55,19 @@ fn network_call() -> PreparedCall {
     }
 }
 
+fn skill_install_call() -> PreparedCall {
+    PreparedCall {
+        tool: "skill_install".into(),
+        effect: crate::permissions::Effect::StateWriteGated,
+        target: "skill install https://github.com/owner/repo (user)".into(),
+        executor: None,
+        payload: serde_json::json!({
+            "url": "https://github.com/owner/repo",
+            "_network_required": true,
+        }),
+    }
+}
+
 #[tokio::test]
 async fn network_approval_target_and_project_choices_are_persisted() {
     let (root, mut store, blobs, session, project) = fixture();
@@ -151,5 +164,44 @@ async fn allow_once_does_not_persist_and_deny_persists_blocked() {
     assert_eq!(
         context.store.project_network_state(&project).unwrap(),
         Some(false)
+    );
+}
+
+#[tokio::test]
+async fn knowledge_tools_skill_install_uses_the_project_network_gate() {
+    let (root, mut store, blobs, session, project) = fixture();
+    let answerer = Arc::new(Answerer {
+        answer: Mutex::new(ApprovalAnswer::Allow { always: false }),
+        requests: Mutex::new(Vec::new()),
+    });
+    let mode = || PermissionMode::Ask;
+    let mut context = ToolLoopContext {
+        session_id: &session,
+        store: &mut store,
+        blobs: &blobs,
+        cancel: CancellationToken::new(),
+        approver: answerer.as_ref(),
+        mode: &mode,
+        sink: None,
+    };
+    let runner = ToolLoop::new(PathGuard::new(root.path()).unwrap());
+
+    assert!(
+        runner
+            .network_access(
+                &mut skill_install_call(),
+                NetworkInput {
+                    project_id: &project,
+                    id: &ToolCallId::new("skill-call"),
+                    mode: PermissionMode::Ask,
+                },
+                &mut context,
+            )
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        answerer.requests.lock().unwrap()[0].target,
+        "skill install https://github.com/owner/repo (user)\nDemo project\nThis skill install needs the network. Allow network access for this project?"
     );
 }

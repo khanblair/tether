@@ -25,3 +25,7 @@ internal fun ScheduleForm.modelRef(): ModelRef? =
         .firstOrNull { it.name == provider }
         ?.takeIf { modelId.isNotBlank() }
         ?.let { ModelRef(it, modelId) }
+
+/** The draft with the model's provider and ID. */
+internal fun ScheduleDraft.withModel(model: ModelRef): ScheduleDraft =
+    copy(provider = model.provider.name, modelId = model.modelId)

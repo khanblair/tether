@@ -18,6 +18,8 @@ import app.tether.schedules.ScheduleRun
 import app.tether.schedules.ScheduleRunStatus
 import app.tether.schedules.ScheduleTask
 import app.tether.schedules.ScheduleTemplate
+import app.tether.schedules.firstRunnable
+import app.tether.schedules.withModel
 import app.tether.session.ModelGroup
 import app.tether.settings.executors.CiReadiness
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +124,7 @@ class CoreScheduleGateway(
 
     override suspend fun createFromTemplate(templateId: String): ScheduleTask =
         io {
-            runtime.createFromTemplate(templateId).toTask()
+            withFirstModel(runtime.createFromTemplate(templateId).toTask())
         }
 
     override suspend fun projects(): List<ScheduleProjectChoice> =
@@ -130,13 +132,24 @@ class CoreScheduleGateway(
             projects.list().map { ScheduleProjectChoice(it.id, it.name) }
         }
 
-    override suspend fun models(): List<ModelGroup> =
-        io {
-            ProviderView.entries
-                .filter(providers::hasKey)
-                .map { ModelGroup(it, sessions.models(it)) }
-                .filter { it.models.isNotEmpty() }
-        }
+    override suspend fun models(): List<ModelGroup> = io { modelGroups() }
+
+    private fun modelGroups(): List<ModelGroup> =
+        ProviderView.entries
+            .filter(providers::hasKey)
+            .map { ModelGroup(it, sessions.models(it)) }
+            .filter { it.models.isNotEmpty() }
+
+    /**
+     * A template copy starts with no model. Fills in the first one that can run agents so the task
+     * needs only a project. With no usable model the task stays as it was.
+     */
+    private fun withFirstModel(task: ScheduleTask): ScheduleTask {
+        val model = runCatching { modelGroups().firstRunnable() }.getOrNull() ?: return task
+        return runtime
+            .update(task.id, task.draft.withModel(model).toView(), now())
+            .toTask()
+    }
 
     /** Recovers interrupted runs and registers enabled tasks after process start. */
     suspend fun restore() =

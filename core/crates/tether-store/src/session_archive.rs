@@ -41,7 +41,7 @@ impl Store {
         project_id: &ProjectId,
     ) -> Result<Vec<SessionRecord>, StoreError> {
         let mut statement = self.conn.prepare(
-            "SELECT id FROM sessions WHERE project_id = ?1 AND archived = 1 ORDER BY updated_at DESC, id DESC",
+            "SELECT id FROM sessions WHERE project_id = ?1 AND archived = 1 AND origin = 'user' ORDER BY updated_at DESC, id DESC",
         )?;
         let ids = statement.query_map([project_id.as_str()], |row| row.get::<_, String>(0))?;
         ids.map(|id| {

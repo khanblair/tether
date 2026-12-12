@@ -12,7 +12,7 @@ const PROJECT_COLUMNS: &str = "SELECT p.id, p.name, p.path, p.root, p.created_at
     COALESCE(MAX(s.updated_at), p.created_at), COUNT(s.id),
     p.default_provider, p.default_model_id, p.default_mode,
     p.archived_at, p.archive_name, p.archive_sha256, p.archive_bytes, p.pinned, p.kind
-    FROM projects p LEFT JOIN sessions s ON s.project_id = p.id AND s.archived = 0";
+    FROM projects p LEFT JOIN sessions s ON s.project_id = p.id AND s.archived = 0 AND s.origin = 'user'";
 
 /// A saved project and its current session activity.
 #[derive(Debug, Clone, PartialEq, Eq)]

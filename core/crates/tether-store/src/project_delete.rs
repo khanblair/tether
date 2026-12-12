@@ -68,7 +68,7 @@ impl Store {
         let mut statement = self.conn.prepare(
             "SELECT p.id, COUNT(DISTINCT s.id), COALESCE(SUM(length(mp.body_json)), 0)
              FROM projects p
-             LEFT JOIN sessions s ON s.project_id = p.id
+             LEFT JOIN sessions s ON s.project_id = p.id AND s.origin = 'user'
              LEFT JOIN messages m ON m.session_id = s.id
              LEFT JOIN message_parts mp ON mp.message_id = m.id
              WHERE p.kind = 'project'

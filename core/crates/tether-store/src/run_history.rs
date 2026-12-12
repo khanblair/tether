@@ -59,7 +59,8 @@ impl Store {
                      AND call_message.role = 'assistant'
                      AND call_message.rewound = 0
                      AND call_session.project_id = ?1
-                     AND call_session.archived = 0
+                   AND call_session.archived = 0
+                   AND call_session.origin = 'user'
                    ORDER BY call_message.created_at DESC, call_message.id DESC
                    LIMIT ?2";
         let mut statement = self.conn.prepare(sql)?;

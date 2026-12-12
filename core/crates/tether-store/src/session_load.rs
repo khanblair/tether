@@ -13,6 +13,7 @@ type SessionRow = (
     String,
     String,
     String,
+    String,
     i64,
     i64,
     Option<String>,
@@ -107,7 +108,7 @@ impl Store {
     pub fn load_session(&self, id: &SessionId) -> Result<Option<SessionRecord>, StoreError> {
         let row: Option<SessionRow> = self.conn
             .query_row(
-                "SELECT project_id, title, provider, model_id, mode, status, created_at, updated_at, \
+                "SELECT project_id, origin, title, provider, model_id, mode, status, created_at, updated_at, \
                 reasoning_effort, web_search, pinned FROM sessions WHERE id = ?1",
                 [id.as_str()],
                 |row| {
@@ -123,12 +124,14 @@ impl Store {
                         row.get(8)?,
                         row.get(9)?,
                         row.get(10)?,
+                        row.get(11)?,
                     ))
                 },
             )
             .optional()?;
         let Some((
             project_id,
+            origin,
             title,
             provider,
             model_id,
@@ -149,6 +152,7 @@ impl Store {
         Ok(Some(SessionRecord {
             id: id.clone(),
             project_id: ProjectId::new(project_id),
+            origin: parse_enum("origin", origin)?,
             title,
             provider: parse_enum("provider", provider)?,
             model_id,

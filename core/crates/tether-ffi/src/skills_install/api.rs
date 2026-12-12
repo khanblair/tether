@@ -7,17 +7,17 @@ use std::sync::Arc;
 use tether_skills::{plan_upkeep, trim_archive};
 use tether_store::Store;
 
-use super::download::{GithubDownloader, SkillDownloader};
-use super::github_url::parse_github_url;
+use super::download::{RemoteDownloader, SkillDownloader};
 use super::scope::valid_name;
 use super::views::{
     InstalledSkillView, QuarantineView, ScanVerdictView, SkillScopeView, SkillUpkeepView,
 };
+use super::zip_url::parse_skill_install_url;
 use crate::skills::{SkillsRuntime, SkillsRuntimeError};
 
 #[uniffi::export]
 impl SkillsRuntime {
-    /// Previews a GitHub skill in quarantine without installing it.
+    /// Previews a remote skill in quarantine without installing it.
     ///
     /// # Errors
     /// Returns a typed URL, download, archive, scan, or storage error.
@@ -25,9 +25,29 @@ impl SkillsRuntime {
         &self,
         url: String,
     ) -> Result<QuarantineView, SkillsRuntimeError> {
-        let _ = parse_github_url(&url)?;
-        let downloader: Arc<dyn SkillDownloader> = Arc::new(GithubDownloader);
-        self.preview_with(url.clone(), downloader, url)
+        self.skill_install_preview_url_with(url, Arc::new(RemoteDownloader))
+    }
+
+    /// Previews pasted skill text in quarantine without installing it.
+    ///
+    /// # Errors
+    /// Returns a typed validation, scan, or storage error.
+    #[expect(clippy::needless_pass_by_value, reason = "UniFFI passes owned values")]
+    pub fn skill_install_preview_text(
+        &self,
+        text: String,
+    ) -> Result<QuarantineView, SkillsRuntimeError> {
+        if text.is_empty() {
+            return Err(SkillsRuntimeError::InvalidSkill);
+        }
+        if text.len() > 100 * 1024 {
+            return Err(SkillsRuntimeError::TooLarge);
+        }
+        let name = super::preview::declared_name(&text).ok_or(SkillsRuntimeError::InvalidSkill)?;
+        if !valid_name(&name) {
+            return Err(SkillsRuntimeError::InvalidSkill);
+        }
+        self.preview_text(&name, &text, "Pasted text".into())
     }
 
     /// Previews a local ZIP skill in quarantine without installing it.
@@ -192,5 +212,18 @@ impl SkillsRuntime {
             return Err(SkillsRuntimeError::AlreadyInstalled);
         }
         fs::rename(source, target).map_err(|_| SkillsRuntimeError::Unavailable)
+    }
+}
+
+impl SkillsRuntime {
+    /// Previews a validated remote skill with an injected downloader.
+    pub(crate) fn skill_install_preview_url_with(
+        &self,
+        url: String,
+        downloader: Arc<dyn SkillDownloader>,
+    ) -> Result<QuarantineView, SkillsRuntimeError> {
+        let source = parse_skill_install_url(&url)?;
+        let label = source.source_label(&url);
+        self.preview_with(url, downloader, label)
     }
 }

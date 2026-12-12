@@ -14,6 +14,10 @@ mod scope;
 mod tree;
 mod upkeep;
 mod views;
+mod zip_url;
+
+pub(crate) use download::{RemoteDownloader, SkillDownloader};
+pub(crate) use zip_url::parse_skill_install_url;
 
 pub use views::{
     InstalledSkillView, QuarantineFileView, QuarantineView, ScanFindingView, ScanReportView,
@@ -40,9 +44,6 @@ pub(crate) fn system_now_ms() -> i64 {
 
 #[cfg(test)]
 use std::{path::PathBuf, sync::Arc};
-
-#[cfg(test)]
-use download::SkillDownloader;
 
 #[cfg(test)]
 use crate::skills::{SkillsRuntime, SkillsRuntimeError};

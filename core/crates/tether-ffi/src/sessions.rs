@@ -57,6 +57,7 @@ mod scheduled;
 #[cfg(test)]
 #[path = "sessions/scheduled_tests.rs"]
 mod scheduled_tests;
+mod skill_install_tool;
 #[path = "sessions/start.rs"]
 mod start;
 #[cfg(test)]

@@ -16,6 +16,7 @@ use super::SessionRuntimeError;
 use super::artifact_source;
 use super::environment::LiveEnvironment;
 use super::open::{SessionToolRuntime, ToolWiring, skill_catalog};
+use super::skill_install_tool::SkillInstallTool;
 
 /// The folder that holds one chat's files: `<chat workspace folder>/<session id>`. It is not
 /// created here.
@@ -128,6 +129,7 @@ fn chat_handlers(
             wiring.files_root.join("memory").join("vault"),
             Arc::new(Mutex::new(knowledge_store)),
         )),
+        SkillInstallTool::from_wiring(wiring, None)?,
         artifact_source::handler(wiring, session)?,
     ])
 }

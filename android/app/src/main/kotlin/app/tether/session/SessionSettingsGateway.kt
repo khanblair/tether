@@ -96,7 +96,7 @@ class SessionSettingsException(
  * so callers run it off the main thread. A core error arrives as a [SessionSettingsException].
  * A fake implements this in unit tests.
  */
-interface SessionSettingsGateway {
+interface SessionSettingsGateway : SessionBypassGateway {
     /** The title, provider, model, and mode of [sessionId]. */
     fun details(sessionId: String): SessionDetails
 
@@ -142,15 +142,6 @@ interface SessionSettingsGateway {
         sessionId: String,
         projectId: String,
     )
-
-    /** Whether in-memory Bypass is on for the open session. False when the session is not open. */
-    fun bypassActive(sessionId: String): Boolean
-
-    /** Turns Bypass on for the open session. It is never saved, and it ends with the session. */
-    fun enableBypass(sessionId: String)
-
-    /** Turns Bypass off, so the open session returns to its saved mode. */
-    fun disableBypass(sessionId: String)
 
     /** The tokens and cost [sessionId] has used. */
     fun usage(sessionId: String): SessionUsage
@@ -202,7 +193,8 @@ interface SessionRewinder {
  */
 class CoreSessionSettingsGateway(
     private val runtime: Lazy<SessionRuntime>,
-) : SessionSettingsGateway {
+) : SessionSettingsGateway,
+    SessionBypassGateway by CoreSessionBypassGateway(runtime) {
     override fun details(sessionId: String): SessionDetails =
         coreCall {
             runtime.value.loadSession(sessionId).let { record ->
@@ -268,19 +260,6 @@ class CoreSessionSettingsGateway(
     ) {
         coreCall { runtime.value.moveSessionToProject(sessionId, projectId) }
     }
-
-    override fun bypassActive(sessionId: String): Boolean =
-        try {
-            coreCall { runtime.value.bypassActive(sessionId) }
-        } catch (error: SessionSettingsException) {
-            if (error.failure == SessionFailure.NOT_FOUND) false else throw error
-        }
-
-    override fun enableBypass(sessionId: String) =
-        coreCall { runtime.value.enableBypass(sessionId) }
-
-    override fun disableBypass(sessionId: String) =
-        coreCall { runtime.value.disableBypass(sessionId) }
 
     override fun usage(sessionId: String): SessionUsage =
         coreCall {

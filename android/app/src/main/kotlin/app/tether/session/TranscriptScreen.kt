@@ -19,6 +19,7 @@ import app.tether.artifacts.TextArtifactGateway
 import app.tether.core.generated.CoreEventView
 import app.tether.core.generated.MessageView
 import app.tether.core.generated.RoleView
+import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TextButtonTone
 import app.tether.greeting.Suggestion
@@ -63,6 +64,7 @@ fun TranscriptScreen(
     var actionsFor by remember(connection) { mutableStateOf<MessageView?>(null) }
     var proposalFor by remember(connection) { mutableStateOf<MessageView?>(null) }
     val sheetControl = remember(connection) { SessionSheetControl() }
+    BypassReturnPrompt(snapshot, sheetControl, enabled = sheets != null)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val batteryOfferStore = remember { BatteryGuidanceOfferStore(context) }
@@ -296,7 +298,7 @@ fun TranscriptScreen(
             title = { Text(stringResource(R.string.battery_offer_title)) },
             text = { Text(stringResource(R.string.battery_offer_body)) },
             confirmButton = {
-                TetherTextButton(
+                PrimaryButton(
                     label = stringResource(R.string.battery_offer_open),
                     onClick = {
                         showBatteryOffer = false

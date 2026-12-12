@@ -29,6 +29,8 @@ enum class SessionSheetKind { Model, Mode, Menu, Rename, Rewind, Delete, MoveToP
 data class OpenSheet(
     val kind: SessionSheetKind,
     val token: Long = System.nanoTime(),
+    /** The mode sheet opens on the Bypass confirmation, as the session was in Bypass before. */
+    val rememberedBypass: Boolean = false,
 )
 
 /**
@@ -47,6 +49,11 @@ class SessionSheetControl {
     /** Opens [kind] as a new sheet. */
     fun openSheet(kind: SessionSheetKind) {
         current = OpenSheet(kind)
+    }
+
+    /** Opens the mode sheet on the Bypass confirmation, for a session that remembers Bypass. */
+    fun openBypassReturn() {
+        current = OpenSheet(SessionSheetKind.Mode, rememberedBypass = true)
     }
 
     /** A change was saved: close the sheet and ask the screen to reload. */
@@ -319,7 +326,13 @@ private fun ModeSheetHost(
     val viewModel: ModeSheetViewModel =
         viewModel(
             key = "mode-${open.token}",
-            factory = ModeSheetViewModel.factory(deps, authenticate, onApplied),
+            factory =
+                ModeSheetViewModel.factory(
+                    deps,
+                    authenticate,
+                    onApplied,
+                    rememberedBypass = open.rememberedBypass,
+                ),
         )
     val state by viewModel.state.collectAsStateWithLifecycle()
     ModeSheet(

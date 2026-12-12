@@ -52,6 +52,8 @@
     <string name="session_mode_auto_desc">Runs allowed commands without asking and asks for anything new. The quality gate blocks bad commits.</string>
     <string name="session_mode_bypass_desc">Asks for nothing except force pushes. Your fingerprint or screen lock confirms it, if the phone has one.</string>
     <string name="session_bypass_title">Turn on Bypass for this session?</string>
+    <string name="session_bypass_return_title">Turn Bypass back on?</string>
+    <string name="session_bypass_return_body">This session was in Bypass when you last used it. Bypass does not turn itself on after the app closes. Cancel keeps the session in its saved mode.</string>
     <string name="session_bypass_body">The agent will edit files and run commands without asking. It still asks before pushing. Every action is logged in the transcript.</string>
     <string name="session_bypass_confirm">Confirm with fingerprint</string>
     <string name="session_bypass_enable">Turn on Bypass</string>

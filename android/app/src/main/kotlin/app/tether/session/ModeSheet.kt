@@ -51,10 +51,11 @@ fun ModeSheet(
     scopeRes: Int = R.string.session_mode_scope,
 ) {
     val title =
-        if (state.confirming) {
-            stringResource(R.string.session_bypass_title)
-        } else {
-            stringResource(R.string.session_mode_title)
+        when {
+            state.confirming && state.remembered ->
+                stringResource(R.string.session_bypass_return_title)
+            state.confirming -> stringResource(R.string.session_bypass_title)
+            else -> stringResource(R.string.session_mode_title)
         }
     TetherSheet(title = title, onDismiss = onDismiss) {
         ModeSheetBanners(state, running)
@@ -173,6 +174,13 @@ private fun BypassConfirmation(
         modifier = Modifier.padding(horizontal = TetherSpace.space4),
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
     ) {
+        if (state.remembered) {
+            Text(
+                text = stringResource(R.string.session_bypass_return_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TetherTheme.colors.text2,
+            )
+        }
         Text(
             text = stringResource(R.string.session_bypass_body),
             style = MaterialTheme.typography.bodyMedium,

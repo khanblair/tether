@@ -24,12 +24,18 @@ class ModeSheetViewModelTest {
     private var biometricAsked = 0
 
     @Before
-    fun setUp() = Dispatchers.setMain(dispatcher)
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        BypassGrants.clearForTests()
+    }
 
     @After
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        Dispatchers.resetMain()
+        BypassGrants.clearForTests()
+    }
 
-    private fun TestScope.model(): ModeSheetViewModel {
+    private fun TestScope.model(rememberedBypass: Boolean = false): ModeSheetViewModel {
         val vm =
             ModeSheetViewModel(
                 deps = fixture.deps,
@@ -42,6 +48,7 @@ class ModeSheetViewModelTest {
                 },
                 onApplied = { applied++ },
                 io = dispatcher,
+                rememberedBypass = rememberedBypass,
             )
         advanceUntilIdle()
         return vm
@@ -160,6 +167,73 @@ class ModeSheetViewModelTest {
             advanceUntilIdle()
             assertTrue(fixture.settings.calls.none { it.startsWith("setMode") })
             assertEquals(0, applied)
+        }
+
+    @Test
+    fun turning_bypass_on_is_remembered_by_the_session_and_unlocked_for_this_app_run() =
+        runTest(dispatcher) {
+            val vm = model()
+            vm.choose(SessionMode.BYPASS)
+            vm.confirmBypass()
+            advanceUntilIdle()
+            assertTrue(fixture.settings.bypassRemembered)
+            assertTrue(BypassGrants.isGranted(fixture.deps.sessionId))
+        }
+
+    @Test
+    fun choosing_another_mode_clears_the_unlock_so_a_reopen_cannot_bring_bypass_back() =
+        runTest(dispatcher) {
+            BypassGrants.grant(fixture.deps.sessionId)
+            val vm = model()
+            vm.choose(SessionMode.PLAN)
+            advanceUntilIdle()
+            assertFalse(BypassGrants.isGranted(fixture.deps.sessionId))
+        }
+
+    @Test
+    fun a_session_that_remembers_bypass_opens_on_the_confirmation() =
+        runTest(dispatcher) {
+            val vm = model(rememberedBypass = true)
+            assertTrue(vm.state.value.confirming)
+            assertTrue(vm.state.value.remembered)
+            assertEquals(0, biometricAsked)
+        }
+
+    @Test
+    fun confirming_a_remembered_bypass_turns_it_on_after_the_lock_check() =
+        runTest(dispatcher) {
+            fixture.settings.bypassRemembered = true
+            val vm = model(rememberedBypass = true)
+            vm.confirmBypass()
+            advanceUntilIdle()
+            assertEquals(1, biometricAsked)
+            assertTrue(fixture.settings.bypass)
+            assertFalse(vm.state.value.confirming)
+            assertFalse(vm.state.value.remembered)
+        }
+
+    @Test
+    fun cancelling_a_remembered_bypass_clears_the_reminder() =
+        runTest(dispatcher) {
+            fixture.settings.bypassRemembered = true
+            val vm = model(rememberedBypass = true)
+            vm.cancelBypass()
+            advanceUntilIdle()
+            assertFalse(fixture.settings.bypassRemembered)
+            assertFalse(fixture.settings.bypass)
+            assertFalse(vm.state.value.confirming)
+        }
+
+    @Test
+    fun cancelling_an_ordinary_confirmation_does_not_touch_the_reminder() =
+        runTest(dispatcher) {
+            fixture.settings.bypassRemembered = true
+            val vm = model()
+            vm.choose(SessionMode.BYPASS)
+            vm.cancelBypass()
+            advanceUntilIdle()
+            assertTrue(fixture.settings.bypassRemembered)
+            assertTrue(fixture.settings.calls.none { it == "disableBypass" })
         }
 }
 

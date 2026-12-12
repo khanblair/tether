@@ -14,11 +14,13 @@ import kotlinx.coroutines.launch
 
 /**
  * The mode sheet's state. [confirming] shows the Bypass confirmation in place of the list.
+ * [remembered] says the confirmation is there because the session was in Bypass last time.
  * [bypassFailed] says the open session could not take Bypass.
  */
 data class ModeSheetState(
     val current: SessionMode? = null,
     val confirming: Boolean = false,
+    val remembered: Boolean = false,
     val bypassDenied: Boolean = false,
     val bypassFailed: Boolean = false,
     val saving: Boolean = false,
@@ -28,16 +30,22 @@ data class ModeSheetState(
 /**
  * Sets the session's permission mode. Bypass needs a biometric check first; [authenticate] runs
  * it and calls back once, on the main thread. A denied check changes nothing. Bypass is turned on
- * in the open runner only, so it is never saved, and choosing any other mode reopens the runner,
- * which ends it.
+ * in the open runner, and the session remembers it, so the screen can ask for the lock again and
+ * turn it back on the next time the session opens. Choosing any other mode reopens the runner,
+ * which ends Bypass and the reminder. With [rememberedBypass] the sheet opens on the Bypass
+ * confirmation, because the session was in Bypass before the app closed.
  */
 class ModeSheetViewModel(
     private val deps: SessionSheetDeps,
     private val authenticate: (onSuccess: () -> Unit, onError: () -> Unit) -> Unit,
     private val onApplied: () -> Unit,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private var rememberedBypass: Boolean = false,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(ModeSheetState())
+    private val mutableState =
+        MutableStateFlow(
+            ModeSheetState(confirming = rememberedBypass, remembered = rememberedBypass),
+        )
 
     /** The screen state. */
     val state: StateFlow<ModeSheetState> = mutableState.asStateFlow()
@@ -79,21 +87,43 @@ class ModeSheetViewModel(
         )
     }
 
-    /** The user backed out of the Bypass confirmation. */
+    /**
+     * The user backed out of the Bypass confirmation. When the sheet asked because the session
+     * remembered Bypass, backing out is a no, so the reminder is cleared.
+     */
     fun cancelBypass() {
         mutableState.update {
-            it.copy(confirming = false, bypassDenied = false, bypassFailed = false)
+            it.copy(
+                confirming = false,
+                remembered = false,
+                bypassDenied = false,
+                bypassFailed = false,
+            )
+        }
+        if (rememberedBypass) {
+            rememberedBypass = false
+            BypassGrants.revoke(deps.sessionId)
+            viewModelScope.launch {
+                sessionCall(io) { deps.settings.disableBypass(deps.sessionId) }
+            }
         }
     }
 
-    /** Turns Bypass on in the open runner. Nothing is saved and no runner is reopened. */
+    /** Turns Bypass on in the open runner and saves the reminder. No runner is reopened. */
     private fun enableBypass() {
         mutableState.update { it.copy(saving = true, failure = null, bypassFailed = false) }
         viewModelScope.launch {
             sessionCall(io) { deps.settings.enableBypass(deps.sessionId) }
                 .onSuccess {
+                    rememberedBypass = false
+                    BypassGrants.grant(deps.sessionId)
                     mutableState.update {
-                        it.copy(current = SessionMode.BYPASS, saving = false, confirming = false)
+                        it.copy(
+                            current = SessionMode.BYPASS,
+                            saving = false,
+                            confirming = false,
+                            remembered = false,
+                        )
                     }
                     onApplied()
                 }.onFailure {
@@ -106,6 +136,7 @@ class ModeSheetViewModel(
         mutableState.update { it.copy(saving = true, failure = null) }
         viewModelScope.launch {
             sessionCall(io) {
+                BypassGrants.revoke(deps.sessionId)
                 deps.settings.setMode(deps.sessionId, mode)
                 deps.reopen()
             }.onSuccess {
@@ -125,6 +156,16 @@ class ModeSheetViewModel(
             deps: SessionSheetDeps,
             authenticate: (onSuccess: () -> Unit, onError: () -> Unit) -> Unit,
             onApplied: () -> Unit,
-        ) = viewModelFactory { initializer { ModeSheetViewModel(deps, authenticate, onApplied) } }
+            rememberedBypass: Boolean = false,
+        ) = viewModelFactory {
+            initializer {
+                ModeSheetViewModel(
+                    deps,
+                    authenticate,
+                    onApplied,
+                    rememberedBypass = rememberedBypass,
+                )
+            }
+        }
     }
 }

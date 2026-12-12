@@ -187,10 +187,9 @@ class ScheduleRunService : Service() {
                     requireWorkspace = !chat,
                 )
             connections[taskId] = connection
-            val bypass = task.draft.permissionMode.runsInBypass()
-            if (bypass && !chat) connection.settings.enableBypass(sessionId)
             val prompt = groundedPrompt(task.draft, module.databasePath)
-            val status = runTurnAndWait(connection, prompt, bypass).toRunStatus()
+            val bypass = task.draft.permissionMode.runsInBypass()
+            val status = runTurn(connection, prompt, bypass, workspace = !chat)
             finish(run, status, approvalReason(status), sessionId)
             notices.finished(
                 taskId,
@@ -203,6 +202,33 @@ class ScheduleRunService : Service() {
             finish(run, "failed", "Scheduled run failed; open the session for details", sessionId)
             notices.finished(taskId, success = false)
         }
+    }
+
+    /**
+     * Runs the turn. A Bypass task in a project turns Bypass on first, and clears the saved
+     * reminder when the turn ends, however it ends.
+     */
+    private suspend fun runTurn(
+        connection: SessionConnection,
+        prompt: String,
+        bypass: Boolean,
+        workspace: Boolean,
+    ): String {
+        val inBypass = bypass && workspace
+        if (inBypass) connection.settings.enableBypass(connection.sessionId)
+        try {
+            return runTurnAndWait(connection, prompt, bypass).toRunStatus()
+        } finally {
+            if (inBypass) forgetBypass(connection)
+        }
+    }
+
+    /**
+     * Clears the saved Bypass reminder when a scheduled run ends. The task keeps its own Bypass
+     * choice, so opening the finished run later should not ask to turn Bypass back on.
+     */
+    private fun forgetBypass(connection: SessionConnection) {
+        runCatching { connection.settings.disableBypass(connection.sessionId) }
     }
 
     private fun approvalReason(status: String): String? =

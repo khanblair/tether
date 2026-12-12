@@ -113,6 +113,10 @@ impl SkillsRuntime {
     ) -> Result<QuarantineView, SkillsRuntimeError> {
         fs::write(id_dir.join("created"), (self.clock)().to_string())
             .map_err(|_| SkillsRuntimeError::Unavailable)?;
+        if let Some(folder) = folder {
+            fs::write(id_dir.join("selected"), folder)
+                .map_err(|_| SkillsRuntimeError::Unavailable)?;
+        }
         let zip_path = id_dir.join("source.zip");
         let content = id_dir.join("content");
         fs::write(&zip_path, bytes).map_err(|_| SkillsRuntimeError::Unavailable)?;
@@ -158,7 +162,10 @@ pub(super) fn inspect_content(content: &Path) -> Result<Inspected, SkillsRuntime
     inspect_skill_dir(content, find_skill_dir(content)?)
 }
 
-fn inspect_content_at(content: &Path, folder: &str) -> Result<Inspected, SkillsRuntimeError> {
+pub(super) fn inspect_content_at(
+    content: &Path,
+    folder: &str,
+) -> Result<Inspected, SkillsRuntimeError> {
     inspect_skill_dir(content, find_skill_dir_at(content, folder)?)
 }
 

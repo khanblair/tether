@@ -151,6 +151,38 @@ fn github_folder_selection_installs_only_the_selected_skill() {
         )
         .unwrap();
     assert_eq!(view.name, "b");
+    let quarantine = dir.path().join("skills/.quarantine").join(&view.id);
+    let installed = runtime
+        .approve_skill_install(view.id.clone(), SkillScopeView::User)
+        .unwrap();
+    assert_eq!(installed.name, "b");
+    assert!(dir.path().join("skills/b/SKILL.md").exists());
+    assert!(!dir.path().join("skills/b/selected").exists());
+    assert!(!dir.path().join("skills/a").exists());
+    assert!(!quarantine.exists());
+}
+
+#[test]
+fn github_nested_folder_selection_installs_only_the_selected_skill() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = archive_with_folders(dir.path(), &["x/b", "y/b"]);
+    let runtime = SkillsRuntime::new(dir.path().join("skills").to_str().unwrap()).unwrap();
+    let view = runtime
+        .preview_with(
+            "https://github.com/owner/repo/tree/main/x/b".into(),
+            Arc::new(FakeDownloader(bytes)),
+            "GitHub".into(),
+        )
+        .unwrap();
+    assert_eq!(view.name, "b");
+    let quarantine = dir.path().join("skills/.quarantine").join(&view.id);
+    let installed = runtime
+        .approve_skill_install(view.id.clone(), SkillScopeView::User)
+        .unwrap();
+    assert_eq!(installed.name, "b");
+    assert!(dir.path().join("skills/b/SKILL.md").exists());
+    assert!(!dir.path().join("skills/y").exists());
+    assert!(!quarantine.exists());
 }
 
 #[test]

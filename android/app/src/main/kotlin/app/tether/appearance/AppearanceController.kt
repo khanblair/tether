@@ -28,9 +28,17 @@ class AppearanceController(
         update { it.copy(accentArgb = argb) }
     }
 
-    /** Restores the defaults and saves them. */
+    /** Sets how much tool activity the transcript shows, and saves it. */
+    fun setToolDetails(details: ToolDetails) {
+        update { it.copy(toolDetails = details) }
+    }
+
+    /**
+     * Restores the defaults of the look (sizes and accent) and saves them. The tool details choice
+     * is a behavior, not a look, so it stays.
+     */
     fun reset() {
-        update { Appearance() }
+        update { Appearance(toolDetails = it.toolDetails) }
     }
 
     private fun update(change: (Appearance) -> Appearance) {

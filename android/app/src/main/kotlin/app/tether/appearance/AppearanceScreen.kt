@@ -57,6 +57,7 @@ fun AppearanceScreen(
         onTextSelected = module.appearance::setTextPercent,
         onAccentSelected = module.appearance::setAccent,
         onResetAll = module.appearance::reset,
+        onToolDetailsSelected = module.appearance::setToolDetails,
         onBack = onBack,
     )
 }
@@ -70,6 +71,7 @@ private fun AppearanceContent(
     onTextSelected: (Int) -> Unit,
     onAccentSelected: (Int?) -> Unit,
     onResetAll: () -> Unit,
+    onToolDetailsSelected: (ToolDetails) -> Unit,
     onBack: () -> Unit,
     customPickerInitiallyOpen: Boolean = false,
 ) {
@@ -157,6 +159,7 @@ private fun AppearanceContent(
             )
         }
         ResetActions(onResetPlum = { onAccentSelected(null) }, onResetAll = onResetAll)
+        ToolDetailsSection(selected = appearance.toolDetails, onSelect = onToolDetailsSelected)
     }
 }
 
@@ -322,6 +325,7 @@ private fun AppearancePreviewContent(customPickerInitiallyOpen: Boolean = false)
         onTextSelected = {},
         onAccentSelected = {},
         onResetAll = {},
+        onToolDetailsSelected = {},
         onBack = {},
         customPickerInitiallyOpen = customPickerInitiallyOpen,
     )

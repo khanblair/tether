@@ -80,4 +80,19 @@ class AppearanceControllerTest {
         assertEquals(Appearance(), store.saves.last())
         assertEquals(4, store.saves.size)
     }
+
+    @Test
+    fun tool_details_are_saved_and_survive_reset() {
+        val store = FakeAppearanceStore()
+        val controller = AppearanceController(store)
+
+        controller.setToolDetails(ToolDetails.Full)
+        assertEquals(ToolDetails.Full, store.saves.last().toolDetails)
+
+        controller.setAccent(0xFF000000.toInt())
+        controller.reset()
+
+        assertEquals(Appearance(toolDetails = ToolDetails.Full), controller.appearance.value)
+        assertEquals(ToolDetails.Full, store.saves.last().toolDetails)
+    }
 }

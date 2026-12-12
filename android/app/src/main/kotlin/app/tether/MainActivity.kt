@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.tether.appearance.LocalToolDetails
 import app.tether.appearance.effectiveDensity
 import app.tether.design.TetherTheme
 import app.tether.greeting.LocalGreetingSource
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalDensity provides effectiveDensity(LocalDensity.current, appearance),
                 LocalGreetingSource provides module.greetings,
+                LocalToolDetails provides appearance.toolDetails,
             ) {
                 TetherTheme(
                     mode = mode,

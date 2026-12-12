@@ -41,4 +41,8 @@
     <string name="appearance_adjusted_for_readability">Adjusted for readability</string>
     <string name="appearance_reset_plum">Reset to Plum</string>
     <string name="appearance_reset_all">Reset all</string>
+    <string name="appearance_tool_details">Tool details</string>
+    <string name="appearance_tool_details_compact">Compact</string>
+    <string name="appearance_tool_details_full">Full</string>
+    <string name="appearance_tool_details_hint">Compact shows a finished command or lookup as one quiet line and merges lookups. Approvals, running calls, and failures always show in full. Full shows every tool call as a card. Reset all does not change this.</string>
 </resources>

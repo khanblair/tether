@@ -14,13 +14,15 @@ private const val DEFAULT_INTERFACE_PERCENT = 100
 /**
  * The saved appearance choices.
  *
- * [accentArgb] is null when the user has not picked an accent. Call [normalized] before use,
- * so that values from an older or corrupt store snap to the allowed choices.
+ * [accentArgb] is null when the user has not picked an accent. [toolDetails] is how much tool
+ * activity the transcript shows. Call [normalized] before use, so that values from an older or
+ * corrupt store snap to the allowed choices.
  */
 data class Appearance(
     val interfacePercent: Int = DEFAULT_INTERFACE_PERCENT,
     val textPercent: Int = TEXT_FOLLOW_SYSTEM,
     val accentArgb: Int? = null,
+    val toolDetails: ToolDetails = ToolDetails.Compact,
 ) {
     /**
      * Returns a copy with allowed values only. An interface size snaps to the nearest allowed
@@ -31,6 +33,7 @@ data class Appearance(
             interfacePercent = nearestInterfacePercent(interfacePercent),
             textPercent = if (textPercent in TEXT_PERCENTS) textPercent else TEXT_FOLLOW_SYSTEM,
             accentArgb = accentArgb?.takeIf { it != 0 },
+            toolDetails = toolDetails,
         )
 }
 

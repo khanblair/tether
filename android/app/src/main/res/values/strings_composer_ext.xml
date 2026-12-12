@@ -5,6 +5,13 @@
     <string name="composer_image_too_many">Too many images are attached. Remove an image and try again.</string>
     <string name="composer_image_type_not_allowed">This image type is not supported.</string>
     <string name="composer_image_unavailable">Tether could not read the image. Choose it again.</string>
+    <string name="composer_file_too_large">%1$s is over 100 KB. Choose a smaller file.</string>
+    <string name="composer_file_not_text">%1$s is not a text file. Choose a text or code file.</string>
+    <string name="composer_file_unreadable">Tether could not read %1$s. Choose it again.</string>
+    <plurals name="composer_file_too_many">
+        <item quantity="one">You can attach up to %1$d file to a message.</item>
+        <item quantity="other">You can attach up to %1$d files to a message.</item>
+    </plurals>
     <string name="composer_image_selected">Image</string>
     <plurals name="composer_image_count">
         <item quantity="one">%1$d image attached</item>

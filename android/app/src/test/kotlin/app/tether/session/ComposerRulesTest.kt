@@ -23,8 +23,9 @@ class ComposerRulesTest {
     }
 
     @Test
-    fun fileIsAlwaysOffUntilTheBackendExists() {
-        assertEquals(PlusBlock.NOT_AVAILABLE, plusRowBlock(PlusRow.FILE, true, ""))
+    fun fileIsOnWhateverTheModelAndTheDraft() {
+        assertNull(plusRowBlock(PlusRow.FILE, false, ""))
+        assertNull(plusRowBlock(PlusRow.FILE, true, "some draft"))
     }
 
     @Test

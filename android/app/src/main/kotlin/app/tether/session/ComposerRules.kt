@@ -11,7 +11,6 @@ internal enum class PlusBlock(
     @param:StringRes val labelRes: Int,
 ) {
     NO_VISION(R.string.composer_image_unsupported),
-    NOT_AVAILABLE(R.string.compose_plus_block_file),
     DRAFT_NOT_EMPTY(R.string.compose_plus_block_draft),
 }
 
@@ -29,7 +28,7 @@ internal fun plusRowBlock(
 ): PlusBlock? =
     when (row) {
         PlusRow.PHOTO, PlusRow.CAMERA -> if (supportsImages) null else PlusBlock.NO_VISION
-        PlusRow.FILE -> PlusBlock.NOT_AVAILABLE
+        PlusRow.FILE -> null
         PlusRow.MENTION -> null
         PlusRow.COMMANDS -> if (draft.isEmpty()) null else PlusBlock.DRAFT_NOT_EMPTY
     }

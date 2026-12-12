@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.ListGroup
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SessionState
 import app.tether.design.components.StatusMark
 import app.tether.design.tokens.TetherRadius
@@ -260,9 +261,11 @@ private fun MessageRuns(
                         color = TetherTheme.colors.text2,
                     )
                     if (onRetry != null) {
-                        androidx.compose.material3.TextButton(onClick = onRetry) {
-                            Text(stringResource(R.string.runs_try_again))
-                        }
+                        SecondaryButton(
+                            label = stringResource(R.string.runs_try_again),
+                            onClick = onRetry,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }

@@ -43,6 +43,7 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
@@ -136,9 +137,10 @@ fun AboutContent(
                 if (state.developmentBuild) {
                     BodyText(text = stringResource(R.string.dev_build_updates_off))
                     onPreviewPrompt?.let {
-                        TetherTextButton(
+                        SecondaryButton(
                             label = stringResource(R.string.dev_build_preview_prompt),
                             onClick = it,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 } else if (state.playStoreUpdates) {

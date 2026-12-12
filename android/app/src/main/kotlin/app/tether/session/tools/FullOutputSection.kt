@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
-import app.tether.design.components.TetherTextButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 
@@ -76,7 +76,7 @@ private fun LoadFullOutputButton(
     blobId: String,
     onLoadFullOutput: (String) -> Unit,
 ) {
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.tools_load_full_output),
         onClick = { onLoadFullOutput(blobId) },
     )

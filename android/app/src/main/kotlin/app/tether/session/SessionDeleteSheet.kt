@@ -17,10 +17,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSpace
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -124,10 +124,10 @@ fun SessionDeleteSheet(
                     label = stringResource(R.string.session_delete_cancel),
                     onClick = onDismiss,
                 )
-                TetherTextButton(
+                DangerButton(
                     label = stringResource(R.string.session_delete_confirm),
                     onClick = onConfirm,
-                    tone = TextButtonTone.Danger,
+                    filled = true,
                     enabled = state.canDelete,
                 )
             }

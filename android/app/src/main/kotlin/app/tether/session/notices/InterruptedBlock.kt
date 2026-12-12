@@ -30,6 +30,7 @@ import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
@@ -95,6 +96,7 @@ fun InterruptedBlock(
             TetherTextButton(
                 label = stringResource(R.string.notices_discard),
                 onClick = onDiscard,
+                tone = TextButtonTone.Danger,
                 enabled = !busy,
             )
         }

@@ -20,8 +20,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.DangerButton
 import app.tether.design.components.PrimaryButton
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSpace
@@ -88,9 +88,10 @@ fun LastCrashCard(
             onClick = onCopy,
             modifier = Modifier.fillMaxWidth(),
         )
-        TetherTextButton(
+        DangerButton(
             label = stringResource(R.string.crash_clear_action),
             onClick = onClear,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

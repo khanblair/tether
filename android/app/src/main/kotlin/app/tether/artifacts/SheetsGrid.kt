@@ -19,6 +19,7 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.ChipTone
 import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherTextButton
+import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 
@@ -152,6 +153,7 @@ internal fun SheetDeleteButtons(
                 )
                 onCursor(cursor.copy(row = cursor.row.coerceAtMost(last - 1)))
             },
+            tone = TextButtonTone.Danger,
             enabled = sheet.rows.size > 1,
         )
         TetherTextButton(
@@ -167,6 +169,7 @@ internal fun SheetDeleteButtons(
                 )
                 onCursor(cursor.copy(column = cursor.column.coerceAtMost(last - 1)))
             },
+            tone = TextButtonTone.Danger,
             enabled = scope.width > 1,
         )
     }

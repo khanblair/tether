@@ -29,9 +29,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.tether.R
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListRow
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherSheet
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
@@ -202,7 +204,7 @@ private fun EditorFailed(
             text = stringResource(R.string.artifacts_load_failed),
             tone = BannerTone.Danger,
         )
-        TetherTextButton(
+        SecondaryButton(
             label = stringResource(R.string.artifacts_try_again),
             onClick = onRetry,
         )
@@ -366,9 +368,10 @@ private fun LeaveSheet(
                 onClick = onCancel,
             )
             Spacer(Modifier.weight(1f))
-            TetherTextButton(
+            DangerButton(
                 label = stringResource(R.string.artifacts_editor_discard),
                 onClick = onDiscard,
+                filled = true,
             )
         }
     }

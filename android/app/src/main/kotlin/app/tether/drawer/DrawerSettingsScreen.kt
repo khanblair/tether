@@ -17,8 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherSheet
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.settings.SettingsPage
 
@@ -87,7 +87,7 @@ private fun DrawerToggles(preferences: DrawerPreferences) {
             preferences.update { it.copy(sessions = on) }
         }
     }
-    TetherTextButton(
+    SecondaryButton(
         label = stringResource(R.string.drawer_restore_defaults),
         onClick = preferences::restoreDefaults,
     )

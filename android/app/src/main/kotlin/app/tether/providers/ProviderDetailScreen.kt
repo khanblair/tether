@@ -34,6 +34,7 @@ import app.tether.core.generated.ConnectionStatusView
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SecretField
@@ -41,7 +42,6 @@ import app.tether.design.components.TestConnectionButton
 import app.tether.design.components.TestState
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTopBar
-import app.tether.design.components.TextButtonTone
 import app.tether.design.tokens.TetherSize
 import app.tether.design.tokens.TetherSpace
 import app.tether.shell.BackButton
@@ -292,10 +292,10 @@ private fun RemoveKeyAction(
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     if (!state.hasKey) return
-    TetherTextButton(
+    DangerButton(
         label = stringResource(R.string.provider_detail_remove),
         onClick = { confirming = true },
-        tone = TextButtonTone.Danger,
+        modifier = Modifier.fillMaxWidth(),
         icon = TetherIcons.Trash2,
         enabled = !state.saving && !state.testing,
     )
@@ -326,10 +326,10 @@ private fun RemoveKeyDialog(
         },
         text = { Text(text = stringResource(R.string.provider_detail_remove_body)) },
         confirmButton = {
-            TetherTextButton(
+            DangerButton(
                 label = stringResource(R.string.provider_detail_remove),
                 onClick = onConfirm,
-                tone = TextButtonTone.Danger,
+                filled = true,
             )
         },
         dismissButton = {

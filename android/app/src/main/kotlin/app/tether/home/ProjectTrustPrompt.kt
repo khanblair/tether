@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.tether.R
 import app.tether.design.TetherTheme
+import app.tether.design.components.PrimaryButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 
@@ -41,7 +42,7 @@ internal fun ProjectTrustPrompt(
             }
         },
         confirmButton = {
-            TetherTextButton(
+            PrimaryButton(
                 label = stringResource(R.string.project_trust_trust),
                 onClick = onTrust,
             )

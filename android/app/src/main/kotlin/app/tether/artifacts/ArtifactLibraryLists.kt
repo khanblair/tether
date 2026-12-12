@@ -20,9 +20,9 @@ import app.tether.design.components.BannerTone
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.ListGroup
 import app.tether.design.components.ListRow
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherIconButton
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import app.tether.greeting.GreetingKind
 import app.tether.greeting.StartGreeting
@@ -121,7 +121,7 @@ internal fun LoadFailed(onRetry: () -> Unit) {
             text = stringResource(R.string.artifacts_load_failed),
             tone = BannerTone.Danger,
         )
-        TetherTextButton(label = stringResource(R.string.artifacts_try_again), onClick = onRetry)
+        SecondaryButton(label = stringResource(R.string.artifacts_try_again), onClick = onRetry)
     }
 }
 

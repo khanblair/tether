@@ -37,6 +37,7 @@
     <string name="tools_verb_ci_run_imperative">Run CI</string>
     <string name="tools_verb_ci_run_present">Running CI</string>
     <string name="tools_verb_ci_run_past">Ran CI</string>
+    <string name="tools_run_command_summary">Ran a command</string>
     <string name="tools_verb_unknown_imperative">Use</string>
     <string name="tools_verb_unknown_present">Using</string>
     <string name="tools_verb_unknown_past">Used</string>
@@ -90,6 +91,10 @@
     <plurals name="tools_group_checks">
         <item quantity="one">Checked git or CI %d time</item>
         <item quantity="other">Checked git or CI %d times</item>
+    </plurals>
+    <plurals name="tools_group_lookups">
+        <item quantity="one">Looked up %d thing</item>
+        <item quantity="other">Looked up %d things</item>
     </plurals>
     <string name="tools_group_separator">", "</string>
 

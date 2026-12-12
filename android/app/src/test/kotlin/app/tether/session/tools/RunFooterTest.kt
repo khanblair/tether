@@ -68,4 +68,31 @@ class RunFooterTest {
     fun elapsed_from_a_minute_splits_minutes_and_seconds() {
         assertEquals(Elapsed(minutes = 2, seconds = 4, tenths = 0), elapsedOf(124_000))
     }
+
+    @Test
+    fun the_header_lines_the_card_shows_are_stripped_from_the_output() {
+        val output =
+            "executor: linux\nreason: executor selected\nexit code 0\n" +
+                "duration: 1612 ms\nmain.js status 200"
+        assertEquals("main.js status 200", stripRunHeader(output))
+    }
+
+    @Test
+    fun a_header_with_no_output_strips_to_nothing() {
+        val output = "executor: linux\nreason: executor selected\nexit code 0\nduration: 5 ms\n"
+        assertEquals("", stripRunHeader(output))
+    }
+
+    @Test
+    fun a_timeout_line_stays_because_the_footer_does_not_show_it() {
+        val output =
+            "executor: linux\nreason: executor selected\ntimed out after 30 s\n" +
+                "duration: 30000 ms\npartial"
+        assertEquals("timed out after 30 s\npartial", stripRunHeader(output))
+    }
+
+    @Test
+    fun output_with_no_header_is_left_as_it_is() {
+        assertEquals("line one\nline two", stripRunHeader("line one\nline two"))
+    }
 }

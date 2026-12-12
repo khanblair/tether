@@ -1,5 +1,6 @@
 package app.tether.session.tools
 
+import app.tether.session.agent.ToolCallUi
 import app.tether.session.agent.ToolStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,5 +75,56 @@ class RunTargetTest {
         assertFalse(canRunElsewhere(ToolStatus.Failed, RunExecutor.Linux))
         assertFalse(canRunElsewhere(ToolStatus.Failed, RunExecutor.Ci))
         assertFalse(canRunElsewhere(ToolStatus.Failed, null))
+    }
+
+    private fun run(
+        status: ToolStatus,
+        target: String = "[linux] ps -o pid -p \$(pgrep vite)",
+        exitCode: Int? = 0,
+    ) = ToolCallUi("r1", "run", target, status, "out", false, exitCode = exitCode)
+
+    @Test
+    fun a_short_command_of_words_and_flags_is_plain() {
+        assertTrue(isPlainCommand("npm test"))
+        assertTrue(isPlainCommand("cargo build --release"))
+        assertTrue(isPlainCommand("node src/index.js"))
+    }
+
+    @Test
+    fun pipes_quotes_substitutions_and_long_commands_are_not_plain() {
+        assertFalse(isPlainCommand("ps -o pid | head -5"))
+        assertFalse(isPlainCommand("echo \"hi\""))
+        assertFalse(isPlainCommand("kill \$(pgrep vite)"))
+        assertFalse(isPlainCommand("ls\nrm file"))
+        assertFalse(isPlainCommand("a".repeat(41)))
+    }
+
+    @Test
+    fun a_clean_finished_run_collapses_in_compact_mode_only() {
+        assertTrue(collapsesToSummary(run(ToolStatus.Succeeded), compact = true))
+        assertFalse(collapsesToSummary(run(ToolStatus.Succeeded), compact = false))
+    }
+
+    @Test
+    fun a_run_that_is_not_cleanly_finished_never_collapses() {
+        val notFinished = ToolStatus.entries - ToolStatus.Succeeded
+        for (status in notFinished) {
+            assertFalse("$status must show the command", collapsesToSummary(run(status), true))
+        }
+        assertFalse(collapsesToSummary(run(ToolStatus.Succeeded, exitCode = 1), compact = true))
+    }
+
+    @Test
+    fun a_started_server_collapses_in_compact_mode_and_keeps_its_title() {
+        val target = "[linux] npm run dev (keeps running until stopped)"
+        val server = run(ToolStatus.Succeeded, target = target)
+        assertTrue(collapsesToSummary(server, compact = true))
+        assertEquals(ToolTitleKind.RunServer, toolTitle(server).kind)
+    }
+
+    @Test
+    fun a_server_that_is_still_starting_does_not_collapse() {
+        val target = "[linux] npm run dev (keeps running until stopped)"
+        assertFalse(collapsesToSummary(run(ToolStatus.Running, target = target), compact = true))
     }
 }

@@ -7,7 +7,7 @@ use tether_types::{
     ConnectionStatus, MessagePart, PermissionMode, PriceSource, Provider, Role, SessionStatus,
 };
 
-use crate::{ProjectKind, Store};
+use crate::{ProjectKind, SessionOrigin, Store};
 
 fn seeded() -> Store {
     let store = Store::open_in_memory().unwrap();
@@ -67,6 +67,7 @@ fn check_lists_equal_the_rust_text_forms() {
     let connections = texts(ConnectionStatus::ALL, ConnectionStatus::as_str);
     let roles = texts(Role::ALL, Role::as_str);
     let project_kinds = texts(&ProjectKind::ALL, ProjectKind::as_str);
+    let session_origins = texts(&SessionOrigin::ALL, SessionOrigin::as_str);
     let price_sources = texts(PriceSource::ALL, PriceSource::as_str);
     let kinds: BTreeSet<String> = MessagePart::KINDS.iter().map(|k| (*k).to_owned()).collect();
     let cases = [
@@ -76,6 +77,7 @@ fn check_lists_equal_the_rust_text_forms() {
         ("sessions", "provider", &providers),
         ("sessions", "mode", &modes),
         ("sessions", "status", &statuses),
+        ("sessions", "origin", &session_origins),
         ("messages", "role", &roles),
         ("message_parts", "kind", &kinds),
         ("provider_configs", "provider", &providers),

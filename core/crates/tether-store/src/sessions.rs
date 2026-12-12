@@ -1,6 +1,7 @@
 //! Session and transcript writes. A turn's text is committed before its event is emitted.
 
 use rusqlite::{OptionalExtension, params};
+use std::str::FromStr;
 use tether_types::{
     ModelRef, PermissionMode, ProjectId, Provider, ReasoningEffort, SessionId, SessionStatus,
     UsageSnapshot,
@@ -12,6 +13,45 @@ use crate::{Store, StoreError};
 
 mod transcript;
 
+/// Identifies whether a session was created by a person or a scheduled run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionOrigin {
+    /// A session created by a person.
+    User,
+    /// A session created for a scheduled run.
+    Schedule,
+}
+
+impl SessionOrigin {
+    /// Every origin, in the order of the schema's CHECK list.
+    pub const ALL: [Self; 2] = [Self::User, Self::Schedule];
+
+    /// Returns the text stored in `sessions.origin`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Schedule => "schedule",
+        }
+    }
+
+    /// Parses the text stored in `sessions.origin`, or returns `None` for unknown text.
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|origin| origin.as_str() == value)
+    }
+}
+
+impl FromStr for SessionOrigin {
+    type Err = ();
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value).ok_or(())
+    }
+}
+
 /// The saved settings and current status of one session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionRecord {
@@ -19,6 +59,8 @@ pub struct SessionRecord {
     pub id: SessionId,
     /// Project id.
     pub project_id: ProjectId,
+    /// Whether the session was created by a person or a scheduled run.
+    pub origin: SessionOrigin,
     /// Display title, taken from the first user message until renamed.
     pub title: String,
     /// Provider for this session.
@@ -71,15 +113,38 @@ impl Store {
         if mode == PermissionMode::Bypass {
             return Err(StoreError::BypassNeedsConfirmation);
         }
+        self.create_session_with_origin(project_id, model, mode, now_ms, SessionOrigin::User)
+    }
+
+    /// Creates an empty session with an explicit origin in an existing project.
+    ///
+    /// # Errors
+    /// Returns an error when Bypass was not confirmed, the project is absent, or SQLite fails.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The origin-aware method keeps the existing session creation arguments and adds origin."
+    )]
+    pub fn create_session_with_origin(
+        &mut self,
+        project_id: &ProjectId,
+        model: &ModelRef,
+        mode: PermissionMode,
+        now_ms: i64,
+        origin: SessionOrigin,
+    ) -> Result<SessionRecord, StoreError> {
+        if mode == PermissionMode::Bypass {
+            return Err(StoreError::BypassNeedsConfirmation);
+        }
         let id = SessionId::new(Ulid::new().to_string());
         self.conn.execute(
-            "INSERT INTO sessions (id, project_id, provider, model_id, mode, status, created_at, updated_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, 'idle', ?6, ?6)",
-            params![id.as_str(), project_id.as_str(), model.provider.as_str(), model.model_id, mode.as_str(), now_ms],
+            "INSERT INTO sessions (id, project_id, provider, model_id, mode, status, created_at, updated_at, origin) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 'idle', ?6, ?6, ?7)",
+            params![id.as_str(), project_id.as_str(), model.provider.as_str(), model.model_id, mode.as_str(), now_ms, origin.as_str()],
         )?;
         Ok(SessionRecord {
             id,
             project_id: project_id.clone(),
+            origin,
             title: String::new(),
             provider: model.provider,
             model_id: model.model_id.clone(),
@@ -91,6 +156,20 @@ impl Store {
             web_search: true,
             pinned: false,
         })
+    }
+
+    /// Marks existing sessions as created by scheduled runs. Unknown ids are ignored.
+    ///
+    /// # Errors
+    /// Returns an error when SQLite fails.
+    pub fn mark_sessions_scheduled(&self, session_ids: &[SessionId]) -> Result<(), StoreError> {
+        let mut statement = self
+            .conn
+            .prepare("UPDATE sessions SET origin = ?2 WHERE id = ?1 AND origin <> ?2")?;
+        for id in session_ids {
+            statement.execute(params![id.as_str(), SessionOrigin::Schedule.as_str()])?;
+        }
+        Ok(())
     }
 
     /// Saves a session state.

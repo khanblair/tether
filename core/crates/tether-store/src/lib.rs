@@ -66,6 +66,8 @@ mod session_load;
 mod session_move;
 #[cfg(test)]
 mod session_move_tests;
+#[cfg(test)]
+mod session_origin_tests;
 mod session_plans;
 #[cfg(test)]
 mod session_plans_tests;
@@ -108,7 +110,7 @@ pub use projects::{ProjectArchive, ProjectDefaults, ProjectRecord, project_dir};
 pub use prompt_snapshots::PromptSnapshot;
 pub use session_fts::SessionSearchHit;
 pub use session_move::chat_move_folder_name;
-pub use sessions::SessionRecord;
+pub use sessions::{SessionOrigin, SessionRecord};
 pub use skill_settings::SkillChange;
 pub use usage::{
     DayUsage, ModelUsage, ProjectUsage, ResponseUsageRecord, UsageTotals, UsageWindows,

@@ -7,6 +7,8 @@ import app.tether.schedules.SchedulePermission
 import app.tether.schedules.ScheduleRecurrence
 import app.tether.schedules.ScheduleRunStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduleDraftMappingTest {
@@ -33,6 +35,14 @@ class ScheduleDraftMappingTest {
     @Test
     fun weekly_draft_round_trips_through_the_core_view() {
         assertEquals(weekly, weekly.toView().toDraft())
+    }
+
+    @Test
+    fun bypass_round_trips_through_the_core_view() {
+        val bypass = weekly.copy(permissionMode = SchedulePermission.Bypass)
+
+        assertEquals("bypass", bypass.toView().permissionMode)
+        assertEquals(bypass, bypass.toView().toDraft())
     }
 
     @Test
@@ -98,4 +108,12 @@ class ScheduleDraftMappingTest {
         permissionMode = permissionMode,
         maxSpendMinor = null,
     )
+
+    @Test
+    fun a_task_with_no_project_is_ready_unless_it_came_from_a_template() {
+        assertFalse(projectMissing("", null) { error("a blank project is never looked up") })
+        assertTrue(projectMissing("", "weekly-cost-and-usage") { error("not looked up") })
+        assertFalse(projectMissing("project", null) { true })
+        assertTrue(projectMissing("project", null) { false })
+    }
 }

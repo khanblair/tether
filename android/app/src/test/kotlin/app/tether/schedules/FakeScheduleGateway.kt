@@ -1,5 +1,7 @@
 package app.tether.schedules
 
+import app.tether.session.ModelGroup
+
 /**
  * A schedule gateway in memory for the view model tests. Set the data before the call. Set
  * [failure] to make the next calls throw. Every call is counted by name in [calls].
@@ -8,7 +10,7 @@ class FakeScheduleGateway(
     var tasks: List<ScheduleTask> = emptyList(),
     var templates: List<ScheduleTemplate> = emptyList(),
     var projects: List<ScheduleProjectChoice> = emptyList(),
-    var models: List<ScheduleModelChoice> = emptyList(),
+    var models: List<ModelGroup> = emptyList(),
     var history: List<ScheduleRun> = emptyList(),
     var templateTask: ScheduleTask = scheduleTask("from-template", enabled = false),
     var failure: Exception? = null,
@@ -91,7 +93,7 @@ class FakeScheduleGateway(
 
     override suspend fun projects(): List<ScheduleProjectChoice> = record("projects") { projects }
 
-    override suspend fun models(): List<ScheduleModelChoice> = record("models") { models }
+    override suspend fun models(): List<ModelGroup> = record("models") { models }
 }
 
 /** A task with one valid draft. Tests change only the fields they need. */

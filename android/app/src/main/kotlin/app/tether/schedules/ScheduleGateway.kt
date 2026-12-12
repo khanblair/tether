@@ -1,6 +1,7 @@
 package app.tether.schedules
 
 import app.tether.R
+import app.tether.session.ModelGroup
 
 /** A daily or weekly local recurrence, evaluated in [ScheduleDraft.timeZoneId]. */
 data class ScheduleRecurrence(
@@ -27,13 +28,32 @@ data class ScheduleDraft(
     val templateId: String? = null,
 )
 
-enum class SchedulePermission { Ask, AcceptEdits, Plan }
+enum class SchedulePermission { Ask, AcceptEdits, Plan, Bypass }
+
+internal fun SchedulePermission.labelRes(): Int =
+    when (this) {
+        SchedulePermission.Ask -> R.string.schedules_permission_ask
+        SchedulePermission.AcceptEdits -> R.string.schedules_permission_accept
+        SchedulePermission.Plan -> R.string.schedules_permission_plan
+        SchedulePermission.Bypass -> R.string.schedules_permission_bypass
+    }
+
+/** The line under a mode that needs one: Bypass says what an unattended run may do. */
+internal fun SchedulePermission.descriptionRes(): Int? =
+    when (this) {
+        SchedulePermission.Bypass -> R.string.schedules_permission_bypass_body
+        else -> null
+    }
 
 enum class ScheduleRequirement { Project, ProviderKey, Model, GitHub, Ci }
 
 class MissingScheduleRequirement(
     val requirement: ScheduleRequirement,
 ) : IllegalStateException()
+
+/** True when the task editor can supply what is missing, so the banner opens it. */
+internal fun ScheduleRequirement.fixedInEditor(): Boolean =
+    this == ScheduleRequirement.Project || this == ScheduleRequirement.Model
 
 internal fun ScheduleRequirement.messageRes(): Int =
     when (this) {
@@ -93,12 +113,6 @@ data class ScheduleProjectChoice(
     val name: String,
 )
 
-data class ScheduleModelChoice(
-    val provider: String,
-    val modelId: String,
-    val label: String,
-)
-
 /** Blocking core and Android scheduler work stays behind this suspend interface. */
 interface ScheduleGateway {
     suspend fun list(): List<ScheduleTask>
@@ -131,5 +145,6 @@ interface ScheduleGateway {
 
     suspend fun projects(): List<ScheduleProjectChoice>
 
-    suspend fun models(): List<ScheduleModelChoice>
+    /** Models of each provider with a saved key, grouped as the shared model sheet reads them. */
+    suspend fun models(): List<ModelGroup>
 }

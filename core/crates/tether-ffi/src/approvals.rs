@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use tether_engine::BoxFuture;
 use tether_engine::{ApprovalAnswer, ApprovalRequest, Approver};
+use tether_store::StoreError;
 use tether_types::{ProjectId, SessionId, ToolCallId};
 use tokio::sync::oneshot;
 
@@ -163,6 +164,9 @@ impl SessionRuntime {
         let runner = self.runner(session_id)?;
         self.runtime
             .block_on(runner.handle.enable_bypass())
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        self.store()?
+            .set_session_bypass(&SessionId::new(session_id), true)
             .map_err(|_| SessionRuntimeError::Unavailable)
     }
 
@@ -174,7 +178,24 @@ impl SessionRuntime {
         let runner = self.runner(session_id)?;
         self.runtime
             .block_on(runner.handle.disable_bypass())
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        self.store()?
+            .set_session_bypass(&SessionId::new(session_id), false)
             .map_err(|_| SessionRuntimeError::Unavailable)
+    }
+
+    /// Reports whether the session was in Bypass when it was last used. This is a saved reminder,
+    /// not a permission: Bypass is only on after `enable_bypass` on the open session.
+    ///
+    /// # Errors
+    /// Returns `NotFound` for an unknown session or `Unavailable` when storage cannot be read.
+    pub fn bypass_saved(&self, session_id: &str) -> Result<bool, SessionRuntimeError> {
+        self.store()?
+            .session_bypass(&SessionId::new(session_id))
+            .map_err(|error| match error {
+                StoreError::MissingSessionRow => SessionRuntimeError::NotFound,
+                _ => SessionRuntimeError::Unavailable,
+            })
     }
 
     /// Reports whether in-memory Bypass is on for an opened session.

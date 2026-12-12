@@ -4,8 +4,8 @@ use tether_store::Store;
 use tether_types::{ModelRef, PermissionMode, ProjectId, Provider, SessionId};
 
 use crate::{
-    CoreEventView, EventSink, SecretVault, SecretsPlatform, SecretsPlatformFailure, SessionRuntime,
-    SessionRuntimeError,
+    CoreEventView, EventSink, PermissionModeView, SecretVault, SecretsPlatform,
+    SecretsPlatformFailure, SessionRuntime, SessionRuntimeError,
 };
 
 struct PlainPlatform;
@@ -85,8 +85,71 @@ fn bypass_active_follows_enable_and_disable_through_the_runtime() {
     assert!(!runtime.bypass_active(session.as_str()).unwrap());
     runtime.enable_bypass(session.as_str()).unwrap();
     assert!(runtime.bypass_active(session.as_str()).unwrap());
+    assert!(runtime.bypass_saved(session.as_str()).unwrap());
     runtime.disable_bypass(session.as_str()).unwrap();
     assert!(!runtime.bypass_active(session.as_str()).unwrap());
+    assert!(!runtime.bypass_saved(session.as_str()).unwrap());
+}
+
+#[test]
+fn bypass_saved_is_false_for_a_new_session() {
+    let (_dir, runtime, session) = fixture();
+
+    assert!(!runtime.bypass_saved(session.as_str()).unwrap());
+}
+
+#[test]
+fn bypass_saved_is_shared_by_runtimes_using_the_same_database() {
+    let (dir, runtime, session) = fixture();
+    let root = dir.path().join("workspaces");
+    std::fs::create_dir_all(root.join("test")).unwrap();
+    runtime
+        .open_session_with_workspace(session.as_str(), root.to_str().unwrap())
+        .unwrap();
+    runtime.enable_bypass(session.as_str()).unwrap();
+
+    let second_vault = SecretVault::new(
+        dir.path()
+            .join("other-secrets")
+            .to_string_lossy()
+            .into_owned(),
+        Arc::new(PlainPlatform),
+    );
+    let second = SessionRuntime::new(
+        dir.path().join("tether.db").to_str().unwrap(),
+        second_vault,
+        Arc::new(NoopSink),
+    )
+    .unwrap();
+
+    assert!(second.bypass_saved(session.as_str()).unwrap());
+}
+
+#[test]
+fn bypass_saved_reports_not_found_for_an_unknown_session() {
+    let (_dir, runtime, _session) = fixture();
+
+    assert!(matches!(
+        runtime.bypass_saved("missing"),
+        Err(SessionRuntimeError::NotFound)
+    ));
+}
+
+#[test]
+fn saving_a_real_mode_clears_bypass_saved() {
+    let (dir, runtime, session) = fixture();
+    let root = dir.path().join("workspaces");
+    std::fs::create_dir_all(root.join("test")).unwrap();
+    runtime
+        .open_session_with_workspace(session.as_str(), root.to_str().unwrap())
+        .unwrap();
+    runtime.enable_bypass(session.as_str()).unwrap();
+
+    runtime
+        .set_session_mode(session.as_str(), PermissionModeView::Ask)
+        .unwrap();
+
+    assert!(!runtime.bypass_saved(session.as_str()).unwrap());
 }
 
 #[test]

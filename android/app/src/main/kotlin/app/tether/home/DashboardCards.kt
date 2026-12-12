@@ -1,5 +1,6 @@
 package app.tether.home
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
@@ -10,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -238,10 +240,12 @@ internal fun RecentProjectsCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = TetherTheme.colors.text2,
             )
-            TetherTextButton(
-                label = stringResource(R.string.home_new_project),
-                onClick = onNewProject,
-            )
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PrimaryButton(
+                    label = stringResource(R.string.home_new_project),
+                    onClick = onNewProject,
+                )
+            }
             return@DashboardCard
         }
         state.recentProjects.forEachIndexed { index, project ->

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -17,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.TetherTopBar
 import app.tether.design.tokens.TetherSpace
@@ -118,17 +118,17 @@ private fun ShellMessage(
         verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
     ) {
         Text(text = stringResource(message), color = TetherTheme.colors.text2)
-        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = TetherSpace.space12)) {
-            Text(
-                text =
-                    stringResource(
-                        if (message == R.string.linux_not_ready) {
-                            R.string.linux_open_executors
-                        } else {
-                            R.string.linux_close
-                        },
-                    ),
-            )
-        }
+        SecondaryButton(
+            label =
+                stringResource(
+                    if (message == R.string.linux_not_ready) {
+                        R.string.linux_open_executors
+                    } else {
+                        R.string.linux_close
+                    },
+                ),
+            onClick = onAction,
+            modifier = Modifier.fillMaxWidth().heightIn(min = TetherSpace.space12),
+        )
     }
 }

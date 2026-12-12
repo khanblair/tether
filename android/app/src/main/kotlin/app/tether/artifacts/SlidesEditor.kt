@@ -29,6 +29,7 @@ import app.tether.design.TetherTheme
 import app.tether.design.components.ChipTone
 import app.tether.design.components.ListGroup
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.SegmentedControl
 import app.tether.design.components.TetherChip
 import app.tether.design.components.TetherTextButton
@@ -135,7 +136,7 @@ private fun SlidePresentation(
                         ).padding(TetherSpace.space4),
                 verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
             ) {
-                TetherTextButton(
+                SecondaryButton(
                     label = stringResource(R.string.artifacts_editor_close_presentation),
                     onClick = onClose,
                 )

@@ -13,6 +13,7 @@ import app.tether.R
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.PrimaryButton
+import app.tether.design.components.SecondaryButton
 import app.tether.design.components.TetherTextButton
 import app.tether.design.components.TetherTextField
 import app.tether.design.tokens.TetherSpace
@@ -134,7 +135,11 @@ internal fun ChangeFile(onChooseFile: () -> Unit) {
 /** Cancel during an import. A text button, not the accent. */
 @Composable
 internal fun ImportCancel(onCancel: () -> Unit) {
-    TetherTextButton(label = stringResource(R.string.archive_cancel), onClick = onCancel)
+    SecondaryButton(
+        label = stringResource(R.string.archive_cancel),
+        onClick = onCancel,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** An indeterminate bar with one line of text. Progress keeps its motion under reduced motion. */

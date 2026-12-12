@@ -22,11 +22,11 @@ import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.BannerTone
 import app.tether.design.components.ChipTone
+import app.tether.design.components.DangerButton
 import app.tether.design.components.InlineBanner
 import app.tether.design.components.PrimaryButton
 import app.tether.design.components.SegmentedControl
 import app.tether.design.components.TetherChip
-import app.tether.design.components.TetherTextButton
 import app.tether.design.tokens.TetherSpace
 import org.json.JSONArray
 
@@ -228,7 +228,7 @@ private fun SheetWorkbookButtons(
         },
         modifier = Modifier.fillMaxWidth(),
     )
-    TetherTextButton(
+    DangerButton(
         label = stringResource(R.string.artifacts_editor_remove),
         onClick = {
             if (content.sheets.size > 1) {
@@ -244,6 +244,7 @@ private fun SheetWorkbookButtons(
             }
         },
         enabled = content.sheets.size > 1,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 

@@ -2,6 +2,7 @@ package app.tether.schedules
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.tether.session.ModelGroup
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -38,7 +39,7 @@ data class ScheduleForm(
     val dayOfWeek: Int = 1,
     val timeZoneId: String = ZoneId.systemDefault().id,
     val requiresNetwork: Boolean = false,
-    val permissionMode: SchedulePermission = SchedulePermission.Ask,
+    val permissionMode: SchedulePermission = SchedulePermission.Bypass,
     val maxSpendMinor: String = "",
     val templateId: String? = null,
 ) {
@@ -79,7 +80,7 @@ data class ScheduleForm(
         when {
             title.isBlank() -> ScheduleFormProblem.Title
             prompt.isBlank() -> ScheduleFormProblem.Prompt
-            projectId.isBlank() -> ScheduleFormProblem.Project
+            projectId.isBlank() && templateId != null -> ScheduleFormProblem.Project
             provider.isBlank() -> ScheduleFormProblem.Provider
             modelId.isBlank() -> ScheduleFormProblem.Model
             else -> null
@@ -125,7 +126,7 @@ data class ScheduleEditorState(
     val saving: Boolean = false,
     val form: ScheduleForm = ScheduleForm(),
     val projects: List<ScheduleProjectChoice> = emptyList(),
-    val models: List<ScheduleModelChoice> = emptyList(),
+    val models: List<ModelGroup> = emptyList(),
     val failure: ScheduleEditorFailure? = null,
 )
 
@@ -148,12 +149,12 @@ class ScheduleEditorViewModel(
                 val projects = gateway.projects()
                 val models = gateway.models()
                 val task = taskId?.let { gateway.get(it) }
+                val first = models.firstRunnable()
                 val form =
                     task?.draft?.toForm()
                         ?: ScheduleForm(
-                            projectId = projects.firstOrNull()?.id.orEmpty(),
-                            provider = models.firstOrNull()?.provider.orEmpty(),
-                            modelId = models.firstOrNull()?.modelId.orEmpty(),
+                            provider = first?.provider?.name.orEmpty(),
+                            modelId = first?.modelId.orEmpty(),
                         )
                 mutate {
                     it.copy(
@@ -165,6 +166,23 @@ class ScheduleEditorViewModel(
                 }
             } catch (_: Exception) {
                 mutate { it.copy(loading = false, failure = ScheduleEditorFailure.Load) }
+            }
+        }
+    }
+
+    /**
+     * Reads the projects and models again and keeps the form as it is. The screen calls this on
+     * resume, so a provider key added on the Providers screen shows in the model sheet.
+     */
+    fun refreshChoices() {
+        if (mutableState.value.loading) return
+        viewModelScope.launch {
+            try {
+                val projects = gateway.projects()
+                val models = gateway.models()
+                mutate { it.copy(projects = projects, models = models) }
+            } catch (_: Exception) {
+                // The choices stay as they were. A real load failure already shows its banner.
             }
         }
     }

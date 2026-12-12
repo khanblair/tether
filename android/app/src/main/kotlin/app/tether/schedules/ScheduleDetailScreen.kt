@@ -120,6 +120,7 @@ fun ScheduleDetailScreen(
                     model = model,
                     padding = padding,
                     onOpenSession = onOpenSession,
+                    onEdit = onEdit,
                     onDelete = { confirmDelete = true },
                 )
         }
@@ -168,6 +169,7 @@ private fun DetailList(
     model: ScheduleDetailViewModel,
     padding: PaddingValues,
     onOpenSession: (String) -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     LazyColumn(
@@ -180,6 +182,7 @@ private fun DetailList(
     ) {
         state.failure?.let { failure ->
             item {
+                val editFixes = state.missingRequirement?.fixedInEditor() == true
                 InlineBanner(
                     text =
                         stringResource(
@@ -187,8 +190,11 @@ private fun DetailList(
                                 ?: failure.messageRes(),
                         ),
                     tone = BannerTone.Danger,
-                    actionLabel = stringResource(R.string.schedules_retry),
-                    onAction = model::refresh,
+                    actionLabel =
+                        stringResource(
+                            if (editFixes) R.string.schedules_edit else R.string.schedules_retry,
+                        ),
+                    onAction = if (editFixes) onEdit else model::refresh,
                 )
             }
         }
@@ -255,7 +261,8 @@ private fun TaskSummary(
         )
         ListRow(
             title = stringResource(R.string.schedules_project),
-            subtitle = task.draft.projectId,
+            subtitle =
+                task.draft.projectId.ifBlank { stringResource(R.string.schedules_no_project) },
         )
         ListRow(
             title = stringResource(R.string.schedules_model),
@@ -339,13 +346,6 @@ private fun recurrenceText(draft: ScheduleDraft): String {
         '0',
     )}:${draft.recurrence.minute.toString().padStart(2, '0')} · ${draft.timeZoneId}"
 }
-
-private fun SchedulePermission.labelRes(): Int =
-    when (this) {
-        SchedulePermission.Ask -> R.string.schedules_permission_ask
-        SchedulePermission.AcceptEdits -> R.string.schedules_permission_accept
-        SchedulePermission.Plan -> R.string.schedules_permission_plan
-    }
 
 /** Monday is day 1. Any value outside 1 to 7 reads as Sunday, as it always has. */
 private fun dayRes(day: Int): Int = dayLabels.getOrElse(day - 1) { dayLabels.last() }

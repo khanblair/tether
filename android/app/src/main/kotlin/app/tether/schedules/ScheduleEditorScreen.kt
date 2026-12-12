@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -33,6 +35,7 @@ fun ScheduleEditorScreen(
     taskId: String?,
     onBack: () -> Unit,
     onSaved: (String) -> Unit,
+    onOpenProviders: () -> Unit,
 ) {
     val model: ScheduleEditorViewModel =
         viewModel(
@@ -43,6 +46,7 @@ fun ScheduleEditorScreen(
     val dailyLabel = stringResource(R.string.schedules_daily)
     val weeklyLabel = stringResource(R.string.schedules_weekly)
     var picker by remember { mutableStateOf<SchedulePicker?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refreshChoices() }
     Scaffold(
         containerColor = TetherTheme.colors.bg,
         topBar = {
@@ -92,5 +96,14 @@ fun ScheduleEditorScreen(
             }
         }
     }
-    SchedulePickerSheet(picker, state, model, onClose = { picker = null })
+    SchedulePickerSheet(
+        picker = picker,
+        state = state,
+        model = model,
+        onOpenProviders = {
+            picker = null
+            onOpenProviders()
+        },
+        onClose = { picker = null },
+    )
 }

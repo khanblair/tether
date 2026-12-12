@@ -1,5 +1,9 @@
 package app.tether.schedules
 
+import app.tether.core.generated.ProviderView
+import app.tether.session.ModelChoice
+import app.tether.session.ModelGroup
+import app.tether.session.ModelRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -22,6 +26,16 @@ class ScheduleEditorViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun a_new_schedule_starts_in_bypass() {
+        assertEquals(SchedulePermission.Bypass, ScheduleForm().permissionMode)
+    }
+
+    private val runnable =
+        ModelChoice("model", "Model", null, null, null, true, false, false)
+    private val noTools =
+        ModelChoice("plain", "Plain", null, null, null, false, false, false)
 
     private val valid =
         ScheduleForm(
@@ -79,8 +93,20 @@ class ScheduleEditorViewModelTest {
     }
 
     @Test
-    fun a_missing_project_is_rejected() {
-        assertRejected(valid.copy(projectId = ""), ScheduleFormProblem.Project)
+    fun a_task_may_have_no_project() {
+        val form = valid.copy(projectId = "")
+
+        assertNull(form.problem())
+        assertEquals("", form.toDraft()?.projectId)
+    }
+
+    @Test
+    fun a_task_from_a_template_still_needs_a_project() {
+        assertRejected(
+            valid.copy(projectId = "", templateId = "weekly-cost"),
+            ScheduleFormProblem.Project,
+        )
+        assertNull(valid.copy(templateId = "weekly-cost").problem())
     }
 
     @Test
@@ -128,7 +154,7 @@ class ScheduleEditorViewModelTest {
             FakeScheduleGateway(
                 tasks = listOf(fromTemplate),
                 projects = listOf(ScheduleProjectChoice("project", "Project")),
-                models = listOf(ScheduleModelChoice("OPENAI", "model", "Model")),
+                models = listOf(ModelGroup(ProviderView.OPEN_AI, listOf(runnable))),
             )
         val model = ScheduleEditorViewModel(gateway, taskId = "from-template")
         dispatcher.scheduler.advanceUntilIdle()
@@ -173,7 +199,7 @@ class ScheduleEditorViewModelTest {
         val gateway =
             FakeScheduleGateway(
                 projects = listOf(ScheduleProjectChoice("project", "Project")),
-                models = listOf(ScheduleModelChoice("OPENAI", "model", "Model")),
+                models = listOf(ModelGroup(ProviderView.OPEN_AI, listOf(runnable))),
             )
         val model = ScheduleEditorViewModel(gateway, taskId = null)
         dispatcher.scheduler.advanceUntilIdle()
@@ -186,6 +212,70 @@ class ScheduleEditorViewModelTest {
         assertEquals("Weekly review", gateway.created?.title)
         assertEquals("new-task", savedId)
         assertTrue(gateway.calls.none { it.startsWith("setEnabled") })
+    }
+
+    @Test
+    fun a_new_task_starts_with_no_project_and_the_first_runnable_model() {
+        val gateway =
+            FakeScheduleGateway(
+                projects = listOf(ScheduleProjectChoice("project", "Project")),
+                models =
+                    listOf(
+                        ModelGroup(ProviderView.ANTHROPIC, listOf(noTools)),
+                        ModelGroup(ProviderView.OPEN_AI, listOf(noTools, runnable)),
+                    ),
+            )
+
+        val model = ScheduleEditorViewModel(gateway, taskId = null)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val form = model.state.value.form
+        assertEquals("", form.projectId)
+        assertEquals("OPEN_AI", form.provider)
+        assertEquals("model", form.modelId)
+    }
+
+    @Test
+    fun the_model_sheet_gets_every_group_including_models_that_cannot_run_agents() {
+        val groups = listOf(ModelGroup(ProviderView.OPEN_AI, listOf(noTools, runnable)))
+        val gateway = FakeScheduleGateway(models = groups)
+
+        val model = ScheduleEditorViewModel(gateway, taskId = null)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(groups, model.state.value.models)
+    }
+
+    @Test
+    fun refreshing_the_choices_keeps_the_form() {
+        val gateway = FakeScheduleGateway()
+        val model = ScheduleEditorViewModel(gateway, taskId = null)
+        dispatcher.scheduler.advanceUntilIdle()
+        model.edit { it.copy(title = "Keep me") }
+        gateway.models = listOf(ModelGroup(ProviderView.OPEN_AI, listOf(runnable)))
+
+        model.refreshChoices()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Keep me", model.state.value.form.title)
+        assertEquals(1, model.state.value.models.size)
+    }
+
+    @Test
+    fun the_model_helpers_find_the_form_model_and_skip_unrunnable_ones() {
+        val groups =
+            listOf(
+                ModelGroup(ProviderView.ANTHROPIC, listOf(noTools)),
+                ModelGroup(ProviderView.OPEN_AI, listOf(runnable)),
+            )
+
+        assertEquals(ModelRef(ProviderView.OPEN_AI, "model"), groups.firstRunnable())
+        val chosen = valid.copy(provider = "OPEN_AI")
+        assertEquals(ProviderView.OPEN_AI to runnable, groups.findModel(chosen))
+        assertNull(groups.findModel(chosen.copy(modelId = "gone")))
+        assertEquals(ModelRef(ProviderView.OPEN_AI, "model"), chosen.modelRef())
+        assertNull(chosen.copy(modelId = "").modelRef())
+        assertNull(emptyList<ModelGroup>().firstRunnable())
     }
 
     private fun assertRejected(

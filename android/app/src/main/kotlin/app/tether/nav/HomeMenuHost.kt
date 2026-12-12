@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -24,6 +25,7 @@ import app.tether.session.SessionMode
 import app.tether.session.SessionStartPreview
 import app.tether.session.StartChoice
 import app.tether.settings.DefaultModel
+import app.tether.settings.rememberPickedMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,8 +57,9 @@ private enum class HomeMenuPage { Menu, Mode, Model }
 
 /**
  * Home's 3-dots menu. Its Permission mode and Model rows open the real mode and model sheets, and a
- * pick goes to [onChoice] and closes the menu. The pick is for the session that starts next and is
- * not saved as a default. [projectId] is null for a chat.
+ * pick goes to [onChoice], is saved as the default for new sessions (the project's default on a
+ * project's Home, the app default on a chat's), and closes the menu. Bypass is never saved as a
+ * default. [projectId] is null for a chat.
  */
 @Composable
 internal fun HomeMenuHost(
@@ -72,6 +75,7 @@ internal fun HomeMenuHost(
         value = previewOf(module, projectId, choice)
     }
     val mode = preview?.mode ?: SessionMode.ASK
+    val settings = settingsDepsOf(LocalContext.current)
     when (page) {
         HomeMenuPage.Menu ->
             HomeMenuSheet(
@@ -86,8 +90,12 @@ internal fun HomeMenuHost(
             ModeSheet(
                 state = ModeSheetState(current = mode),
                 running = false,
-                onChoose = {
-                    onChoice(choice.copy(mode = it))
+                onChoose = { picked ->
+                    onChoice(choice.copy(mode = picked))
+                    module.closeInBackground {
+                        val defaults = settings.projectDefaults
+                        rememberPickedMode(settings.store, defaults, projectId, picked)
+                    }
                     onDismiss()
                 },
                 onConfirmBypass = {},

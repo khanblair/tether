@@ -142,7 +142,7 @@ Compact (phone portrait), from top to bottom:
 
 ### Skills
 - Reached from the drawer (Skills and memory, Skills) and from `/skills`. The list shows every skill folder with its description; a skill that cannot be read shows its error.
-- **Install** opens **Sample skills**: eleven real skills from open repositories (`tdd`, `diagnosing-bugs`, `code-review`, `handoff`, `caveman`, and more), each with an **Install** button. Installing copies the skill into the user skills folder, so it shows in the list and can be run with `/name`. An installed sample shows **Installed**; installing again changes nothing, so edits the user made stay. A **Sources and licenses** row at the end shows where each sample comes from and its license.
+- **Install** opens the **Add skill** sheet (a GitHub URL or a ZIP, with a quarantine preview). Its first row, **Sample skills**, and the **Browse sample skills** button on an empty list both open the sample gallery: eleven real skills from open repositories (`tdd`, `diagnosing-bugs`, `code-review`, `handoff`, `caveman`, and more), each with an **Install** button. Installing copies the skill into the user skills folder, so it shows in the list and can be run with `/name`. An installed sample shows **Installed**; installing again changes nothing, so edits the user made stay. A **Sources and licenses** row at the end shows where each sample comes from and its license.
 - Skills the user or the agent adds later are ordinary user skills: the agent can create, change, and delete them with `skill_manage`, and it writes the standard `SKILL.md` format.
 
 ### Memory

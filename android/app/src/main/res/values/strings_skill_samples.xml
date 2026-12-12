@@ -8,4 +8,6 @@
     <string name="skill_samples_installed">Installed</string>
     <string name="skill_samples_sources">Sources and licenses</string>
     <string name="skill_samples_sources_description">Sources and licenses. Tap to show or hide.</string>
+    <string name="skills_browse_samples">Browse sample skills</string>
+    <string name="skills_install_samples_body">Ready-made skills. Install one in a tap.</string>
 </resources>

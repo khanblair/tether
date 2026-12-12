@@ -52,7 +52,7 @@ import app.tether.shell.BackButton
 fun SkillsScreen(
     viewModel: SkillsViewModel,
     onOpen: (String) -> Unit,
-    onInstall: () -> Unit,
+    onSamples: () -> Unit,
     onBack: () -> Unit,
     installViewModel: SkillInstallViewModel? = null,
 ) {
@@ -70,7 +70,7 @@ fun SkillsScreen(
                     TetherTextButton(
                         label = stringResource(R.string.skills_install),
                         onClick = {
-                            if (installViewModel == null) onInstall() else showInstall = true
+                            if (installViewModel == null) onSamples() else showInstall = true
                         },
                     )
                 },
@@ -95,6 +95,7 @@ fun SkillsScreen(
                     onQueryChange = viewModel::onQueryChange,
                     onOpen = onOpen,
                     onSetEnabled = viewModel::setEnabled,
+                    onSamples = onSamples,
                 )
             }
         }
@@ -104,6 +105,10 @@ fun SkillsScreen(
             state = installState,
             viewModel = installViewModel,
             onDismiss = { showInstall = false },
+            onSamples = {
+                showInstall = false
+                onSamples()
+            },
             onInstalled = {
                 viewModel.refresh()
                 showInstall = false
@@ -118,6 +123,7 @@ private fun SkillsContent(
     onQueryChange: (String) -> Unit,
     onOpen: (String) -> Unit,
     onSetEnabled: (String, Boolean) -> Unit,
+    onSamples: () -> Unit,
 ) {
     if (state.archivedCount > 0) {
         InlineBanner(
@@ -139,6 +145,10 @@ private fun SkillsContent(
             kind = GreetingKind.ListKnowledge,
             modifier = Modifier.padding(vertical = TetherSpace.space6),
             body = stringResource(R.string.skills_empty),
+        )
+        TetherTextButton(
+            label = stringResource(R.string.skills_browse_samples),
+            onClick = onSamples,
         )
         return
     }

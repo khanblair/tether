@@ -145,7 +145,7 @@ private fun NavGraphBuilder.skillRoutes(
                     factory = viewModelFactory { initializer { SkillsViewModel(gateways.skills) } },
                 ),
             onOpen = { nav.open(skillDetailPath(it)) },
-            onInstall = { nav.open(SKILL_INSTALL_ROUTE) },
+            onSamples = { nav.open(SKILL_INSTALL_ROUTE) },
             onBack = nav::back,
             installViewModel =
                 viewModel(

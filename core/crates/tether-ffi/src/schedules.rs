@@ -312,11 +312,12 @@ mod tests {
             day_of_week: None,
             time_zone_id: "Africa/Kampala".into(),
             requires_network: true,
-            permission_mode: "ask".into(),
+            permission_mode: "bypass".into(),
             max_spend_minor: Some(500),
         };
         let task = runtime.create(draft).unwrap();
         assert!(!task.enabled);
+        assert_eq!(task.draft.permission_mode, "bypass");
         let task = runtime
             .set_enabled(task.id, true, 1_780_000_000_000)
             .unwrap();

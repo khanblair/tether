@@ -52,7 +52,9 @@ pub struct Recurrence {
     pub day_of_week: Option<u8>,
 }
 
-/// The permission mode saved with a task. Bypass is not available in schedules.
+/// The permission mode saved with a task. Bypass runs commands, network calls,
+/// and normal pushes with no approval; force pushes and logins are refused by
+/// the app during a scheduled run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PermissionMode {
@@ -62,9 +64,11 @@ pub enum PermissionMode {
     AcceptEdits,
     /// Plan before changing the workspace.
     Plan,
+    /// Run commands, network calls, and normal pushes without approval.
+    Bypass,
 }
 
-/// User-editable task definition. The project and model may be blank in a disabled draft.
+/// User-editable task definition. The project, provider, and model may be blank in a disabled draft.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleDraft {
     /// Catalog ID when this task started as a bundled template.
@@ -74,7 +78,7 @@ pub struct ScheduleDraft {
     pub title: String,
     /// Prompt passed to the agent when a run starts.
     pub prompt: String,
-    /// Source project ID.
+    /// Source project ID. Blank means the task runs as a chat.
     pub project_id: String,
     /// Provider name.
     pub provider: String,
@@ -140,16 +144,107 @@ impl ScheduleDraft {
     /// Checks fields needed before a task can run.
     ///
     /// # Errors
-    /// Returns an error for an invalid draft or a missing project, provider, or model.
+    /// Returns an error for an invalid draft or a missing provider or model.
     pub fn validate_for_run(&self) -> Result<(), ScheduleError> {
         self.validate()?;
-        if self.project_id.trim().is_empty()
-            || self.provider.trim().is_empty()
-            || self.model_id.trim().is_empty()
-        {
-            return Err(ScheduleError::Invalid("project or model"));
+        if self.provider.trim().is_empty() || self.model_id.trim().is_empty() {
+            return Err(ScheduleError::Invalid("provider or model"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bypass_serializes_and_validates() {
+        let serialized = serde_json::to_string(&PermissionMode::Bypass).unwrap();
+        assert_eq!(serialized, "\"bypass\"");
+        assert_eq!(
+            serde_json::from_str::<PermissionMode>(&serialized).unwrap(),
+            PermissionMode::Bypass
+        );
+
+        let draft = ScheduleDraft {
+            template_id: None,
+            title: "Briefing".into(),
+            prompt: "Summarize the project".into(),
+            project_id: String::new(),
+            provider: String::new(),
+            model_id: String::new(),
+            recurrence: Recurrence {
+                frequency: Frequency::Daily,
+                hour: 9,
+                minute: 0,
+                day_of_week: None,
+            },
+            time_zone_id: "UTC".into(),
+            requires_network: true,
+            permission_mode: PermissionMode::Bypass,
+            max_spend_minor: None,
+        };
+        assert!(draft.validate().is_ok());
+    }
+
+    #[test]
+    fn validate_for_run_allows_a_blank_project() {
+        let draft = ScheduleDraft {
+            project_id: String::new(),
+            provider: "provider".into(),
+            model_id: "model".into(),
+            ..valid_draft()
+        };
+
+        assert!(draft.validate_for_run().is_ok());
+    }
+
+    #[test]
+    fn validate_for_run_rejects_a_blank_provider() {
+        let draft = ScheduleDraft {
+            provider: String::new(),
+            ..valid_draft()
+        };
+
+        assert!(matches!(
+            draft.validate_for_run(),
+            Err(ScheduleError::Invalid("provider or model"))
+        ));
+    }
+
+    #[test]
+    fn validate_for_run_rejects_a_blank_model_id() {
+        let draft = ScheduleDraft {
+            model_id: String::new(),
+            ..valid_draft()
+        };
+
+        assert!(matches!(
+            draft.validate_for_run(),
+            Err(ScheduleError::Invalid("provider or model"))
+        ));
+    }
+
+    fn valid_draft() -> ScheduleDraft {
+        ScheduleDraft {
+            template_id: None,
+            title: "Briefing".into(),
+            prompt: "Summarize the project".into(),
+            project_id: "project".into(),
+            provider: "provider".into(),
+            model_id: "model".into(),
+            recurrence: Recurrence {
+                frequency: Frequency::Daily,
+                hour: 9,
+                minute: 0,
+                day_of_week: None,
+            },
+            time_zone_id: "UTC".into(),
+            requires_network: true,
+            permission_mode: PermissionMode::Ask,
+            max_spend_minor: None,
+        }
     }
 }
 

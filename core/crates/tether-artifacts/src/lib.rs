@@ -10,6 +10,7 @@ mod export_sheet;
 mod formula;
 mod md_blocks;
 mod md_inline;
+mod md_scan;
 mod model;
 mod payload;
 mod query;

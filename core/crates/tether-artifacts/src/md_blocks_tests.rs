@@ -149,3 +149,14 @@ fn handles_crlf_empty_and_multibyte_input() {
     assert_eq!(empty.len(), 0);
     assert_eq!(text(&crlf[1]), "🙂");
 }
+
+#[test]
+fn scans_a_large_unmatched_inline_paragraph_quickly() {
+    let markdown = "[".repeat(300_000);
+    let started = std::time::Instant::now();
+
+    let blocks = parse_blocks(&markdown);
+
+    assert_eq!(blocks.len(), 1);
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}

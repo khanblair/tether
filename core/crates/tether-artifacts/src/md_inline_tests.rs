@@ -76,7 +76,10 @@ fn handles_empty_and_multibyte_text() {
     let multibyte = parse_inlines("Café 🙂 東京");
 
     assert!(empty.is_empty());
-    assert_eq!(multibyte, vec![run("Café 🙂 東京", false, false, false, None)]);
+    assert_eq!(
+        multibyte,
+        vec![run("Café 🙂 東京", false, false, false, None)]
+    );
 }
 
 #[test]
@@ -92,4 +95,53 @@ fn parses_every_char_boundary_prefix_without_panicking() {
     }
 
     assert_eq!(parse_inlines(sample).len(), 9);
+}
+
+#[test]
+fn scans_repeated_unmatched_openers_quickly() {
+    let inputs = [
+        "[".repeat(300_000),
+        "![".repeat(300_000),
+        "[x](".repeat(300_000),
+        "*".repeat(300_000),
+        "**".repeat(150_000),
+        "_".repeat(300_000),
+        "__".repeat(150_000),
+        "~".repeat(300_000),
+        "`a".repeat(150_000),
+    ];
+    let started = std::time::Instant::now();
+
+    for input in &inputs {
+        let _ = parse_inlines(input);
+    }
+
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn deeply_nested_markers_do_not_overflow_the_stack() {
+    let text = format!("{}x{}", "*_".repeat(50_000), "_*".repeat(50_000));
+
+    let inlines = parse_inlines(&text);
+
+    let joined = inlines
+        .iter()
+        .map(|inline| inline.text.as_str())
+        .collect::<String>();
+    assert!(joined.contains('x'));
+}
+
+#[test]
+fn emphasis_nests_a_few_levels_deep_as_before() {
+    let inlines = parse_inlines("**a *b* c**");
+
+    let shape = inlines
+        .iter()
+        .map(|inline| (inline.text.as_str(), inline.bold, inline.italic))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        shape,
+        [("a ", true, false), ("b", true, true), (" c", true, false)]
+    );
 }

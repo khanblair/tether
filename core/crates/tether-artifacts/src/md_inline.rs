@@ -1,3 +1,5 @@
+use crate::md_scan::ScanIndex;
+
 /// One run of text with its marks.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Inline {
@@ -18,12 +20,19 @@ struct Marks {
     bold: bool,
     italic: bool,
     code: bool,
+    /// How many emphasis ranges are open around this text.
+    depth: u8,
 }
+
+/// Emphasis nests this deep at most. A deeper marker is plain text, so a body full of unmatched
+/// markers cannot overflow the stack.
+const MAX_EMPHASIS_DEPTH: u8 = 16;
 
 /// Parses the supported inline Markdown without returning an error.
 #[must_use]
 pub fn parse_inlines(text: &str) -> Vec<Inline> {
-    parse_range(text, 0, None, Marks::default()).0
+    let scan = ScanIndex::new(text);
+    parse_range(text, 0, None, Marks::default(), &scan).0
 }
 
 fn parse_range(
@@ -31,8 +40,10 @@ fn parse_range(
     mut index: usize,
     closing: Option<&str>,
     marks: Marks,
+    scan: &ScanIndex,
 ) -> (Vec<Inline>, usize, bool) {
     let mut output = Vec::new();
+    let mut after_image = false;
     while index < text.len() {
         if let Some(marker) = closing
             && text[index..].starts_with(marker)
@@ -40,18 +51,22 @@ fn parse_range(
             return (output, index + marker.len(), true);
         }
         if let Some(next) = parse_escape(text, index, &mut output, marks) {
+            after_image = false;
             index = next;
             continue;
         }
-        if let Some(next) = parse_image_or_link(text, index, marks, &mut output) {
+        if let Some(next) = parse_image_or_link(text, index, marks, &mut output, scan) {
+            after_image = text[index..].starts_with("![");
             index = next;
             continue;
         }
-        if let Some(next) = parse_code_inline(text, index, &mut output) {
+        if let Some(next) = parse_code_inline(text, index, &mut output, scan) {
+            after_image = false;
             index = next;
             continue;
         }
-        if let Some((next, inner)) = parse_marked(text, index, marks) {
+        if let Some((next, inner)) = parse_marked(text, index, marks, scan) {
+            after_image = false;
             output.extend(inner);
             index = next;
             continue;
@@ -59,7 +74,8 @@ fn parse_range(
         let character = text[index..].chars().next();
         if let Some(character) = character {
             let next = index + character.len_utf8();
-            append_text(&mut output, &text[index..next], marks, None);
+            append_range_text(&mut output, &text[index..next], marks, after_image);
+            after_image = false;
             index = next;
         } else {
             break;
@@ -89,6 +105,7 @@ fn parse_image_or_link(
     index: usize,
     marks: Marks,
     output: &mut Vec<Inline>,
+    scan: &ScanIndex,
 ) -> Option<usize> {
     let image = text[index..].starts_with("![");
     let link = image || text[index..].starts_with('[');
@@ -96,18 +113,19 @@ fn parse_image_or_link(
         return None;
     }
     let label_start = index + usize::from(image) + 1;
-    let label_end = find_unescaped_char(text, label_start, ']')?;
+    let label_end = scan.find_unescaped(label_start, ']')?;
     if text.get(label_end + 1..)?.chars().next()? != '(' {
         return None;
     }
     let url_start = label_end + 2;
-    let url_end = find_unescaped_char(text, url_start, ')')?;
+    let url_end = scan.find_unescaped(url_start, ')')?;
     let url = &text[url_start..url_end];
     let label = &text[label_start..label_end];
     if image {
-        append_text(output, label, marks, None);
+        append_new(output, label, marks, None);
     } else {
-        let (mut inlines, _, _) = parse_range(label, 0, None, marks);
+        let nested_scan = ScanIndex::new(label);
+        let (mut inlines, _, _) = parse_range(label, 0, None, marks, &nested_scan);
         for inline in &mut inlines {
             inline.link = Some(url.to_owned());
         }
@@ -116,11 +134,16 @@ fn parse_image_or_link(
     Some(url_end + 1)
 }
 
-fn parse_code_inline(text: &str, index: usize, output: &mut Vec<Inline>) -> Option<usize> {
+fn parse_code_inline(
+    text: &str,
+    index: usize,
+    output: &mut Vec<Inline>,
+    scan: &ScanIndex,
+) -> Option<usize> {
     if text.as_bytes()[index] != b'`' {
         return None;
     }
-    let (next, content) = parse_code(text, index)?;
+    let (next, content) = parse_code(text, index, scan)?;
     append(
         output,
         content,
@@ -133,22 +156,31 @@ fn parse_code_inline(text: &str, index: usize, output: &mut Vec<Inline>) -> Opti
     Some(next)
 }
 
-fn parse_marked(text: &str, index: usize, marks: Marks) -> Option<(usize, Vec<Inline>)> {
+fn parse_marked(
+    text: &str,
+    index: usize,
+    marks: Marks,
+    scan: &ScanIndex,
+) -> Option<(usize, Vec<Inline>)> {
     let (marker, bold, italic) = opening_marker(text, index)?;
+    if marks.depth >= MAX_EMPHASIS_DEPTH || !scan.has_marker_after(marker, index + marker.len()) {
+        return None;
+    }
     let inner_marks = Marks {
         bold: marks.bold || bold,
         italic: marks.italic || italic,
         code: false,
+        depth: marks.depth + 1,
     };
-    let (inner, next, matched) = parse_range(text, index + marker.len(), Some(marker), inner_marks);
+    let (inner, next, matched) =
+        parse_range(text, index + marker.len(), Some(marker), inner_marks, scan);
     matched.then_some((next, inner))
 }
 
-fn parse_code(text: &str, index: usize) -> Option<(usize, &str)> {
+fn parse_code<'a>(text: &'a str, index: usize, scan: &ScanIndex) -> Option<(usize, &'a str)> {
     let run = text[index..].chars().take_while(|c| *c == '`').count();
-    let marker = &text[index..index + run];
     let content_start = index + run;
-    let content_end = text[content_start..].find(marker)? + content_start;
+    let content_end = scan.find_backtick(content_start, run)?;
     Some((content_end + run, &text[content_start..content_end]))
 }
 
@@ -169,26 +201,16 @@ fn opening_marker(text: &str, index: usize) -> Option<(&'static str, bool, bool)
     }
 }
 
-fn find_unescaped_char(text: &str, start: usize, target: char) -> Option<usize> {
-    let mut index = start;
-    while index < text.len() {
-        let character = text[index..].chars().next()?;
-        if character == target {
-            return Some(index);
-        }
-        index += character.len_utf8();
-        if character == '\\'
-            && index < text.len()
-            && let Some(escaped) = text[index..].chars().next()
-        {
-            index += escaped.len_utf8();
-        }
-    }
-    None
-}
-
 fn append_text(output: &mut Vec<Inline>, text: &str, marks: Marks, link: Option<&str>) {
     append(output, text, marks, link);
+}
+
+fn append_range_text(output: &mut Vec<Inline>, text: &str, marks: Marks, separate: bool) {
+    if separate {
+        append_new(output, text, marks, None);
+    } else {
+        append_text(output, text, marks, None);
+    }
 }
 
 fn append(output: &mut Vec<Inline>, text: &str, marks: Marks, link: Option<&str>) {
@@ -205,6 +227,14 @@ fn append(output: &mut Vec<Inline>, text: &str, marks: Marks, link: Option<&str>
         last.text.push_str(text);
         return;
     }
+    append_new(output, text, marks, link.as_deref());
+}
+
+fn append_new(output: &mut Vec<Inline>, text: &str, marks: Marks, link: Option<&str>) {
+    if text.is_empty() {
+        return;
+    }
+    let link = link.map(str::to_owned);
     output.push(Inline {
         text: text.to_owned(),
         bold: marks.bold,

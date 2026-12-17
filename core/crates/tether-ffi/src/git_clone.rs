@@ -1,13 +1,13 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tether_engine::GithubClientFactory;
 use tether_store::{Store, project_dir};
 use tether_types::ProjectId;
-use tether_vcs::{CloneRequest, Repo, parse_github_url, should_clone_shallow};
+use tether_vcs::{
+    CloneError, CloneRequest, GithubError, Repo, parse_github_url, should_clone_shallow,
+};
 
 use crate::git::GitRuntime;
-use crate::git_support::RuntimeGithub;
 use crate::git_types::{GitRuntimeError, ShallowChoiceView};
 
 pub(crate) fn clone_repository(
@@ -25,7 +25,14 @@ pub(crate) fn clone_repository(
         .map_err(|_| GitRuntimeError::Unavailable)?;
     let destination = project_dir(Path::new(&runtime.workspaces_root), &project);
     if std::fs::create_dir_all(&destination).is_err() {
-        return cleanup(&mut store, &project.id, &destination);
+        return cleanup(
+            &mut store,
+            &project.id,
+            &destination,
+            GitRuntimeError::Repository {
+                detail: "clone destination could not be created".into(),
+            },
+        );
     }
     let cancel = Arc::new(tether_vcs::CancellationToken::new());
     *runtime
@@ -44,11 +51,16 @@ pub(crate) fn clone_repository(
         },
     );
     clear_clone(runtime, &cancel)?;
-    if result.is_err() {
-        return cleanup(&mut store, &project.id, &destination);
+    if let Err(error) = result {
+        return cleanup(&mut store, &project.id, &destination, error);
     }
     if store.set_project_remote(&project.id, url, &branch).is_err() {
-        return cleanup(&mut store, &project.id, &destination);
+        return cleanup(
+            &mut store,
+            &project.id,
+            &destination,
+            GitRuntimeError::Unavailable,
+        );
     }
     Ok(project.id.to_string())
 }
@@ -108,13 +120,11 @@ fn clone_choice(
         ));
     }
     let (owner, repo) = parse_github_url(url).ok_or(GitRuntimeError::InvalidInput)?;
-    let client = RuntimeGithub(Arc::new(clone_for_factory(runtime)?))
-        .client()
-        .map_err(|_| GitRuntimeError::GithubNetwork)?;
+    let client = runtime.github_client()?;
     let info = runtime
         .runtime
         .block_on(client.get_repo(&owner, &repo))
-        .map_err(|_| GitRuntimeError::GithubResponse)?;
+        .map_err(|error| map_github_error(&error))?;
     let shallow = match choice {
         ShallowChoiceView::Auto => should_clone_shallow(info.size_kb),
         ShallowChoiceView::Shallow => true,
@@ -151,23 +161,48 @@ fn run_clone(runtime: &GitRuntime, job: CloneJob) -> Result<Repo, GitRuntimeErro
             )
         }))
         .map_err(|_| GitRuntimeError::Unavailable)?
-        .map_err(|error| GitRuntimeError::Repository {
-            detail: error.to_string(),
-        })
+        .map_err(map_clone_error)
 }
 
 fn cleanup(
     store: &mut Store,
     project_id: &ProjectId,
     destination: &Path,
+    error: GitRuntimeError,
 ) -> Result<String, GitRuntimeError> {
     drop(std::fs::remove_dir_all(destination));
     store
         .delete_project(project_id)
         .map_err(|_| GitRuntimeError::Unavailable)?;
-    Err(GitRuntimeError::Repository {
-        detail: "clone failed".into(),
-    })
+    Err(error)
+}
+
+pub(crate) fn map_clone_error(error: CloneError) -> GitRuntimeError {
+    match error {
+        CloneError::Unauthorized => GitRuntimeError::GithubCredentials,
+        CloneError::NotFound => GitRuntimeError::NotFound,
+        CloneError::Network => GitRuntimeError::GithubNetwork,
+        CloneError::Cancelled => GitRuntimeError::Repository {
+            detail: "clone cancelled".into(),
+        },
+        error => GitRuntimeError::Repository {
+            detail: error.to_string(),
+        },
+    }
+}
+
+pub(crate) fn map_github_error(error: &GithubError) -> GitRuntimeError {
+    match error {
+        GithubError::BadCredentials | GithubError::Forbidden { .. } => {
+            GitRuntimeError::GithubCredentials
+        }
+        GithubError::NotFoundOrNoAccess => GitRuntimeError::NotFound,
+        GithubError::Retryable => GitRuntimeError::GithubNetwork,
+        GithubError::RateLimited { .. }
+        | GithubError::Validation { .. }
+        | GithubError::InvalidResponse
+        | GithubError::InvalidRequest => GitRuntimeError::GithubResponse,
+    }
 }
 
 fn clear_clone(
@@ -202,3 +237,7 @@ impl tether_vcs::CloneProgress for CallbackCloneProgress {
         self.0.on_progress(format!("{phase:?}"), received, total);
     }
 }
+
+#[cfg(test)]
+#[path = "git_clone_tests.rs"]
+mod tests;

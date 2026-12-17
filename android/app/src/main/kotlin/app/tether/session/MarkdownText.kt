@@ -19,6 +19,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import app.tether.design.TetherTheme
 import app.tether.design.tokens.TetherBorder
@@ -42,6 +43,7 @@ internal fun MarkdownBlocks(
     source: String,
     onPreviewHtml: ((String) -> Unit)? = null,
     onLink: ((String) -> Unit)? = null,
+    centered: Boolean = false,
 ) {
     val colors = TetherTheme.colors
     val styles =
@@ -62,7 +64,9 @@ internal fun MarkdownBlocks(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space1)) {
-                markdownLines(block.text).forEach { line -> MarkdownLineView(line, styles) }
+                markdownLines(block.text).forEach { line ->
+                    MarkdownLineView(line, styles, centered)
+                }
             }
         }
     }
@@ -86,13 +90,16 @@ private fun CodeBlock(text: String) {
 private fun MarkdownLineView(
     line: MarkdownLine,
     styles: InlineStyles,
+    centered: Boolean,
 ) {
     val text = inlineMarkdown(line.text, styles)
+    val align = if (centered) TextAlign.Center else TextAlign.Unspecified
     when (line.kind) {
-        LineKind.PLAIN -> Text(text, style = bodyStyle(), color = TetherTheme.colors.text)
-        LineKind.HEADING_1 -> HeadingText(text, MaterialTheme.typography.titleMedium)
-        LineKind.HEADING_2 -> HeadingText(text, MaterialTheme.typography.titleSmall)
-        LineKind.HEADING_3 -> HeadingText(text, bodyStyle())
+        LineKind.PLAIN ->
+            Text(text, style = bodyStyle(), color = TetherTheme.colors.text, textAlign = align)
+        LineKind.HEADING_1 -> HeadingText(text, MaterialTheme.typography.titleMedium, align)
+        LineKind.HEADING_2 -> HeadingText(text, MaterialTheme.typography.titleSmall, align)
+        LineKind.HEADING_3 -> HeadingText(text, bodyStyle(), align)
         LineKind.BULLET -> ListItem(BULLET_MARKS[line.level], text, line.level)
         LineKind.NUMBERED -> ListItem(line.marker, text, line.level)
         LineKind.QUOTE -> QuoteText(text)
@@ -109,11 +116,13 @@ private fun bodyStyle(): TextStyle = MaterialTheme.typography.bodyMedium
 private fun HeadingText(
     text: AnnotatedString,
     base: TextStyle,
+    align: TextAlign,
 ) {
     Text(
         text,
         style = base.copy(fontWeight = FontWeight.Bold),
         color = TetherTheme.colors.text,
+        textAlign = align,
     )
 }
 

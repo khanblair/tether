@@ -26,7 +26,10 @@ import app.tether.design.TetherTheme
 import app.tether.design.tokens.TetherBorder
 import app.tether.design.tokens.TetherRadius
 import app.tether.design.tokens.TetherSpace
+import app.tether.session.LineKind
 import app.tether.session.MarkdownBlocks
+import app.tether.session.markdownLines
+import app.tether.session.splitMarkdown
 
 /**
  * The preview of a deck: one card per slide in a pager, and "2 of 9" under it. Each slide is
@@ -66,29 +69,69 @@ internal fun DeckPreview(text: String) {
     }
 }
 
-/** One slide on a card with a soft border. The card scrolls when the slide is taller. */
+/**
+ * One slide on a card with a soft border. A title slide is centered, as the exported file shows
+ * it. Any other slide starts at the top and scrolls when it is taller than the card.
+ */
 @Composable
 private fun DeckCard(markdown: String) {
     val shape = RoundedCornerShape(TetherRadius.md)
+    val title = remember(markdown) { isTitleSlide(markdown) }
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
                 .clip(shape)
                 .border(TetherBorder.hairline, TetherTheme.colors.line, shape),
-        contentAlignment = Alignment.TopStart,
+        contentAlignment = if (title) Alignment.Center else Alignment.TopStart,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(TetherSpace.space4),
-        ) {
-            MarkdownBlocks(source = markdown)
+        if (title) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(TetherSpace.space4),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(TetherSpace.space2),
+            ) {
+                MarkdownBlocks(source = markdown, centered = true)
+            }
+        } else {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(TetherSpace.space4),
+            ) {
+                MarkdownBlocks(source = markdown)
+            }
         }
     }
 }
+
+/**
+ * Whether [markdown] is a title slide: it has a heading of level 1 or 2 and nothing else except at
+ * most one paragraph. This is the same rule as `SlideLayout::Title` in the Rust deck reader.
+ */
+internal fun isTitleSlide(markdown: String): Boolean {
+    val blocks = splitMarkdown(markdown)
+    val lines = blocks.flatMap { markdownLines(it.text) }
+    val title = lines.indexOfFirst { it.kind in TITLE_KINDS }
+    val rest =
+        lines.filterIndexed { index, _ -> index != title }.flatMap { line ->
+            val count = if (line.kind == LineKind.PLAIN) paragraphsOf(line.text).size else 1
+            List(count) { line.kind }
+        }
+    val onlyOneParagraph = rest.isEmpty() || (rest.size == 1 && rest[0] == LineKind.PLAIN)
+    return title >= 0 && blocks.none { it.code } && onlyOneParagraph
+}
+
+private val BLANK_LINE = Regex("\n[ \t]*\n")
+
+/**
+ * The paragraphs of the text of one plain line. The line reader joins the lines of a paragraph and
+ * the blank lines around it into one text, so a blank line splits it again. Empty ones are dropped.
+ */
+internal fun paragraphsOf(text: String): List<String> =
+    text.split(BLANK_LINE).map { it.trim() }.filter { it.isNotEmpty() }
 
 /**
  * Splits a Markdown deck into the text of each slide. A line that is only `---`, with nothing

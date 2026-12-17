@@ -60,8 +60,10 @@ fn export_text(
 ) -> Result<Vec<u8>, ArtifactError> {
     let matches = matches!(
         (payload.format, format),
-        (crate::payload::TextFormat::Document, ExportFormat::Markdown)
-            | (crate::payload::TextFormat::WebPage, ExportFormat::Html)
+        (
+            crate::payload::TextFormat::Document | crate::payload::TextFormat::Slides,
+            ExportFormat::Markdown,
+        ) | (crate::payload::TextFormat::WebPage, ExportFormat::Html)
             | (crate::payload::TextFormat::Image, ExportFormat::Svg)
             | (crate::payload::TextFormat::Code, ExportFormat::Text)
             | (crate::payload::TextFormat::Table, ExportFormat::Csv)

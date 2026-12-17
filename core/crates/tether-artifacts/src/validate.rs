@@ -1,3 +1,4 @@
+use crate::deck::parse_deck;
 use crate::error::ArtifactError;
 use crate::payload::{ArtifactPayload, DesignElement};
 
@@ -102,6 +103,9 @@ fn validate_text(payload: &crate::payload::TextPayload) -> Result<(), ArtifactEr
         )));
     }
     if payload.text.is_empty() {
+        if matches!(payload.format, crate::payload::TextFormat::Slides) {
+            parse_deck(&payload.text)?;
+        }
         return Err(ArtifactError::Invalid("The body is empty.".into()));
     }
     if payload.language.as_ref().is_some_and(|language| {
@@ -120,6 +124,7 @@ fn validate_text(payload: &crate::payload::TextPayload) -> Result<(), ArtifactEr
             Err(ArtifactError::Invalid("A web page needs HTML tags.".into()))
         }
         crate::payload::TextFormat::Table => validate_csv(&payload.text),
+        crate::payload::TextFormat::Slides => parse_deck(&payload.text).map(|_| ()),
         crate::payload::TextFormat::Document
         | crate::payload::TextFormat::Code
         | crate::payload::TextFormat::WebPage => Ok(()),

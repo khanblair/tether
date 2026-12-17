@@ -2,6 +2,7 @@ package app.tether.artifacts
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.tether.R
+import app.tether.design.Presentation
 import app.tether.design.TetherIcons
 import app.tether.design.TetherInputIcons
 
@@ -9,6 +10,7 @@ import app.tether.design.TetherInputIcons
 internal fun ArtifactFormat.labelRes(): Int =
     when (this) {
         ArtifactFormat.Document -> R.string.artifact_viewer_format_document
+        ArtifactFormat.Slides -> R.string.artifact_viewer_format_slides
         ArtifactFormat.WebPage -> R.string.artifact_viewer_format_web_page
         ArtifactFormat.Image -> R.string.artifact_viewer_format_image
         ArtifactFormat.Code -> R.string.artifact_viewer_format_code
@@ -19,6 +21,7 @@ internal fun ArtifactFormat.labelRes(): Int =
 internal fun ArtifactFormat.descriptionRes(): Int =
     when (this) {
         ArtifactFormat.Document -> R.string.artifact_agent_format_document_desc
+        ArtifactFormat.Slides -> R.string.artifact_agent_format_slides_desc
         ArtifactFormat.WebPage -> R.string.artifact_agent_format_web_page_desc
         ArtifactFormat.Image -> R.string.artifact_agent_format_image_desc
         ArtifactFormat.Code -> R.string.artifact_agent_format_code_desc
@@ -29,6 +32,7 @@ internal fun ArtifactFormat.descriptionRes(): Int =
 internal fun ArtifactFormat.icon(): ImageVector =
     when (this) {
         ArtifactFormat.Document -> TetherIcons.FileText
+        ArtifactFormat.Slides -> TetherIcons.Presentation
         ArtifactFormat.WebPage -> TetherIcons.Globe
         ArtifactFormat.Image -> TetherInputIcons.Image
         ArtifactFormat.Code -> TetherIcons.Terminal
@@ -42,6 +46,7 @@ internal fun ArtifactFormat.icon(): ImageVector =
 internal fun ArtifactFormat.intentRes(): Int =
     when (this) {
         ArtifactFormat.Document -> R.string.artifact_agent_intent_document
+        ArtifactFormat.Slides -> R.string.artifact_agent_intent_slides
         ArtifactFormat.WebPage -> R.string.artifact_agent_intent_web_page
         ArtifactFormat.Image -> R.string.artifact_agent_intent_image
         ArtifactFormat.Code -> R.string.artifact_agent_intent_code

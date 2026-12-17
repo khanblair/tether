@@ -4,6 +4,7 @@
     <string name="artifact_agent_hint">Describe what you want to make</string>
     <string name="artifact_agent_format_sheet_title">Choose a format</string>
     <string name="artifact_agent_format_document_desc">Notes, plans, and write-ups in Markdown</string>
+    <string name="artifact_agent_format_slides_desc">A slide deck you can page through</string>
     <string name="artifact_agent_format_web_page_desc">One page with HTML, CSS, and JS you can preview</string>
     <string name="artifact_agent_format_image_desc">A vector picture as SVG</string>
     <string name="artifact_agent_format_code_desc">One code file in a language you pick</string>
@@ -11,6 +12,7 @@
 
     <!-- Artifact library: the first words of the first message, so the model knows the format -->
     <string name="artifact_agent_intent_document">"Make a document: "</string>
+    <string name="artifact_agent_intent_slides">"Make a slide deck: "</string>
     <string name="artifact_agent_intent_web_page">"Make a web page: "</string>
     <string name="artifact_agent_intent_image">"Make an image (SVG): "</string>
     <string name="artifact_agent_intent_code">"Make a code file: "</string>

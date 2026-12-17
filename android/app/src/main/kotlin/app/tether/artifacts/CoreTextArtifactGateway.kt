@@ -123,6 +123,7 @@ private fun TextVersionView.toVersion(): TextVersion =
 private fun ArtifactFormatView.toFormat(): ArtifactFormat =
     when (this) {
         ArtifactFormatView.DOCUMENT -> ArtifactFormat.Document
+        ArtifactFormatView.SLIDES -> ArtifactFormat.Slides
         ArtifactFormatView.WEB_PAGE -> ArtifactFormat.WebPage
         ArtifactFormatView.IMAGE -> ArtifactFormat.Image
         ArtifactFormatView.CODE -> ArtifactFormat.Code
@@ -132,6 +133,7 @@ private fun ArtifactFormatView.toFormat(): ArtifactFormat =
 private fun ArtifactFormat.toView(): ArtifactFormatView =
     when (this) {
         ArtifactFormat.Document -> ArtifactFormatView.DOCUMENT
+        ArtifactFormat.Slides -> ArtifactFormatView.SLIDES
         ArtifactFormat.WebPage -> ArtifactFormatView.WEB_PAGE
         ArtifactFormat.Image -> ArtifactFormatView.IMAGE
         ArtifactFormat.Code -> ArtifactFormatView.CODE

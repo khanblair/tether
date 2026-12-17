@@ -28,6 +28,8 @@ pub enum ArtifactPayload {
 pub enum TextFormat {
     /// Markdown document.
     Document,
+    /// Markdown slide deck.
+    Slides,
     /// One HTML page.
     WebPage,
     /// One SVG image.

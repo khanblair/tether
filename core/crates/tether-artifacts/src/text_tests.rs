@@ -505,6 +505,79 @@ fn text_exports_match_their_formats() {
 }
 
 #[test]
+fn a_slide_deck_is_stored_and_exports_as_markdown_only() {
+    let store = store();
+    let body = "# One\n\n- a\n\n---\n\n# Two\n\n- b";
+    let deck = store
+        .create_text(
+            "Deck",
+            text(TextFormat::Slides, body),
+            None,
+            None,
+            "agent",
+            None,
+        )
+        .unwrap();
+
+    assert_eq!(
+        export(&deck, ExportFormat::Markdown).unwrap(),
+        body.as_bytes()
+    );
+    assert!(export(&deck, ExportFormat::Html).is_err());
+    assert!(export(&deck, ExportFormat::Csv).is_err());
+}
+
+#[test]
+fn a_slide_deck_needs_at_least_one_slide() {
+    let store = store();
+    for body in ["", "---", "\n---\n\n---\n"] {
+        let result = store.create_text(
+            "Deck",
+            text(TextFormat::Slides, body),
+            None,
+            None,
+            "agent",
+            None,
+        );
+        assert!(
+            matches!(
+                &result,
+                Err(ArtifactError::Invalid(message)) if message == "A deck needs at least one slide."
+            ),
+            "{body:?}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn a_slide_deck_has_at_most_one_hundred_slides() {
+    let store = store();
+    let deck = |count: usize| {
+        (1..=count)
+            .map(|number| format!("# Slide {number}"))
+            .collect::<Vec<_>>()
+            .join("\n---\n")
+    };
+
+    assert!(
+        store
+            .create_text(
+                "Hundred",
+                text(TextFormat::Slides, &deck(100)),
+                None,
+                None,
+                "agent",
+                None
+            )
+            .is_ok()
+    );
+    assert!(matches!(
+        store.create_text("Many", text(TextFormat::Slides, &deck(101)), None, None, "agent", None),
+        Err(ArtifactError::Invalid(message)) if message == "A deck has at most 100 slides."
+    ));
+}
+
+#[test]
 fn text_list_and_search_include_format_and_body() {
     let store = store();
     let artifact = store

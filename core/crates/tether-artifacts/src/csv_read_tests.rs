@@ -9,6 +9,25 @@ fn reads_plain_rows() {
 }
 
 #[test]
+fn many_trailing_blank_lines_are_read_in_linear_time() {
+    // Each record end used to scan the rest of the text for more data, which made a body that
+    // ended in a long run of line breaks take quadratic time.
+    let text = format!("Name,Qty\nTea,2{}", "\n".repeat(300_000));
+    let started = std::time::Instant::now();
+
+    let read = read_csv(&text);
+
+    assert_eq!(read, rows(&[["Name", "Qty"], ["Tea", "2"]]));
+    assert!(started.elapsed() < std::time::Duration::from_secs(2));
+}
+
+#[test]
+fn blank_lines_between_records_are_kept_as_empty_records() {
+    assert_eq!(read_csv("a\n\nb").len(), 3);
+    assert_eq!(read_csv("a\n\n\n").len(), 1);
+}
+
+#[test]
 fn reads_a_quoted_comma() {
     assert_eq!(
         read_csv("Name,Note\n\"Tea, green\",fresh"),

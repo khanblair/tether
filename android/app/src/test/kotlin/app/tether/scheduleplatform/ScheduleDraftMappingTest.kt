@@ -110,10 +110,9 @@ class ScheduleDraftMappingTest {
     )
 
     @Test
-    fun a_task_with_no_project_is_ready_unless_it_came_from_a_template() {
-        assertFalse(projectMissing("", null) { error("a blank project is never looked up") })
-        assertTrue(projectMissing("", "weekly-cost-and-usage") { error("not looked up") })
-        assertFalse(projectMissing("project", null) { true })
-        assertTrue(projectMissing("project", null) { false })
+    fun a_task_with_no_project_is_ready_even_from_a_template() {
+        assertFalse(projectMissing("") { error("a blank project is never looked up") })
+        assertFalse(projectMissing("project") { true })
+        assertTrue(projectMissing("project") { false })
     }
 }

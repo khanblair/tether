@@ -198,7 +198,7 @@ class CoreScheduleGateway(
     }
 
     private fun projectRequirement(draft: ScheduleDraft): ScheduleRequirement? =
-        if (projectMissing(draft.projectId, draft.templateId) { projectExists(draft.projectId) }) {
+        if (projectMissing(draft.projectId) { projectExists(draft.projectId) }) {
             ScheduleRequirement.Project
         } else {
             null
@@ -248,14 +248,13 @@ internal fun approvalRunOutcome(status: SessionStatusView): String? =
     }
 
 /**
- * True when the task names a project that is gone, or is from a template and names none. A task
- * the user wrote may have no project at all: it runs as a chat.
+ * True when the task names a project that is gone. A task with no project is never missing one,
+ * even if it came from a template: it runs as a chat.
  */
 internal fun projectMissing(
     projectId: String,
-    templateId: String?,
     exists: () -> Boolean,
-): Boolean = if (projectId.isBlank()) templateId != null else !exists()
+): Boolean = projectId.isNotBlank() && !exists()
 
 /** The capability a template needs, or an empty string when the task has no template. */
 internal fun requiredCapability(

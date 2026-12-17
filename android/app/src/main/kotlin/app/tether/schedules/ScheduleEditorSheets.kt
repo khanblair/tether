@@ -74,14 +74,10 @@ internal fun SchedulePickerSheet(
     }
 }
 
-/**
- * The projects, led by "No project" for a task that is not from a template. A template task needs
- * a project, so its list has no such row.
- */
+/** The projects, led by "No project", because a project is optional for every task. */
 @Composable
 private fun projectChoices(state: ScheduleEditorState): List<Pair<String, String>> {
     val projects = state.projects.map { it.id to it.name }
-    if (state.form.templateId != null) return projects
     return listOf(NO_PROJECT to stringResource(R.string.schedules_no_project)) + projects
 }
 

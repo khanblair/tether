@@ -101,12 +101,11 @@ class ScheduleEditorViewModelTest {
     }
 
     @Test
-    fun a_task_from_a_template_still_needs_a_project() {
-        assertRejected(
-            valid.copy(projectId = "", templateId = "weekly-cost"),
-            ScheduleFormProblem.Project,
-        )
-        assertNull(valid.copy(templateId = "weekly-cost").problem())
+    fun a_task_from_a_template_may_have_no_project() {
+        val form = valid.copy(projectId = "", templateId = "weekly-cost")
+
+        assertNull(form.problem())
+        assertEquals("", form.toDraft()?.projectId)
     }
 
     @Test

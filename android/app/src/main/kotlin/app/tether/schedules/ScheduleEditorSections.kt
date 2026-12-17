@@ -44,14 +44,6 @@ internal fun LazyListScope.editorBanners(
     state.failure?.let { failure ->
         item { EditorFailureBanner(failure, onRetry) }
     }
-    if (state.projects.isEmpty() && state.form.templateId != null) {
-        item {
-            InlineBanner(
-                text = stringResource(R.string.schedules_no_projects),
-                tone = BannerTone.Warning,
-            )
-        }
-    }
     if (state.models.isEmpty()) {
         item {
             InlineBanner(
@@ -123,7 +115,7 @@ internal fun LazyListScope.projectAndModelItems(
 
 /**
  * The project row. A task with no project runs as a chat, with no project files or shell, and the
- * row says so. A task from a template needs a project, so it asks for one instead.
+ * row says so. A project that was deleted asks for another one.
  */
 @Composable
 private fun ProjectRow(
@@ -131,7 +123,7 @@ private fun ProjectRow(
     form: ScheduleForm,
     onClick: () -> Unit,
 ) {
-    val optional = form.projectId.isBlank() && form.templateId == null
+    val optional = form.projectId.isBlank()
     ListGroup {
         ListRow(
             title =

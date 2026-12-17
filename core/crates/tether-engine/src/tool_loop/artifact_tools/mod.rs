@@ -382,6 +382,8 @@ fn map_source_error(error: ArtifactToolError) -> Result<ToolOutput, String> {
 }
 
 #[cfg(test)]
+mod language_tests;
+#[cfg(test)]
 mod read_tests;
 #[cfg(test)]
 mod tests;

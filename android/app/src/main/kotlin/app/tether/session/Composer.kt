@@ -193,7 +193,7 @@ fun Composer(
     }
 }
 
-/** Closes the keyboard and takes focus off the field, so the screen is clear once a message goes. */
+/** Closes the keyboard and takes focus off the field once a message has gone out. */
 @Composable
 private fun rememberKeyboardHider(): () -> Unit {
     val keyboard = LocalSoftwareKeyboardController.current

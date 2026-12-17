@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
+import androidx.core.graphics.withTranslation
 import app.tether.session.ColumnAlign
 import app.tether.session.MarkdownTable
 
@@ -87,9 +88,6 @@ private class TableRow(
     ) {
         if (header) canvas.drawRect(x, y, x + colWidth, y + height, fillPaint(PDF_FILL))
         canvas.drawRect(x, y, x + colWidth, y + height, strokePaint(PDF_LINE, BORDER_PT))
-        canvas.save()
-        canvas.translate(x + pad, y + pad)
-        layout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(x + pad, y + pad) { layout.draw(this) }
     }
 }

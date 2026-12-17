@@ -102,7 +102,7 @@ fn validate_text(payload: &crate::payload::TextPayload) -> Result<(), ArtifactEr
             "The body is too large: {bytes} bytes, the limit is {MAX_TEXT_BYTES}."
         )));
     }
-    if payload.text.is_empty() {
+    if payload.text.is_empty() && !matches!(payload.format, crate::payload::TextFormat::Table) {
         if matches!(payload.format, crate::payload::TextFormat::Slides) {
             parse_deck(&payload.text)?;
         }
@@ -123,11 +123,11 @@ fn validate_text(payload: &crate::payload::TextPayload) -> Result<(), ArtifactEr
         crate::payload::TextFormat::WebPage if !payload.text.contains('>') => {
             Err(ArtifactError::Invalid("A web page needs HTML tags.".into()))
         }
-        crate::payload::TextFormat::Table => validate_csv(&payload.text),
-        crate::payload::TextFormat::Slides => parse_deck(&payload.text).map(|_| ()),
-        crate::payload::TextFormat::Document
+        crate::payload::TextFormat::Table
+        | crate::payload::TextFormat::Document
         | crate::payload::TextFormat::Code
         | crate::payload::TextFormat::WebPage => Ok(()),
+        crate::payload::TextFormat::Slides => parse_deck(&payload.text).map(|_| ()),
     }
 }
 
@@ -152,89 +152,6 @@ fn validate_svg(text: &str) -> Result<(), ArtifactError> {
         Err(ArtifactError::Invalid(
             "An SVG image must start with <svg and must not contain a script.".into(),
         ))
-    }
-}
-
-fn validate_csv(text: &str) -> Result<(), ArtifactError> {
-    let rows = parse_csv(text)
-        .ok_or_else(|| ArtifactError::Invalid("The table is not valid CSV.".into()))?;
-    let Some(header) = rows.first() else {
-        return Err(ArtifactError::Invalid(
-            "A table needs at least one row.".into(),
-        ));
-    };
-    if rows.iter().any(|row| row.len() != header.len()) {
-        return Err(ArtifactError::Invalid(
-            "Every row of a table needs the same number of columns.".into(),
-        ));
-    }
-    Ok(())
-}
-
-fn parse_csv(text: &str) -> Option<Vec<Vec<String>>> {
-    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-    let mut rows = Vec::new();
-    let mut row = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let mut just_closed_quote = false;
-    let mut at_field_start = true;
-    let mut chars = normalized.chars().peekable();
-    while let Some(character) = chars.next() {
-        if !quoted && just_closed_quote && !matches!(character, ',' | '\n') {
-            return None;
-        }
-        match (quoted, character) {
-            (false, '"') if at_field_start => {
-                quoted = true;
-                just_closed_quote = false;
-                at_field_start = false;
-            }
-            (true, '"') if chars.peek() == Some(&'"') => {
-                field.push('"');
-                chars.next();
-            }
-            (true, '"') => {
-                quoted = false;
-                just_closed_quote = true;
-            }
-            (false, ',') => {
-                row.push(std::mem::take(&mut field));
-                just_closed_quote = false;
-                at_field_start = true;
-            }
-            (false, '\n') => {
-                row.push(std::mem::take(&mut field));
-                rows.push(std::mem::take(&mut row));
-                just_closed_quote = false;
-                at_field_start = true;
-            }
-            (false, '"') => return None,
-            (true, _) => field.push(character),
-            (false, _) => {
-                field.push(character);
-                at_field_start = false;
-            }
-        }
-    }
-    if quoted {
-        return None;
-    }
-    finish_csv_tail(field, &mut row, &mut rows, text.ends_with(','));
-    (!rows.is_empty()).then_some(rows)
-}
-
-fn finish_csv_tail(
-    field: String,
-    row: &mut Vec<String>,
-    rows: &mut Vec<Vec<String>>,
-    trailing_comma: bool,
-) {
-    if !field.is_empty() || !row.is_empty() || trailing_comma {
-        row.push(field);
-    }
-    if !row.is_empty() {
-        rows.push(std::mem::take(row));
     }
 }
 

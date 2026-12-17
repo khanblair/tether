@@ -1,10 +1,8 @@
-use std::io::Write;
-
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::error::ArtifactError;
-use crate::export::xml_escape;
 use crate::model::Artifact;
+use crate::ooxml::{xml_text, zip_file};
 use crate::payload::{ArtifactPayload, Sheet};
 
 pub(crate) fn csv(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
@@ -93,7 +91,7 @@ pub(crate) fn xlsx(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
         let name = excel_sheet_name(&sheet.name, number);
         workbook_xml.push_str(&format!(
             "<sheet name=\"{}\" sheetId=\"{number}\" r:id=\"rId{number}\"/>",
-            xml_escape(&name)
+            xml_text(&name)
         ));
         relationships.push_str(&format!("<Relationship Id=\"rId{number}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{number}.xml\"/>"));
         zip_file(
@@ -116,18 +114,6 @@ pub(crate) fn xlsx(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
         .finish()
         .map_err(|error| ArtifactError::Invalid(error.to_string()))?
         .into_inner())
-}
-
-fn zip_file(
-    zip: &mut ZipWriter<std::io::Cursor<Vec<u8>>>,
-    options: SimpleFileOptions,
-    name: &str,
-    content: &str,
-) -> Result<(), ArtifactError> {
-    zip.start_file(name, options)
-        .map_err(|error| ArtifactError::Invalid(error.to_string()))?;
-    zip.write_all(content.as_bytes())?;
-    Ok(())
 }
 
 #[expect(
@@ -154,7 +140,7 @@ fn worksheet_xml(sheet: &Sheet) -> String {
             {
                 xml.push_str(&format!(
                     "<c r=\"{address}\"><f>{}</f></c>",
-                    xml_escape(formula.expression.trim_start_matches('='))
+                    xml_text(formula.expression.trim_start_matches('='))
                 ));
             } else {
                 let kind = sheet
@@ -165,7 +151,7 @@ fn worksheet_xml(sheet: &Sheet) -> String {
                 match kind {
                     Some("number") if value.parse::<f64>().is_ok() => xml.push_str(&format!(
                         "<c r=\"{address}\"><v>{}</v></c>",
-                        xml_escape(value)
+                        xml_text(value)
                     )),
                     Some("boolean") => xml.push_str(&format!(
                         "<c r=\"{address}\" t=\"b\"><v>{}</v></c>",
@@ -173,7 +159,7 @@ fn worksheet_xml(sheet: &Sheet) -> String {
                     )),
                     _ => xml.push_str(&format!(
                         "<c r=\"{address}\" t=\"inlineStr\"><is><t>{}</t></is></c>",
-                        xml_escape(value)
+                        xml_text(value)
                     )),
                 }
             }
@@ -184,7 +170,7 @@ fn worksheet_xml(sheet: &Sheet) -> String {
     xml
 }
 
-fn excel_column(mut index: usize) -> String {
+pub(crate) fn excel_column(mut index: usize) -> String {
     let mut name = String::new();
     loop {
         name.insert(0, char::from(b'A' + u8::try_from(index % 26).unwrap_or(0)));
@@ -197,14 +183,30 @@ fn excel_column(mut index: usize) -> String {
 }
 
 fn excel_sheet_name(name: &str, number: usize) -> String {
-    let clean: String = name
-        .chars()
-        .filter(|character| !matches!(character, '/' | '\\' | '?' | '*' | '[' | ']' | ':'))
-        .take(31)
-        .collect();
+    let clean = clean_sheet_name(name).chars().take(31).collect::<String>();
     if clean.trim().is_empty() {
         format!("Sheet {number}")
     } else {
         clean
     }
+}
+
+pub(crate) fn excel_table_sheet_name(name: &str) -> String {
+    let clean = clean_sheet_name(name);
+    let clean = clean
+        .trim_matches('\'')
+        .chars()
+        .take(31)
+        .collect::<String>();
+    if clean.is_empty() {
+        "Sheet1".into()
+    } else {
+        clean
+    }
+}
+
+fn clean_sheet_name(name: &str) -> String {
+    name.chars()
+        .filter(|character| !matches!(character, '/' | '\\' | '?' | '*' | '[' | ']' | ':'))
+        .collect()
 }

@@ -162,7 +162,7 @@ fn text_runtime_save_reports_svg_script_reason() {
 }
 
 #[test]
-fn text_runtime_save_reports_uneven_table_reason() {
+fn text_runtime_save_accepts_uneven_table_rows() {
     let directory = tempfile::tempdir().unwrap();
     let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
     let table = runtime
@@ -179,7 +179,7 @@ fn text_runtime_save_reports_uneven_table_reason() {
 
     let error = runtime.save_text(table.id, 1, "a,b\n1".into(), "agent".into(), None);
 
-    assert!(matches!(error, Err(ArtifactRuntimeError::Invalid { reason }) if !reason.is_empty()));
+    assert!(error.is_ok());
 }
 
 #[test]
@@ -258,6 +258,64 @@ fn text_runtime_stores_a_slide_deck_with_its_format() {
         runtime.get_text(created.id).unwrap().format,
         ArtifactFormatView::Slides
     );
+}
+
+#[test]
+fn text_runtime_exports_the_shown_document_body_as_docx() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+
+    let bytes = runtime
+        .export_body(
+            "Shown".into(),
+            ArtifactFormatView::Document,
+            "# shown".into(),
+            "docx".into(),
+        )
+        .unwrap();
+
+    assert!(bytes.starts_with(b"PK"));
+    assert_eq!(parse_format("docx").unwrap(), ExportFormat::Docx);
+    assert!(matches!(
+        parse_format("unknown"),
+        Err(ArtifactRuntimeError::Invalid { .. })
+    ));
+}
+
+#[test]
+fn text_runtime_exports_slides_as_pptx_and_parses_the_extension() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+
+    let bytes = runtime
+        .export_body(
+            "Shown".into(),
+            ArtifactFormatView::Slides,
+            "# shown".into(),
+            "pptx".into(),
+        )
+        .unwrap();
+
+    assert!(bytes.starts_with(b"PK"));
+    assert_eq!(parse_format("pptx").unwrap(), ExportFormat::Pptx);
+}
+
+#[test]
+fn text_runtime_exports_a_table_as_xlsx() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+
+    let bytes = runtime
+        .export_body(
+            "Shown".into(),
+            ArtifactFormatView::Table,
+            "Name,Qty\nTea,12.5".into(),
+            "xlsx".into(),
+        )
+        .unwrap();
+
+    assert!(bytes.starts_with(b"PK"));
+    assert_eq!(parse_format("xlsx").unwrap(), ExportFormat::Xlsx);
 }
 
 #[test]

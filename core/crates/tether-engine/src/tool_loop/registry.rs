@@ -388,4 +388,6 @@ mod path_tests;
 #[cfg(test)]
 mod permission_surface_tests;
 #[cfg(test)]
+mod resolve_tests;
+#[cfg(test)]
 mod tests;

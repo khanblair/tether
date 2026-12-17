@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use tether_providers::BoxFuture;
 
-use super::ToolOutput;
+use super::super::stream::Call;
+use super::{ToolOutput, ToolRegistry};
 
 pub(super) fn tool_name<'a>(owners: &HashMap<String, usize>, name: &'a str) -> Option<&'a str> {
     if owners.contains_key(name) {
@@ -43,4 +44,14 @@ pub(super) fn is_protected_target(target: &str) -> bool {
             ".tether/config.toml" | "tether.md" | "agents.md" | "claude.md"
         ) || path.starts_with(".tether/skills/")
     })
+}
+
+impl ToolRegistry {
+    /// Rewrites each call name to the owned tool name, so the saved reply, the events, and the
+    /// permission checks all see the plain name.
+    pub(in crate::tool_loop) fn canonicalize(&self, calls: &mut [Call]) {
+        for call in calls {
+            call.name = self.canonical_name(&call.name);
+        }
+    }
 }

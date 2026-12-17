@@ -61,7 +61,7 @@ internal class PdfFlow(
             LineKind.NUMBERED -> listItem(line.marker, line)
             LineKind.QUOTE -> quote(line.text)
             LineKind.RULE -> rule()
-            LineKind.TABLE -> line.table?.let { tablePieces(it, type, width) }.orEmpty()
+            LineKind.TABLE -> line.table?.let { tablePieces(it, type, width, maxHeight) }.orEmpty()
         }
 
     private fun paragraph(text: String): List<PdfPiece> =

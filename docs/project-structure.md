@@ -303,7 +303,7 @@ core/
     │       ├── files.rs       Read-only project files for the tree, viewer, and search
     │       ├── files_bytes.rs Raw bytes of one project file for the Preview, never under .git (tests in files_bytes_tests.rs)
     │       ├── git.rs         UniFFI runtime for local Git repositories and clone operations
-    │       ├── git_clone.rs   Clone runs, cancellation, and the clone factory for the Git runtime
+    │       ├── git_clone.rs   Clone runs, cancellation, the clone factory for the Git runtime, and the mapping of clone and GitHub errors
     │       ├── git_support.rs Factories that connect the Git runtime to the engine's Git tools
     │       ├── git_types.rs   Git views, the error enum, and the progress callback
     │       ├── github.rs      GitHub sign-in and identity views
@@ -401,7 +401,7 @@ core/
     ├── tether-vcs/
     │   └── src/
     │       ├── lib.rs         Git and GitHub support
-    │       ├── clone.rs       Repository cloning through gitoxide
+    │       ├── clone.rs       Repository cloning through gitoxide: the GitHub login callback and the sorting of failures (access refused, not found, no connection)
     │       ├── repo.rs        Local repository operations
     │       ├── repo/          checkout.rs, diff.rs, helpers.rs (branch names, staging), log.rs, ops.rs (open, init, status, diff, stage), stageable.rs (files a stage-all adds)
     │       ├── push/          Smart HTTP receive-pack: mod.rs, http.rs (blocking requests, no credential in the URL), protocol.rs

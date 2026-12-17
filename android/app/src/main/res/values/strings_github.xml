@@ -53,7 +53,7 @@
 
     <!-- Failures, shared by the GitHub screens -->
     <string name="github_failure_invalid_input">That input is not valid. Check it and try again.</string>
-    <string name="github_failure_not_found">GitHub could not find that. Check the name or URL.</string>
+    <string name="github_failure_not_found">GitHub could not find that. Check the name or URL, and that your account can open it.</string>
     <string name="github_failure_unavailable">Tether could not read its GitHub settings. Restart the app and try again.</string>
     <string name="github_failure_not_configured">Sign in with GitHub is not set up in this build. Use a personal access token.</string>
     <string name="github_failure_not_signed_in">Sign in to GitHub first.</string>

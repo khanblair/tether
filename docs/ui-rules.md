@@ -78,6 +78,7 @@ Compact (phone portrait), from top to bottom:
 - Rows show project name, branch, uncommitted change count, last activity. Sort by last activity.
 - The primary action is **New project**, which opens a sheet: Clone from GitHub, New empty, Import zip.
 - Empty state explains what a project is in one sentence and offers the same three actions.
+- A failed clone names its cause: GitHub refused the sign-in (Sign in again), the repository was not found or the account cannot open it, or there is no connection. Any other cause shows the general message. The text never shows a token, a path, or a raw error.
 - Search filters the list by project name in place; it does not open another screen.
 
 ### Sessions

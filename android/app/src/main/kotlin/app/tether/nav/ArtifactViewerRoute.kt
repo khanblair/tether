@@ -116,7 +116,7 @@ private fun viewerHandlers(
 /** The file extension and MIME type an artifact of [format] exports as. */
 internal fun textExportTarget(format: ArtifactFormat): Pair<String, String> =
     when (format) {
-        ArtifactFormat.Document -> "md" to "text/markdown"
+        ArtifactFormat.Document, ArtifactFormat.Slides -> "md" to "text/markdown"
         ArtifactFormat.WebPage -> "html" to "text/html"
         ArtifactFormat.Image -> "svg" to "image/svg+xml"
         ArtifactFormat.Code -> "txt" to "text/plain"

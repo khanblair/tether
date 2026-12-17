@@ -13,6 +13,8 @@
 
     <!-- Artifact viewer: format labels -->
     <string name="artifact_viewer_format_document">Document</string>
+    <string name="artifact_viewer_format_slides">Slides</string>
+    <string name="artifact_viewer_slide_position">%1$d of %2$d</string>
     <string name="artifact_viewer_format_web_page">Web page</string>
     <string name="artifact_viewer_format_image">Image</string>
     <string name="artifact_viewer_format_code">Code</string>
@@ -20,7 +22,8 @@
 
     <!-- Artifact viewer: versions -->
     <string name="artifact_viewer_version">Version %1$d</string>
-    <string name="artifact_viewer_version_of">Version %1$d of %2$d</string>
+    <string name="artifact_viewer_subtitle_version">%1$s · v%2$d</string>
+    <string name="artifact_viewer_subtitle_version_of">%1$s · v%2$d of %3$d</string>
     <string name="artifact_viewer_old_version">You are reading an older version. It is read only.</string>
     <string name="artifact_viewer_restore">Restore this version</string>
 

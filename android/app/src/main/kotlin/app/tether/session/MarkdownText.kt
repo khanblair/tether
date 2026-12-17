@@ -184,24 +184,32 @@ internal data class MarkdownBlock(
     val lang: String = "",
 )
 
-/** Keeps fenced code separate from prose; incomplete fences stay visible while streaming. */
+/**
+ * Keeps fenced code separate from prose; incomplete fences stay visible while streaming. A fence
+ * closes with a bare line of at least as many backticks as it opened with, so a block fenced with
+ * four backticks may hold lines of three.
+ */
 internal fun splitMarkdown(source: String): List<MarkdownBlock> {
     val result = mutableListOf<MarkdownBlock>()
     val text = StringBuilder()
-    var inCode = false
+    var fenceLength = 0
     var lang = ""
 
     fun flush() {
         if (text.isNotEmpty()) {
+            val inCode = fenceLength > 0
             result += MarkdownBlock(text.toString().trimEnd('\n'), inCode, codeLang(inCode, lang))
         }
         text.clear()
     }
     source.lineSequence().forEach { line ->
-        if (line.startsWith("```")) {
+        val run = line.takeWhile { it == '`' }.length
+        val opens = fenceLength == 0 && run >= FENCE_MIN
+        val closes = fenceLength > 0 && run >= fenceLength && line.drop(run).isBlank()
+        if (opens || closes) {
             flush()
-            if (!inCode) lang = fenceLanguage(line)
-            inCode = !inCode
+            if (opens) lang = fenceLanguage(line)
+            fenceLength = if (opens) run else 0
         } else {
             text.append(line).append('\n')
         }
@@ -209,6 +217,8 @@ internal fun splitMarkdown(source: String): List<MarkdownBlock> {
     flush()
     return result
 }
+
+private const val FENCE_MIN = 3
 
 /** The language of a block: the fence's language for code, and empty for prose. */
 private fun codeLang(
@@ -218,4 +228,4 @@ private fun codeLang(
 
 /** The language on an opening fence: the first word after the backticks, such as `html`. */
 private fun fenceLanguage(line: String): String =
-    line.removePrefix("```").trim().takeWhile { !it.isWhitespace() }
+    line.trimStart('`').trim().takeWhile { !it.isWhitespace() }

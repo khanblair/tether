@@ -52,12 +52,15 @@ mod path_tests;
 #[cfg(test)]
 mod review_tests;
 #[cfg(test)]
+#[path = "tool_loop/stream_tests.rs"]
+mod stream_tests;
+#[cfg(test)]
 mod tests;
 
 /// One exchange is one provider response that asks for tools, plus running those calls.
 const MAX_EXCHANGES: usize = 60;
 const MAX_CALLS_PER_EXCHANGE: usize = 16;
-const MAX_ARGUMENT_BYTES: usize = 16 * 1024;
+const MAX_ARGUMENT_BYTES: usize = 256 * 1024;
 const MAX_RESULT_CHARS: usize = 16 * 1024;
 const RESULT_HEAD_BYTES: usize = 4 * 1024;
 const RESULT_TAIL_BYTES: usize = 1024;

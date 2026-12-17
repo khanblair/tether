@@ -286,6 +286,11 @@ impl ToolRegistry {
             .collect()
     }
 
+    /// Returns the owned name for a provider-supplied tool name.
+    pub(crate) fn canonical_name(&self, name: &str) -> String {
+        resolve::tool_name(&self.owners, name).map_or_else(|| name.to_owned(), str::to_owned)
+    }
+
     /// Prepares a call, or returns an Unknown call for an unowned name.
     ///
     /// # Errors
@@ -296,7 +301,7 @@ impl ToolRegistry {
         args_json: &str,
         context: &PrepareContext<'_>,
     ) -> Result<PreparedCall, String> {
-        let Some(index) = self.owners.get(name) else {
+        let Some(tool) = resolve::tool_name(&self.owners, name) else {
             return Ok(PreparedCall {
                 tool: name.to_owned(),
                 effect: Effect::Unknown,
@@ -305,10 +310,20 @@ impl ToolRegistry {
                 payload: Value::Null,
             });
         };
-        let mut call = self.handlers[*index].prepare(name, args_json, context)?;
+        let Some(index) = self.owners.get(tool).copied() else {
+            return Ok(PreparedCall {
+                tool: name.to_owned(),
+                effect: Effect::Unknown,
+                target: String::new(),
+                executor: None,
+                payload: Value::Null,
+            });
+        };
+        let mut call = self.handlers[index].prepare(tool, args_json, context)?;
+        tool.clone_into(&mut call.tool);
         if call.effect == Effect::Edit
-            && is_file_edit_tool(name)
-            && is_protected_target(&call.target)
+            && resolve::is_file_edit_tool(tool)
+            && resolve::is_protected_target(&call.target)
         {
             call.effect = Effect::ProtectedEdit;
         }
@@ -325,7 +340,7 @@ impl ToolRegistry {
         context: ExecuteContext<'a>,
     ) -> BoxFuture<'a, Result<ToolOutput, String>> {
         let Some(index) = self.owners.get(&call.tool).copied() else {
-            return unknown_tool();
+            return resolve::unknown_tool();
         };
         self.handlers[index].execute(call, context)
     }
@@ -349,25 +364,6 @@ impl ToolRegistry {
     }
 }
 
-fn is_file_edit_tool(name: &str) -> bool {
-    matches!(
-        name,
-        "write_file" | "edit_file" | "multi_edit" | "delete_file" | "move_file"
-    )
-}
-
-/// Project files that change how the agent behaves or which gates run. The match ignores
-/// case, because a shared folder can sit on a case-insensitive file system.
-fn is_protected_target(target: &str) -> bool {
-    target.split(" -> ").any(|path| {
-        let path = path.to_ascii_lowercase();
-        matches!(
-            path.as_str(),
-            ".tether/config.toml" | "tether.md" | "agents.md" | "claude.md"
-        ) || path.starts_with(".tether/skills/")
-    })
-}
-
 fn insert_specs(
     owners: &mut std::collections::HashMap<String, usize>,
     specs: Vec<ToolSpec>,
@@ -381,12 +377,9 @@ fn insert_specs(
     Ok(())
 }
 
-fn unknown_tool() -> BoxFuture<'static, Result<ToolOutput, String>> {
-    Box::pin(std::future::ready(Err("unknown tool".to_owned())))
-}
-
 mod builders;
 pub(crate) mod fence;
+mod resolve;
 pub(crate) use builders::{default_registry, read_only, registry_with};
 #[cfg(test)]
 mod fence_tests;

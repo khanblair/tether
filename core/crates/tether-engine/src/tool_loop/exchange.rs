@@ -93,7 +93,7 @@ impl ToolLoop {
                 crate::usage::model_price(context.store, session.provider, &session.model_id)
                     .map_err(|_| storage_error())?
             };
-            let response = response(
+            let mut response = response(
                 Arc::clone(&provider),
                 request.clone(),
                 context,
@@ -101,6 +101,11 @@ impl ToolLoop {
                 price,
             )
             .await?;
+            for call in &mut response.calls {
+                self.registry
+                    .canonical_name(&call.name)
+                    .clone_into(&mut call.name);
+            }
             usage.tokens_in = usage.tokens_in.saturating_add(response.usage.tokens_in);
             usage.tokens_out = usage.tokens_out.saturating_add(response.usage.tokens_out);
             let assistant_id = save_response(&mut request, &response, context, usage_target)?;

@@ -1,6 +1,6 @@
 # Agent-made artifacts
 
-Status: the Text kind, tools, and viewer shipped in P13-31. The section 9 decisions (5 MiB body limit, one folder per artifact, paged `artifact_read`) are built in P13-32 and not yet committed. No GitHub issue exists until Blair says so.
+Status: the Text kind, tools, and viewer shipped in P13-31. The section 9 decisions (5 MiB body limit, one folder per artifact, paged `artifact_read`) are built in P13-32 and not yet committed. P13-36 adds the Slides format and Office exports (section 10). No GitHub issue exists until Blair says so.
 
 ## 1. Why
 
@@ -33,8 +33,9 @@ One text body per version, one format per artifact. The format never changes aft
 | Image | One SVG | Rendered image |
 | Code | One file, with a language label | Monospace text |
 | Table | CSV | A table |
+| Slides | Markdown deck (section 10) | One card per slide |
 
-Out of scope: React, Mermaid, slides, spreadsheets with formulas, and any binary file. A body is at most 5 MiB (Blair's decision, 7 Dec 2026); a larger body is refused with a message the agent can read. No model can write 5 MiB in one tool call, so the limit mostly matters for a hand edit and for Save as artifact.
+Out of scope: React, Mermaid, spreadsheets with formulas, and any binary body. A document, a deck, and a table export as Word, PowerPoint, and Excel files (section 10), but what is stored is always text. A body is at most 5 MiB (Blair's decision, 7 Dec 2026); a larger body is refused with a message the agent can read. No model can write 5 MiB in one tool call, so the limit mostly matters for a hand edit and for Save as artifact.
 
 ## 4. Data
 
@@ -84,3 +85,78 @@ Resolved with Blair on 7 Dec 2026:
 3. The agent learns about the person's hand edits only through `artifact_read` (or a refused update). A system note cannot carry it, because providers drop system notes.
 4. The library is one folder per artifact (section 4), because a 5 MiB body would make one shared file 10 MiB or more.
 5. `artifact_read` pages itself (section 5).
+
+## 10. Slides and Office exports (P13-36)
+
+Blair asked on 17 Dec 2026 why the agent says it cannot make a PowerPoint, Word, or Excel file. The cause is in the design, not only in the wording. An artifact holds one text body in one of five formats, `write_file` writes text only, and a chat has no shell. The agent has no way to put a binary file in the library, and its tool text says only five formats exist. Decision D96 keeps the text body as the source of truth and adds the missing pieces on top of it.
+
+### 10.1 The rule
+
+- The stored body stays text. Versions, agent edits, conflict checks, search, and the 5 MiB limit do not change.
+- A new `slides` format holds a deck as Markdown (section 10.2).
+- Export turns the text into a real Office file or a PDF at the moment the person asks (section 10.4). The agent never sends or attaches a file. The person exports from the viewer.
+- To convert, the agent reads one artifact with `artifact_read` and creates a new artifact in the target format (a document into a deck, a table into a document). Conversion works between artifacts only. Reading an uploaded `.docx`, `.pdf`, or `.xlsx` is not built, and the agent says so when asked.
+
+### 10.2 The slides format
+
+A deck is Markdown with these rules, so the agent, the viewer, and the exporters read it the same way.
+
+- A line that holds only `---` ends a slide. A deck has 1 to 100 slides. A slide with no text is dropped. A deck with no slide left is refused with a message the agent can read.
+- The first `#` or `##` line of a slide is its title. Any later heading in the slide is shown as a bold line.
+- The body is paragraphs, bullet lists (`-` or `*`, two levels, the second indented by two or more spaces), numbered lists, fenced code, and the inline marks of section 10.3. Tables, images, and HTML are not drawn on a slide and show as plain text.
+- A slide that has a title and at most one paragraph and no list is a title slide: the title is centered and the paragraph is the subtitle. Every other slide is a content slide.
+- A slide that holds more than fits is not split. PowerPoint is asked to shrink the text, and the agent is told to keep a slide to about six bullets.
+
+### 10.3 The Markdown subset
+
+Document export and slide bodies read the same subset. Blocks: headings 1 to 6, paragraphs, bullet and numbered lists up to three levels, block quotes, fenced code, pipe tables, and a horizontal rule (documents only). Inline: bold, italic, bold and italic, inline code, links, and images (the alt text only, because no binary body is stored). Anything else is kept as plain text. The reader never fails, so every valid text body exports.
+
+### 10.4 Export matrix
+
+| Format | Export choices | Made by |
+|---|---|---|
+| Document | Markdown (`.md`), Word (`.docx`), PDF (`.pdf`) | `.docx` by the core, PDF by Android |
+| Slides | Markdown (`.md`), PowerPoint (`.pptx`), PDF (`.pdf`) | `.pptx` by the core, PDF by Android |
+| Table | CSV (`.csv`), Excel (`.xlsx`) | `.xlsx` by the core |
+| Web page, Image, Code | One source file, as before | The core |
+
+The core writes `.docx`, `.pptx`, and `.xlsx` with the approved `zip` library (deflate only) and hand-written XML, the way the old workbook export already does. No new library is added (library-docs.md section 1). If a task seems to need one, the work stops and the pull request says why.
+
+### 10.5 File rules
+
+- **Word.** A4, 1 inch margins. Styles for Title, Heading 1 to 6, list bullets and numbers, quote, and code (monospace, shaded). Bold, italic, and inline code runs. Links are real hyperlinks. Tables have grid borders and a bold header row. The core properties carry the artifact title.
+- **PowerPoint.** 16:9. One master, two layouts (Title, Title and Content), one neutral theme. Text lives in the title and body placeholders, with shrink on overflow. No images, notes, or animation.
+- **Excel.** One sheet named from the title (at most 31 characters, with `[ ] : * ? / \` removed). The first CSV row is the bold, frozen header. A cell that is a plain decimal number is stored as a number and the rest as text. Column widths follow the longest cell, up to 60 characters. The CSV reader follows RFC 4180 (quotes, commas and newlines inside quotes, CRLF).
+- **PDF.** Android draws it with `PdfDocument`: A4 portrait with wrapping and page breaks for a document, one 16:9 page per slide for a deck. The core's old PDF writer is for old artifacts only: it does not wrap lines and draws every character outside ASCII as `?`, so it is not used for text artifacts.
+- **Opens everywhere.** Each file must open in Word, PowerPoint, Excel, Google Docs, Slides, and Sheets, and in LibreOffice. A passing unit test is not proof of that, because a well-formed zip can still be refused. The developer check loads every sample with python-docx, python-pptx, and openpyxl and converts it with LibreOffice; these are tools on the developer's computer, not dependencies. Blair's device check is to export each kind, open it from the share sheet, and open the file in the matching Google app.
+
+### 10.6 What the agent is told
+
+The tool text and the environment line say: a deck is a `slides` artifact and the person exports it as a PowerPoint file or a PDF; a document exports as Word or PDF; a table exports as Excel. They give the slide convention in one short block, tell the agent to convert by reading one artifact and creating another, and say plainly that an uploaded `.docx`, `.pdf`, or `.xlsx` cannot be read yet. An engine test asserts these phrases, because a model refuses what its instructions say it cannot do.
+
+### 10.7 Android
+
+- The format dropdown on the Artifacts screen, the format filter, and the card icon gain Slides. The first message gets the line "Make a slide deck: ". An old Slides artifact keeps its editor and its place under Old; the two are different things and must not share a route or a label.
+- The viewer Preview for a deck is a pager of slide cards with "2 of 9". The Source tab shows the Markdown.
+- Export opens a sheet that lists the choices of section 10.4 for that artifact. Each choice writes through the system file picker, which lists Google Drive when the Drive app is installed, so sending a file to Drive is the picker. The Office files come from the core; PDF is drawn on the phone.
+- Strings go in `strings.xml`. The accent color means "your move" only.
+
+### 10.8 Not in this change
+
+Reading uploaded or existing `.docx`, `.pdf`, and `.xlsx` files; importing Office files into the library; slide images, charts, speaker notes, themes, and animation; Excel formulas and several sheets; a button in the viewer that uploads to Drive through the connector; editing in an Office format.
+
+### 10.9 Done when
+
+- The agent makes a deck with `artifact_create` and format `slides` in a chat and in a project session, and the viewer shows it as slide cards.
+- Export gives `.docx` for a document, `.pptx` for a deck, `.xlsx` for a table, and a PDF for a document and for a deck, and each opens in the matching Office app and Google app.
+- Asked for a PowerPoint, the agent makes a `slides` artifact and says the person exports it, with no refusal. Asked to turn a document into a deck, it reads the document and makes a deck.
+- Old Slides artifacts still open in their editor.
+- `just check` and `just commits` pass.
+
+### 10.10 Order of work
+
+1. Core contract (Codex, Luna): the `slides` format and its validation, the shared Markdown subset reader, the new `ExportFormat` variants wired to stub writers, the tool text and environment line with their test, the FFI surface, and regenerated bindings.
+2. Core writers, in parallel because each has its own files (Codex, Luna): Word, PowerPoint, Excel from CSV.
+3. Android (Haiku writes, Claude wires): the Slides entries, the deck preview, the export sheet, and the PDF drawing.
+4. Docs: `docs/ui-rules.md`, `docs/ui-registry.md`, `docs/product-scope.md`, the tracker.
+5. Check: the developer check of section 10.5 on real exports, then Blair on the emulator.

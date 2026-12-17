@@ -278,8 +278,10 @@ private class FakeTextGateway : TextArtifactGateway {
         return TextSaveResult.Saved(history.last())
     }
 
-    override suspend fun export(
-        id: String,
+    override suspend fun exportBody(
+        title: String,
+        format: ArtifactFormat,
+        text: String,
         extension: String,
     ): ByteArray = ByteArray(0)
 }

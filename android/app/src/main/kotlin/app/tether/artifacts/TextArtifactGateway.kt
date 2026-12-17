@@ -94,9 +94,15 @@ interface TextArtifactGateway {
         expectedVersion: Long,
     ): TextSaveResult
 
-    /** The raw body, for export. [extension] is md, html, svg, csv, or txt. */
-    suspend fun export(
-        id: String,
+    /**
+     * The file bytes of [text], a body of [format], as an [extension] file. The core builds the
+     * Word, PowerPoint, and Excel files. It uses the [text] it is given, so an older version that
+     * is on screen exports as shown. It throws when the body does not fit the file type.
+     */
+    suspend fun exportBody(
+        title: String,
+        format: ArtifactFormat,
+        text: String,
         extension: String,
     ): ByteArray
 }

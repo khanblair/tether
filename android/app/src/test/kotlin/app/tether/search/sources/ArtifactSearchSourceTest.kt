@@ -274,8 +274,10 @@ private class StubBodies(
         expectedVersion: Long,
     ): TextSaveResult = unused()
 
-    override suspend fun export(
-        id: String,
+    override suspend fun exportBody(
+        title: String,
+        format: ArtifactFormat,
+        text: String,
         extension: String,
     ): ByteArray = unused()
 

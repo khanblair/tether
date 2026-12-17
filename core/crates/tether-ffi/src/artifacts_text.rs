@@ -2,7 +2,7 @@
 
 use tether_artifacts::{
     Artifact, ArtifactError, ArtifactId, ArtifactKind, ArtifactPayload, ExportFormat, TextFormat,
-    TextPayload,
+    TextPayload, export_text_body,
 };
 
 use super::artifacts::{ArtifactRuntime, ArtifactRuntimeError};
@@ -226,6 +226,21 @@ impl ArtifactRuntime {
             .map_err(map_error)?;
         text_view_from_artifact(artifact)
     }
+
+    /// Exports the shown Text body without reading the stored current version.
+    ///
+    /// # Errors
+    /// Returns an error when the extension is unknown, the body is invalid, or the formats do
+    /// not match.
+    pub fn export_body(
+        &self,
+        title: String,
+        format: ArtifactFormatView,
+        text: String,
+        extension: String,
+    ) -> Result<Vec<u8>, ArtifactRuntimeError> {
+        export_text_body(&title, format.into(), &text, parse_format(&extension)?).map_err(map_error)
+    }
 }
 
 pub(crate) fn format_view(format: TextFormat) -> ArtifactFormatView {
@@ -235,6 +250,8 @@ pub(crate) fn format_view(format: TextFormat) -> ArtifactFormatView {
 pub(crate) fn parse_format(value: &str) -> Result<ExportFormat, ArtifactRuntimeError> {
     match value.to_ascii_lowercase().as_str() {
         "markdown" | "md" => Ok(ExportFormat::Markdown),
+        "docx" => Ok(ExportFormat::Docx),
+        "pptx" => Ok(ExportFormat::Pptx),
         "html" => Ok(ExportFormat::Html),
         "pdf" => Ok(ExportFormat::Pdf),
         "pdf_deck" => Ok(ExportFormat::PdfDeck),

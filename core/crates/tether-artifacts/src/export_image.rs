@@ -2,8 +2,8 @@ use std::io::Write;
 
 use flate2::{Compression, write::ZlibEncoder};
 
-use crate::export::xml_escape;
 use crate::model::Artifact;
+use crate::ooxml::xml_text;
 use crate::payload::{ArtifactPayload, DataPayload, DesignElement};
 
 pub(crate) fn svg(a: &Artifact) -> String {
@@ -16,7 +16,7 @@ pub(crate) fn svg(a: &Artifact) -> String {
         payload.height,
         payload.width,
         payload.height,
-        xml_escape(&a.metadata.title)
+        xml_text(&a.metadata.title)
     );
     for element in &payload.elements {
         out.push_str(&svg_element(element));
@@ -26,7 +26,7 @@ pub(crate) fn svg(a: &Artifact) -> String {
 }
 
 fn svg_element(element: &DesignElement) -> String {
-    let fill = xml_escape(element.fill.as_deref().unwrap_or("#000000"));
+    let fill = xml_text(element.fill.as_deref().unwrap_or("#000000"));
     let x = element.x;
     let y = element.y;
     let width = element.width;
@@ -44,16 +44,16 @@ fn svg_element(element: &DesignElement) -> String {
         ),
         "path" => format!(
             "<path d=\"{}\" fill=\"none\" stroke=\"{fill}\" stroke-width=\"3\"/>",
-            xml_escape(element.path.as_deref().unwrap_or_default())
+            xml_text(element.path.as_deref().unwrap_or_default())
         ),
         "text" => format!(
             "<text x=\"{x}\" y=\"{}\" fill=\"{fill}\">{}</text>",
             y + height,
-            xml_escape(element.text.as_deref().unwrap_or_default())
+            xml_text(element.text.as_deref().unwrap_or_default())
         ),
         "image" => format!(
             "<image x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{height}\" href=\"{}\"/>",
-            xml_escape(element.source.as_deref().unwrap_or_default())
+            xml_text(element.source.as_deref().unwrap_or_default())
         ),
         _ => String::new(),
     }

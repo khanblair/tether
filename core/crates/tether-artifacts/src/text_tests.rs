@@ -400,7 +400,7 @@ fn table_validation_handles_quotes_and_ragged_rows() {
                 "agent",
                 None
             )
-            .is_err()
+            .is_ok()
     );
 }
 

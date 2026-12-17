@@ -1,15 +1,22 @@
 use crate::error::ArtifactError;
+use crate::export_docx::docx;
 use crate::export_image::{png, svg};
 use crate::export_pdf::pdf;
+use crate::export_pptx::pptx;
 use crate::export_sheet::{csv, xlsx};
+use crate::export_table_xlsx::xlsx_table;
 use crate::model::Artifact;
-use crate::payload::{ArtifactPayload, DocBlock};
+use crate::payload::{ArtifactPayload, DocBlock, TextFormat, TextPayload};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// A portable output format supported by artifact export.
 pub enum ExportFormat {
     /// Markdown text.
     Markdown,
+    /// Word document.
+    Docx,
+    /// PowerPoint presentation.
+    Pptx,
     /// Document PDF.
     Pdf,
     /// Presentation PDF.
@@ -38,7 +45,12 @@ pub enum ExportFormat {
 pub fn export(artifact: &Artifact, format: ExportFormat) -> Result<Vec<u8>, ArtifactError> {
     artifact.payload.validate()?;
     if let ArtifactPayload::Text(payload) = &artifact.payload {
-        return export_text(payload, format);
+        return export_text_body(
+            &artifact.metadata.title,
+            payload.format,
+            &payload.text,
+            format,
+        );
     }
     match format {
         ExportFormat::Markdown => Ok(markdown(artifact).into_bytes()),
@@ -48,28 +60,68 @@ pub fn export(artifact: &Artifact, format: ExportFormat) -> Result<Vec<u8>, Arti
         ExportFormat::Svg => Ok(svg(artifact).into_bytes()),
         ExportFormat::Png | ExportFormat::ChartImage => Ok(png(artifact)),
         ExportFormat::Pdf | ExportFormat::PdfDeck => Ok(pdf(artifact).into_bytes()),
-        ExportFormat::Html | ExportFormat::Text => Err(ArtifactError::Invalid(
-            "export format does not match artifact kind".into(),
-        )),
+        ExportFormat::Docx | ExportFormat::Pptx | ExportFormat::Html | ExportFormat::Text => Err(
+            ArtifactError::Invalid("export format does not match artifact kind".into()),
+        ),
     }
 }
 
+/// Exports a text body without reading an artifact from storage.
+///
+/// # Errors
+/// Returns an error when the body is invalid or the target does not match its format.
+pub fn export_text_body(
+    title: &str,
+    format: TextFormat,
+    text: &str,
+    target: ExportFormat,
+) -> Result<Vec<u8>, ArtifactError> {
+    let payload = TextPayload {
+        format,
+        language: None,
+        text: text.to_owned(),
+    };
+    let validation = ArtifactPayload::Text(payload.clone()).validate();
+    if let Err(error) = validation
+        && !(format == TextFormat::Document && text.is_empty() && target == ExportFormat::Docx)
+    {
+        return Err(error);
+    }
+    export_text(title, &payload, target)
+}
+
 fn export_text(
-    payload: &crate::payload::TextPayload,
+    title: &str,
+    payload: &TextPayload,
     format: ExportFormat,
 ) -> Result<Vec<u8>, ArtifactError> {
     let matches = matches!(
         (payload.format, format),
         (
-            crate::payload::TextFormat::Document | crate::payload::TextFormat::Slides,
+            TextFormat::Document | TextFormat::Slides,
             ExportFormat::Markdown,
-        ) | (crate::payload::TextFormat::WebPage, ExportFormat::Html)
-            | (crate::payload::TextFormat::Image, ExportFormat::Svg)
-            | (crate::payload::TextFormat::Code, ExportFormat::Text)
-            | (crate::payload::TextFormat::Table, ExportFormat::Csv)
+        ) | (TextFormat::WebPage, ExportFormat::Html)
+            | (TextFormat::Image, ExportFormat::Svg)
+            | (TextFormat::Code, ExportFormat::Text)
+            | (TextFormat::Table, ExportFormat::Csv)
     );
     if matches {
         Ok(payload.text.as_bytes().to_vec())
+    } else if matches!(
+        (payload.format, format),
+        (TextFormat::Document, ExportFormat::Docx)
+    ) {
+        docx(title, &payload.text)
+    } else if matches!(
+        (payload.format, format),
+        (TextFormat::Slides, ExportFormat::Pptx)
+    ) {
+        pptx(title, &payload.text)
+    } else if matches!(
+        (payload.format, format),
+        (TextFormat::Table, ExportFormat::Xlsx)
+    ) {
+        xlsx_table(title, &payload.text)
     } else {
         Err(ArtifactError::Invalid(
             "export format does not match text artifact".into(),
@@ -127,14 +179,6 @@ pub(crate) fn markdown(a: &Artifact) -> String {
             serde_json::to_string_pretty(&a.payload).unwrap_or_default()
         ),
     }
-}
-
-pub(crate) fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
 }
 
 #[cfg(test)]

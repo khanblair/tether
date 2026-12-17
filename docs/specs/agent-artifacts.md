@@ -1,6 +1,6 @@
 # Agent-made artifacts
 
-Status: the Text kind, tools, and viewer shipped in P13-31. The section 9 decisions (5 MiB body limit, one folder per artifact, paged `artifact_read`) are built in P13-32 and not yet committed. P13-36 adds the Slides format and Office exports (section 10). No GitHub issue exists until Blair says so.
+Status: the Text kind, tools, and viewer shipped in P13-31. The section 9 decisions (5 MiB body limit, one folder per artifact, paged `artifact_read`) are built in P13-32 and not yet committed. P13-36 adds the Slides format (section 10) and P13-37 adds the Word, PowerPoint, Excel, and PDF export of section 10.4 to 10.5. Until P13-37 ships, a deck exports as Markdown only and the agent is told that Word, PowerPoint, Excel, and PDF export are not available yet.
 
 ## 1. Why
 
@@ -35,7 +35,7 @@ One text body per version, one format per artifact. The format never changes aft
 | Table | CSV | A table |
 | Slides | Markdown deck (section 10) | One card per slide |
 
-Out of scope: React, Mermaid, spreadsheets with formulas, and any binary body. A document, a deck, and a table export as Word, PowerPoint, and Excel files (section 10), but what is stored is always text. A body is at most 5 MiB (Blair's decision, 7 Dec 2026); a larger body is refused with a message the agent can read. No model can write 5 MiB in one tool call, so the limit mostly matters for a hand edit and for Save as artifact.
+Out of scope: React, Mermaid, spreadsheets with formulas, and any binary body. A document, a deck, and a table export as Word, PowerPoint, and Excel files (section 10), but what is stored is always text. A body is at most 5 MiB (Blair's decision, 7 Dec 2026); a larger body is refused with a message the agent can read. No model can write 5 MiB in one tool call, so the limit mostly matters for a hand edit and for Save as artifact. One tool call carries at most 256 KiB of arguments for every tool (it was 16 KiB until 17 Dec 2026, which made a long page or deck fail with "tool arguments exceed the limit"), so one `artifact_create` call writes up to about 256 KiB; a longer body is built with `artifact_update` calls. A tool name that a model sends with a provider prefix, such as `google:artifact_create`, is read as the plain name when the prefix is lowercase letters, digits, or underscores and the rest is a tool the app owns.
 
 ## 4. Data
 
@@ -45,7 +45,7 @@ Reuse the library in `tether-artifacts` (ids, metadata with the source project a
 
 In chats and in project sessions, three tools in the engine tool list:
 
-- `artifact_create(title, format, language?, content)` returns the id and version 1.
+- `artifact_create(title, format, language?, content)` returns the id and version 1. A `language` sent with any format other than `code` is ignored, because models often send one with a page, and an error would show a failed step to the person before the retry.
 - `artifact_update(id, content, expected_version, note?)` saves the next version. It fails with a conflict if the person saved a version since `expected_version`, so the agent never overwrites a hand edit.
 - When to use them: only when the person asks for a standalone document, page, image, code file, or table. The environment line and the `artifact_create` description both say that files written in the working folder stay there, and that an artifact is never a copy of project files or a stand-in preview of an app or site. If an app cannot run, the agent says what is missing. A real session once saved a one-file copy of a Vite app as a web page artifact because the dev server could not run, which is why the wording is explicit.
 - `artifact_read(id, offset?, limit?)` returns the current version and one slice of the body: at most 64 KiB per call, with `total_bytes` and `next_offset`. The agent calls it again with `next_offset` until that is null, because the tool loop clips other tool results over 16 KiB and the agent must see the whole body before it updates one. This result is not clipped.
@@ -55,7 +55,7 @@ The tool result names the artifact, so the transcript card (section 6) is the ex
 ## 6. Android
 
 - **Card in the transcript.** A tool call to `artifact_create` or `artifact_update` shows an artifact card: format icon, title, "Version 3". Tapping it opens the viewer. Reuse the tool card layout from `session/cards`.
-- **Viewer** (a screen, not a sheet): top bar with the title and a 3-dots menu. Two tabs, Preview and Source. Actions: Copy, Export through the system picker, Versions, Edit, and Open session. Versions is a sheet listing each version with its author (agent, you, or restore) and time; Restore adds a new version. Edit opens the source in a plain text field (`TetherTextField`, monospace); Save adds a version, and a conflict banner appears if the agent saved meanwhile. An agent update while the viewer is open shows a "New version" banner that reloads it.
+- **Viewer** (a screen, not a sheet): top bar with the title, a small line under it (the format, then "v2" when the version is not the first, or "v2 of 5" for an old version), the Preview and Source icons (the chosen one on a neutral pill, hidden while editing), and a 3-dots menu. Actions: Copy, Export through the system picker, Versions, Reload (shows the newest version and draws the preview again), Edit, and Open session. Versions is a sheet listing each version with its author (agent, you, or restore) and time; Restore adds a new version. Edit opens the source in a plain text field (`TetherTextField`, monospace); Save adds a version, and a conflict banner appears if the agent saved meanwhile. An agent update while the viewer is open shows a "New version" banner that reloads it.
 - **Library with a prompt box.** The Artifacts screen keeps search and a filter by format (the five formats, plus Old). The Create button and the Templates view are gone. The composer sits at the bottom of the screen, and above it a format dropdown shows the selected format (Document by default). The person can switch the format as long as no message has been sent. Send starts a chat for that artifact, opens the real session screen, and the agent makes the artifact with `artifact_create` in that format. When the first artifact arrives, the viewer opens over the chat once. After Send the format is fixed, because an artifact's format never changes (section 3); the viewer shows it as a label. The person then asks for changes in the same chat. Old artifacts show an "Editor" label and open in their old editor.
 - **Artifact intent.** Send starts the chat the way Home does. The first message gets a short line before the text, such as "Make a document: ", so the model knows the format the person picked and the person sees the same words in the transcript. A system note would not do: every provider adapter leaves system notes out of the request. The line is added only when a message is sent, so leaving the screen without sending leaves no session behind.
 - **Save as artifact** on a message (`SessionArtifactProposalSheet`) stays and now makes a Document.
@@ -86,7 +86,7 @@ Resolved with Blair on 7 Dec 2026:
 4. The library is one folder per artifact (section 4), because a 5 MiB body would make one shared file 10 MiB or more.
 5. `artifact_read` pages itself (section 5).
 
-## 10. Slides and Office exports (P13-36)
+## 10. Slides and Office exports (P13-36 and P13-37)
 
 Blair asked on 17 Dec 2026 why the agent says it cannot make a PowerPoint, Word, or Excel file. The cause is in the design, not only in the wording. An artifact holds one text body in one of five formats, `write_file` writes text only, and a chat has no shell. The agent has no way to put a binary file in the library, and its tool text says only five formats exist. Decision D96 keeps the text body as the source of truth and adds the missing pieces on top of it.
 
@@ -113,6 +113,8 @@ Document export and slide bodies read the same subset. Blocks: headings 1 to 6, 
 
 ### 10.4 Export matrix
 
+P13-37 builds the Word, PowerPoint, Excel, and PDF rows. Until then every format has only its single text export: Markdown for a document and a deck, HTML, SVG, text, and CSV.
+
 | Format | Export choices | Made by |
 |---|---|---|
 | Document | Markdown (`.md`), Word (`.docx`), PDF (`.pdf`) | `.docx` by the core, PDF by Android |
@@ -132,12 +134,13 @@ The core writes `.docx`, `.pptx`, and `.xlsx` with the approved `zip` library (d
 
 ### 10.6 What the agent is told
 
-The tool text and the environment line say: a deck is a `slides` artifact and the person exports it as a PowerPoint file or a PDF; a document exports as Word or PDF; a table exports as Excel. They give the slide convention in one short block, tell the agent to convert by reading one artifact and creating another, and say plainly that an uploaded `.docx`, `.pdf`, or `.xlsx` cannot be read yet. An engine test asserts these phrases, because a model refuses what its instructions say it cannot do.
+Until P13-37 ships, the tool text lists no Office export and the environment line lists only the exports that exist (Markdown, HTML, SVG, text, and CSV) and says Word, PowerPoint, Excel, and PDF export are not available yet; an engine test asserts both. When P13-37 ships, the tool text and the environment line say: a deck is a `slides` artifact and the person exports it as a PowerPoint file or a PDF; a document exports as Word or PDF; a table exports as Excel. They give the slide convention in one short block, tell the agent to convert by reading one artifact and creating another, and say plainly that an uploaded `.docx`, `.pdf`, or `.xlsx` cannot be read yet. An engine test asserts these phrases, because a model refuses what its instructions say it cannot do.
 
 ### 10.7 Android
 
 - The format dropdown on the Artifacts screen, the format filter, and the card icon gain Slides. The first message gets the line "Make a slide deck: ". An old Slides artifact keeps its editor and its place under Old; the two are different things and must not share a route or a label.
 - The viewer Preview for a deck is a pager of slide cards with "2 of 9". The Source tab shows the Markdown.
+- A web page runs inside one frame that fills the preview. The preview WebView gives the top page a height of 0 for `vh` units and percent heights (measured over DevTools on the Android 16 emulator: the layout viewport is right, but `100vh`, `100svh`, and `height: 100%` on an absolute box all resolve to 0), so a page that centers itself that way sat at the top edge. A frame has its own viewport, where the same page lays out as in a browser. A picture (SVG) needs no frame.
 - Export opens a sheet that lists the choices of section 10.4 for that artifact. Each choice writes through the system file picker, which lists Google Drive when the Drive app is installed, so sending a file to Drive is the picker. The Office files come from the core; PDF is drawn on the phone.
 - Strings go in `strings.xml`. The accent color means "your move" only.
 
@@ -147,16 +150,24 @@ Reading uploaded or existing `.docx`, `.pdf`, and `.xlsx` files; importing Offic
 
 ### 10.9 Done when
 
-- The agent makes a deck with `artifact_create` and format `slides` in a chat and in a project session, and the viewer shows it as slide cards.
-- Export gives `.docx` for a document, `.pptx` for a deck, `.xlsx` for a table, and a PDF for a document and for a deck, and each opens in the matching Office app and Google app.
-- Asked for a PowerPoint, the agent makes a `slides` artifact and says the person exports it, with no refusal. Asked to turn a document into a deck, it reads the document and makes a deck.
+P13-36:
+
+- The agent makes a deck with `artifact_create` and format `slides` in a chat and in a project session, and the viewer shows it as slide cards. A deck exports as Markdown.
+- Asked for a PowerPoint, the agent makes a `slides` artifact and says that file type cannot be exported yet, with no refusal. Asked to turn a document into a deck, it reads the document and makes a deck.
 - Old Slides artifacts still open in their editor.
+- A web page that centers itself with `100vh` or `height: 100%` shows centered in the viewer.
 - `just check` and `just commits` pass.
+
+P13-37:
+
+- Export gives `.docx` for a document, `.pptx` for a deck, `.xlsx` for a table, and a PDF for a document and for a deck, and each opens in the matching Office app and Google app.
+- The tool text and the environment line name these exports, and an engine test asserts the phrases.
 
 ### 10.10 Order of work
 
-1. Core contract (Codex, Luna): the `slides` format and its validation, the shared Markdown subset reader, the new `ExportFormat` variants wired to stub writers, the tool text and environment line with their test, the FFI surface, and regenerated bindings.
-2. Core writers, in parallel because each has its own files (Codex, Luna): Word, PowerPoint, Excel from CSV.
-3. Android (Haiku writes, Claude wires): the Slides entries, the deck preview, the export sheet, and the PDF drawing.
-4. Docs: `docs/ui-rules.md`, `docs/ui-registry.md`, `docs/product-scope.md`, the tracker.
-5. Check: the developer check of section 10.5 on real exports, then Blair on the emulator.
+1. P13-36, core contract (Codex, Luna): the `slides` format and its validation, the shared Markdown subset reader, the tool text and environment line with their tests, the FFI surface, and regenerated bindings. A stub writer is not added: each export variant arrives with its real writer in P13-37.
+2. P13-36, Android (Haiku writes, Claude wires): the Slides entries, the deck preview, and the viewer header.
+3. P13-37, core writers, one task at a time because each adds an `ExportFormat` variant in the same files (Codex, Luna): Word, PowerPoint, Excel from CSV.
+4. P13-37, Android: the export sheet with a choice per format, and the PDF drawing.
+5. Docs: `docs/ui-rules.md`, `docs/ui-registry.md`, `docs/product-scope.md`, the tracker.
+6. Check: the developer check of section 10.5 on real exports, then Blair on the emulator.

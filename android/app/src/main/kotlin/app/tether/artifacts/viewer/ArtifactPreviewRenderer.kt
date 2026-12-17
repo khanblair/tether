@@ -60,9 +60,10 @@ fun interface ArtifactPreviewRenderer {
 }
 
 /**
- * The renderer for the five formats. A document uses the transcript's markdown. A web page and an
- * SVG image use the preview WebView, which has no project files and no network. A web page may run
- * script, as every preview page does; a picture never does. Code is monospace, and a table is a
+ * The renderer for the six formats. A document uses the transcript's markdown, and a deck shows
+ * each slide on a card in a pager. A web page and an SVG image use the preview WebView, which has
+ * no project files and no network. A web page may run script, as every preview page does; a
+ * picture never does. Code is monospace, and a table is a
  * grid parsed from CSV.
  */
 class DefaultArtifactPreviewRenderer : ArtifactPreviewRenderer {
@@ -70,7 +71,8 @@ class DefaultArtifactPreviewRenderer : ArtifactPreviewRenderer {
     override fun Render(artifact: TextArtifact) {
         when (artifact.format) {
             ArtifactFormat.Document -> DocumentPreview(artifact.text)
-            ArtifactFormat.WebPage -> SandboxedPage(artifact.text, javaScript = true)
+            ArtifactFormat.Slides -> DeckPreview(artifact.text)
+            ArtifactFormat.WebPage -> SandboxedPage(framedPage(artifact.text), javaScript = true)
             ArtifactFormat.Image -> SandboxedPage(svgPage(artifact.text), javaScript = false)
             ArtifactFormat.Code -> CodePreview(artifact.language, artifact.text)
             ArtifactFormat.Table -> TablePreview(artifact.text)

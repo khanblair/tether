@@ -25,7 +25,9 @@ import app.tether.artifacts.ArtifactFormat
 import app.tether.artifacts.ArtifactToolResult
 import app.tether.artifacts.LocalArtifactOpener
 import app.tether.artifacts.isArtifactWriteTool
+import app.tether.artifacts.labelRes
 import app.tether.artifacts.parseArtifactToolResult
+import app.tether.design.Presentation
 import app.tether.design.TetherIcons
 import app.tether.design.TetherTheme
 import app.tether.design.components.TetherIcon
@@ -134,23 +136,15 @@ private fun artifactCardMeta(
         stringResource(
             R.string.artifact_card_meta,
             verb,
-            stringResource(artifactCardFormatRes(format)),
+            stringResource(format.labelRes()),
             result.version,
         )
     }
 }
 
-private fun artifactCardFormatRes(format: ArtifactFormat): Int =
-    when (format) {
-        ArtifactFormat.Document -> R.string.artifact_viewer_format_document
-        ArtifactFormat.WebPage -> R.string.artifact_viewer_format_web_page
-        ArtifactFormat.Image -> R.string.artifact_viewer_format_image
-        ArtifactFormat.Code -> R.string.artifact_viewer_format_code
-        ArtifactFormat.Table -> R.string.artifact_viewer_format_table
-    }
-
 private fun artifactCardIcon(format: ArtifactFormat?): ImageVector =
     when (format) {
+        ArtifactFormat.Slides -> TetherIcons.Presentation
         ArtifactFormat.WebPage -> TetherIcons.Globe
         ArtifactFormat.Code -> TetherIcons.Terminal
         ArtifactFormat.Document, ArtifactFormat.Image, ArtifactFormat.Table, null ->

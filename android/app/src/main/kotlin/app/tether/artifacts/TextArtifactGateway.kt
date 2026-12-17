@@ -1,7 +1,7 @@
 package app.tether.artifacts
 
-/** The five formats of an agent-made artifact. A format never changes once the artifact exists. */
-enum class ArtifactFormat { Document, WebPage, Image, Code, Table }
+/** The six formats of an agent-made artifact. A format never changes once the artifact exists. */
+enum class ArtifactFormat { Document, Slides, WebPage, Image, Code, Table }
 
 /** Who saved a version of a text artifact. */
 enum class TextAuthor { Agent, You, Restore }

@@ -46,6 +46,7 @@ fun parseArtifactToolResult(output: String): ArtifactToolResult? =
 fun artifactFormatFromWire(name: String): ArtifactFormat? =
     when (name.lowercase()) {
         "document" -> ArtifactFormat.Document
+        "slides" -> ArtifactFormat.Slides
         "webpage" -> ArtifactFormat.WebPage
         "image" -> ArtifactFormat.Image
         "code" -> ArtifactFormat.Code

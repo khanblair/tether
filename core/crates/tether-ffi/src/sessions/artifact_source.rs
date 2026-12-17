@@ -109,6 +109,7 @@ pub(super) fn handler(
 fn text_format(value: &str) -> Result<TextFormat, ArtifactToolError> {
     match value {
         "document" => Ok(TextFormat::Document),
+        "slides" => Ok(TextFormat::Slides),
         "webpage" => Ok(TextFormat::WebPage),
         "image" => Ok(TextFormat::Image),
         "code" => Ok(TextFormat::Code),
@@ -137,6 +138,7 @@ fn info_from_artifact(artifact: &Artifact) -> Result<ArtifactInfo, ArtifactToolE
 const fn format_name(format: TextFormat) -> &'static str {
     match format {
         TextFormat::Document => "document",
+        TextFormat::Slides => "slides",
         TextFormat::WebPage => "webpage",
         TextFormat::Image => "image",
         TextFormat::Code => "code",

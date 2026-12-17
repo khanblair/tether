@@ -32696,6 +32696,10 @@ enum class ArtifactFormatView {
      */
     DOCUMENT,
     /**
+     * Markdown slide deck.
+     */
+    SLIDES,
+    /**
      * One HTML page.
      */
     WEB_PAGE,

@@ -27,6 +27,11 @@ struct FakeArtifact {
 
 impl ArtifactSource for FakeSource {
     fn create(&self, new: NewArtifact) -> Result<ArtifactInfo, ArtifactToolError> {
+        if new.format == "slides" && is_empty_deck(&new.text) {
+            return Err(ArtifactToolError::Invalid(
+                "A deck needs at least one slide.".into(),
+            ));
+        }
         let id = format!(
             "artifact-{}",
             self.artifacts.lock().expect("lock").len() + 1
@@ -87,6 +92,13 @@ impl ArtifactSource for FakeSource {
             text: artifact.text.clone(),
         })
     }
+}
+
+fn is_empty_deck(text: &str) -> bool {
+    text.trim().is_empty()
+        || text
+            .lines()
+            .all(|line| line.trim().is_empty() || line.trim() == "---")
 }
 
 pub(super) fn tools() -> ArtifactTools {
@@ -158,7 +170,7 @@ fn specs_list_only_the_three_artifact_tools() {
     assert_eq!(create["additionalProperties"], false);
     assert_eq!(
         create["properties"]["format"]["enum"],
-        json!(["document", "webpage", "image", "code", "table"])
+        json!(["document", "slides", "webpage", "image", "code", "table"])
     );
 }
 
@@ -167,6 +179,63 @@ fn artifact_create_description_rejects_working_folder_copies_and_app_previews() 
     let description = &tools().specs()[0].description;
     assert!(description.contains("Do not use it to copy files from the working folder"));
     assert!(!description.contains("or build something"));
+}
+
+#[test]
+fn artifact_create_description_explains_decks_and_promises_no_office_export() {
+    let description = &tools().specs()[0].description;
+
+    assert!(description.contains("slides is a Markdown deck"));
+    for word in ["PowerPoint", "Word", "Excel", "PDF"] {
+        assert!(!description.contains(word), "{word}");
+    }
+}
+
+#[test]
+fn artifact_create_stores_a_slide_deck() {
+    let tools = tools();
+    let (_directory, guard) = context();
+    let created = run_call(
+        &tools,
+        &guard,
+        "artifact_create",
+        &json!({"title":"Deck","format":"slides","content":"# Title\n\nBody"}),
+    )
+    .expect("create");
+    let value: Value = serde_json::from_str(&created.text).expect("result");
+
+    assert_eq!(value["format"], "slides");
+    assert_eq!(value["artifact_id"], "artifact-1");
+}
+
+#[test]
+fn artifact_create_reports_an_empty_slide_deck() {
+    let tools = tools();
+    let (_directory, guard) = context();
+    let error = run_call(
+        &tools,
+        &guard,
+        "artifact_create",
+        &json!({"title":"Deck","format":"slides","content":""}),
+    )
+    .expect_err("empty deck");
+
+    assert_eq!(error, "A deck needs at least one slide.");
+}
+
+#[test]
+fn artifact_create_reports_a_separator_only_slide_deck() {
+    let tools = tools();
+    let (_directory, guard) = context();
+    let error = run_call(
+        &tools,
+        &guard,
+        "artifact_create",
+        &json!({"title":"Deck","format":"slides","content":"---"}),
+    )
+    .expect_err("separator-only deck");
+
+    assert_eq!(error, "A deck needs at least one slide.");
 }
 
 #[test]
@@ -186,7 +255,7 @@ fn prepare_rejects_invalid_artifact_arguments() {
         ),
         (
             "artifact_create",
-            json!({"title":"A","format":"document","language":"md","content":"body"}),
+            json!({"title":"A","format":"code","language":"x".repeat(33),"content":"body"}),
             "language",
         ),
         (
@@ -257,6 +326,31 @@ fn artifact_calls_return_json_and_conflicts() {
     assert_eq!(read_json["offset"], 0);
     assert_eq!(read_json["next_offset"], Value::Null);
     assert!(read_json.get("language").is_none());
+}
+
+fn created_language(format: &str, language: &str) -> Option<String> {
+    let tools = tools();
+    let (_directory, guard) = context();
+    let created = run_call(
+        &tools,
+        &guard,
+        "artifact_create",
+        &json!({"title":"A","format":format,"language":language,"content":"body"}),
+    )
+    .expect("create");
+    let created_json: Value = serde_json::from_str(&created.text).expect("create JSON");
+    let id = created_json["artifact_id"].as_str().expect("id");
+    let read = run_call(&tools, &guard, "artifact_read", &json!({"id":id})).expect("read");
+    let read_json: Value = serde_json::from_str(&read.text).expect("read JSON");
+    read_json["language"].as_str().map(str::to_owned)
+}
+
+#[test]
+fn a_language_is_kept_for_code_and_dropped_for_other_formats() {
+    assert_eq!(created_language("code", "rust"), Some("rust".into()));
+    for format in ["webpage", "document", "slides", "table", "image"] {
+        assert_eq!(created_language(format, "html"), None, "{format}");
+    }
 }
 
 pub(super) fn run_call(

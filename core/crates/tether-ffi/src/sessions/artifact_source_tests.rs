@@ -141,3 +141,30 @@ fn store_source_preserves_code_language_and_rejects_large_body() {
         )
     );
 }
+
+#[test]
+fn tool_created_slide_deck_keeps_its_format() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let artifact_root = directory.path().join("artifacts");
+    let source = StoreArtifactSource::new(ArtifactStore::open(&artifact_root).expect("store"));
+    let tools = ArtifactTools::new(Arc::new(source), "project".into(), "session".into());
+    let workspace = tempfile::tempdir().expect("workspace");
+    let guard = PathGuard::new(workspace.path()).expect("guard");
+    let call = tools
+        .prepare(
+            "artifact_create",
+            r##"{"title":"Deck","format":"slides","content":"# One\n\n---\n\n# Two"}"##,
+            &PrepareContext { guard: &guard },
+        )
+        .expect("prepare");
+    let output = run_tool(&tools, call, &guard);
+    let result = serde_json::from_str::<serde_json::Value>(&output.text).expect("result");
+    assert_eq!(result["format"], "slides");
+
+    let runtime = ArtifactRuntime::new(artifact_root.to_str().expect("path")).expect("runtime");
+    let id = result["artifact_id"].as_str().expect("id").to_owned();
+    assert_eq!(
+        runtime.get_text(id).expect("get").format,
+        crate::ArtifactFormatView::Slides
+    );
+}

@@ -86,4 +86,29 @@ class MarkdownBlocksTest {
             inlineMarkdown("**Full Changelog**: https://x.io/compare/v1...v2").text,
         )
     }
+
+    @Test fun aLongerFenceKeepsShorterFenceLinesAsCode() {
+        assertEquals(
+            listOf(
+                MarkdownBlock("Before", false),
+                MarkdownBlock("```\nx\n```", true),
+                MarkdownBlock("After", false),
+            ),
+            splitMarkdown("Before\n````\n```\nx\n```\n````\nAfter"),
+        )
+    }
+
+    @Test fun aClosingFenceHasNoInfoString() {
+        assertEquals(
+            listOf(MarkdownBlock("a\n```kotlin\nb", true, "text")),
+            splitMarkdown("```text\na\n```kotlin\nb\n```"),
+        )
+    }
+
+    @Test fun theLanguageOfALongFenceIsTheWordAfterTheBackticks() {
+        assertEquals(
+            listOf(MarkdownBlock("x", true, "md")),
+            splitMarkdown("````md\nx\n````"),
+        )
+    }
 }

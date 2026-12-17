@@ -49,4 +49,13 @@
     <string name="artifact_viewer_author_restored">Restored</string>
     <string name="artifact_viewer_refused">This text does not fit the format, so it was not saved.</string>
     <string name="artifact_viewer_not_saved">Not saved. %1$s</string>
+    <string name="artifact_viewer_export_markdown">Markdown</string>
+    <string name="artifact_viewer_export_word">Word document</string>
+    <string name="artifact_viewer_export_powerpoint">PowerPoint presentation</string>
+    <string name="artifact_viewer_export_pdf">PDF</string>
+    <string name="artifact_viewer_export_csv">CSV</string>
+    <string name="artifact_viewer_export_excel">Excel workbook</string>
+    <string name="artifact_viewer_export_html">HTML page</string>
+    <string name="artifact_viewer_export_svg">SVG image</string>
+    <string name="artifact_viewer_export_text">Text file</string>
 </resources>

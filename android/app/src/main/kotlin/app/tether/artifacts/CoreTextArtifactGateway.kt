@@ -70,10 +70,13 @@ class CoreTextArtifactGateway(
             ) { runtime.restoreTextVersion(id, number.toULong(), expectedVersion.toULong()) }
         }
 
-    override suspend fun export(
-        id: String,
+    override suspend fun exportBody(
+        title: String,
+        format: ArtifactFormat,
+        text: String,
         extension: String,
-    ): ByteArray = withContext(Dispatchers.IO) { runtime.export(id, extension) }
+    ): ByteArray =
+        withContext(Dispatchers.IO) { runtime.exportBody(title, format.toView(), text, extension) }
 
     /**
      * Runs [save]. A version saved meanwhile is a conflict that carries the newest version. A body

@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.graphics.withTranslation
 
 /** One piece of a page: its height, and a draw call that takes the left edge and the top edge. */
 internal class PdfPiece(
@@ -96,12 +97,11 @@ private class TextChunk(
     ) {
         val boxTop = y + span.before
         drawDecor(canvas, left, boxTop, contentHeight + 2 * frame.pad)
-        canvas.save()
-        canvas.translate(left + spec.indent, boxTop + frame.pad - span.top)
-        if (span.first) spec.marker?.let { drawMarker(canvas, it) }
-        canvas.clipRect(0f, span.top, spec.width.toFloat(), span.bottom)
-        layout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(left + spec.indent, boxTop + frame.pad - span.top) {
+            if (span.first) spec.marker?.let { drawMarker(this, it) }
+            clipRect(0f, span.top, spec.width.toFloat(), span.bottom)
+            layout.draw(this)
+        }
     }
 
     private fun drawDecor(

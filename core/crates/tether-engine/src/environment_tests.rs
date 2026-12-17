@@ -1,7 +1,7 @@
 use super::environment::{CiState, EnvironmentIssueKind, EnvironmentReport, GitState, LinuxState};
 use tether_types::PermissionMode;
 
-const ARTIFACT_INSTRUCTION: &str = "You can make documents, slide decks, web pages, images, code files, and tables that the person opens in the app with artifact_create, only when the person asks for such a standalone item. A deck is a slides artifact. The person can export a document or deck as Markdown, a web page as HTML, an image as SVG, a code file as text, and a table as CSV. Word, PowerPoint, Excel, and PDF export are not available yet. You cannot attach or send files. When asked for a PowerPoint, Word, or Excel file, make the matching artifact and say that file type cannot be exported yet. Never say you cannot make one. To convert an artifact, read it with artifact_read and create a new artifact. You cannot read uploaded .docx, .pdf, or .xlsx files yet, so say so. Files you write in the working folder stay there: never copy them into an artifact, and never use an artifact as a stand-in for a preview of an app or site. If something cannot run, say what is missing.";
+const ARTIFACT_INSTRUCTION: &str = "You can make documents, slide decks, web pages, images, code files, and tables that the person opens in the app with artifact_create, only when the person asks for such a standalone item. A deck is a slides artifact. The person exports a document as Markdown, Word, or PDF, a deck as Markdown, PowerPoint, or PDF, a table as CSV or Excel, a web page as HTML, an image as SVG, and a code file as text, with Export in the viewer. When asked for a Word, PowerPoint, Excel, or PDF file, make the matching artifact and tell the person to use Export to get that file type. You cannot attach or send files. Never say you cannot make one. To convert an artifact, read it with artifact_read and create a new artifact. You cannot read uploaded .docx, .pdf, or .xlsx files yet, so say so. Files you write in the working folder stay there: never copy them into an artifact, and never use an artifact as a stand-in for a preview of an app or site. If something cannot run, say what is missing.";
 
 #[path = "environment_actor_tests.rs"]
 mod actor_tests;
@@ -74,12 +74,15 @@ fn packs_linux_network_and_git_state_render_together() {
 }
 
 #[test]
-fn artifact_instruction_explains_slides_and_does_not_promise_office_exports() {
+fn artifact_instruction_explains_slides_and_names_the_office_exports() {
     assert!(ARTIFACT_INSTRUCTION.contains("slides"));
-    assert!(
-        ARTIFACT_INSTRUCTION
-            .contains("Word, PowerPoint, Excel, and PDF export are not available yet")
-    );
+    assert!(ARTIFACT_INSTRUCTION.contains("When asked for a Word, PowerPoint, Excel, or PDF file"));
+    assert!(ARTIFACT_INSTRUCTION.contains("use Export to get that file type"));
+    assert!(ARTIFACT_INSTRUCTION.contains("a document as Markdown, Word, or PDF"));
+    assert!(ARTIFACT_INSTRUCTION.contains("a deck as Markdown, PowerPoint, or PDF"));
+    assert!(ARTIFACT_INSTRUCTION.contains("a table as CSV or Excel"));
+    assert!(!ARTIFACT_INSTRUCTION.contains("not available yet"));
+    assert!(!ARTIFACT_INSTRUCTION.contains("cannot be exported yet"));
     assert!(ARTIFACT_INSTRUCTION.contains("artifact_read"));
     assert!(ARTIFACT_INSTRUCTION.contains(".docx"));
     assert!(!ARTIFACT_INSTRUCTION.contains("documents, web pages, images, code files, and tables"));

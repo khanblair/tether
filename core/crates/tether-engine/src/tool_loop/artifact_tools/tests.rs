@@ -182,12 +182,12 @@ fn artifact_create_description_rejects_working_folder_copies_and_app_previews() 
 }
 
 #[test]
-fn artifact_create_description_explains_decks_and_promises_no_office_export() {
+fn artifact_create_description_explains_decks_and_names_the_office_exports() {
     let description = &tools().specs()[0].description;
 
     assert!(description.contains("slides is a Markdown deck"));
-    for word in ["PowerPoint", "Word", "Excel", "PDF"] {
-        assert!(!description.contains(word), "{word}");
+    for word in ["PowerPoint", "Word", "Excel", "PDF", "Export in the viewer"] {
+        assert!(description.contains(word), "{word}");
     }
 }
 

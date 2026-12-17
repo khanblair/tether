@@ -13,6 +13,7 @@ import app.tether.core.generated.ScheduleRunView
 import app.tether.core.generated.ScheduleTaskView
 import app.tether.core.generated.SessionStatusView
 import app.tether.core.generated.UsageRuntime
+import app.tether.session.BypassGrants
 import app.tether.session.SessionConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,8 +26,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /** Runs a due task in a visible foreground service and writes its durable outcome. */
@@ -189,8 +192,9 @@ class ScheduleRunService : Service() {
             connections[taskId] = connection
             val prompt = groundedPrompt(task.draft, module.databasePath)
             val bypass = task.draft.permissionMode.runsInBypass()
-            val status = runTurn(connection, prompt, bypass)
-            finish(run, status, approvalReason(status), sessionId)
+            val outcome = runTurn(connection, prompt, bypass)
+            val status = outcome.status.toRunStatus()
+            finish(run, status, approvalReason(status) ?: failureNote(outcome.failure), sessionId)
             notices.finished(
                 taskId,
                 status == "completed",
@@ -205,28 +209,20 @@ class ScheduleRunService : Service() {
     }
 
     /**
-     * Runs the turn. A Bypass task, in a project or in a chat, turns Bypass on first and clears
-     * the saved reminder when the turn ends, however it ends.
+     * Runs the turn. A Bypass task, in a project or in a chat, turns Bypass on first and grants it
+     * for this app run. The session keeps its saved Bypass reminder, so the finished run opens in
+     * Bypass with no question. After an app restart the grant is gone and the usual unlock asks.
      */
     private suspend fun runTurn(
         connection: SessionConnection,
         prompt: String,
         bypass: Boolean,
-    ): String {
-        if (bypass) connection.settings.enableBypass(connection.sessionId)
-        try {
-            return runTurnAndWait(connection, prompt, bypass).toRunStatus()
-        } finally {
-            if (bypass) forgetBypass(connection)
+    ): TurnOutcome {
+        if (bypass) {
+            connection.settings.enableBypass(connection.sessionId)
+            BypassGrants.grant(connection.sessionId)
         }
-    }
-
-    /**
-     * Clears the saved Bypass reminder when a scheduled run ends. The task keeps its own Bypass
-     * choice, so opening the finished run later should not ask to turn Bypass back on.
-     */
-    private fun forgetBypass(connection: SessionConnection) {
-        runCatching { connection.settings.disableBypass(connection.sessionId) }
+        return runTurnAndWait(connection, prompt, bypass)
     }
 
     private fun approvalReason(status: String): String? =
@@ -241,17 +237,30 @@ class ScheduleRunService : Service() {
         connection: SessionConnection,
         prompt: String,
         refusesApprovals: Boolean,
-    ): SessionStatusView =
+    ): TurnOutcome =
         coroutineScope {
             val terminal =
                 async(start = CoroutineStart.UNDISPATCHED) {
                     connection.changes.first { event -> event.endsRun(refusesApprovals) }
                 }
+            val failure =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    val failed = connection.changes.filterIsInstance<CoreEventView.TurnFailed>()
+                    failed.first().error.message
+                }
             try {
                 connection.send(prompt)
-                awaitTerminalStatus(connection, terminal, refusesApprovals)
+                val status = awaitTerminalStatus(connection, terminal, refusesApprovals)
+                val message =
+                    if (status == SessionStatusView.FAILED) {
+                        withTimeoutOrNull(FAILURE_WAIT_MILLIS) { failure.await() }
+                    } else {
+                        null
+                    }
+                TurnOutcome(status, message)
             } finally {
                 terminal.cancel()
+                failure.cancel()
             }
         }
 
@@ -308,6 +317,9 @@ class ScheduleRunService : Service() {
         private const val EXTRA_RUN_ID = "run_id"
         private const val MICROS_PER_MINOR = 10_000L
         private const val STATUS_POLL_MILLIS = 500L
+
+        /** How long a failed run waits for the failure event, which can come after the status. */
+        private const val FAILURE_WAIT_MILLIS = 2_000L
 
         /** An event that ends a turn. Idle is not an end: the turn may still be starting. */
         private fun CoreEventView.endsRun(refusesApprovals: Boolean): Boolean =

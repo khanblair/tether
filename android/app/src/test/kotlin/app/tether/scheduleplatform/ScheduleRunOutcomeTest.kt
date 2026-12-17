@@ -126,4 +126,23 @@ class ScheduleRunOutcomeTest {
         assertEquals(SessionStatusView.AWAITING_APPROVAL, ended)
         assertEquals(0, refused)
     }
+
+    @Test
+    fun a_failed_turn_note_is_the_core_message_without_spaces_around_it() {
+        assertEquals(
+            "The provider rejected the request: model unavailable",
+            failureNote("  The provider rejected the request: model unavailable\n"),
+        )
+    }
+
+    @Test
+    fun a_failed_turn_without_a_message_has_no_note() {
+        assertNull(failureNote(null))
+        assertNull(failureNote("   "))
+    }
+
+    @Test
+    fun a_long_failure_note_is_cut_to_the_limit() {
+        assertEquals(MAX_FAILURE_NOTE, failureNote("x".repeat(MAX_FAILURE_NOTE * 3))?.length)
+    }
 }

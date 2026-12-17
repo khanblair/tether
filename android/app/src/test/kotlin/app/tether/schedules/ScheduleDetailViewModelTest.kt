@@ -39,6 +39,41 @@ class ScheduleDetailViewModelTest {
     }
 
     @Test
+    fun a_running_run_is_read_again_until_it_ends() {
+        val gateway = FakeScheduleGateway(tasks = listOf(scheduleTask("alpha")))
+        gateway.history = listOf(run(ScheduleRunStatus.Running))
+        val model = ScheduleDetailViewModel(gateway, "alpha")
+        dispatcher.scheduler.runCurrent()
+        val before = model.state.value.history
+        assertEquals(ScheduleRunStatus.Running, before.single().status)
+
+        gateway.history = listOf(run(ScheduleRunStatus.Completed))
+        dispatcher.scheduler.advanceTimeBy(REFRESH + 1)
+        dispatcher.scheduler.runCurrent()
+
+        val after = model.state.value.history
+        assertEquals(ScheduleRunStatus.Completed, after.single().status)
+        val reads = gateway.calls.count { it == "history:alpha" }
+        dispatcher.scheduler.advanceTimeBy(REFRESH * 5)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(reads, gateway.calls.count { it == "history:alpha" })
+    }
+
+    @Test
+    fun a_finished_history_starts_no_watcher() {
+        val gateway = FakeScheduleGateway(tasks = listOf(scheduleTask("alpha")))
+        gateway.history = listOf(run(ScheduleRunStatus.Failed))
+        ScheduleDetailViewModel(gateway, "alpha")
+        dispatcher.scheduler.runCurrent()
+        val reads = gateway.calls.count { it == "history:alpha" }
+
+        dispatcher.scheduler.advanceTimeBy(REFRESH * 5)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(reads, gateway.calls.count { it == "history:alpha" })
+    }
+
+    @Test
     fun a_failed_run_now_shows_the_run_error() {
         val gateway = FakeScheduleGateway(tasks = listOf(scheduleTask("alpha")))
         val model = ScheduleDetailViewModel(gateway, "alpha")
@@ -51,4 +86,20 @@ class ScheduleDetailViewModelTest {
         assertEquals(ScheduleDetailFailure.Run, model.state.value.failure)
         assertFalse(model.state.value.busy)
     }
+
+    private companion object {
+        const val REFRESH = ScheduleDetailViewModel.ACTIVE_RUN_REFRESH_MILLIS
+    }
+
+    private fun run(status: ScheduleRunStatus) =
+        ScheduleRun(
+            id = "run-1",
+            taskId = "alpha",
+            status = status,
+            scheduledAtMillis = 1L,
+            startedAtMillis = 1L,
+            finishedAtMillis = null,
+            reason = null,
+            sessionId = null,
+        )
 }

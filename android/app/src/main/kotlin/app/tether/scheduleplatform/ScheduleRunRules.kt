@@ -57,6 +57,19 @@ internal fun sessionEndsRun(
     refusesApprovals: Boolean = false,
 ): Boolean = status in terminalStatuses(refusesApprovals) && status != SessionStatusView.IDLE
 
+/** How a turn ended: the session status and, for a failed turn, the core's words for the cause. */
+internal data class TurnOutcome(
+    val status: SessionStatusView,
+    val failure: String? = null,
+)
+
+/** The longest failure note a run row keeps. */
+internal const val MAX_FAILURE_NOTE = 300
+
+/** The note a run row shows for a failed turn: the core's message, trimmed, or null without one. */
+internal fun failureNote(message: String?): String? =
+    message?.trim()?.takeIf(String::isNotEmpty)?.take(MAX_FAILURE_NOTE)
+
 /** Maps the session status at the end of a turn to the durable run status. */
 internal fun SessionStatusView.toRunStatus(): String =
     when (this) {

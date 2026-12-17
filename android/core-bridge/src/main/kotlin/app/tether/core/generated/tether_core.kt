@@ -991,6 +991,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_artifactruntime_create_text(
     ): Int
+    external fun uniffi_tether_core_checksum_method_artifactruntime_export_body(
+    ): Int
     external fun uniffi_tether_core_checksum_method_artifactruntime_get_text(
     ): Int
     external fun uniffi_tether_core_checksum_method_artifactruntime_get_text_version(
@@ -1734,6 +1736,8 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_artifactruntime_templates(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_artifactruntime_create_text(`ptr`: Long,`title`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,`sourceProjectId`: RustBuffer.ByValue,`sourceSessionId`: RustBuffer.ByValue,`author`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_artifactruntime_export_body(`ptr`: Long,`title`: RustBuffer.ByValue,`format`: RustBuffer.ByValue,`text`: RustBuffer.ByValue,`extension`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_artifactruntime_get_text(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2755,6 +2759,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_artifactruntime_create_text() and 0xFFFF) != 45720) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_artifactruntime_export_body() and 0xFFFF) != 43199) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_artifactruntime_get_text() and 0xFFFF) != 48336) {
@@ -4404,6 +4411,15 @@ public interface ArtifactRuntimeInterface {
     fun `createText`(`title`: kotlin.String, `format`: ArtifactFormatView, `language`: kotlin.String?, `text`: kotlin.String, `sourceProjectId`: kotlin.String?, `sourceSessionId`: kotlin.String?, `author`: kotlin.String): TextArtifactView
     
     /**
+     * Exports the shown Text body without reading the stored current version.
+     *
+     * # Errors
+     * Returns an error when the extension is unknown, the body is invalid, or the formats do
+     * not match.
+     */
+    fun `exportBody`(`title`: kotlin.String, `format`: ArtifactFormatView, `text`: kotlin.String, `extension`: kotlin.String): kotlin.ByteArray
+    
+    /**
      * Loads the current Text artifact.
      *
      * # Errors
@@ -4856,6 +4872,31 @@ open class ArtifactRuntime: Disposable, AutoCloseable, ArtifactRuntimeInterface
         FfiConverterOptionalString.lower(`sourceProjectId`),
         FfiConverterOptionalString.lower(`sourceSessionId`),
         FfiConverterString.lower(`author`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Exports the shown Text body without reading the stored current version.
+     *
+     * # Errors
+     * Returns an error when the extension is unknown, the body is invalid, or the formats do
+     * not match.
+     */
+    @Throws(ArtifactRuntimeException::class)override fun `exportBody`(`title`: kotlin.String, `format`: ArtifactFormatView, `text`: kotlin.String, `extension`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ArtifactRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_artifactruntime_export_body(
+        it,
+        
+        FfiConverterString.lower(`title`),
+        FfiConverterTypeArtifactFormatView.lower(`format`),
+        FfiConverterString.lower(`text`),
+        FfiConverterString.lower(`extension`),_status)
 }
     }
     )

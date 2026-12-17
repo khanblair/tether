@@ -65,12 +65,14 @@ fn every_default_spec_prepares_with_a_known_effect() {
     );
 }
 
-struct Fake;
+struct Fake {
+    name: &'static str,
+}
 
 impl ToolHandler for Fake {
     fn specs(&self) -> Vec<ToolSpec> {
         vec![ToolSpec {
-            name: "fake".into(),
+            name: self.name.into(),
             description: "fake".into(),
             input_schema_json: "{}".into(),
         }]
@@ -121,7 +123,7 @@ fn emit_chunk(context: &ExecuteContext<'_>, chunk: &str) {
 
 #[tokio::test]
 async fn a_handler_can_stream_output_and_return_a_result() {
-    let registry = ToolRegistry::new(vec![Arc::new(Fake)]).unwrap();
+    let registry = ToolRegistry::new(vec![Arc::new(Fake { name: "fake" })]).unwrap();
     let events = Arc::new(Mutex::new(Vec::new()));
     let sink = Events(Arc::clone(&events));
     let guard_root = tempfile::tempdir().unwrap();
@@ -148,6 +150,109 @@ async fn a_handler_can_stream_output_and_return_a_result() {
         .unwrap();
     assert_eq!(output.text, "fake");
     assert_eq!(events.lock().unwrap().as_slice(), ["one", "two"]);
+}
+
+fn registry_for(name: &'static str) -> ToolRegistry {
+    ToolRegistry::new(vec![Arc::new(Fake { name })]).unwrap()
+}
+
+fn prepare_call(registry: &ToolRegistry, name: &str) -> PreparedCall {
+    let root = tempfile::tempdir().unwrap();
+    let guard = tether_workspace::PathGuard::new(root.path()).unwrap();
+    registry
+        .prepare(name, "{}", &PrepareContext { guard: &guard })
+        .unwrap()
+}
+
+#[test]
+fn namespaced_tool_name_uses_the_owned_tool() {
+    let registry = registry_for("artifact_create");
+
+    let plain = prepare_call(&registry, "artifact_create");
+    let namespaced = prepare_call(&registry, "google:artifact_create");
+
+    assert_eq!(namespaced.tool, "artifact_create");
+    assert_eq!(namespaced.effect, plain.effect);
+    assert_eq!(namespaced.target, plain.target);
+}
+
+#[test]
+fn canonical_name_resolves_an_owned_prefixed_tool() {
+    let registry = registry_for("artifact_create");
+
+    let name = registry.canonical_name("google:artifact_create");
+
+    assert_eq!(name, "artifact_create");
+}
+
+#[test]
+fn canonical_name_preserves_names_that_do_not_resolve() {
+    let registry = registry_for("artifact_create");
+    let owned_colon_registry = registry_for("x:y");
+
+    let names = [
+        "artifact_create",
+        "google:no_such_tool",
+        "a:artifact_create:b",
+        "Google:artifact_create",
+        ":artifact_create",
+    ];
+
+    for name in names {
+        assert_eq!(registry.canonical_name(name), name);
+    }
+    assert_eq!(owned_colon_registry.canonical_name("x:y"), "x:y");
+}
+
+#[test]
+fn unknown_namespaced_tool_keeps_the_sent_name() {
+    let registry = registry_for("artifact_create");
+
+    let call = prepare_call(&registry, "google:no_such_tool");
+
+    assert_eq!(call.tool, "google:no_such_tool");
+    assert_eq!(call.effect, Effect::Unknown);
+}
+
+#[test]
+fn multiple_colons_are_not_rewritten() {
+    let registry = registry_for("artifact_create");
+
+    let call = prepare_call(&registry, "a:artifact_create:b");
+
+    assert_eq!(call.tool, "a:artifact_create:b");
+    assert_eq!(call.effect, Effect::Unknown);
+}
+
+#[test]
+fn an_owned_colon_name_is_not_rewritten() {
+    let registry = registry_for("x:y");
+
+    let call = prepare_call(&registry, "x:y");
+
+    assert_eq!(call.tool, "x:y");
+    assert_eq!(call.effect, Effect::Internal);
+    assert_eq!(call.target, "fake");
+}
+
+#[test]
+fn uppercase_prefix_is_unknown() {
+    let registry = registry_for("artifact_create");
+
+    let call = prepare_call(&registry, "Google:artifact_create");
+
+    assert_eq!(call.tool, "Google:artifact_create");
+    assert_eq!(call.effect, Effect::Unknown);
+}
+
+#[test]
+fn empty_prefix_is_unknown() {
+    let registry = registry_for("artifact_create");
+
+    let call = prepare_call(&registry, ":artifact_create");
+
+    assert_eq!(call.tool, ":artifact_create");
+    assert_eq!(call.effect, Effect::Unknown);
 }
 
 fn assert_protected_in_every_mode(tool: &str, path: &str, call: &PreparedCall) {

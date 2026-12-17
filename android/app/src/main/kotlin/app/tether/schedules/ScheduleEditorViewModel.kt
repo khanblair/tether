@@ -17,7 +17,6 @@ private const val LAST_WEEKDAY = 7
 enum class ScheduleFormProblem {
     Title,
     Prompt,
-    Project,
     Provider,
     Model,
     Hour,
@@ -80,7 +79,6 @@ data class ScheduleForm(
         when {
             title.isBlank() -> ScheduleFormProblem.Title
             prompt.isBlank() -> ScheduleFormProblem.Prompt
-            projectId.isBlank() && templateId != null -> ScheduleFormProblem.Project
             provider.isBlank() -> ScheduleFormProblem.Provider
             modelId.isBlank() -> ScheduleFormProblem.Model
             else -> null

@@ -1,6 +1,8 @@
 use super::environment::{CiState, EnvironmentIssueKind, EnvironmentReport, GitState, LinuxState};
 use tether_types::PermissionMode;
 
+const ARTIFACT_INSTRUCTION: &str = "You can make documents, slide decks, web pages, images, code files, and tables that the person opens in the app with artifact_create, only when the person asks for such a standalone item. A deck is a slides artifact. The person can export a document or deck as Markdown, a web page as HTML, an image as SVG, a code file as text, and a table as CSV. Word, PowerPoint, Excel, and PDF export are not available yet. You cannot attach or send files. When asked for a PowerPoint, Word, or Excel file, make the matching artifact and say that file type cannot be exported yet. Never say you cannot make one. To convert an artifact, read it with artifact_read and create a new artifact. You cannot read uploaded .docx, .pdf, or .xlsx files yet, so say so. Files you write in the working folder stay there: never copy them into an artifact, and never use an artifact as a stand-in for a preview of an app or site. If something cannot run, say what is missing.";
+
 #[path = "environment_actor_tests.rs"]
 mod actor_tests;
 
@@ -42,7 +44,9 @@ fn plain_chat_block_has_no_tools() {
 fn no_packs_and_no_linux_render_the_setup_advice() {
     assert_eq!(
         report().render_block(),
-        "Project: \"Demo\" (working folder /workspace)\nPlatform: Android\nYou can make documents, web pages, images, code files, and tables the person opens in the app: use artifact_create for them, only when the person asks for such a standalone item. Files you write in the working folder stay there: never copy them into an artifact, and never use an artifact as a stand-in for a preview of an app or site. If something cannot run, say what is missing.\nRun: sandbox no packs; Linux mode not set up; CI not configured\nNetwork for Linux mode: unknown\nGit: no repository, remote none, GitHub not signed in, identity not set\nMode: Ask (auto-allows reads; other actions ask the user)\nSkills: 0. Memory and the vault slice load once when the session starts; memory changes show from the next session, so use vault_search for current notes.\nWithout Linux mode you cannot run npm, pip, git on the command line, or shell pipelines. Use the git tools for git, github_api for GitHub, and web_fetch for the web, and tell the person that Linux mode is needed for the rest."
+        format!(
+            "Project: \"Demo\" (working folder /workspace)\nPlatform: Android\n{ARTIFACT_INSTRUCTION}\nRun: sandbox no packs; Linux mode not set up; CI not configured\nNetwork for Linux mode: unknown\nGit: no repository, remote none, GitHub not signed in, identity not set\nMode: Ask (auto-allows reads; other actions ask the user)\nSkills: 0. Memory and the vault slice load once when the session starts; memory changes show from the next session, so use vault_search for current notes.\nWithout Linux mode you cannot run npm, pip, git on the command line, or shell pipelines. Use the git tools for git, github_api for GitHub, and web_fetch for the web, and tell the person that Linux mode is needed for the rest."
+        )
     );
 }
 
@@ -63,8 +67,22 @@ fn packs_linux_network_and_git_state_render_together() {
 
     assert_eq!(
         value.render_block(),
-        "Project: \"Demo\" (working folder /workspace)\nPlatform: Android\nYou can make documents, web pages, images, code files, and tables the person opens in the app: use artifact_create for them, only when the person asks for such a standalone item. Files you write in the working folder stay there: never copy them into an artifact, and never use an artifact as a stand-in for a preview of an app or site. If something cannot run, say what is missing.\nRun: sandbox packs: \"cargo\", \"node\"; Linux mode ready; CI not configured\nNetwork for Linux mode: on\nGit: repository yes, branch \"main\", remote \"khanblair/vela-hotel\", GitHub signed in as \"khanblair\", identity set\nMode: Ask (auto-allows reads; other actions ask the user)\nSkills: 11. Memory and the vault slice load once when the session starts; memory changes show from the next session, so use vault_search for current notes."
+        format!(
+            "Project: \"Demo\" (working folder /workspace)\nPlatform: Android\n{ARTIFACT_INSTRUCTION}\nRun: sandbox packs: \"cargo\", \"node\"; Linux mode ready; CI not configured\nNetwork for Linux mode: on\nGit: repository yes, branch \"main\", remote \"khanblair/vela-hotel\", GitHub signed in as \"khanblair\", identity set\nMode: Ask (auto-allows reads; other actions ask the user)\nSkills: 11. Memory and the vault slice load once when the session starts; memory changes show from the next session, so use vault_search for current notes."
+        )
     );
+}
+
+#[test]
+fn artifact_instruction_explains_slides_and_does_not_promise_office_exports() {
+    assert!(ARTIFACT_INSTRUCTION.contains("slides"));
+    assert!(
+        ARTIFACT_INSTRUCTION
+            .contains("Word, PowerPoint, Excel, and PDF export are not available yet")
+    );
+    assert!(ARTIFACT_INSTRUCTION.contains("artifact_read"));
+    assert!(ARTIFACT_INSTRUCTION.contains(".docx"));
+    assert!(!ARTIFACT_INSTRUCTION.contains("documents, web pages, images, code files, and tables"));
 }
 
 #[test]

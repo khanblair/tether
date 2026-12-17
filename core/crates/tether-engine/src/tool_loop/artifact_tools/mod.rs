@@ -126,7 +126,7 @@ impl ToolHandler for ArtifactTools {
         vec![
             ToolSpec {
                 name: CREATE_TOOL.into(),
-                description: "Make a document, web page, SVG image, code file, or table the person can open, read, copy, and export in the app. Use it when the person asks for a document, page, image, code file, or table they will keep or use, instead of pasting the whole thing in your reply. Do not use it to copy files from the working folder or to stand in for a preview of an app or site: write those as files, and if they cannot run, say what is missing. Say in your reply what you made, in one or two sentences. document is Markdown. webpage is one self-contained HTML file with inline CSS and JS and no network calls. image is one SVG with a viewBox and no scripts. code is one file, with language. table is CSV with a header row. The body is at most 5 MiB and should be as short as the job needs.".into(),
+                description: "Make a document, slide deck, web page, SVG image, code file, or table the person can open, read, copy, and export. Use it when the person asks for a document, deck, presentation, page, image, code file, spreadsheet, or table they will keep, instead of pasting it in your reply. Do not use it to copy files from the working folder or as a stand-in for an app preview. document is Markdown. slides is a Markdown deck: slides split by a line that holds only ---; the first # or ## line of a slide is its title; then use paragraphs and bullets, with about six bullets a slide. webpage is one self-contained HTML file with inline CSS and JS and no network calls. image is one SVG with a viewBox and no scripts. code is one file, with language. table is CSV with a header row. The body is at most 5 MiB and should be as short as the job needs.".into(),
                 input_schema_json: create_schema().to_string(),
             },
             ToolSpec {
@@ -195,7 +195,7 @@ impl ArtifactTools {
         let result = self.source.create(NewArtifact {
             title: required_string(value, "title")?.to_owned(),
             format: required_string(value, "format")?.to_owned(),
-            language: optional_string(value, "language")?,
+            language: code_language(value)?,
             text: required_string(value, "content")?.to_owned(),
             project_id: self.project_id.clone(),
             session_id: self.session_id.clone(),
@@ -228,8 +228,7 @@ fn prepare_create(value: &Value) -> Result<String, String> {
     validate_title(title)?;
     let format = required_string(value, "format")?;
     validate_format(format)?;
-    let language = optional_string(value, "language")?;
-    validate_language(format, language.as_deref())?;
+    validate_language(optional_string(value, "language")?.as_deref())?;
     let _ = required_string(value, "content")?;
     Ok(format!("artifact: {title}"))
 }
@@ -330,22 +329,29 @@ fn validate_identifier(id: &str) -> Result<(), String> {
 }
 
 fn validate_format(format: &str) -> Result<(), String> {
-    if matches!(format, "document" | "webpage" | "image" | "code" | "table") {
+    if matches!(
+        format,
+        "document" | "slides" | "webpage" | "image" | "code" | "table"
+    ) {
         Ok(())
     } else {
-        Err("format must be document, webpage, image, code, or table".into())
+        Err("format must be document, slides, webpage, image, code, or table".into())
     }
 }
 
-fn validate_language(format: &str, language: Option<&str>) -> Result<(), String> {
+fn validate_language(language: Option<&str>) -> Result<(), String> {
     if language.is_some_and(|language| language.chars().count() > MAX_LANGUAGE_CHARS) {
-        return Err("language must be at most 32 characters".into());
-    }
-    if language.is_some() && format != "code" {
-        Err("language is only valid for code artifacts".into())
+        Err("language must be at most 32 characters".into())
     } else {
         Ok(())
     }
+}
+
+/// The language of a code artifact. A model often sends one with a page or a document, so any
+/// other format drops it instead of failing the call.
+fn code_language(value: &Value) -> Result<Option<String>, String> {
+    let language = optional_string(value, "language")?;
+    Ok(language.filter(|_| value.get("format").and_then(Value::as_str) == Some("code")))
 }
 
 fn success_json(info: &ArtifactInfo) -> Result<String, String> {

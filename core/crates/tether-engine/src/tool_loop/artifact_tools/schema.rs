@@ -9,7 +9,7 @@ pub(super) fn create_schema() -> Value {
         "type":"object",
         "properties": {
             "title":{"type":"string","minLength":1,"maxLength":MAX_TITLE_CHARS},
-            "format":{"type":"string","enum":["document","webpage","image","code","table"]},
+            "format":{"type":"string","enum":["document","slides","webpage","image","code","table"]},
             "language":{"type":"string","maxLength":MAX_LANGUAGE_CHARS},
             "content":{"type":"string","maxLength":MAX_BODY_BYTES}
         },

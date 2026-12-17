@@ -12,6 +12,8 @@ use super::artifacts::{ArtifactRuntime, ArtifactRuntimeError};
 pub enum ArtifactFormatView {
     /// Markdown document.
     Document,
+    /// Markdown slide deck.
+    Slides,
     /// One HTML page.
     WebPage,
     /// One SVG image.
@@ -253,6 +255,7 @@ impl From<ArtifactFormatView> for TextFormat {
     fn from(format: ArtifactFormatView) -> Self {
         match format {
             ArtifactFormatView::Document => Self::Document,
+            ArtifactFormatView::Slides => Self::Slides,
             ArtifactFormatView::WebPage => Self::WebPage,
             ArtifactFormatView::Image => Self::Image,
             ArtifactFormatView::Code => Self::Code,
@@ -265,6 +268,7 @@ impl From<TextFormat> for ArtifactFormatView {
     fn from(format: TextFormat) -> Self {
         match format {
             TextFormat::Document => Self::Document,
+            TextFormat::Slides => Self::Slides,
             TextFormat::WebPage => Self::WebPage,
             TextFormat::Image => Self::Image,
             TextFormat::Code => Self::Code,

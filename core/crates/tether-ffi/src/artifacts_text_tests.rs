@@ -234,3 +234,45 @@ fn text_runtime_list_carries_kind_and_format() {
     assert_eq!(rows[0].format, Some(ArtifactFormatView::Code));
     assert_eq!(runtime.list(Some("needle".into()), None).unwrap().len(), 1);
 }
+
+#[test]
+fn text_runtime_stores_a_slide_deck_with_its_format() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+    let created = runtime
+        .create_text(
+            "Deck".into(),
+            ArtifactFormatView::Slides,
+            None,
+            "# One\n\n---\n\n# Two".into(),
+            None,
+            None,
+            "agent".into(),
+        )
+        .unwrap();
+
+    assert_eq!(created.format, ArtifactFormatView::Slides);
+    let rows = runtime.list(None, Some("text".into())).unwrap();
+    assert_eq!(rows[0].format, Some(ArtifactFormatView::Slides));
+    assert_eq!(
+        runtime.get_text(created.id).unwrap().format,
+        ArtifactFormatView::Slides
+    );
+}
+
+#[test]
+fn text_runtime_rejects_an_empty_slide_deck() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = ArtifactRuntime::new(directory.path().to_str().unwrap()).unwrap();
+    let result = runtime.create_text(
+        "Deck".into(),
+        ArtifactFormatView::Slides,
+        None,
+        "---".into(),
+        None,
+        None,
+        "agent".into(),
+    );
+
+    assert!(result.is_err());
+}

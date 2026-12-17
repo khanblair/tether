@@ -1,6 +1,6 @@
 # Agent-made artifacts
 
-Status: the Text kind, tools, and viewer shipped in P13-31. The section 9 decisions (5 MiB body limit, one folder per artifact, paged `artifact_read`) are built in P13-32 and not yet committed. P13-36 adds the Slides format (section 10) and P13-37 adds the Word, PowerPoint, Excel, and PDF export of section 10.4 to 10.5. Until P13-37 ships, a deck exports as Markdown only and the agent is told that Word, PowerPoint, Excel, and PDF export are not available yet.
+Status: the Text kind, tools, and viewer shipped in P13-31. The section 9 decisions (5 MiB body limit, one folder per artifact, paged `artifact_read`) are built in P13-32. P13-36 added the Slides format (section 10) and P13-37 added the Word, PowerPoint, Excel, and PDF export of section 10.4 to 10.5.
 
 ## 1. Why
 
@@ -35,7 +35,7 @@ One text body per version, one format per artifact. The format never changes aft
 | Table | CSV | A table |
 | Slides | Markdown deck (section 10) | One card per slide |
 
-Out of scope: React, Mermaid, spreadsheets with formulas, and any binary body. A document, a deck, and a table export as Word, PowerPoint, and Excel files (section 10), but what is stored is always text. A body is at most 5 MiB (Blair's decision, 7 Dec 2026); a larger body is refused with a message the agent can read. No model can write 5 MiB in one tool call, so the limit mostly matters for a hand edit and for Save as artifact. One tool call carries at most 256 KiB of arguments for every tool (it was 16 KiB until 17 Dec 2026, which made a long page or deck fail with "tool arguments exceed the limit"), so one `artifact_create` call writes up to about 256 KiB; a longer body is built with `artifact_update` calls. A tool name that a model sends with a provider prefix, such as `google:artifact_create`, is read as the plain name when the prefix is lowercase letters, digits, or underscores and the rest is a tool the app owns.
+Out of scope: React, Mermaid, spreadsheets with formulas, and any binary body. A document, a deck, and a table export as Word, PowerPoint, and Excel files (section 10), but what is stored is always text. A body is at most 5 MiB (Blair's decision, 7 Dec 2026); a larger body is refused with a message the agent can read. No model can write 5 MiB in one tool call, so the limit mostly matters for a hand edit and for Save as artifact. One tool call carries at most 256 KiB of arguments for every tool (it was 16 KiB until 17 Dec 2026, which made a long page or deck fail with "tool arguments exceed the limit"), so one `artifact_create` or `artifact_update` call writes a body of up to about 256 KiB. `artifact_update` replaces the whole body, so it cannot build a longer body in steps; a body over that size can only come from a hand edit or Save as artifact. A tool name that a model sends with a provider prefix, such as `google:artifact_create`, is read as the plain name when the prefix is lowercase letters, digits, or underscores and the rest is a tool the app owns.
 
 ## 4. Data
 
@@ -113,7 +113,7 @@ Document export and slide bodies read the same subset. Blocks: headings 1 to 6, 
 
 ### 10.4 Export matrix
 
-P13-37 builds the Word, PowerPoint, Excel, and PDF rows. Until then every format has only its single text export: Markdown for a document and a deck, HTML, SVG, text, and CSV.
+The core exports a text body through `export_text_body(title, format, text, target)`, and the app reaches it through the FFI call `export_body`. Both take the text that was on screen, so an older version in the viewer exports as shown and not as the newest version.
 
 | Format | Export choices | Made by |
 |---|---|---|
@@ -126,15 +126,15 @@ The core writes `.docx`, `.pptx`, and `.xlsx` with the approved `zip` library (d
 
 ### 10.5 File rules
 
-- **Word.** A4, 1 inch margins. Styles for Title, Heading 1 to 6, list bullets and numbers, quote, and code (monospace, shaded). Bold, italic, and inline code runs. Links are real hyperlinks. Tables have grid borders and a bold header row. The core properties carry the artifact title.
+- **Word.** A4, 1 inch margins. Styles for Heading 1 to 6 (a leading `#` line is Heading 1), quote, and code (monospace, shaded), and lists with bullets or numbers in three levels. Each list counts from 1 on its own. Bold, italic, and inline code runs. Links are real hyperlinks. Tables have grid borders and a bold header row. The core properties carry the artifact title.
 - **PowerPoint.** 16:9. One master, two layouts (Title, Title and Content), one neutral theme. Text lives in the title and body placeholders, with shrink on overflow. No images, notes, or animation.
 - **Excel.** One sheet named from the title (at most 31 characters, with `[ ] : * ? / \` removed). The first CSV row is the bold, frozen header. A cell that is a plain decimal number is stored as a number and the rest as text. Column widths follow the longest cell, up to 60 characters. The CSV reader follows RFC 4180 (quotes, commas and newlines inside quotes, CRLF).
 - **PDF.** Android draws it with `PdfDocument`: A4 portrait with wrapping and page breaks for a document, one 16:9 page per slide for a deck. The core's old PDF writer is for old artifacts only: it does not wrap lines and draws every character outside ASCII as `?`, so it is not used for text artifacts.
-- **Opens everywhere.** Each file must open in Word, PowerPoint, Excel, Google Docs, Slides, and Sheets, and in LibreOffice. A passing unit test is not proof of that, because a well-formed zip can still be refused. The developer check loads every sample with python-docx, python-pptx, and openpyxl and converts it with LibreOffice; these are tools on the developer's computer, not dependencies. Blair's device check is to export each kind, open it from the share sheet, and open the file in the matching Google app.
+- **Opens everywhere.** Each file must open in Word, PowerPoint, Excel, Google Docs, Slides, and Sheets, and in LibreOffice. A passing unit test is not proof of that, because a well-formed zip can still be refused. The developer check loads every sample with python-docx, python-pptx, and openpyxl and renders it with LibreOffice (or Quick Look on a Mac); these are tools on the developer's computer, not dependencies. Blair's device check is to export each kind, open it from the share sheet, and open the file in the matching Google app.
 
 ### 10.6 What the agent is told
 
-Until P13-37 ships, the tool text lists no Office export and the environment line lists only the exports that exist (Markdown, HTML, SVG, text, and CSV) and says Word, PowerPoint, Excel, and PDF export are not available yet; an engine test asserts both. When P13-37 ships, the tool text and the environment line say: a deck is a `slides` artifact and the person exports it as a PowerPoint file or a PDF; a document exports as Word or PDF; a table exports as Excel. They give the slide convention in one short block, tell the agent to convert by reading one artifact and creating another, and say plainly that an uploaded `.docx`, `.pdf`, or `.xlsx` cannot be read yet. An engine test asserts these phrases, because a model refuses what its instructions say it cannot do.
+The tool text and the environment line name the exports: a document exports as Markdown, Word, or PDF, a deck as Markdown, PowerPoint, or PDF, and a table as CSV or Excel. They give the slide convention in one short block, tell the agent that when asked for a Word, PowerPoint, Excel, or PDF file it makes the matching artifact and the person gets the file with Export in the viewer, tell it to convert by reading one artifact and creating another, and say plainly that an uploaded `.docx`, `.pdf`, or `.xlsx` cannot be read yet. Engine tests assert these phrases, because a model refuses what its instructions say it cannot do.
 
 ### 10.7 Android
 
@@ -153,7 +153,7 @@ Reading uploaded or existing `.docx`, `.pdf`, and `.xlsx` files; importing Offic
 P13-36:
 
 - The agent makes a deck with `artifact_create` and format `slides` in a chat and in a project session, and the viewer shows it as slide cards. A deck exports as Markdown.
-- Asked for a PowerPoint, the agent makes a `slides` artifact and says that file type cannot be exported yet, with no refusal. Asked to turn a document into a deck, it reads the document and makes a deck.
+- Asked for a PowerPoint, the agent makes a `slides` artifact and tells the person to use Export to get the file, with no refusal. Asked to turn a document into a deck, it reads the document and makes a deck.
 - Old Slides artifacts still open in their editor.
 - A web page that centers itself with `100vh` or `height: 100%` shows centered in the viewer.
 - `just check` and `just commits` pass.

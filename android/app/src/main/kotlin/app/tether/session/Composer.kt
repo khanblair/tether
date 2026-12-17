@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -84,6 +86,7 @@ fun Composer(
     var plusOpen by rememberSaveable { mutableStateOf(false) }
     val files = rememberStagedFiles()
     var focused by remember { mutableStateOf(false) }
+    val hideKeyboard = rememberKeyboardHider()
     val picker = rememberImagePicker { picked -> images = (images + picked).take(MAX_IMAGES) }
     val pickFiles = rememberFilePicker(files::add)
     val takePhoto =
@@ -155,6 +158,7 @@ fun Composer(
                                         field = TextFieldValue("")
                                         files.clear()
                                         if (sentImages) images = emptyList()
+                                        hideKeyboard()
                                     },
                                 )
                             files.attach(input) { text ->
@@ -186,6 +190,19 @@ fun Composer(
             onPick = onPick,
             rows = plusRowsFor(inSession, isChat),
         )
+    }
+}
+
+/** Closes the keyboard and takes focus off the field, so the screen is clear once a message goes. */
+@Composable
+private fun rememberKeyboardHider(): () -> Unit {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    return remember(keyboard, focus) {
+        {
+            focus.clearFocus()
+            keyboard?.hide()
+        }
     }
 }
 

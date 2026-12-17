@@ -30,6 +30,7 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `ArtifactPromptBox` | The format chip above the real session composer. The format is changeable until a message is sent | `format`, `onFormatChange`, `onStart` | each format, message given back | P13-31 | Built |
 | `ArtifactFormatSheet` | Picks the format of the artifact to make | `selected`, `onSelect` | each format selected | P13-31 | Built |
 | `ArtifactViewerScreen` | Shows one agent-made artifact. The header has the format and version as a small line, Preview and Source icons, and a menu (Copy, Export, Versions, Reload, Edit, Open session); hand edit, copy, export, and versions | `state`, `handlers`, `renderer` | loading, failed, preview, source, editing, conflict, new version, old version | P13-31 | Built |
+| `ViewerExportSheet` | The file types an artifact exports as, one row each with the extension under the name. It is skipped when the format has one type. App module | `choices`, `onChoose`, `onDismiss` | default | P13-37 | Built |
 | `ArtifactVersionsSheet` | Lists the saved versions with author, time, and note | `versions`, `shownVersion`, `onPick` | loading, list | P13-31 | Built |
 | `ArtifactCard` | The transcript card for a made or updated artifact | `result`, `updated` | made, updated, no title | P13-31 | Built |
 | `ArtifactEditorScreen` | Hosts the five editors, save status, source links, and export | `gateway`, `artifactId`, navigation | loaded, dirty, conflict, export failure | N2-03 | In progress |

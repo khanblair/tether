@@ -41,4 +41,30 @@ class DeckSplitTest {
     fun text_with_no_content_makes_no_slide() {
         assertTrue(splitDeck("  \n---\n\n").isEmpty())
     }
+
+    @Test
+    fun a_title_with_one_paragraph_is_a_title_slide() {
+        assertTrue(isTitleSlide("# Title\n\nSubtitle"))
+        assertTrue(isTitleSlide("## Title"))
+    }
+
+    @Test
+    fun more_than_a_title_and_one_paragraph_is_a_content_slide() {
+        assertEquals(false, isTitleSlide("# Title\n\nOne\n\nTwo"))
+        assertEquals(false, isTitleSlide("# Title\n\n- a\n- b"))
+        assertEquals(false, isTitleSlide("# Title\n\n```\ncode\n```"))
+    }
+
+    @Test
+    fun a_slide_without_a_title_heading_is_a_content_slide() {
+        assertEquals(false, isTitleSlide("Just a paragraph"))
+        assertEquals(false, isTitleSlide("### Small heading\n\ntext"))
+    }
+
+    @Test
+    fun a_blank_line_splits_plain_text_into_paragraphs() {
+        assertEquals(listOf("One", "Two"), paragraphsOf("One\n\nTwo"))
+        assertEquals(listOf("Subtitle"), paragraphsOf("\nSubtitle"))
+        assertTrue(paragraphsOf("\n").isEmpty())
+    }
 }

@@ -126,6 +126,44 @@ fn background_process_returns_port_logs_tail_and_stops_once() {
 }
 
 #[test]
+fn ninth_running_process_is_refused_and_a_finished_process_frees_a_slot() {
+    let (table, _) = process_table();
+    for index in 0..8 {
+        table
+            .start(
+                Arc::new(FakeRunner),
+                RunRequest::default(),
+                format!("server {index}"),
+                String::new(),
+            )
+            .expect("start process");
+    }
+
+    let error = table
+        .start(
+            Arc::new(FakeRunner),
+            RunRequest::default(),
+            "server ninth".into(),
+            String::new(),
+        )
+        .unwrap_err();
+    assert!(error.contains("Stop one first"), "{error}");
+
+    table.stop("p1").expect("stop process");
+    assert!(
+        table
+            .start(
+                Arc::new(FakeRunner),
+                RunRequest::default(),
+                "server ninth".into(),
+                String::new(),
+            )
+            .is_ok()
+    );
+    table.shutdown();
+}
+
+#[test]
 fn dropping_process_table_stops_all_processes() {
     let (table, recorder) = process_table();
     table

@@ -40,6 +40,7 @@ impl SandboxExecutor for RunTools {
             cancel: CancellationToken::new(),
             sink: None,
             workspace: working_dir.to_owned(),
+            protect_files: false,
         };
         let spec = self.sandbox_spec(&argv, "", Some(10), &context)?;
         let mut sink = LinterOutputSink::default();

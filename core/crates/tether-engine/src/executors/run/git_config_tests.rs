@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::git_config::{GuestRepository, check};
+use super::git_config::{GuestRepository, check, check_with_background};
 
 fn config(root: &Path, text: &str) {
     std::fs::create_dir_all(root.join(".git")).unwrap();
@@ -27,6 +27,32 @@ fn config_refuses_a_remote_name_not_in_config() {
     );
     let error = check(root.path(), "", "git push upstream main").unwrap_err();
     assert!(error.contains("remote.upstream"));
+}
+
+#[test]
+fn config_refuses_a_common_directory() {
+    let root = tempfile::tempdir().unwrap();
+    config(
+        root.path(),
+        "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n",
+    );
+    std::fs::write(root.path().join(".git/commondir"), "../common\n").unwrap();
+
+    let error = check(root.path(), "", "git push origin main").unwrap_err();
+
+    assert!(error.contains("git common directory"), "{error}");
+}
+
+#[test]
+fn config_refuses_git_auth_while_a_background_process_runs() {
+    let root = tempfile::tempdir().unwrap();
+
+    let error = check_with_background(root.path(), "", "git push origin main", true).unwrap_err();
+
+    assert!(
+        error.contains("Stop the background process first"),
+        "{error}"
+    );
 }
 
 #[test]

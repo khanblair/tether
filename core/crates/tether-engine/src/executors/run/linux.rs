@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use super::super::RunReport;
 use super::super::hints::{Failure, RunErrorKind, add_git_login_hint, next_step};
+use super::protected_guard;
 use super::run_support::{guest_cwd, run_blocking};
 use super::{LinuxRunOptions, LinuxRunnerLike, RunContext, RunTools};
 use tether_linux::{GuestEnvironment, RunCommand, RunRequest};
@@ -37,10 +38,28 @@ impl RunTools {
         } else {
             runners.network_off
         };
+        let background_running = self
+            .background
+            .as_ref()
+            .is_some_and(|background| background.has_running());
+        if options.git_auth && background_running {
+            return Err(self.hinted(
+                super::git_config::GIT_AUTH_BACKGROUND_REFUSAL,
+                RunErrorKind::GitAuthCommand,
+                network,
+            ));
+        }
         let repository = if options.git_auth {
             self.verify_git_baseline(network)?;
-            let info = super::git_config::check(&context.workspace, cwd, command)
-                .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
+            let info = super::git_config::check_with_background(
+                &context.workspace,
+                cwd,
+                command,
+                self.background
+                    .as_ref()
+                    .is_some_and(|background| background.has_running()),
+            )
+            .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
             network = options
                 .network_override
                 .unwrap_or_else(|| (self.network_allowed)(&context.session_id));
@@ -62,6 +81,7 @@ impl RunTools {
         }
         let request = run_request(cwd, request_command, extra_env, options);
         let cancel = context.cancel.clone();
+        let snapshot = protected_snapshot(context)?;
         let result = run_blocking(
             move |sink| run_with_auth_cleanup(runner, request, cancel, auth_scratch, sink),
             context,
@@ -71,7 +91,8 @@ impl RunTools {
         .map_err(|error| {
             let error = redacted_error(&error, redactor.as_ref());
             self.hinted(error, RunErrorKind::LinuxFailed, network)
-        })?;
+        });
+        let result = protected_guard::finish(result, snapshot)?;
         Ok(self.finish_linux_output(result, command, options.git_auth, network))
     }
 
@@ -158,6 +179,16 @@ impl RunTools {
                 .push_str(&next_step(&Failure::NetworkOff, self.hint_context(network)));
         }
         result
+    }
+}
+
+fn protected_snapshot(
+    context: &RunContext<'_>,
+) -> Result<Option<protected_guard::Snapshot>, String> {
+    if context.protect_files {
+        protected_guard::capture(&context.workspace).map(Some)
+    } else {
+        Ok(None)
     }
 }
 

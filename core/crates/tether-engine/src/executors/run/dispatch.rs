@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use super::super::hints::{Failure, RunErrorKind};
 use super::super::router::{Route, RouteInput, Router, route_failure};
+use super::protected_guard;
 use super::run_support::{
     append_user_args, guest_cwd, parse_cwd, parse_executor, parse_timeout, run_blocking,
 };
@@ -158,8 +159,16 @@ impl RunTools {
         let GitAuthRequest { command, cwd, .. } = *request;
         super::git_auth::validate_command(command)
             .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
-        let config = super::git_config::check(guard.root(), cwd, command)
-            .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
+        let background_running = self
+            .background
+            .as_ref()
+            .is_some_and(|background| background.has_running());
+        let config = if background_running {
+            super::git_config::check_with_background(guard.root(), cwd, command, true)
+        } else {
+            super::git_config::check(guard.root(), cwd, command)
+        }
+        .map_err(|error| self.hinted(error, RunErrorKind::GitAuthCommand, network))?;
         if !self
             .git_credentials
             .as_ref()
@@ -263,13 +272,25 @@ impl RunTools {
         timeout: Option<u64>,
         context: &RunContext<'_>,
     ) -> Result<super::RunReport, String> {
+        let snapshot = Self::protected_snapshot(context)?;
         let argv = self.sandbox_argv(call)?;
         let spec = self.sandbox_spec(&argv, cwd, timeout, context)?;
         let cancel = context.cancel.clone();
         let runner = SandboxRunner::new(Arc::clone(&self.cache));
-        run_blocking(move |sink| runner.run(&spec, sink, &cancel), context, None)
+        let result = run_blocking(move |sink| runner.run(&spec, sink, &cancel), context, None)
             .await
-            .map_err(|error| self.hinted(error, RunErrorKind::SandboxRunFailed, false))
+            .map_err(|error| self.hinted(error, RunErrorKind::SandboxRunFailed, false));
+        protected_guard::finish(result, snapshot)
+    }
+
+    fn protected_snapshot(
+        context: &RunContext<'_>,
+    ) -> Result<Option<protected_guard::Snapshot>, String> {
+        if context.protect_files {
+            protected_guard::capture(&context.workspace).map(Some)
+        } else {
+            Ok(None)
+        }
     }
 
     fn sandbox_argv(&self, call: &PreparedCall) -> Result<Vec<String>, String> {

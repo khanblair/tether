@@ -7,13 +7,17 @@ use super::run_support::string;
 use crate::tool_loop::ExecuteContext;
 
 /// Copies the session fields that a run needs out of the tool execution context.
-pub(super) fn run_context_for<'a>(context: &ExecuteContext<'a>) -> RunContext<'a> {
+pub(super) fn run_context_for<'a>(
+    context: &ExecuteContext<'a>,
+    protect_files: bool,
+) -> RunContext<'a> {
     RunContext {
         session_id: context.session_id.clone(),
         tool_call_id: context.tool_call_id.clone(),
         cancel: context.cancel.clone(),
         sink: context.sink,
         workspace: context.guard.root().to_owned(),
+        protect_files,
     }
 }
 

@@ -181,14 +181,37 @@ fn validation_rejects_unsafe_github_api_arguments() {
 }
 
 #[test]
-fn effects_match_github_read_write_and_sensitive_calls() {
+fn effects_match_github_read_write_calls() {
     let cases = [
         (r#"{"method":"GET","path":"/user/repos"}"#, Effect::Network),
         (
             r#"{"method":"POST","path":"/repos/o/r/issues"}"#,
             Effect::Push,
         ),
-        (r#"{"method":"PATCH","path":"/repos/o/r"}"#, Effect::Push),
+        (
+            r#"{"method":"POST","path":"/graphql","body":{"query":"query Viewer { viewer { login } }"}}"#,
+            Effect::Network,
+        ),
+        (
+            r#"{"method":"POST","path":"/graphql","body":{"query":"mutation Create { createIssue }"}}"#,
+            Effect::Push,
+        ),
+        (r#"{"method":"GET","path":"/user/keys"}"#, Effect::Network),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/issues/1/comments"}"#,
+            Effect::Push,
+        ),
+    ];
+    assert_effects(&cases);
+}
+
+#[test]
+fn repository_settings_and_user_sensitive_calls_are_force_pushes() {
+    let cases = [
+        (
+            r#"{"method":"PATCH","path":"/repos/o/r"}"#,
+            Effect::ForcePush,
+        ),
         (
             r#"{"method":"DELETE","path":"/repos/o/r"}"#,
             Effect::ForcePush,
@@ -209,20 +232,54 @@ fn effects_match_github_read_write_and_sensitive_calls() {
             r#"{"method":"PUT","path":"/repos/o/r/%63ollaborators/x"}"#,
             Effect::ForcePush,
         ),
-        (
-            r#"{"method":"POST","path":"/graphql","body":{"query":"query Viewer { viewer { login } }"}}"#,
-            Effect::Network,
-        ),
-        (
-            r#"{"method":"POST","path":"/graphql","body":{"query":"mutation Create { createIssue }"}}"#,
-            Effect::Push,
-        ),
-        (r#"{"method":"GET","path":"/user/keys"}"#, Effect::Network),
     ];
+    assert_effects(&cases);
+}
+
+#[test]
+fn repository_action_sensitive_calls_are_force_pushes() {
+    let cases = [
+        (
+            r#"{"method":"POST","path":"/repos/o/r/branches/main/protection"}"#,
+            Effect::ForcePush,
+        ),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/actions/runners/registration-token"}"#,
+            Effect::ForcePush,
+        ),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/actions/runners/remove-token"}"#,
+            Effect::ForcePush,
+        ),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/pulls/1/merge"}"#,
+            Effect::ForcePush,
+        ),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/merges"}"#,
+            Effect::ForcePush,
+        ),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/hooks"}"#,
+            Effect::ForcePush,
+        ),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/collaborators/x"}"#,
+            Effect::ForcePush,
+        ),
+        (
+            r#"{"method":"POST","path":"/repos/o/r/keys"}"#,
+            Effect::ForcePush,
+        ),
+    ];
+    assert_effects(&cases);
+}
+
+fn assert_effects(cases: &[(&str, Effect)]) {
     for (args, expected) in cases {
         assert_eq!(
             prepare(args).expect("valid call").effect,
-            expected,
+            *expected,
             "{args}"
         );
     }

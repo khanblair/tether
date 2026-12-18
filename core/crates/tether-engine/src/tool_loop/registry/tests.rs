@@ -181,6 +181,7 @@ fn protected_project_files_get_their_own_effect_for_every_file_edit_tool() {
         ".tether/config.toml",
         ".tether/skills/demo/SKILL.md",
         ".tether/skills/demo/references/guide.md",
+        ".agents/skills/demo/SKILL.md",
         "TETHER.md",
         "AGENTS.md",
         "CLAUDE.md",

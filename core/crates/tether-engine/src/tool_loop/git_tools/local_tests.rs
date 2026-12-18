@@ -64,6 +64,10 @@ impl Repo {
     fn path(&self) -> &Path {
         &self.0
     }
+
+    fn add_remote(&self, name: &str, url: &str) {
+        self.git(&["remote", "add", name, url]);
+    }
 }
 
 impl Drop for Repo {
@@ -336,6 +340,21 @@ fn a_push_on_the_default_branch_says_so_and_an_explicit_branch_is_kept() {
     let other = prepare(&repo, "git_push", r#"{"branch":"topic"}"#).unwrap();
     assert_eq!(other.target, "push topic to origin");
     assert_eq!(other.payload["branch"], "topic");
+}
+
+#[test]
+fn a_push_approval_names_the_current_origin_repository() {
+    let repo = Repo::on_branch("main");
+    repo.add_remote("origin", "https://github.com/new-owner/new-repo.git");
+
+    let call = prepare(&repo, "git_push", "{}").unwrap();
+
+    assert!(
+        call.target.contains("new-owner/new-repo"),
+        "{}",
+        call.target
+    );
+    assert!(!call.target.contains(" on origin"), "{}", call.target);
 }
 
 #[test]

@@ -25,6 +25,11 @@ const SENSITIVE_PATHS: &[&str] = &[
     "/transfer",
     "/authorizations",
     "/installations",
+    "/branches/",
+    "/actions/runners/registration-token",
+    "/actions/runners/remove-token",
+    "/protection",
+    "/merges",
 ];
 
 /// Returns the GitHub API tool specification.
@@ -191,6 +196,8 @@ fn effect(method: &str, path: &str, value: &Value) -> Effect {
         || SENSITIVE_PATHS
             .iter()
             .any(|sensitive| lower_path.contains(sensitive))
+        || is_repository_settings(method, &lower_path)
+        || is_pull_merge(&lower_path)
     {
         return Effect::ForcePush;
     }
@@ -201,6 +208,20 @@ fn effect(method: &str, path: &str, value: &Value) -> Effect {
         return graphql_effect(value);
     }
     Effect::Push
+}
+
+fn is_repository_settings(method: &str, path: &str) -> bool {
+    method == "PATCH"
+        && path
+            .split('/')
+            .filter(|segment| !segment.is_empty())
+            .count()
+            == 3
+        && path.starts_with("/repos/")
+}
+
+fn is_pull_merge(path: &str) -> bool {
+    path.starts_with("/repos/") && path.contains("/pulls/") && path.ends_with("/merge")
 }
 
 fn decoded_path(path: &str) -> String {

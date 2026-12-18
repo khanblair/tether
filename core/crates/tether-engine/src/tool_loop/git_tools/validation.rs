@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use serde_json::{Value, json};
-use tether_vcs::Repo;
+use tether_vcs::{Repo, parse_github_url};
 
 use super::github_api;
 use super::{
@@ -192,15 +192,16 @@ fn push(
         Some(branch) => branch.to_owned(),
         None => checked_out_branch(root)?,
     };
+    let remote = approval_remote(root);
     freeze(&mut value, "branch", &branch);
     let target = if delete {
-        format!("delete branch {branch} on origin")
+        format!("delete branch {branch} on {remote}")
     } else if force {
-        format!("FORCE push {branch} to origin (rewrites history)")
+        format!("FORCE push {branch} to {remote} (rewrites history)")
     } else if default_branch == Some(branch.as_str()) {
-        format!("push to the default branch {branch} on origin")
+        format!("push to the default branch {branch} on {remote}")
     } else {
-        format!("push {branch} to origin")
+        format!("push {branch} to {remote}")
     };
     Ok(target_tool(
         "git_push",
@@ -212,6 +213,17 @@ fn push(
         target,
         value,
     ))
+}
+
+fn approval_remote(root: &Path) -> String {
+    Repo::open(root)
+        .ok()
+        .and_then(|repo| repo.github_origin_url().ok().flatten())
+        .and_then(|url| parse_github_url(&url))
+        .map_or_else(
+            || "origin".to_owned(),
+            |(owner, repo)| format!("{owner}/{repo}"),
+        )
 }
 
 fn pr_create(

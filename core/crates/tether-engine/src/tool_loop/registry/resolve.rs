@@ -43,6 +43,7 @@ pub(super) fn is_protected_target(target: &str) -> bool {
             path.as_str(),
             ".tether/config.toml" | "tether.md" | "agents.md" | "claude.md"
         ) || path.starts_with(".tether/skills/")
+            || path.starts_with(".agents/skills/")
     })
 }
 

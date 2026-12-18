@@ -17,6 +17,9 @@ use crate::error::io_error;
 use crate::manifest::hex_digest;
 use crate::rootfs::RootfsProgress;
 
+mod hard_link;
+use hard_link::create_hard_link;
+
 pub(crate) const ENTRY_LIMIT: usize = 50_000;
 pub(crate) const FILE_LIMIT: u64 = 200 * 1024 * 1024;
 
@@ -170,7 +173,7 @@ fn extract_entry(
     } else if entry_type.is_symlink() {
         create_symlink(entry, &target)?;
     } else if entry_type.is_hard_link() {
-        create_hard_link(entry, &target, context)?;
+        create_hard_link(entry, &target, context, cancel)?;
     } else if entry_type == EntryType::new(b'0') || entry_type == EntryType::new(b'7') {
         let mode = entry
             .header()
@@ -227,36 +230,13 @@ fn write_regular(
         if next > FILE_LIMIT {
             return Err(archive_error("file limit exceeded"));
         }
-        update_total(&mut limits, count)?;
+        update_total(&mut limits, count as u64)?;
         file.write_all(&buffer[..count])
             .map_err(|_| io_error("write root filesystem file"))?;
         hash.update(&buffer[..count]);
         size = next;
     }
     Ok((size, hex_digest(&hash.finalize())))
-}
-
-fn create_hard_link(
-    entry: &mut tar::Entry<'_, GzDecoder<File>>,
-    target: &Path,
-    context: &mut ExtractContext<'_>,
-) -> Result<(), LinuxError> {
-    let link = entry
-        .link_name()
-        .map_err(|_| archive_error("read hard link"))?
-        .ok_or_else(|| archive_error("missing hard link target"))?;
-    validate_link_name(&link)?;
-    let name = safe_entry_path(link.as_os_str().as_bytes())?;
-    let source = context
-        .hard_links
-        .get(&name)
-        .ok_or_else(|| archive_error("hard link target was not extracted"))?;
-    refuse_symlink(target)?;
-    if fs::hard_link(source, target).is_err() {
-        let bytes = fs::read(source).map_err(|_| io_error("copy hard link"))?;
-        fs::write(target, bytes).map_err(|_| io_error("copy hard link"))?;
-    }
-    Ok(())
 }
 
 fn create_symlink(
@@ -347,12 +327,12 @@ fn remove_existing_file(path: &Path) -> Result<(), LinuxError> {
     }
 }
 
-fn update_total(limits: &mut Option<(&mut u64, u64)>, count: usize) -> Result<(), LinuxError> {
+fn update_total(limits: &mut Option<(&mut u64, u64)>, count: u64) -> Result<(), LinuxError> {
     let Some((total, maximum)) = limits else {
         return Ok(());
     };
     **total = (**total)
-        .checked_add(count as u64)
+        .checked_add(count)
         .ok_or_else(|| archive_error("extracted size overflow"))?;
     if **total > *maximum {
         return Err(archive_error("extracted size limit exceeded"));

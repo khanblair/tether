@@ -3,9 +3,8 @@
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
 
-use super::storage::{StorageError, StorageRuntime, map_io, map_store_error};
+use super::storage::{BLOB_MIN_AGE, StorageError, StorageRuntime, map_io, map_store_error};
 use tether_store::{BlobStore, ProjectRecord, ProjectStorage, PruneReport, project_dir};
 
 /// Storage totals for one project.
@@ -83,7 +82,7 @@ impl StorageRuntime {
         }
         let blobs = BlobStore::open(root).map_err(map_io)?;
         let report = blobs
-            .prune_unreferenced(&keep, Duration::from_secs(15 * 60))
+            .prune_unreferenced(&keep, BLOB_MIN_AGE)
             .map_err(map_io)?;
         Ok(report.into())
     }

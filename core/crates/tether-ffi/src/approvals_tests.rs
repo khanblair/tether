@@ -160,3 +160,25 @@ fn bypass_active_reports_not_found_for_a_saved_session_that_is_not_open() {
         Err(SessionRuntimeError::NotFound)
     ));
 }
+
+#[test]
+fn failed_bypass_disable_restores_the_old_mode() {
+    let (dir, runtime, session) = fixture();
+    let root = dir.path().join("workspaces");
+    std::fs::create_dir_all(root.join("test")).unwrap();
+    runtime
+        .open_session_with_workspace(session.as_str(), root.to_str().unwrap())
+        .unwrap();
+    runtime.enable_bypass(session.as_str()).unwrap();
+
+    let database = dir.path().join("tether.db");
+    let backup = dir.path().join("tether.db.backup");
+    std::fs::rename(&database, &backup).unwrap();
+    std::fs::create_dir(&database).unwrap();
+    let result = runtime.disable_bypass(session.as_str());
+    std::fs::remove_dir(&database).unwrap();
+    std::fs::rename(&backup, &database).unwrap();
+
+    assert!(matches!(result, Err(SessionRuntimeError::Unavailable)));
+    assert!(runtime.bypass_active(session.as_str()).unwrap());
+}

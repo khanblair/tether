@@ -175,6 +175,48 @@ async fn ffi_bypass_active_does_not_wait_for_a_running_turn() {
 }
 
 #[tokio::test]
+async fn ffi_disable_bypass_does_not_wait_for_a_running_turn() {
+    let dir = tempfile::tempdir().unwrap();
+    let started = Arc::new(Notify::new());
+    let gate = Arc::new(Notify::new());
+    let (runtime, session_id, task) = fake_runtime(&dir, Arc::clone(&started), Arc::clone(&gate));
+    let enable = Arc::clone(&runtime);
+    let enable_id = session_id.as_str().to_owned();
+    tokio::task::spawn_blocking(move || enable.enable_bypass(&enable_id))
+        .await
+        .unwrap()
+        .unwrap();
+    let sender = runtime
+        .runners
+        .lock()
+        .unwrap()
+        .get(&session_id)
+        .cloned()
+        .unwrap();
+    std::thread::spawn(move || sender.send_message("Hi".into()).unwrap())
+        .join()
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(2), started.notified())
+        .await
+        .unwrap();
+
+    let (reply, result) = oneshot::channel();
+    let id = session_id.as_str().to_owned();
+    let check = Arc::clone(&runtime);
+    let thread = std::thread::spawn(move || drop(reply.send(check.disable_bypass(&id))));
+    let timed = tokio::time::timeout(Duration::from_millis(200), result).await;
+    gate.notify_one();
+    runtime.runners.lock().unwrap().remove(&session_id);
+    super::open_registry::unregister(&session_id);
+    task.await.unwrap();
+    thread.join().unwrap();
+    assert!(matches!(timed, Ok(Ok(Ok(())))));
+    tokio::task::spawn_blocking(move || drop(runtime))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn ffi_session_usage_does_not_wait_for_a_running_turn() {
     let dir = tempfile::tempdir().unwrap();
     let started = Arc::new(Notify::new());

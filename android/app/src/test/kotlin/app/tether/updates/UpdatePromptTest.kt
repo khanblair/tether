@@ -1,6 +1,7 @@
 package app.tether.updates
 
 import app.tether.core.generated.UpdateCheckView
+import app.tether.core.generated.UpdaterException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -211,23 +212,51 @@ class UpdatePromptControllerTest {
         }
 
     @Test
-    fun theSheetStepsAsideForTheBackgroundDownloadAndComesBackWhenItIsReady() =
+    fun theSheetStepsAsideAsSoonAsTheDownloadStartsAndComesBackWhenItIsReady() =
         runTest {
             gateway.checkResult = UpdateCheckView.Available(releaseView())
             val c = controller()
             c.checkNow()
             advanceUntilIdle()
+            assertTrue(c.state.value.showPrompt)
             var shownDuring: Boolean? = null
-            gateway.onDownload = {
-                c.dismissPrompt()
-                shownDuring = c.state.value.showPrompt
-            }
+            gateway.onDownload = { shownDuring = c.state.value.showPrompt }
             c.download()
+            assertFalse(c.state.value.showPrompt)
             advanceUntilIdle()
             assertEquals(false, shownDuring)
             assertNull(store.dismissed)
             assertEquals(UpdatePhase.Ready, c.state.value.phase)
             assertTrue(c.state.value.showPrompt)
+        }
+
+    @Test
+    fun aFailedBackgroundDownloadOpensTheSheetAgain() =
+        runTest {
+            gateway.checkResult = UpdateCheckView.Available(releaseView())
+            val c = controller()
+            c.checkNow()
+            advanceUntilIdle()
+            gateway.failNext = UpdaterException.Network()
+            c.download()
+            advanceUntilIdle()
+            assertEquals(UpdatePhase.Failed, c.state.value.phase)
+            assertTrue(c.state.value.showPrompt)
+        }
+
+    @Test
+    fun aCancelledDownloadDoesNotOpenTheOfferOverTheScreenThatCancelledIt() =
+        runTest {
+            gateway.checkResult = UpdateCheckView.Available(releaseView())
+            val c = controller()
+            c.checkNow()
+            advanceUntilIdle()
+            gateway.failNext = UpdaterException.Cancelled()
+            c.download()
+            advanceUntilIdle()
+            assertEquals(UpdatePhase.Available, c.state.value.phase)
+            assertFalse(c.state.value.showPrompt)
+            assertNull(store.dismissed)
         }
 
     @Test

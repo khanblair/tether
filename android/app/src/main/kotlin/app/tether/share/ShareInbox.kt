@@ -137,6 +137,16 @@ class ShareInbox(
 }
 
 /**
+ * True when a restored activity must take the share from its intent again: a share was waiting for
+ * a project when the activity state was saved, and the inbox of this process holds none. That is a
+ * new process after Android ended the old one. A rotation keeps the inbox, so it does not retake.
+ */
+internal fun shouldRetakeShare(
+    wasPending: Boolean,
+    hasPending: Boolean,
+): Boolean = wasPending && !hasPending
+
+/**
  * True when a shared file may be read: it is a `content://` URI, and its provider is not this app's
  * own. A `file://` URI would open any file this app's user id can read, and one of this app's own
  * providers would hand back its own private files, so neither is read from a share.

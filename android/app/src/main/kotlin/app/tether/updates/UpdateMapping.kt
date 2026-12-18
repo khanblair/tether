@@ -32,6 +32,13 @@ internal fun UpdatesUiState.afterCheck(view: UpdateCheckView): UpdatesUiState =
             )
     }
 
+/**
+ * The state after the person cancelled the download: back at the offer, with the sheet kept hidden.
+ * The person chose Cancel on the About card or the bell, so the offer must not open over it.
+ */
+internal fun UpdatesUiState.afterCancel(): UpdatesUiState =
+    copy(phase = UpdatePhase.Available, promptHiddenPhase = UpdatePhase.Available)
+
 /** Maps core update failures to screen problems. */
 internal fun problemFor(failure: Throwable): UpdateProblem =
     when (failure) {

@@ -168,7 +168,9 @@ class UpdatesController(
                 phase = UpdatePhase.Downloading,
                 downloadedBytes = 0L,
                 totalBytes = release.apkSizeBytes,
-                promptHiddenPhase = null,
+                // The sheet steps aside so the person keeps using the app.
+                // Ready or Failed opens it again.
+                promptHiddenPhase = UpdatePhase.Downloading,
                 problem = null,
             )
         }
@@ -275,7 +277,7 @@ class UpdatesController(
         id: Int,
     ) {
         if (cancelledId.get() == id) {
-            mutableState.update { it.copy(phase = UpdatePhase.Available) }
+            mutableState.update { it.afterCancel() }
             return
         }
         val sink =
@@ -296,20 +298,17 @@ class UpdatesController(
             .onSuccess { path ->
                 // A Cancel that arrived too late to stop the call still wins. The verified file
                 // stays in the cache, and the next download reuses it.
-                val phase =
-                    if (cancelledId.get() ==
-                        id
-                    ) {
-                        UpdatePhase.Available
+                mutableState.update {
+                    if (cancelledId.get() == id) {
+                        it.afterCancel()
                     } else {
-                        UpdatePhase.Ready
+                        it.copy(phase = UpdatePhase.Ready, apkPath = path)
                     }
-                val apk = if (phase == UpdatePhase.Ready) path else null
-                mutableState.update { it.copy(phase = phase, apkPath = apk) }
+                }
             }.onFailure { failure ->
                 mutableState.update {
                     if (failure is UpdaterException.Cancelled) {
-                        it.copy(phase = UpdatePhase.Available)
+                        it.afterCancel()
                     } else {
                         it.copy(phase = UpdatePhase.Failed, problem = problemFor(failure))
                     }

@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
+import app.tether.platform.RunGlimpseSetting
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,7 @@ data class NotificationsUiState(
     val enabled: Boolean = true,
     val canAskForPermission: Boolean = false,
     val channels: List<ChannelRow> = emptyList(),
+    val showResults: Boolean = true,
 )
 
 /**
@@ -32,6 +34,7 @@ data class NotificationsUiState(
  */
 class NotificationsViewModel(
     private val source: NotificationSource,
+    private val glimpse: RunGlimpseSetting,
     private val specs: List<ChannelSpec> = TETHER_CHANNELS,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(read())
@@ -44,8 +47,15 @@ class NotificationsViewModel(
         mutableState.update { read() }
     }
 
+    /** Turns the glimpse of a finished run in its notice on or off. */
+    fun setShowResults(on: Boolean) {
+        glimpse.save(on)
+        mutableState.update { it.copy(showResults = on) }
+    }
+
     private fun read(): NotificationsUiState =
         NotificationsUiState(
+            showResults = glimpse.enabled(),
             enabled = source.enabled(),
             canAskForPermission = source.canAskForPermission(),
             channels =

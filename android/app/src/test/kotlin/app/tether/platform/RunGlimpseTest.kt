@@ -58,4 +58,28 @@ class RunGlimpseTest {
         assertEquals("", glimpseLine("```\ncode only\n```"))
         assertEquals("", glimpseText("   \n\n"))
     }
+
+    @Test
+    fun aNoticeShowsNoResultTextWhenTheGlimpseIsOff() {
+        assertEquals(
+            "",
+            noticeResultText(enabled = false, ok = true, reply = "Done", message = "m"),
+        )
+        assertEquals(
+            "",
+            noticeResultText(enabled = false, ok = false, reply = "Done", message = "m"),
+        )
+    }
+
+    @Test
+    fun aNoticeShowsTheReplyWhenATurnWorkedAndTheMessageWhenItFailed() {
+        assertEquals(
+            "Done",
+            noticeResultText(enabled = true, ok = true, reply = "Done", message = "m"),
+        )
+        assertEquals(
+            "m",
+            noticeResultText(enabled = true, ok = false, reply = "Done", message = "m"),
+        )
+    }
 }

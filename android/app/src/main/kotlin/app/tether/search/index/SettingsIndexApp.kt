@@ -207,6 +207,8 @@ private val notificationEntries: List<SettingsEntry> =
         R.string.settings_area_channels to null,
         R.string.settings_area_allow_notifications to R.string.search_words_allow_notifications,
         R.string.settings_area_open_system_settings to null,
+        R.string.settings_area_notice_results_section to null,
+        R.string.settings_area_notice_results to R.string.search_words_notice_results,
     )
 
 private val permissionEntries: List<SettingsEntry> =

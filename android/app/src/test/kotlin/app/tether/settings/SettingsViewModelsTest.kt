@@ -402,7 +402,7 @@ class NotificationsViewModelTest {
             )
         val specs = listOf(spec("approvals"), spec("run_status"), spec("budget_errors"))
 
-        val state = NotificationsViewModel(source, specs).state.value
+        val state = NotificationsViewModel(source, FakeRunGlimpse(), specs).state.value
 
         assertEquals(listOf(true, false, false), state.channels.map { it.on })
     }
@@ -411,7 +411,7 @@ class NotificationsViewModelTest {
     fun a_blocked_system_shows_the_off_state_and_offers_the_permission_when_it_can_be_asked() {
         val source = FakeNotifications(enabled = false, canAsk = true)
 
-        val state = NotificationsViewModel(source, emptyList()).state.value
+        val state = NotificationsViewModel(source, FakeRunGlimpse(), emptyList()).state.value
 
         assertFalse(state.enabled)
         assertTrue(state.canAskForPermission)
@@ -420,7 +420,7 @@ class NotificationsViewModelTest {
     @Test
     fun refresh_reads_a_change_made_in_system_settings() {
         val source = FakeNotifications(enabled = false)
-        val vm = NotificationsViewModel(source, listOf(spec("approvals")))
+        val vm = NotificationsViewModel(source, FakeRunGlimpse(), listOf(spec("approvals")))
 
         source.enabled = true
         source.importances["approvals"] = 4
@@ -524,5 +524,25 @@ class PrivacyViewModelTest {
     @Test
     fun the_screenshot_switch_defaults_to_off() {
         assertFalse(PrivacyViewModel(FakeSettingsStore()).state.value.hideInScreenshots)
+    }
+
+    @Test
+    fun the_results_switch_starts_on_and_saves_what_the_person_picks() {
+        val glimpse = FakeRunGlimpse()
+        val vm = NotificationsViewModel(FakeNotifications(), glimpse, emptyList())
+        assertTrue(vm.state.value.showResults)
+
+        vm.setShowResults(false)
+
+        assertFalse(vm.state.value.showResults)
+        assertFalse(glimpse.on)
+    }
+
+    @Test
+    fun the_results_switch_shows_a_saved_off_choice_at_the_start() {
+        val vm =
+            NotificationsViewModel(FakeNotifications(), FakeRunGlimpse(on = false), emptyList())
+
+        assertFalse(vm.state.value.showResults)
     }
 }

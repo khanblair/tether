@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import app.tether.MainActivity
 import app.tether.R
 import java.util.concurrent.Executors
@@ -44,6 +45,7 @@ internal fun turnNoticeContent(
  */
 internal class TurnFinishedNotices(
     private val context: Context,
+    private val glimpseSetting: RunGlimpseSetting = PrefsRunGlimpseSetting(context),
 ) {
     // The core calls from its event thread, and the reply is read through the core, so the read
     // and the post happen on this thread instead.
@@ -75,7 +77,13 @@ internal class TurnFinishedNotices(
             turnNoticeContent(
                 sessionTitle = glimpse?.title.orEmpty(),
                 untitled = context.getString(R.string.platform_turn_untitled),
-                text = if (ok) glimpse?.lastReply.orEmpty() else message,
+                text =
+                    noticeResultText(
+                        enabled = glimpseSetting.enabled(),
+                        ok = ok,
+                        reply = glimpse?.lastReply.orEmpty(),
+                        message = message,
+                    ),
                 fallback = context.getString(R.string.platform_turn_open_to_see),
             )
         val kind =
@@ -117,6 +125,16 @@ internal class TurnFinishedNotices(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    /** One notice per session: a newer result replaces the older one. */
-    private fun noticeId(sessionId: String): Int = NOTICE_BASE + (sessionId.hashCode() and ID_MASK)
+    private fun noticeId(sessionId: String): Int = turnNoticeId(sessionId)
+}
+
+/** One notice per session: a newer result replaces the older one. */
+internal fun turnNoticeId(sessionId: String): Int = NOTICE_BASE + (sessionId.hashCode() and ID_MASK)
+
+/** Removes the finished-turn notice of a session, for when the person opens that session. */
+internal fun clearTurnNotice(
+    context: Context,
+    sessionId: String,
+) {
+    NotificationManagerCompat.from(context).cancel(turnNoticeId(sessionId))
 }

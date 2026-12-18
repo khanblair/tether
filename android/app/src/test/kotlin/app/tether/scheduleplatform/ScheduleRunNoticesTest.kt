@@ -53,4 +53,23 @@ class ScheduleRunNoticesTest {
             ScheduleRunNotices.notificationId("task-1"),
         )
     }
+
+    @Test
+    fun a_result_keeps_its_text_when_the_glimpse_is_on() {
+        val result = RunResult("t1", "Summary", success = true, reply = "Done", reason = "why")
+
+        assertEquals(result, result.withGlimpse(true))
+    }
+
+    @Test
+    fun a_result_loses_its_text_but_not_its_name_when_the_glimpse_is_off() {
+        val result = RunResult("t1", "Summary", success = true, reply = "Done", reason = "why")
+
+        val shown = result.withGlimpse(false)
+
+        assertEquals("", shown.reply)
+        assertEquals(null, shown.reason)
+        assertEquals("Summary", shown.taskTitle)
+        assertTrue(shown.success)
+    }
 }

@@ -8,6 +8,8 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import app.tether.MainActivity
 import app.tether.R
+import app.tether.platform.glimpseLine
+import app.tether.platform.glimpseText
 
 /** The notices a scheduled run shows: the running notice with Stop, and the result notice. */
 internal class ScheduleRunNotices(
@@ -22,29 +24,42 @@ internal class ScheduleRunNotices(
             ?.notify(notificationId(taskId), running(taskId, title))
     }
 
-    fun finished(
-        taskId: String,
-        success: Boolean,
-        approvalSessionId: String? = null,
-    ) {
-        val title =
-            context.getString(
-                finishedTitleRes(success, awaitingApproval = approvalSessionId != null),
-            )
-        val notice =
+    fun finished(result: RunResult) {
+        val outcome = context.getString(finishedTitleRes(result.success, result.awaitingApproval))
+        val content = runResultContent(result.taskTitle, outcome, result.reply, result.reason)
+        // The lock screen shows only the outcome. The task name and what was done wait for the
+        // unlock, because the reply can hold private text.
+        val locked =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(title)
-                .setContentText(
-                    approvalSessionId?.let { context.getString(R.string.scheduled_approval_body) },
-                ).setContentIntent(openTaskIntent(taskId, approvalSessionId))
-                .setAutoCancel(true)
+                .setContentTitle(outcome)
+                .setContentIntent(openIntent(result))
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .build()
+        val builder =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setContentTitle(content.title)
+                .setSubText(content.subText)
+                .setContentText(content.collapsed)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(content.expanded))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(locked)
+                .setContentIntent(openIntent(result))
+                .setAutoCancel(true)
+        if (result.sessionId != null) {
+            builder.addAction(
+                0,
+                context.getString(R.string.scheduled_details_action),
+                taskIntent(result.taskId),
+            )
+        }
         runCatching {
             context
                 .getSystemService(NotificationManager::class.java)
-                ?.notify(resultNotificationId(taskId), notice)
+                ?.notify(resultNotificationId(result.taskId), builder.build())
         }
     }
 
@@ -57,22 +72,35 @@ internal class ScheduleRunNotices(
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(context.getString(R.string.scheduled_running_title))
             .setContentText(title?.let { context.getString(R.string.scheduled_running_body, it) })
-            .setContentIntent(openTaskIntent(taskId))
+            .setContentIntent(taskIntent(taskId))
             .addAction(0, context.getString(R.string.scheduled_stop_action), stopIntent(taskId))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
 
-    private fun openTaskIntent(
-        taskId: String,
-        sessionId: String? = null,
-    ): PendingIntent =
+    /** A tap on a result opens the session that did the work, or the task when there is none. */
+    private fun openIntent(result: RunResult): PendingIntent =
+        if (result.sessionId == null) {
+            taskIntent(result.taskId)
+        } else {
+            PendingIntent.getActivity(
+                context,
+                resultNotificationId(result.taskId),
+                Intent(context, MainActivity::class.java)
+                    .putExtra("schedule_task_id", result.taskId)
+                    .putExtra("schedule_session_id", result.sessionId)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+    /** Opens the task: its settings and its run history. */
+    private fun taskIntent(taskId: String): PendingIntent =
         PendingIntent.getActivity(
             context,
             notificationId(taskId),
             Intent(context, MainActivity::class.java)
                 .putExtra("schedule_task_id", taskId)
-                .putExtra("schedule_session_id", sessionId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -114,3 +142,47 @@ internal fun finishedTitleRes(
         success -> R.string.scheduled_finished_title
         else -> R.string.scheduled_failed_title
     }
+
+/**
+ * How a scheduled run ended, for its result notice. [reply] is the text of the last assistant
+ * message, which says what was done. [reason] is why a run did not finish, such as a failure or a
+ * blocked start. [sessionId] is the session the run used, when it got that far.
+ */
+internal data class RunResult(
+    val taskId: String,
+    val taskTitle: String? = null,
+    val success: Boolean,
+    val awaitingApproval: Boolean = false,
+    val sessionId: String? = null,
+    val reply: String = "",
+    val reason: String? = null,
+)
+
+/** The words of a result notice. */
+internal data class RunResultContent(
+    val title: String,
+    val subText: String?,
+    val collapsed: String?,
+    val expanded: String?,
+)
+
+/**
+ * The words of a result notice. The task name is the title and the outcome is the sub text, so the
+ * notice reads "Daily summary" and "Scheduled task finished". The glimpse comes from the last
+ * reply, or from the [reason] when the run did not finish. With neither, only the outcome shows.
+ */
+internal fun runResultContent(
+    taskTitle: String?,
+    outcome: String,
+    reply: String,
+    reason: String?,
+): RunResultContent {
+    val source = reply.ifBlank { reason.orEmpty() }
+    val line = glimpseLine(source).ifBlank { null }
+    val text = glimpseText(source).ifBlank { null }
+    return if (taskTitle.isNullOrBlank()) {
+        RunResultContent(outcome, null, line, text)
+    } else {
+        RunResultContent(taskTitle, outcome, line, text)
+    }
+}

@@ -15,6 +15,9 @@ interface AgentSessionControl {
 
     /** Tells the core whether the app is visible. */
     fun setAppForeground(foreground: Boolean)
+
+    /** The text of the newest assistant reply, or empty when there is none yet. Blocks briefly. */
+    fun lastReply(): String
 }
 
 /** Text used by the run notification. */
@@ -23,6 +26,12 @@ data class AgentSessionNotice(
     val title: String,
     val project: String,
     val progress: String? = null,
+)
+
+/** What a finished-turn notification shows about an open session: its title and newest reply. */
+data class SessionGlimpse(
+    val title: String,
+    val lastReply: String,
 )
 
 /** Keeps the live session controls available to services and broadcast receivers. */
@@ -110,6 +119,15 @@ object AgentSessionRegistry {
             control.deny(toolCallId)
             true
         } ?: false
+
+    /**
+     * The title and the newest reply of an open session, or null when it is not open. The reply is
+     * read from the core, so call this off the main thread and off the core's event thread.
+     */
+    fun glimpse(sessionId: String): SessionGlimpse? {
+        val session = synchronized(this) { sessions[sessionId] } ?: return null
+        return SessionGlimpse(session.title, session.control.lastReply())
+    }
 
     @Synchronized
     fun notice(sessionId: String? = null): AgentSessionNotice? {

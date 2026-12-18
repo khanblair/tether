@@ -110,7 +110,7 @@ class SessionConnection(
     fun transcript(): List<MessageView> = runtime.transcript(sessionId)
 
     /** The text of the newest assistant message, or empty when there is none yet. */
-    private fun lastReply(): String =
+    override fun lastReply(): String =
         runtime
             .transcript(sessionId)
             .lastOrNull { it.role == RoleView.ASSISTANT && plainText(it).isNotBlank() }

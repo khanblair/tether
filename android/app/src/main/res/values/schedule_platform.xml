@@ -9,5 +9,7 @@
     <string name="scheduled_approval_title">Scheduled task needs approval</string>
     <string name="scheduled_failed_title">Scheduled task needs attention</string>
     <string name="scheduled_approval_refused">This scheduled run cannot ask for approval, so this action was refused. Do not retry it. Finish the task another way, or say what you could not do.</string>
+    <string name="scheduled_details_action">Task details</string>
+    <string name="scheduled_failed_reason">The run stopped with an error. Open the session for details.</string>
     <string name="scheduled_approval_body">Open the related session to review approval</string>
 </resources>

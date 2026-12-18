@@ -7,4 +7,9 @@
     <string name="platform_approval_allow">Allow</string>
     <string name="platform_approval_deny">Deny</string>
     <string name="platform_approval_open">Open</string>
+    <string name="platform_approval_needed">Approval needed</string>
+    <string name="platform_turn_done">Turn finished</string>
+    <string name="platform_turn_failed">Turn needs attention</string>
+    <string name="platform_turn_untitled">Tether session</string>
+    <string name="platform_turn_open_to_see">Open the session to see the result.</string>
 </resources>

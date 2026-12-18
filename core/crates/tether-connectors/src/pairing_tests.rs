@@ -40,29 +40,51 @@ fn five_wrong_codes_lock_pairing_and_refuse_the_right_code() {
     assert_eq!(
         pairing.try_pair("000000", &chat, NOW),
         PairOutcome::Locked {
-            until_ms: NOW + 900_000
+            until_ms: NOW + 600_000
         }
     );
     assert_eq!(
         pairing.try_pair(&code, &chat, NOW + 1),
         PairOutcome::Locked {
-            until_ms: NOW + 900_000
+            until_ms: NOW + 600_000
         }
     );
 }
 
 #[test]
-fn pairing_lock_ends_at_fifteen_minutes() {
+fn wrong_codes_in_one_chat_do_not_lock_another_chat() {
+    let mut pairing = Pairing::default();
+    let code = pairing.new_code(NOW).unwrap();
+    let first_chat = ChatId("first-chat".into());
+    let second_chat = ChatId("second-chat".into());
+
+    for _ in 0..5 {
+        let _ = pairing.try_pair("000000", &first_chat, NOW);
+    }
+    assert_eq!(
+        pairing.try_pair("000000", &second_chat, NOW),
+        PairOutcome::WrongCode
+    );
+    assert_eq!(
+        pairing.try_pair(&code, &second_chat, NOW),
+        PairOutcome::Paired
+    );
+}
+
+#[test]
+fn pairing_lock_ends_with_the_code_lifetime() {
     let mut pairing = Pairing::default();
     let code = pairing.new_code(NOW).unwrap();
     let chat = ChatId("chat".into());
 
     for _ in 0..5 {
-        let _ = pairing.try_pair("000000", &chat, NOW);
+        let _ = pairing.try_pair("000000", &chat, NOW + 599_000);
     }
 
     assert_eq!(
-        pairing.try_pair(&code, &chat, NOW + 900_000),
-        PairOutcome::Expired
+        pairing.try_pair(&code, &chat, NOW + 599_001),
+        PairOutcome::Locked {
+            until_ms: NOW + 600_000
+        }
     );
 }

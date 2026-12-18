@@ -142,8 +142,8 @@ fn migration_twenty_seven_keeps_existing_projects_as_projects() {
              VALUES ('s', 'p', 'openai', 'm', 'ask', 'idle', 1, 1);",
         )
         .unwrap();
-    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 29);
-    assert_eq!(current_version(&connection).unwrap(), 29);
+    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 30);
+    assert_eq!(current_version(&connection).unwrap(), 30);
     let kind: String = connection
         .query_row("SELECT kind FROM projects WHERE id = 'p'", [], |row| {
             row.get(0)
@@ -172,7 +172,7 @@ fn migration_twenty_eight_keeps_existing_sessions_as_user_sessions() {
         )
         .unwrap();
 
-    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 29);
+    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 30);
     let origin: String = connection
         .query_row("SELECT origin FROM sessions WHERE id = 's'", [], |row| {
             row.get(0)
@@ -193,12 +193,84 @@ fn migration_twenty_nine_defaults_existing_sessions_to_no_saved_bypass() {
         )
         .unwrap();
 
-    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 29);
-    assert_eq!(current_version(&connection).unwrap(), 29);
+    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 30);
+    assert_eq!(current_version(&connection).unwrap(), 30);
     let bypass: bool = connection
         .query_row("SELECT bypass FROM sessions WHERE id = 's'", [], |row| {
             row.get(0)
         })
         .unwrap();
     assert!(!bypass);
+}
+
+#[test]
+fn migration_thirty_rebuilds_message_fts_with_message_part_rowids() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("tether.db");
+    build_database_before_message_part_rebuild(&path);
+
+    let store = Store::open(&path).unwrap();
+    insert_and_check_rebuilt_message_fts(&store);
+}
+
+fn build_database_before_message_part_rebuild(path: &Path) {
+    let mut connection = Connection::open(path).unwrap();
+    apply(&mut connection, &MIGRATIONS[..21]).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO projects (id, name, path, created_at) VALUES ('p', 'p', 'p', 1);
+             INSERT INTO sessions (id, project_id, provider, model_id, mode, status, created_at, updated_at)
+             VALUES ('s', 'p', 'openai', 'm', 'ask', 'idle', 1, 1);
+             INSERT INTO messages (id, session_id, role, seq, created_at)
+             VALUES ('m', 's', 'user', 0, 1);
+             INSERT INTO message_parts (id, message_id, seq, kind, body_json)
+             VALUES ('part-1', 'm', 0, 'text', '{\"kind\":\"text\",\"text\":\"first legacy text\"}');
+             INSERT INTO message_parts (id, message_id, seq, kind, body_json)
+             VALUES ('part-2', 'm', 1, 'text', '{\"kind\":\"text\",\"text\":\"second legacy text\"}');
+             INSERT INTO message_parts (id, message_id, seq, kind, body_json)
+             VALUES ('part-3', 'm', 2, 'text', '{\"kind\":\"text\",\"text\":\"third legacy text\"}');
+             DELETE FROM message_parts WHERE id = 'part-1';",
+        )
+        .unwrap();
+    assert_eq!(
+        apply(&mut connection, MIGRATIONS).unwrap(),
+        latest(MIGRATIONS)
+    );
+}
+
+fn insert_and_check_rebuilt_message_fts(store: &Store) {
+    store
+        .conn
+        .execute(
+            "INSERT INTO message_parts (id, message_id, seq, kind, body_json)
+             VALUES ('part-4', 'm', 3, 'text', ?1)",
+            [r#"{"kind":"text","text":"new legacy text"}"#],
+        )
+        .unwrap();
+    let hits = store.session_search("legacy text", 10).unwrap();
+    assert_eq!(hits.len(), 3);
+    assert!(hits.iter().any(|hit| hit.text == "second legacy text"));
+    assert!(hits.iter().any(|hit| hit.text == "third legacy text"));
+    assert!(hits.iter().any(|hit| hit.text == "new legacy text"));
+
+    store
+        .conn
+        .execute("DELETE FROM message_parts WHERE id = 'part-2'", [])
+        .unwrap();
+    let remaining: i64 = store
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM message_fts WHERE message_id = 'm'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(remaining, 2);
+    assert_eq!(
+        store
+            .session_search("second legacy text", 10)
+            .unwrap()
+            .len(),
+        0
+    );
 }

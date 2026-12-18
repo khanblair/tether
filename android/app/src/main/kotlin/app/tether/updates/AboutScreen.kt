@@ -179,6 +179,7 @@ internal fun UpdatesController.perform(action: UpdateAction) =
         UpdateAction.Install -> install()
         UpdateAction.OpenSettings -> openInstallSettings()
         UpdateAction.OpenStore -> openStorePage()
+        UpdateAction.Dismiss -> dismissPrompt()
     }
 
 @Composable
@@ -367,6 +368,7 @@ internal fun labelFor(action: UpdateAction): Int =
         UpdateAction.Install -> R.string.updates_install_action
         UpdateAction.OpenSettings -> R.string.updates_settings_action
         UpdateAction.OpenStore -> R.string.updates_store_action
+        UpdateAction.Dismiss -> R.string.updates_later_action
     }
 
 @StringRes

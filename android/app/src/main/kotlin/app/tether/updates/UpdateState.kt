@@ -80,12 +80,18 @@ data class UpdatesUiState(
     val developmentBuild: Boolean = false,
     /** The version whose prompt the person closed with Not now, or null. */
     val promptDismissedVersion: String? = null,
+    /**
+     * The step whose sheet the person hid for now (Later, Keep using Tether, or a swipe), or null.
+     * Only the sheet of that step stays hidden, so the next step opens it again, for example Ready
+     * after a download that ran in the background. It is never saved: a new launch starts clean.
+     */
+    val promptHiddenPhase: UpdatePhase? = null,
 ) {
     /**
      * True when the update prompt should be on screen: a release is known, the person has not
-     * closed the prompt for that version, and the flow is at a step the prompt can show. A step
-     * that ends the flow (Installed) or has no release to name (Idle, Checking, UpToDate) is not
-     * one.
+     * closed the prompt for that version, the person has not hidden the sheet of this step, and
+     * the flow is at a step the prompt can show. A step that ends the flow (Installed) or has no
+     * release to name (Idle, Checking, UpToDate) is not one.
      */
     val showPrompt: Boolean
         get() {
@@ -93,6 +99,7 @@ data class UpdatesUiState(
             return showUpdateBanner &&
                 version != null &&
                 version != promptDismissedVersion &&
+                phase != promptHiddenPhase &&
                 phase in PROMPT_PHASES
         }
 

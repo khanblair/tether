@@ -2,4 +2,11 @@
 <resources>
     <string name="updates_prompt_current">You have version %1$s</string>
     <string name="updates_not_now_action">Not now</string>
+    <string name="updates_update_action">Update</string>
+    <string name="updates_available_body">Tether downloads it in the background. You can keep using the app.</string>
+    <string name="updates_downloading_body">You can keep using Tether. When the update is ready, you can restart to finish it.</string>
+    <string name="updates_restart_body">Restart to finish. Tether closes while Android installs the update, so open it again after.</string>
+    <string name="updates_restart_action">Restart</string>
+    <string name="updates_later_action">Later</string>
+    <string name="updates_keep_using_action">Keep using Tether</string>
 </resources>

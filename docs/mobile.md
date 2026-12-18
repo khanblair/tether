@@ -107,7 +107,8 @@ flavor declares `MANAGE_EXTERNAL_STORAGE` only for its optional shared projects 
 |---|---|---|---|
 | Approvals | High (heads-up) | "Run in sandbox: `pytest -q`" or "Edit 3 files in app/" | Allow, Deny, Open |
 | Agent running | Low (silent, ongoing) | Project, current step, elapsed time | Interrupt, Open |
-| Run results | Default | The session title, then a glimpse of what was done: the first lines of the last reply with the Markdown marks removed (one line collapsed, up to 6 lines and 500 characters expanded), or the plain reason when the turn failed. A scheduled task shows its name, the outcome, and the same glimpse, with a Task details action | A tap opens the session (the task when no session started) |
+| Run results | Default | The session title, then a glimpse of what was done: the first lines of the last reply with the Markdown marks removed (one line collapsed, up to 6 lines and 500 characters expanded), or the plain reason when the turn failed. A scheduled task shows its name, the outcome, and the same glimpse, with a Task details action | A tap opens the session (the task when no session started). The notice of a finished turn clears when its session opens. The Notifications screen has a switch, Show results in notices (on by default); off, a notice names the session or task and the outcome and shows no result text |
+| App updates | Default | "Tether is updated" and "Version X is installed. Tap to open Tether." Shown once, when Android has replaced the app with an update that Tether handed to the system installer within the last 30 minutes (an update from another source shows nothing). The `full` build only | A tap opens Tether |
 | CI | Default | "CI failed on tether/fix-login: 2 tests" | Open |
 | Linux mode setup | Low | Download and install progress | Cancel |
 | Linux session | Low, ongoing | Linux shell and server activity | Open |

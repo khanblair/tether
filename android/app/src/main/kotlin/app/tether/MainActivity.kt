@@ -31,6 +31,7 @@ import app.tether.nav.TetherNavHost
 import app.tether.settings.AppLockLayers
 import app.tether.settings.POST_NOTIFICATIONS
 import app.tether.settings.shouldUseSecureWindow
+import app.tether.share.shouldRetakeShare
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color as ComposeColor
 
@@ -95,10 +96,19 @@ class MainActivity : ComponentActivity() {
         requestNotificationsOnFirstRun()
         val module = (application as TetherApp).module
         // A recreation (rotation, theme or locale change, process restore) hands back the launch
-        // intent again. The first launch already used it, so a restored activity must not.
+        // intent again. The first launch already used it, so a restored activity must not, with
+        // one exception: Android ended the process while a share waited for a project, and the
+        // new process has an empty inbox, so it takes the share from the intent again.
         if (savedInstanceState == null) {
             module.shareInbox.accept(intent, contentResolver)
             module.acceptNavigationIntent(intent)
+        } else if (
+            shouldRetakeShare(
+                wasPending = savedInstanceState.getBoolean(STATE_SHARE_PENDING),
+                hasPending = module.shareInbox.pending.value != null,
+            )
+        ) {
+            module.shareInbox.accept(intent, contentResolver)
         }
         setContent {
             val mode by module.themeMode.collectAsStateWithLifecycle()
@@ -179,6 +189,14 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val pending =
+            (application as TetherApp)
+                .module.shareInbox.pending.value
+        outState.putBoolean(STATE_SHARE_PENDING, pending != null)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -197,6 +215,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val STATE_SHARE_PENDING = "share_pending"
         const val NOTIFICATION_PERMISSION_PROMPTED = "notification_permission_prompted"
         const val NOTIFICATION_PERMISSION_REQUEST = 4101
     }

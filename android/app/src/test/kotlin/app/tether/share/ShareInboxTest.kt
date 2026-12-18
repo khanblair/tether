@@ -36,4 +36,16 @@ class ShareInboxTest {
         assertFalse(isShareableUri("content", "${own.uppercase()}.FILEPROVIDER", own))
         assertFalse(isShareableUri("android.resource", "media", own))
     }
+
+    @Test
+    fun aRestoredActivityRetakesAShareOnlyWhenTheNewProcessLostIt() {
+        // Process death while the project picker was open: the saved state says pending, the
+        // new process has an empty inbox.
+        assertTrue(shouldRetakeShare(wasPending = true, hasPending = false))
+        // A rotation keeps the inbox, so the share is still there.
+        assertFalse(shouldRetakeShare(wasPending = true, hasPending = true))
+        // The share was used or never came: nothing to retake.
+        assertFalse(shouldRetakeShare(wasPending = false, hasPending = false))
+        assertFalse(shouldRetakeShare(wasPending = false, hasPending = true))
+    }
 }

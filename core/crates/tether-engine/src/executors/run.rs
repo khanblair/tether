@@ -25,6 +25,7 @@ mod git_config;
 mod git_config_parse;
 mod linter;
 mod linux;
+mod protected_guard;
 mod report;
 mod run_support;
 use args::{RunArgs, run_context_for};
@@ -65,6 +66,7 @@ struct RunContext<'a> {
     cancel: CancellationToken,
     sink: Option<&'a dyn crate::EventSink>,
     workspace: PathBuf,
+    protect_files: bool,
 }
 #[derive(Clone, Copy)]
 pub(super) struct LinuxRunOptions {
@@ -311,7 +313,9 @@ impl RunTools {
         call: PreparedCall,
         context: ExecuteContext<'a>,
     ) -> Result<ToolOutput, String> {
-        let run_context = run_context_for(&context);
+        let protect_files =
+            call.payload.get("_permission_mode").and_then(Value::as_str) == Some("auto");
+        let run_context = run_context_for(&context, protect_files);
         let executor = call.executor.ok_or_else(|| {
             self.hinted(
                 "run executor was not selected",

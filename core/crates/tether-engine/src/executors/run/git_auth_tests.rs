@@ -513,6 +513,11 @@ async fn login_run_pins_git_to_the_repository_the_host_checked() {
         request.extra_env
     );
     assert!(
+        has_env(&request, "GIT_COMMON_DIR", "/workspace/.git"),
+        "{:?}",
+        request.extra_env
+    );
+    assert!(
         has_env(&request, "GIT_WORK_TREE", "/workspace"),
         "{:?}",
         request.extra_env

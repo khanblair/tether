@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -6,7 +7,44 @@ use tether_linux::{LinuxError, LinuxRunReport, OutputSink, RunOutcome, RunReques
 use tether_types::{CoreEvent, ProcessStatus, SessionId};
 use tokio_util::sync::CancellationToken;
 
-use super::{LinuxRunnerLike, ProcessEntry, ProcessSnapshot, ProcessState, detect_port};
+use super::{
+    LinuxRunnerLike, OutputRing, ProcessEntry, ProcessSnapshot, ProcessState, detect_port,
+};
+
+const MAX_RUNNING: usize = 8;
+
+impl ProcessState {
+    pub(super) fn new(id: String, command: String, cwd: String) -> Self {
+        Self {
+            id,
+            command,
+            cwd,
+            started_at_ms: now_ms(),
+            status: Mutex::new(ProcessStatus::Running),
+            port: Mutex::new(None),
+            logs: Mutex::new(OutputRing::new()),
+            signal: Condvar::new(),
+        }
+    }
+}
+
+pub(super) fn any_running(processes: &BTreeMap<String, Arc<ProcessEntry>>) -> bool {
+    processes.values().any(|entry| is_running(&entry.state))
+}
+
+/// Refuses a new process while the most that may run at once are already running.
+pub(super) fn ensure_capacity(
+    processes: &BTreeMap<String, Arc<ProcessEntry>>,
+) -> Result<(), String> {
+    let running = processes
+        .values()
+        .filter(|entry| is_running(&entry.state))
+        .count();
+    if running >= MAX_RUNNING {
+        return Err("8 background processes are already running. Stop one first.".to_owned());
+    }
+    Ok(())
+}
 
 pub(super) fn spawn(worker: ProcessWorker, name: String) -> Result<JoinHandle<()>, String> {
     std::thread::Builder::new()

@@ -29,6 +29,8 @@ const PATH_REFUSAL: &str = "git_auth cannot pin a repository whose path has char
 /// Git treats each listed directory as one it must not enter. Listing `/`
 /// stops the search before it checks anything above the workspace.
 pub(super) const NO_REPOSITORY_CEILING: &str = "/";
+pub(super) const GIT_AUTH_BACKGROUND_REFUSAL: &str =
+    "git_auth refused while a background process is running. Stop the background process first.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct GitConfigInfo {
@@ -49,6 +51,18 @@ pub(super) enum GuestRepository {
 }
 
 pub(super) fn check(workspace: &Path, cwd: &str, command: &str) -> Result<GitConfigInfo, String> {
+    check_with_background(workspace, cwd, command, false)
+}
+
+pub(super) fn check_with_background(
+    workspace: &Path,
+    cwd: &str,
+    command: &str,
+    background_running: bool,
+) -> Result<GitConfigInfo, String> {
+    if background_running {
+        return Err(GIT_AUTH_BACKGROUND_REFUSAL.into());
+    }
     let start = workspace.join(cwd);
     if !start.starts_with(workspace) {
         return Err("the working directory is outside the workspace".into());
@@ -57,6 +71,7 @@ pub(super) fn check(workspace: &Path, cwd: &str, command: &str) -> Result<GitCon
     let Some(git_dir) = find_git_dir(&chain)? else {
         return check_without_repository(&chain, command);
     };
+    refuse_common_directory(&git_dir)?;
     let parsed = read_config(&git_dir)?;
     validate_parsed(&parsed)?;
     let remotes = remotes_for_command(&parsed, command)?;
@@ -71,6 +86,14 @@ pub(super) fn check(workspace: &Path, cwd: &str, command: &str) -> Result<GitCon
             work_tree: guest_path(workspace, work_tree)?,
         },
     })
+}
+
+fn refuse_common_directory(git_dir: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(git_dir.join("commondir")) {
+        Ok(_) => Err(rejected("git common directory")),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("could not inspect .git/commondir: {error}")),
+    }
 }
 
 /// A `clone` creates its own repository, so the run cannot pin `GIT_DIR`. Git then finds

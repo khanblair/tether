@@ -184,6 +184,7 @@ pub(super) fn repository_env(repository: &GuestRepository) -> Vec<(String, Strin
     match repository {
         GuestRepository::Pinned { git_dir, work_tree } => vec![
             ("GIT_DIR".into(), git_dir.clone()),
+            ("GIT_COMMON_DIR".into(), git_dir.clone()),
             ("GIT_WORK_TREE".into(), work_tree.clone()),
         ],
         GuestRepository::NoRepository | GuestRepository::Discovered => vec![(
@@ -231,6 +232,7 @@ mod tests {
             environment,
             [
                 ("GIT_DIR".to_owned(), "/workspace/.git".to_owned()),
+                ("GIT_COMMON_DIR".to_owned(), "/workspace/.git".to_owned()),
                 ("GIT_WORK_TREE".to_owned(), "/workspace".to_owned()),
             ]
         );

@@ -144,40 +144,23 @@ impl BackgroundProcesses {
         command: String,
         cwd: String,
     ) -> Result<BackgroundStart, String> {
+        let mut processes = self
+            .processes
+            .lock()
+            .map_err(|_| "process table is unavailable")?;
+        process::ensure_capacity(&processes)?;
         let id = format!("p{}", self.next_id.fetch_add(1, Ordering::Relaxed));
-        let state = Arc::new(ProcessState {
-            id: id.clone(),
-            command,
-            cwd,
-            started_at_ms: process::now_ms(),
-            status: Mutex::new(ProcessStatus::Running),
-            port: Mutex::new(None),
-            logs: Mutex::new(OutputRing::new()),
-            signal: Condvar::new(),
-        });
+        let state = Arc::new(ProcessState::new(id.clone(), command, cwd));
         let cancel = CancellationToken::new();
         let entry = Arc::new(ProcessEntry {
             state: Arc::clone(&state),
             cancel: cancel.clone(),
             join: Mutex::new(None),
         });
-        self.processes
-            .lock()
-            .map_err(|_| "process table is unavailable")?
-            .insert(id.clone(), Arc::clone(&entry));
+        processes.insert(id.clone(), Arc::clone(&entry));
+        drop(processes);
         self.emit(ProcessStatus::Running, &state);
-        let worker_state = Arc::clone(&state);
-        let worker_sink = Arc::clone(&self.sink);
-        let session_id = self.session_id.clone();
-        let worker = process::ProcessWorker {
-            runner,
-            request,
-            cancel,
-            state: worker_state,
-            session_id,
-            sink: worker_sink,
-        };
-        let worker = process::spawn(worker, format!("tether-{id}"))?;
+        let worker = self.spawn_worker(runner, request, cancel, Arc::clone(&state))?;
         entry
             .join
             .lock()
@@ -189,6 +172,33 @@ impl BackgroundProcesses {
             first_output: start.0,
             port: start.1,
         })
+    }
+
+    fn spawn_worker(
+        &self,
+        runner: Arc<dyn LinuxRunnerLike>,
+        request: RunRequest,
+        cancel: CancellationToken,
+        state: Arc<ProcessState>,
+    ) -> Result<JoinHandle<()>, String> {
+        let thread_name = format!("tether-{}", state.id);
+        let worker = process::ProcessWorker {
+            runner,
+            request,
+            cancel,
+            state,
+            session_id: self.session_id.clone(),
+            sink: Arc::clone(&self.sink),
+        };
+        process::spawn(worker, thread_name)
+    }
+
+    /// Returns whether this project has a running background process.
+    #[must_use]
+    pub fn has_running(&self) -> bool {
+        self.processes
+            .lock()
+            .is_ok_and(|processes| process::any_running(&processes))
     }
 
     /// Lists the processes in creation order.

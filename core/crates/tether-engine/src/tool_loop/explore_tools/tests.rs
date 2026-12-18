@@ -14,6 +14,7 @@ use crate::budget::BudgetGate;
 use crate::tool_loop::registry::{PrepareContext, ToolHandler};
 use support::*;
 
+mod parent_repair;
 mod support;
 
 #[test]

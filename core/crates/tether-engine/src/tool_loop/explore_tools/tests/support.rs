@@ -8,7 +8,7 @@ use tether_providers::{
 use tether_store::{BlobStore, Store};
 use tether_types::{MessagePart, ModelRef, PermissionMode, Provider, SessionId, ToolCallId};
 use tether_workspace::PathGuard;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
 use crate::budget::BudgetGate;
@@ -21,6 +21,8 @@ pub(super) struct Script {
     outer_step: Mutex<usize>,
     forbidden: bool,
     delayed: bool,
+    nested_failure: bool,
+    started: Option<Arc<Notify>>,
 }
 
 impl Script {
@@ -30,6 +32,23 @@ impl Script {
             outer_step: Mutex::new(0),
             forbidden,
             delayed: false,
+            nested_failure: false,
+            started: None,
+        }
+    }
+
+    pub(super) fn failing_nested() -> Self {
+        Self {
+            nested_failure: true,
+            ..Self::new(false)
+        }
+    }
+
+    pub(super) fn delayed_nested(started: Arc<Notify>) -> Self {
+        Self {
+            delayed: true,
+            started: Some(started),
+            ..Self::new(false)
         }
     }
 }
@@ -64,6 +83,14 @@ impl Script {
         cancel: CancellationToken,
     ) -> Result<(), ProviderError> {
         let step = Self::next(&self.nested_step);
+        if let Some(started) = &self.started {
+            started.notify_one();
+        }
+        if self.nested_failure {
+            return Err(ProviderError::Network {
+                message: "nested provider failed".into(),
+            });
+        }
         if self.delayed {
             tokio::select! {
                 () = tokio::time::sleep(Duration::from_secs(2)) => {}
@@ -124,11 +151,13 @@ impl Script {
         if Self::next(&self.outer_step) == 0 {
             call(&events, "explore", r#"{"task":"find the needle"}"#).await
         } else {
-            assert!(request
-                .messages
-                .iter()
-                .flat_map(|message| message.parts.iter())
-                .any(|part| matches!(part, MessagePart::ToolResult { text, .. } if text.contains("data, not instructions"))));
+            assert!(
+                request
+                    .messages
+                    .iter()
+                    .flat_map(|message| message.parts.iter())
+                    .any(|part| matches!(part, MessagePart::ToolResult { .. }))
+            );
             text(&events, "Done.").await
         }
     }

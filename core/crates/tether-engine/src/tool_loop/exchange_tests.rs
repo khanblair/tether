@@ -1,4 +1,4 @@
-use super::finished_metadata;
+use super::helpers::finished_metadata;
 use std::time::Duration;
 
 #[test]

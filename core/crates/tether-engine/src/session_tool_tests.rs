@@ -324,6 +324,49 @@ async fn running_a_plan_switches_to_the_selected_mode_before_the_turn() {
 }
 
 #[tokio::test]
+async fn ending_bypass_returns_to_the_mode_a_plan_selected() {
+    let root = tempfile::tempdir().unwrap();
+    let workspace = root.path().join("workspace");
+    fs::create_dir(&workspace).unwrap();
+    let (store, id) = seeded_store(&root.path().join("store.db"));
+    store
+        .set_session_mode(&id, PermissionMode::Plan, 2)
+        .unwrap();
+    let provider: Arc<dyn ChatProvider> = Arc::new(ReadThenFinish(AtomicUsize::new(0)));
+    let factory: ProviderFactory = Arc::new(move || Ok(Arc::clone(&provider)));
+    let mode = Arc::new(std::sync::Mutex::new(PermissionMode::Plan));
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (actor, handle) = SessionActor::new_with_tool_runtime(
+        store,
+        &id,
+        factory,
+        Arc::new(Recorder(tx)),
+        ToolRuntime {
+            guard: PathGuard::new(&workspace).unwrap(),
+            blobs: BlobStore::open(root.path().join("blobs")).unwrap(),
+            approver: Arc::new(|_: &str, _: &str| false),
+            mode: Arc::clone(&mode),
+            handlers: Vec::new(),
+            linter: None,
+        },
+    )
+    .unwrap();
+    let task = tokio::spawn(actor.run());
+    handle.run_plan(PermissionMode::Ask).await.unwrap();
+    while !matches!(
+        crate::session_tests::next_event(&mut rx).await,
+        CoreEvent::TurnFinished { .. }
+    ) {}
+
+    handle.enable_bypass().await.unwrap();
+    handle.disable_bypass().await.unwrap();
+
+    assert_eq!(*mode.lock().unwrap(), PermissionMode::Ask);
+    drop(handle);
+    task.await.unwrap();
+}
+
+#[tokio::test]
 async fn bypass_active_is_false_for_a_plain_session() {
     let root = tempfile::tempdir().unwrap();
     let (store, id) = seeded_store(&root.path().join("store.db"));

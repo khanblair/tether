@@ -74,11 +74,13 @@ impl SessionActor {
         let context_usage = Arc::new(Mutex::new(super::SessionContextUsage::default()));
         let budget = crate::budget::BudgetGate::new();
         let bypass_mode = options.tools.as_ref().map(|tools| Arc::clone(&tools.mode));
+        let normal_mode = Arc::new(Mutex::new(session.mode));
         let handle = SessionHandle {
             tx,
             active: Arc::clone(&active),
             budget: Arc::clone(&budget),
             bypass_mode,
+            normal_mode: Arc::clone(&normal_mode),
             context_usage: Arc::clone(&context_usage),
         };
         Ok((
@@ -90,6 +92,7 @@ impl SessionActor {
                 rx,
                 active,
                 budget,
+                normal_mode,
                 tools: options.tools,
                 prompt_sources: options.prompt_sources,
                 prompt_snapshot,

@@ -29,6 +29,12 @@ impl SessionActor {
         images: Vec<super::ImageAttachment>,
     ) -> Result<(), CoreError> {
         let id = self.session.id.clone();
+        self.store
+            .repair_unanswered(
+                &id,
+                "This call did not run because the previous turn ended.",
+            )
+            .map_err(super::store_error)?;
         if text.is_empty() {
             self.store
                 .set_session_status(&id, SessionStatus::Requesting, super::now_ms())

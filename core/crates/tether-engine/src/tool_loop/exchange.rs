@@ -1,7 +1,7 @@
 //! The provider and tool exchange loop for one turn.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use tether_providers::{ChatProvider, ChatRequest, StopReason};
 use tether_types::{
@@ -16,10 +16,11 @@ use super::{
     AskInput, LoopOptions, MAX_EXCHANGES, NetworkInput, PrepareContext, ToolLoop, ToolLoopContext,
     ToolLoopResult, cancelled, fence_last_result, invalid, now_ms, set_status, storage_error,
 };
-use crate::executors::{RunOutcome, parse_run_result};
 use crate::permissions::{self, Decision, PermissionRequest};
 
+mod helpers;
 mod response_message;
+use helpers::finished_metadata;
 use response_message::save_response;
 
 impl ToolLoop {
@@ -29,7 +30,7 @@ impl ToolLoop {
         clippy::cognitive_complexity,
         reason = "the exchange loop keeps response and tool ordering visible"
     )]
-    pub(super) async fn run_inner(
+    async fn run_exchanges(
         &self,
         provider: Arc<dyn ChatProvider>,
         mut request: ChatRequest,
@@ -186,6 +187,12 @@ impl ToolLoop {
                     .map_err(|_| storage_error())?,
                 );
                 let mode = (context.mode)();
+                if let Some(object) = prepared.payload.as_object_mut() {
+                    object.insert(
+                        "_permission_mode".into(),
+                        tether_types::PermissionMode::as_str(mode).into(),
+                    );
+                }
                 let network_once = self
                     .network_access(
                         &mut prepared,
@@ -372,26 +379,6 @@ impl ToolLoop {
             )))
         }
     }
-}
-
-fn finished_metadata(
-    tool: &str,
-    text: &str,
-    is_error: bool,
-    duration: Duration,
-) -> (Option<i32>, u64) {
-    let exit_code = if tool == "run" && !is_error {
-        match parse_run_result(text, false).outcome {
-            RunOutcome::Exited(code) => Some(code),
-            _ => None,
-        }
-    } else {
-        None
-    };
-    (
-        exit_code,
-        u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
-    )
 }
 
 #[cfg(test)]

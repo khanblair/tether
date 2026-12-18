@@ -116,6 +116,8 @@ pub struct SessionActor {
     rx: mpsc::Receiver<Command>,
     active: Arc<Mutex<Option<CancellationToken>>>,
     budget: Arc<crate::budget::BudgetGate>,
+    /// The mode to go back to when Bypass ends. The handle reads it without waiting for the actor.
+    normal_mode: Arc<Mutex<PermissionMode>>,
     tools: Option<ToolRuntime>,
     prompt_sources: PromptSources,
     prompt_snapshot: Option<tether_store::PromptSnapshot>,
@@ -208,25 +210,13 @@ impl SessionActor {
         });
     }
 
-    fn set_bypass(&self, enabled: bool) -> Result<(), SessionActorError> {
-        let Some(tools) = &self.tools else {
-            return Err(SessionActorError::NoWorkspace);
-        };
-        let mut mode = tools.mode.lock().map_err(|_| SessionActorError::Stopped)?;
-        *mode = if enabled {
-            PermissionMode::Bypass
-        } else {
-            self.session.mode
-        };
-        drop(mode);
-        self.emit_status(SessionStatus::Idle);
-        Ok(())
-    }
-
     fn set_working_mode(&mut self, mode: PermissionMode) -> Result<(), SessionActorError> {
         self.store
             .set_session_mode(&self.session.id, mode, now_ms())?;
         self.session.mode = mode;
+        if let Ok(mut saved) = self.normal_mode.lock() {
+            *saved = mode;
+        }
         let tools = self.tools.as_ref().ok_or(SessionActorError::NoWorkspace)?;
         let mut current = tools.mode.lock().map_err(|_| SessionActorError::Stopped)?;
         *current = mode;

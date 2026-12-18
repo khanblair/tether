@@ -18,12 +18,6 @@ impl SessionActor {
                 self.run_turn(text, resolution, images).await;
             }
             Command::Rewind { .. } | Command::RewindToMessage { .. } => self.handle_rewind(command),
-            Command::EnableBypass { reply } => {
-                drop(reply.send(self.set_bypass(true)));
-            }
-            Command::DisableBypass { reply } => {
-                drop(reply.send(self.set_bypass(false)));
-            }
             Command::RunPlan { mode, reply } => {
                 let result = self.set_working_mode(mode);
                 let started = result.is_ok();

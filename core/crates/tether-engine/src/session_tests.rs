@@ -11,6 +11,7 @@ use tether_providers::{
 use tether_store::{BlobStore, Store};
 use tether_types::{
     CoreEvent, MessagePart, ModelRef, PermissionMode, ProjectId, Provider, Role, SessionStatus,
+    ToolCallId,
 };
 use tether_workspace::PathGuard;
 use tokio::sync::mpsc;
@@ -410,6 +411,47 @@ async fn later_turn_omits_rewound_messages_from_provider_context() {
             }]
         );
     }
+    drop(handle);
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_new_turn_repairs_an_unanswered_tool_call_before_requesting() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sessions.db");
+    let (mut store, id) = seeded_store(&path);
+    store
+        .append_message(
+            &id,
+            Role::Assistant,
+            &[MessagePart::ToolCall {
+                id: ToolCallId::new("orphan-call"),
+                tool: "read_file".into(),
+                args_json: "{}".into(),
+            }],
+            2,
+        )
+        .unwrap();
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let provider = Arc::new(ScriptedProvider {
+        requests: Arc::clone(&requests),
+    });
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (actor, handle) = SessionActor::new(store, &id, provider, Arc::new(Recorder(tx))).unwrap();
+    let task = tokio::spawn(actor.run());
+
+    handle.send_message("recover".into()).await.unwrap();
+    while !matches!(next_event(&mut rx).await, CoreEvent::TurnFinished { .. }) {}
+
+    let answered = {
+        let requests = requests.lock().unwrap();
+        requests[0].messages.iter().any(|message| {
+            message.parts.iter().any(|part| {
+                matches!(part, MessagePart::ToolResult { tool_call_id, .. } if tool_call_id.as_str() == "orphan-call")
+            })
+        })
+    };
+    assert!(answered);
     drop(handle);
     task.await.unwrap();
 }

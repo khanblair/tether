@@ -34,12 +34,6 @@ pub(super) enum Command {
         message_id: String,
         reply: oneshot::Sender<Result<(), SessionActorError>>,
     },
-    EnableBypass {
-        reply: oneshot::Sender<Result<(), SessionActorError>>,
-    },
-    DisableBypass {
-        reply: oneshot::Sender<Result<(), SessionActorError>>,
-    },
     RunPlan {
         mode: PermissionMode,
         reply: oneshot::Sender<Result<(), SessionActorError>>,
@@ -66,6 +60,7 @@ pub struct SessionHandle {
     pub(super) active: Arc<Mutex<Option<CancellationToken>>>,
     pub(super) budget: Arc<crate::budget::BudgetGate>,
     pub(super) bypass_mode: Option<Arc<Mutex<PermissionMode>>>,
+    pub(super) normal_mode: Arc<Mutex<PermissionMode>>,
     pub(super) context_usage: Arc<Mutex<SessionContextUsage>>,
 }
 
@@ -190,12 +185,7 @@ impl SessionHandle {
     /// # Errors
     /// Returns an error when the actor stopped or has no guarded workspace.
     pub async fn enable_bypass(&self) -> Result<(), SessionActorError> {
-        let (reply, result) = oneshot::channel();
-        self.tx
-            .send(Command::EnableBypass { reply })
-            .await
-            .map_err(|_| SessionActorError::Stopped)?;
-        result.await.map_err(|_| SessionActorError::Stopped)?
+        self.set_permission_mode(PermissionMode::Bypass).await
     }
 
     /// Disables the in-memory Bypass mode on this actor.
@@ -203,12 +193,48 @@ impl SessionHandle {
     /// # Errors
     /// Returns an error when the actor stopped or has no guarded workspace.
     pub async fn disable_bypass(&self) -> Result<(), SessionActorError> {
-        let (reply, result) = oneshot::channel();
-        self.tx
-            .send(Command::DisableBypass { reply })
-            .await
+        let mode = *self
+            .normal_mode
+            .lock()
             .map_err(|_| SessionActorError::Stopped)?;
-        result.await.map_err(|_| SessionActorError::Stopped)?
+        self.set_permission_mode(mode).await
+    }
+
+    /// Reads the current shared permission mode without waiting for the actor.
+    ///
+    /// # Errors
+    /// Returns an error when the session has no workspace or its mode lock is poisoned.
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "Keep the async handle contract while reading the shared lock directly"
+    )]
+    pub async fn permission_mode(&self) -> Result<PermissionMode, SessionActorError> {
+        self.bypass_mode
+            .as_ref()
+            .ok_or(SessionActorError::NoWorkspace)?
+            .lock()
+            .map(|mode| *mode)
+            .map_err(|_| SessionActorError::Stopped)
+    }
+
+    /// Sets the shared permission mode without waiting for the actor.
+    ///
+    /// # Errors
+    /// Returns an error when the session has no workspace or its mode lock is poisoned.
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "Keep the async handle contract while writing the shared lock directly"
+    )]
+    pub async fn set_permission_mode(&self, mode: PermissionMode) -> Result<(), SessionActorError> {
+        *self
+            .bypass_mode
+            .as_ref()
+            .ok_or(SessionActorError::NoWorkspace)?
+            .lock()
+            .map_err(|_| SessionActorError::Stopped)? = mode;
+        Ok(())
     }
 
     /// Reports whether the in-memory Bypass mode is on for this actor.

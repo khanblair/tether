@@ -36,7 +36,7 @@ async fn send_async(request: Request<'_>) -> Result<Vec<u8>, TransportError> {
     let client = reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(TOTAL_TIMEOUT)
-        .redirect(same_host_policy())
+        .redirect(same_origin_policy())
         .build()
         .map_err(|_| TransportError)?;
     let headers = header_map(&request)?;
@@ -62,19 +62,26 @@ async fn send_async(request: Request<'_>) -> Result<Vec<u8>, TransportError> {
     Ok(body)
 }
 
-/// Follows redirects only to the same host, so the token never travels to another host.
-fn same_host_policy() -> Policy {
+/// Follows only HTTPS redirects with the original host and effective port.
+fn same_origin_policy() -> Policy {
     Policy::custom(|attempt| {
-        let same_host = attempt
+        let same_origin = attempt
             .previous()
             .first()
-            .is_some_and(|first| first.host_str() == attempt.url().host_str());
-        if attempt.previous().len() >= MAX_REDIRECTS || !same_host {
+            .is_some_and(|first| same_origin(first, attempt.url()));
+        if attempt.previous().len() >= MAX_REDIRECTS || !same_origin {
             attempt.stop()
         } else {
             attempt.follow()
         }
     })
+}
+
+fn same_origin(old: &reqwest::Url, new: &reqwest::Url) -> bool {
+    old.scheme() == "https"
+        && new.scheme() == "https"
+        && old.host_str() == new.host_str()
+        && old.port_or_known_default() == new.port_or_known_default()
 }
 
 fn header_map(request: &Request<'_>) -> Result<HeaderMap, TransportError> {
@@ -99,4 +106,45 @@ fn header_map(request: &Request<'_>) -> Result<HeaderMap, TransportError> {
         );
     }
     Ok(map)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_origin;
+
+    fn url(value: &str) -> reqwest::Url {
+        reqwest::Url::parse(value).unwrap()
+    }
+
+    #[test]
+    fn same_host_and_port_https_redirect_is_allowed() {
+        assert!(same_origin(
+            &url("https://example.test:8443/repo"),
+            &url("https://example.test:8443/other")
+        ));
+    }
+
+    #[test]
+    fn http_redirect_is_refused() {
+        assert!(!same_origin(
+            &url("https://example.test:8443/repo"),
+            &url("http://example.test:8443/repo")
+        ));
+    }
+
+    #[test]
+    fn other_port_is_refused() {
+        assert!(!same_origin(
+            &url("https://example.test:443/repo"),
+            &url("https://example.test:8443/repo")
+        ));
+    }
+
+    #[test]
+    fn other_host_is_refused() {
+        assert!(!same_origin(
+            &url("https://example.test/repo"),
+            &url("https://other.test/repo")
+        ));
+    }
 }

@@ -93,6 +93,9 @@ fn inspect_entries(
         let entry = archive.by_index(index)?;
         let name = entry.name().map_err(ArchiveError::from)?;
         let (path, is_dir) = safe_entry_name(name.as_ref())?;
+        if has_git_component(&path) {
+            return Err(ArchiveError::InvalidEntryName);
+        }
         let is_symlink = entry_is_symlink(&entry);
         if !is_dir && !is_symlink {
             total = check_declared_size(&entry, limits, total)?;
@@ -109,6 +112,12 @@ fn inspect_entries(
         strip_single_top_level(&mut entries);
     }
     Ok(entries)
+}
+
+fn has_git_component(path: &Path) -> bool {
+    path.components().any(|component| {
+        matches!(component, Component::Normal(name) if name.to_string_lossy().eq_ignore_ascii_case(".git"))
+    })
 }
 
 /// Checks the size an entry declares against the limits and returns the new running total.

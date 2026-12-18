@@ -136,6 +136,28 @@ fn every_unsafe_entry_name_is_rejected_and_nothing_is_written() {
 }
 
 #[test]
+fn git_metadata_entries_are_rejected_before_any_file_is_written() {
+    let dir = Dir::new();
+    let zip = dir.0.join("git.zip");
+    build_zip(
+        &zip,
+        &[
+            Item::File("normal.txt", b"keep", 0o644),
+            Item::File(".git/config", b"secret", 0o644),
+            Item::File("sub/.git/hooks/x", b"secret", 0o644),
+            Item::File(".GIT/config", b"secret", 0o644),
+        ],
+    );
+    let dest = dir.sub("dest");
+
+    assert!(matches!(
+        extract(&zip, &dest),
+        Err(ArchiveError::InvalidEntryName)
+    ));
+    assert!(listing(&dest).is_empty());
+}
+
+#[test]
 fn duplicate_paths_and_file_folder_conflicts_are_rejected() {
     let dir = Dir::new();
     let duplicate = dir.0.join("dup.zip");

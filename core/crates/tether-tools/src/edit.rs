@@ -91,10 +91,11 @@ impl EditTools {
         if !target.is_file() {
             return Err(EditError::NotFile);
         }
-        let mut text = fs::read_to_string(&target)?;
-        if text.len() > MAX_TEXT_BYTES {
+        let metadata = fs::metadata(&target)?;
+        if metadata.len() > MAX_TEXT_BYTES as u64 {
             return Err(EditError::TooLarge);
         }
+        let mut text = fs::read_to_string(&target)?;
         for spec in specs {
             text = replace_once(text, spec)?;
         }

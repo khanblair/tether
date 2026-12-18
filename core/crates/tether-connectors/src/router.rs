@@ -17,6 +17,7 @@ const APPROVAL_ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrs
 const TOKEN_ATTEMPTS: usize = 4;
 const RATE_WINDOW_MS: u64 = 60 * 1000;
 const RATE_LIMIT: usize = 20;
+const MAX_RATE_CHATS: usize = 1024;
 
 /// A link lookup used by the pure router.
 pub trait LinkedChats {
@@ -226,19 +227,36 @@ impl Router {
     }
 
     fn accept_event(&mut self, chat: &ChatId, now_ms: u64) -> bool {
+        self.prune_rate_events(now_ms, chat);
         let events = self.rate_events.entry(chat.clone()).or_default();
-        while events
-            .front()
-            .is_some_and(|seen| now_ms.saturating_sub(*seen) >= RATE_WINDOW_MS)
-        {
-            events.pop_front();
-        }
         if events.len() >= RATE_LIMIT {
             return false;
         }
         events.push_back(now_ms);
         true
     }
+
+    fn prune_rate_events(&mut self, now_ms: u64, chat: &ChatId) {
+        self.rate_events
+            .retain(|_, events| retain_recent_events(events, now_ms));
+        if self.rate_events.contains_key(chat) || self.rate_events.len() < MAX_RATE_CHATS {
+            return;
+        }
+        let Some(oldest) = self.rate_events.keys().next().cloned() else {
+            return;
+        };
+        self.rate_events.remove(&oldest);
+    }
+}
+
+fn retain_recent_events(events: &mut VecDeque<u64>, now_ms: u64) -> bool {
+    while events
+        .front()
+        .is_some_and(|seen| now_ms.saturating_sub(*seen) >= RATE_WINDOW_MS)
+    {
+        events.pop_front();
+    }
+    !events.is_empty()
 }
 
 fn event_chat(event: &Inbound) -> (ChatId, bool) {
@@ -297,4 +315,32 @@ fn help_reply(chat: ChatId) -> Vec<RouteAction> {
         text: HELP_TEXT.into(),
         buttons: Vec::new(),
     })]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ChatId, MAX_RATE_CHATS, RATE_WINDOW_MS, Router};
+
+    #[test]
+    fn quiet_chat_rate_events_are_pruned() {
+        let mut router = Router::new();
+        for index in 0..3 {
+            assert!(router.accept_event(&ChatId(format!("chat-{index}")), 0));
+        }
+        assert_eq!(router.rate_events.len(), 3);
+
+        assert!(router.accept_event(&ChatId("new-chat".into()), RATE_WINDOW_MS));
+
+        assert_eq!(router.rate_events.len(), 1);
+    }
+
+    #[test]
+    fn rate_event_chat_map_is_capped() {
+        let mut router = Router::new();
+        for index in 0..=MAX_RATE_CHATS {
+            assert!(router.accept_event(&ChatId(format!("chat-{index}")), 0));
+        }
+
+        assert!(router.rate_events.len() <= MAX_RATE_CHATS);
+    }
 }

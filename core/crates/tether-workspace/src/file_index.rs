@@ -265,19 +265,53 @@ fn grep_file(
 }
 
 fn glob_match(pattern: &str, value: &str) -> bool {
-    let mut parts = pattern.split('*');
-    let first = parts.next().unwrap_or("");
-    if !value.starts_with(first) {
-        return false;
-    }
-    let mut rest = &value[first.len()..];
-    let trailing_star = pattern.ends_with('*');
-    for part in parts {
-        if let Some(position) = rest.find(part) {
-            rest = &rest[position + part.len()..];
+    let pattern = pattern.as_bytes();
+    let value = value.as_bytes();
+    let mut pattern_index = 0;
+    let mut value_index = 0;
+    let mut star = None;
+    let mut star_value = 0;
+    while value_index < value.len() {
+        if pattern_index < pattern.len() && pattern[pattern_index] == value[value_index] {
+            pattern_index += 1;
+            value_index += 1;
+        } else if pattern_index < pattern.len() && pattern[pattern_index] == b'*' {
+            star = Some(pattern_index);
+            star_value = value_index;
+            pattern_index += 1;
+        } else if let Some(star_index) = star {
+            pattern_index = star_index + 1;
+            star_value += 1;
+            value_index = star_value;
         } else {
             return false;
         }
     }
-    trailing_star || rest.is_empty()
+    while pattern_index < pattern.len() && pattern[pattern_index] == b'*' {
+        pattern_index += 1;
+    }
+    pattern_index == pattern.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::glob_match;
+
+    #[test]
+    fn wildcard_matching_backtracks_after_a_star() {
+        assert!(glob_match("a*b", "abab"));
+        assert!(glob_match("*b", "abab"));
+        assert!(glob_match("a*b*c", "aXbYbc"));
+    }
+
+    #[test]
+    fn wildcard_matches_empty_value() {
+        assert!(glob_match("*", ""));
+    }
+
+    #[test]
+    fn pattern_without_a_star_keeps_exact_matching() {
+        assert!(glob_match("src/main.rs", "src/main.rs"));
+        assert!(!glob_match("src/main.rs", "src/lib.rs"));
+    }
 }

@@ -66,6 +66,26 @@ fn multi_edit_rolls_back_when_later_match_fails() {
 }
 
 #[test]
+fn multi_edit_rejects_a_sparse_file_before_reading_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let tools = tools(dir.path());
+    let path = dir.path().join("large.txt");
+    let file = fs::File::create(&path).unwrap();
+    file.set_len(super::MAX_TEXT_BYTES as u64 + 1).unwrap();
+
+    assert!(matches!(
+        tools.multi_edit(
+            "large.txt",
+            &[EditSpec {
+                old: "missing".into(),
+                new: "replacement".into(),
+            }]
+        ),
+        Err(EditError::TooLarge)
+    ));
+}
+
+#[test]
 fn write_move_and_delete_stay_inside_workspace() {
     let dir = tempfile::tempdir().unwrap();
     let tools = tools(dir.path());

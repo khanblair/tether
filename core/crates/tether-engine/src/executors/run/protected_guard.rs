@@ -1,6 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
@@ -169,48 +169,65 @@ fn hash_content(content: &Content) -> [u8; 32] {
 
 fn changed_entries(snapshot: &Snapshot) -> Result<Vec<PathBuf>, String> {
     let current = capture_entries(&snapshot.workspace)?;
-    let mut paths = Vec::new();
-    for path in snapshot.entries.keys().chain(current.keys()) {
-        if paths.contains(path) {
-            continue;
-        }
-        if snapshot.entries.get(path).map(|entry| entry.hash)
-            != current.get(path).map(|entry| entry.hash)
-        {
-            restore_path(
-                &snapshot.workspace,
-                path,
-                snapshot.entries.get(path),
-                current.get(path),
-            )?;
-            paths.push(path.clone());
+    let changed: BTreeSet<&PathBuf> = snapshot
+        .entries
+        .keys()
+        .chain(current.keys())
+        .filter(|path| {
+            snapshot.entries.get(*path).map(|entry| entry.hash)
+                != current.get(*path).map(|entry| entry.hash)
+        })
+        .collect();
+    // Remove what a command added or changed first. A restore may replace a swapped parent (a
+    // symlink in place of a folder), and a stale entry must not remove the restored folder after.
+    for path in &changed {
+        if current.contains_key(*path) {
+            remove_path(&snapshot.workspace.join(path))?;
         }
     }
-    Ok(paths)
+    for path in &changed {
+        if let Some(previous) = snapshot.entries.get(*path) {
+            restore_path(&snapshot.workspace, path, previous)?;
+        }
+    }
+    Ok(changed.into_iter().cloned().collect())
 }
 
-fn restore_path(
-    workspace: &Path,
-    relative: &Path,
-    previous: Option<&Entry>,
-    current: Option<&Entry>,
-) -> Result<(), String> {
+fn restore_path(workspace: &Path, relative: &Path, previous: &Entry) -> Result<(), String> {
     let path = workspace.join(relative);
-    if current.is_some() {
-        remove_path(&path)?;
-    }
-    let Some(previous) = previous else {
-        return Ok(());
-    };
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("protected file restore failed: {error}"))?;
+        ensure_real_directories(workspace, parent)?;
     }
     match &previous.content {
         Content::File(bytes) => fs::write(&path, bytes),
         Content::Symlink(target) => create_symlink(target, &path),
     }
     .map_err(|error| format!("protected file restore failed: {error}"))
+}
+
+/// Makes each directory from the workspace down to `parent` a real directory. A command may have
+/// swapped one for a symlink or a file, and writing through a symlink would leave the workspace.
+/// The swapped entry is removed (a symlink is unlinked, never followed) and a directory takes its
+/// place.
+fn ensure_real_directories(workspace: &Path, parent: &Path) -> Result<(), String> {
+    let relative = parent
+        .strip_prefix(workspace)
+        .map_err(|_| "protected file restore escaped the workspace".to_owned())?;
+    let mut path = workspace.to_owned();
+    for component in relative.components() {
+        let Component::Normal(name) = component else {
+            return Err("protected file restore escaped the workspace".to_owned());
+        };
+        path.push(name);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_dir() => continue,
+            Ok(_) => remove_path(&path)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("protected file restore failed: {error}")),
+        }
+        fs::create_dir(&path).map_err(|error| format!("protected file restore failed: {error}"))?;
+    }
+    Ok(())
 }
 
 fn remove_path(path: &Path) -> Result<(), String> {
@@ -306,6 +323,58 @@ mod tests {
         assert_eq!(
             fs::read_to_string(root.path().join("AGENTS.md")).unwrap(),
             "new"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlinked_parent_never_lets_a_restore_write_outside_the_workspace() {
+        use std::os::unix::fs::symlink;
+
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join(".agents/skills/x")).unwrap();
+        fs::write(root.path().join(".agents/skills/x/SKILL.md"), "old").unwrap();
+        let snapshot = capture(root.path()).unwrap();
+        fs::remove_dir_all(root.path().join(".agents")).unwrap();
+        symlink(outside.path(), root.path().join(".agents")).unwrap();
+
+        let result = finish(Ok(report()), Some(snapshot)).unwrap();
+
+        assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+        let restored = root.path().join(".agents");
+        assert!(
+            !fs::symlink_metadata(&restored)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(
+            fs::read_to_string(restored.join("skills/x/SKILL.md")).unwrap(),
+            "old"
+        );
+        assert!(result.output.contains(".agents/skills/x/SKILL.md"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlinked_skills_folder_is_replaced_by_the_saved_folder() {
+        use std::os::unix::fs::symlink;
+
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join(".tether/skills/y")).unwrap();
+        fs::write(root.path().join(".tether/skills/y/SKILL.md"), "old").unwrap();
+        let snapshot = capture(root.path()).unwrap();
+        fs::remove_dir_all(root.path().join(".tether/skills")).unwrap();
+        symlink(outside.path(), root.path().join(".tether/skills")).unwrap();
+
+        finish(Ok(report()), Some(snapshot)).unwrap();
+
+        assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+        assert_eq!(
+            fs::read_to_string(root.path().join(".tether/skills/y/SKILL.md")).unwrap(),
+            "old"
         );
     }
 }

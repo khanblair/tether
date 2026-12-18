@@ -1,12 +1,12 @@
 //! Saved session settings, model catalog, usage, and search for the platform.
 
 use std::sync::atomic::Ordering;
-use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tether_store::{BlobStore, StoreError};
 use tether_types::{ProjectId, SessionId};
 
 use super::{SessionRuntime, SessionRuntimeError};
+use crate::storage::BLOB_MIN_AGE;
 use crate::{
     ModelView, PermissionModeView, ProviderView, ReasoningEffortView, SessionRecordView,
     SessionUsageView, TranscriptHitView,
@@ -230,7 +230,7 @@ impl SessionRuntime {
         let blobs = BlobStore::open(self.files_root.join("blobs"))
             .map_err(|_| SessionRuntimeError::Unavailable)?;
         blobs
-            .prune_unreferenced(&keep, Duration::ZERO)
+            .prune_unreferenced(&keep, BLOB_MIN_AGE)
             .map_err(|_| SessionRuntimeError::Unavailable)?;
         Ok(())
     }

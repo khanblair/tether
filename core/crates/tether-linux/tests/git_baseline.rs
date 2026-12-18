@@ -29,6 +29,8 @@ fn tree() -> (TempDir, PathBuf) {
         "bin/busybox",
         "lib/ld-musl-x86_64.so.1",
         "etc/ssl/certs/ca-certificates.crt",
+        "etc/ssl/openssl.cnf",
+        "etc/ld-musl-x86_64.path",
         "usr/lib/libcurl.so.4.8.0",
     ] {
         fs::write(rootfs.join(path), path.as_bytes()).unwrap();
@@ -38,6 +40,19 @@ fn tree() -> (TempDir, PathBuf) {
     let linux_root = directory.path().join("linux");
     fs::create_dir_all(linux_root.join("etc")).unwrap();
     (directory, linux_root)
+}
+
+#[test]
+fn modified_openssl_configuration_is_changed() {
+    let (_directory, linux_root) = tree();
+    verify_or_create(&linux_root).unwrap();
+    fs::write(
+        linux_root.join("rootfs/alpine/etc/ssl/openssl.cnf"),
+        b"modified",
+    )
+    .unwrap();
+
+    assert_changed(&verify_or_create(&linux_root), "etc/ssl/openssl.cnf");
 }
 
 fn assert_changed(result: &Result<(), BaselineError>, path: &str) {
@@ -55,8 +70,9 @@ fn first_use_creates_a_private_baseline_and_unchanged_tree_passes() {
     assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
     let baseline: serde_json::Value =
         serde_json::from_slice(&fs::read(linux_root.join("git-baseline.json")).unwrap()).unwrap();
-    assert_eq!(baseline["bin/sh"]["target"], "busybox");
-    assert!(baseline["bin/sh"]["hash"].as_str().is_some());
+    assert_eq!(baseline["version"], 2);
+    assert_eq!(baseline["files"]["bin/sh"]["target"], "busybox");
+    assert!(baseline["files"]["bin/sh"]["hash"].as_str().is_some());
     verify_or_create(&linux_root).unwrap();
 }
 
@@ -159,4 +175,68 @@ fn outside_symlink_is_changed_and_baseline_symlink_is_refused() {
     )
     .unwrap();
     assert!(verify_or_create(&linux_root).is_err());
+}
+
+/// Rewrites the saved baseline the way an older app wrote it: a bare path-to-entry map, without
+/// the files a later version added, and with another askpass script hash.
+#[cfg(unix)]
+fn downgrade_to_legacy(linux_root: &std::path::Path) {
+    let path = linux_root.join("git-baseline.json");
+    let mut saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut files = saved["files"].take();
+    let map = files.as_object_mut().unwrap();
+    map.remove("etc/ssl/openssl.cnf");
+    map.remove("etc/ld-musl-x86_64.path");
+    map["@host/etc/tether-askpass"]["hash"] = "hash-of-an-older-script".into();
+    fs::write(&path, serde_json::to_vec(&files).unwrap()).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_older_baseline_is_upgraded_when_its_files_are_unchanged() {
+    let (_directory, linux_root) = tree();
+    verify_or_create(&linux_root).unwrap();
+    downgrade_to_legacy(&linux_root);
+
+    verify_or_create(&linux_root).unwrap();
+
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(linux_root.join("git-baseline.json")).unwrap()).unwrap();
+    assert_eq!(saved["version"], 2);
+    assert!(saved["files"]["etc/ssl/openssl.cnf"]["hash"].is_string());
+    fs::write(linux_root.join("rootfs/alpine/usr/bin/git"), b"modified").unwrap();
+    assert_changed(&verify_or_create(&linux_root), "usr/bin/git");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_older_baseline_is_not_upgraded_over_a_changed_file() {
+    let (_directory, linux_root) = tree();
+    verify_or_create(&linux_root).unwrap();
+    downgrade_to_legacy(&linux_root);
+    fs::write(linux_root.join("rootfs/alpine/usr/bin/git"), b"modified").unwrap();
+
+    assert_changed(&verify_or_create(&linux_root), "usr/bin/git");
+
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(linux_root.join("git-baseline.json")).unwrap()).unwrap();
+    assert!(saved.get("version").is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_baseline_from_a_newer_app_is_invalid() {
+    let (_directory, linux_root) = tree();
+    verify_or_create(&linux_root).unwrap();
+    let path = linux_root.join("git-baseline.json");
+    let mut saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    saved["version"] = 99.into();
+    fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+
+    assert!(matches!(
+        verify_or_create(&linux_root),
+        Err(BaselineError::Invalid(_))
+    ));
 }

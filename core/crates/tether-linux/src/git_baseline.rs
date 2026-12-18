@@ -37,6 +37,13 @@ const LIBRARY_PREFIXES: &[&str] = &[
     "libpcre2-8.so",
     "libunistring.so",
 ];
+const MUSL_PATH_PREFIX: &str = "ld-musl-";
+const MUSL_PATH_SUFFIX: &str = ".path";
+
+mod monitored;
+mod upgrade;
+use monitored::{add_all_directory, add_matching_files};
+use upgrade::{BASELINE_VERSION, StoredBaseline, check_upgrade};
 
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -73,8 +80,15 @@ impl std::error::Error for BaselineError {}
 pub fn verify_or_create(linux_root: &Path) -> Result<(), BaselineError> {
     let current = collect_current(linux_root)?;
     match read_baseline(linux_root)? {
-        Some(expected) => compare(&expected, &current),
         None => write_baseline(linux_root, &current),
+        Some(stored) if stored.version == BASELINE_VERSION => compare(&stored.files, &current),
+        Some(stored) if stored.version < BASELINE_VERSION => {
+            check_upgrade(&stored.files, &current)?;
+            write_baseline(linux_root, &current)
+        }
+        Some(_) => Err(BaselineError::Invalid(
+            "Git baseline is from a newer app".into(),
+        )),
     }
 }
 
@@ -114,6 +128,8 @@ fn collect_current(linux_root: &Path) -> Result<BTreeMap<String, BaselineEntry>,
     for directory in ["usr/lib", "lib"] {
         add_matching_directory(&rootfs, directory, &mut files)?;
     }
+    add_all_directory(&rootfs, "etc/ssl", &mut files)?;
+    add_matching_files(&rootfs, "etc", &mut files)?;
     add_host_file(linux_root, "etc/tether-askpass", &mut files)?;
     Ok(files)
 }
@@ -265,9 +281,7 @@ fn compare(
     Ok(())
 }
 
-fn read_baseline(
-    linux_root: &Path,
-) -> Result<Option<BTreeMap<String, BaselineEntry>>, BaselineError> {
+fn read_baseline(linux_root: &Path) -> Result<Option<StoredBaseline>, BaselineError> {
     let path = baseline_path(linux_root);
     let metadata = match fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
@@ -286,9 +300,7 @@ fn read_baseline(
         ));
     }
     let bytes = fs::read(path).map_err(|_| BaselineError::Io("read Git baseline".into()))?;
-    serde_json::from_slice(&bytes)
-        .map(Some)
-        .map_err(|_| BaselineError::Invalid("Git baseline is not a path-to-entry map".into()))
+    upgrade::parse(&bytes).map(Some)
 }
 
 fn write_baseline(
@@ -305,8 +317,7 @@ fn write_baseline(
         std::process::id(),
         TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
-    let bytes = serde_json::to_vec_pretty(current)
-        .map_err(|_| BaselineError::Invalid("serialize Git baseline".into()))?;
+    let bytes = upgrade::to_bytes(current)?;
     let result = write_temporary(&temporary, &bytes).and_then(|()| {
         fs::rename(&temporary, &path).map_err(|_| BaselineError::Io("commit Git baseline".into()))
     });

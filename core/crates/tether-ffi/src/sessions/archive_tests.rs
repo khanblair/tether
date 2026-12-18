@@ -1,5 +1,7 @@
 //! Tests for archiving, deleting, and listing archived sessions through the runtime.
 
+use std::time::{Duration, SystemTime};
+use tether_store::BlobStore;
 use tether_store::Store;
 use tether_types::SessionStatus;
 
@@ -92,4 +94,44 @@ fn delete_removes_the_session_and_its_archive_entry() {
             .unwrap()
             .is_empty()
     );
+}
+
+fn blob_files(runtime: &crate::SessionRuntime) -> Vec<std::path::PathBuf> {
+    std::fs::read_dir(runtime.files_root.join("blobs"))
+        .unwrap()
+        .flat_map(|prefix| {
+            std::fs::read_dir(prefix.unwrap().path())
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn deleting_a_session_keeps_a_fresh_unreferenced_blob() {
+    let (_dir, _db, runtime, session, _project) = ux_runtime();
+    let blobs = BlobStore::open(runtime.files_root.join("blobs")).unwrap();
+    blobs.put(b"fresh").unwrap();
+
+    runtime.delete_session(session.as_str()).unwrap();
+
+    assert_eq!(blob_files(&runtime).len(), 1);
+}
+
+#[test]
+fn deleting_a_session_removes_an_old_unreferenced_blob() {
+    let (_dir, _db, runtime, session, _project) = ux_runtime();
+    let blobs = BlobStore::open(runtime.files_root.join("blobs")).unwrap();
+    blobs.put(b"old").unwrap();
+    for path in blob_files(&runtime) {
+        std::fs::File::open(path)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(60 * 60))
+            .unwrap();
+    }
+
+    runtime.delete_session(session.as_str()).unwrap();
+
+    assert_eq!(blob_files(&runtime).len(), 0);
 }

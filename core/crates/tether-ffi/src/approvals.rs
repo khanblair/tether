@@ -176,12 +176,25 @@ impl SessionRuntime {
     /// Returns `NotFound` when the session is not open or `Unavailable` when its actor stopped.
     pub fn disable_bypass(&self, session_id: &str) -> Result<(), SessionRuntimeError> {
         let runner = self.runner(session_id)?;
+        let previous = self
+            .runtime
+            .block_on(runner.handle.permission_mode())
+            .map_err(|_| SessionRuntimeError::Unavailable)?;
         self.runtime
             .block_on(runner.handle.disable_bypass())
             .map_err(|_| SessionRuntimeError::Unavailable)?;
-        self.store()?
-            .set_session_bypass(&SessionId::new(session_id), false)
-            .map_err(|_| SessionRuntimeError::Unavailable)
+        let result = self.store().and_then(|store| {
+            store
+                .set_session_bypass(&SessionId::new(session_id), false)
+                .map_err(|_| SessionRuntimeError::Unavailable)
+        });
+        if result.is_err() {
+            drop(
+                self.runtime
+                    .block_on(runner.handle.set_permission_mode(previous)),
+            );
+        }
+        result
     }
 
     /// Reports whether the session was in Bypass when it was last used. This is a saved reminder,

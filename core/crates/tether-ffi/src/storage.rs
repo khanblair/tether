@@ -3,7 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use std::time::Duration;
 use tether_store::{Store, StoreError};
+
+pub(crate) const BLOB_MIN_AGE: Duration = Duration::from_secs(15 * 60);
 
 /// A storage operation failed.
 #[derive(Debug, thiserror::Error, uniffi::Error)]

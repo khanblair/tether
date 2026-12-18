@@ -16,7 +16,29 @@ const ASKPASS_PATH: &str = "/usr/local/bin/tether-askpass";
 const TOKEN_FILE_ENV: &str = "TETHER_GIT_TOKEN_FILE";
 const AUTH_GUEST_DIR: &str = "/run/tether-auth";
 const AUTH_GUEST_FILE: &str = "/run/tether-auth/token";
-const ASKPASS_SCRIPT: &str = "#!/bin/sh\n# Answers git's login prompts for the host github.com only, not lookalike hosts.\ncase \"$1\" in\n  *\"//github.com'\"*|*\"@github.com'\"*) ;;\n  *) exit 1 ;;\nesac\ncase \"$1\" in\n  *sername*) printf '%s\\n' x-access-token ;;\n  *assword*) cat /run/tether-auth/token ;;\n  *) exit 1 ;;\nesac\n";
+const ASKPASS_SCRIPT: &str = r#"#!/bin/sh
+prompt=$1
+quoted=${prompt#*\'}
+[ "$quoted" != "$prompt" ] || exit 1
+url=${quoted%%\'*}
+[ "$url" != "$quoted" ] || exit 1
+case "$url" in
+  https://github.com|https://github.com/*) ;;
+  https://*@github.com|https://*@github.com/*)
+    user=${url#https://}
+    user=${user%@github.com*}
+    case "$user" in
+      ""|*[!A-Za-z0-9._-]*) exit 1 ;;
+    esac
+    ;;
+  *) exit 1 ;;
+esac
+case "$prompt" in
+  *sername*) printf '%s\n' x-access-token ;;
+  *assword*) cat /run/tether-auth/token ;;
+  *) exit 1 ;;
+esac
+"#;
 
 /// Whether guest processes may use the project's network configuration.
 ///
@@ -256,4 +278,48 @@ fn prepare_auth_dir(token_file: &Path) -> Result<PathBuf, LinuxError> {
     validate_bind_target(parent, true)?;
     validate_bind_target(token_file, false)?;
     Ok(parent.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ASKPASS_SCRIPT;
+    use std::process::Command;
+
+    #[test]
+    fn askpass_accepts_only_github_urls_in_the_prompt() {
+        let directory = tempfile::tempdir().unwrap();
+        let token = directory.path().join("token");
+        std::fs::write(&token, "secret-token\n").unwrap();
+        let script = ASKPASS_SCRIPT.replace("/run/tether-auth/token", &token.to_string_lossy());
+        // Git names the host without a path ("https://github.com") unless it keeps the path.
+        let cases = [
+            ("https://github.com", true),
+            ("https://x-access-token@github.com", true),
+            ("https://github.com/o/r", true),
+            ("https://x-access-token@github.com/o/r", true),
+            ("https://evil.example/x@github.com/o", false),
+            ("https://evil.example/x@github.com", false),
+            ("https://github.com.evil.example/x", false),
+            ("https://github.com.evil.example", false),
+            ("http://github.com", false),
+        ];
+        for (url, accepted) in cases {
+            let prompt = format!("Password for '{url}':");
+            let output = Command::new("sh")
+                .arg("-c")
+                .arg(&script)
+                .arg("askpass")
+                .arg(prompt)
+                .output()
+                .unwrap();
+            assert_eq!(output.status.success(), accepted, "{url}");
+            assert_accepted_output(&output.stdout, accepted, url);
+        }
+    }
+
+    fn assert_accepted_output(output: &[u8], accepted: bool, url: &str) {
+        if accepted {
+            assert_eq!(output, b"secret-token\n", "{url}");
+        }
+    }
 }

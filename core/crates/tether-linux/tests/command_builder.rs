@@ -469,13 +469,16 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
     std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
     fs::set_permissions(&fake_cat, permissions).unwrap();
     for (prompt, expected) in [
-        ("Username for 'https://github.com': ", "x-access-token\n"),
         (
-            "Password for 'https://github.com': ",
+            "Username for 'https://github.com/o/r': ",
+            "x-access-token\n",
+        ),
+        (
+            "Password for 'https://github.com/o/r': ",
             "github-token-12345\n",
         ),
         (
-            "Password for 'https://x-access-token@github.com': ",
+            "Password for 'https://x-access-token@github.com/o/r': ",
             "github-token-12345\n",
         ),
     ] {
@@ -509,7 +512,7 @@ fn git_auth_binds_and_tests_the_github_only_askpass_script() {
     }
     let empty = std::process::Command::new("sh")
         .arg(&script)
-        .arg("Password for 'https://github.com': ")
+        .arg("Password for 'https://github.com/o/r': ")
         .env("PATH", format!("{}:/bin:/usr/bin", cat_dir.display()))
         .env("TETHER_TEST_TOKEN", "")
         .output()

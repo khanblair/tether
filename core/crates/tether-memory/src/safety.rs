@@ -77,9 +77,12 @@ fn token_length(tail: &str, prefix_length: usize) -> usize {
 fn is_invisible(character: char) -> bool {
     matches!(
         character,
-        '\u{200b}'..='\u{200f}'
+        '\u{00ad}'
+            | '\u{034f}'
+            | '\u{200b}'..='\u{200f}'
             | '\u{202a}'..='\u{202e}'
             | '\u{2060}'..='\u{206f}'
+            | '\u{e0000}'..='\u{e007f}'
             | '\u{feff}'
     )
 }

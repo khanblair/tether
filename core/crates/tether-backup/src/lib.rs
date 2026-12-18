@@ -8,6 +8,7 @@ pub mod create;
 pub mod crypt;
 pub mod manifest;
 pub mod read;
+mod read_copy;
 
 mod create_support;
 

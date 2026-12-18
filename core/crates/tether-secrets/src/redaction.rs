@@ -257,8 +257,9 @@ fn redact_header_line(line: &str, mask: &str) -> String {
 
 fn is_authorization_header(line: &str) -> bool {
     let trimmed = line.trim_start();
-    trimmed.len() >= "authorization:".len()
-        && trimmed[.."authorization:".len()].eq_ignore_ascii_case("authorization:")
+    trimmed
+        .get(.."authorization:".len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("authorization:"))
 }
 
 fn base64(input: &str) -> String {

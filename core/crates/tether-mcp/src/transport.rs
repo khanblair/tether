@@ -31,6 +31,16 @@ impl BodyStream {
         Self { receiver }
     }
 
+    #[cfg(test)]
+    pub(crate) fn from_results(chunks: Vec<Result<Vec<u8>, String>>) -> Self {
+        let (sender, receiver) = mpsc::channel(chunks.len().max(1));
+        for chunk in chunks {
+            drop(sender.try_send(chunk));
+        }
+        drop(sender);
+        Self { receiver }
+    }
+
     /// Returns the next chunk.
     ///
     /// # Errors
@@ -154,6 +164,12 @@ pub enum McpError {
     /// The request deadline elapsed.
     #[error("MCP server {server}: request timed out")]
     Timeout {
+        /// Server display name.
+        server: String,
+    },
+    /// The server response exceeded the local size limit.
+    #[error("MCP server {server}: response is too large")]
+    ResponseTooLarge {
         /// Server display name.
         server: String,
     },

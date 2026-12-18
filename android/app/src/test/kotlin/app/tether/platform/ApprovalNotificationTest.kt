@@ -48,5 +48,7 @@ class ApprovalNotificationTest {
         }
 
         override fun setAppForeground(foreground: Boolean) = Unit
+
+        override fun lastReply(): String = ""
     }
 }

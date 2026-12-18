@@ -1,5 +1,6 @@
 package app.tether.platform
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -56,6 +57,7 @@ class ApprovalNotificationPlatform(
     private val context: Context,
 ) : NotifyPlatform {
     private val notificationsBySession = ConcurrentHashMap<String, MutableSet<Int>>()
+    private val finished = TurnFinishedNotices(context)
 
     override fun showApproval(
         sessionId: String,
@@ -64,12 +66,27 @@ class ApprovalNotificationPlatform(
         target: String,
         summary: String,
     ) {
-        val permission = ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS)
-        if (!canPostNotifications(context) || permission != PackageManager.PERMISSION_GRANTED) {
-            return
-        }
+        if (!mayPostNotice(context)) return
         val id = notificationId(toolCallId)
         val content = buildApprovalNotificationContent(tool, target, summary)
+        // The tool and its target can hold a command or a secret, so they show only when the phone
+        // is unlocked. A locked phone shows the public version: no target, no buttons.
+        val locked =
+            NotificationCompat
+                .Builder(context, APPROVAL_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setContentTitle(context.getString(R.string.platform_approval_needed))
+                .setContentIntent(openIntent(sessionId))
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .build()
+        val allow =
+            NotificationCompat.Action
+                .Builder(
+                    0,
+                    context.getString(R.string.platform_approval_allow),
+                    answerIntent(ApprovalAction.ALLOW, sessionId, toolCallId),
+                ).setAuthenticationRequired(true)
+                .build()
         val notice =
             NotificationCompat
                 .Builder(context, APPROVAL_CHANNEL_ID)
@@ -77,13 +94,11 @@ class ApprovalNotificationPlatform(
                 .setContentTitle(content.title)
                 .setContentText(content.collapsed)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(content.expanded))
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(locked)
                 .setContentIntent(openIntent(sessionId))
+                .addAction(allow)
                 .addAction(
-                    0,
-                    context.getString(R.string.platform_approval_allow),
-                    answerIntent(ApprovalAction.ALLOW, sessionId, toolCallId),
-                ).addAction(
                     0,
                     context.getString(R.string.platform_approval_deny),
                     answerIntent(ApprovalAction.DENY, sessionId, toolCallId),
@@ -94,7 +109,7 @@ class ApprovalNotificationPlatform(
                 ).setAutoCancel(true)
                 .build()
         notificationsBySession.computeIfAbsent(sessionId) { ConcurrentHashMap.newKeySet() }.add(id)
-        NotificationManagerCompat.from(context).notify(id, notice)
+        postIfAllowed(context, id, notice)
     }
 
     override fun showQuestion(
@@ -104,12 +119,13 @@ class ApprovalNotificationPlatform(
         options: List<String>,
     ) = Unit
 
+    /** Shows what a turn that ended in the background did, and opens the session on a tap. */
     override fun showTurnFinished(
         sessionId: String,
         title: String,
         ok: Boolean,
         message: String,
-    ) = Unit
+    ) = finished.show(sessionId, ok, message)
 
     override fun updateRunProgress(
         sessionId: String,
@@ -156,6 +172,28 @@ class ApprovalNotificationPlatform(
 private fun canPostNotifications(context: Context): Boolean =
     !AgentSessionRegistry.isAppForeground() &&
         NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+/** True when a notice may show now: the app is in the background and the user allows notices. */
+internal fun mayPostNotice(context: Context): Boolean =
+    canPostNotifications(context) &&
+        ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
+/** Posts [notice] when the notification permission is granted. The check sits here, beside the
+ * call, so lint can see it.
+ */
+internal fun postIfAllowed(
+    context: Context,
+    id: Int,
+    notice: Notification,
+) {
+    if (ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+        return
+    }
+    NotificationManagerCompat.from(context).notify(id, notice)
+}
 
 /** Answers an approval from a lock-screen action through the same open-session registry as the
  * UI.

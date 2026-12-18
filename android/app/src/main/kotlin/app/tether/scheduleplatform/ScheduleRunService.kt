@@ -104,7 +104,7 @@ class ScheduleRunService : Service() {
         val module = module()
         module.launchInBackground { module.scheduleGateway.rescheduleAll() }
         if (isMissedRun(run.status)) {
-            notices.finished(taskId, success = false)
+            notices.finished(RunResult(taskId, success = false))
             return
         }
         loadTask(taskId, run)?.let { task -> runTask(taskId, run, task) }
@@ -149,7 +149,7 @@ class ScheduleRunService : Service() {
         val blocked = ScheduleRunChecks(this, module()).failure(task.draft)
         if (blocked != null) {
             finish(run, "blocked", blocked, null)
-            notices.finished(taskId, success = false)
+            notices.finished(RunResult(taskId, task.draft.title, success = false, reason = blocked))
             return
         }
         runSession(taskId, run, task)
@@ -195,17 +195,39 @@ class ScheduleRunService : Service() {
             val outcome = runTurn(connection, prompt, bypass)
             val status = outcome.status.toRunStatus()
             finish(run, status, approvalReason(status) ?: failureNote(outcome.failure), sessionId)
-            notices.finished(
-                taskId,
-                status == "completed",
-                sessionId.takeIf { status == "waiting_approval" },
-            )
+            notices.finished(resultOf(task, status, outcome, connection))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             finish(run, "failed", "Scheduled run failed; open the session for details", sessionId)
-            notices.finished(taskId, success = false)
+            val reason = getString(R.string.scheduled_failed_reason)
+            notices.finished(
+                RunResult(taskId, task.draft.title, false, sessionId = sessionId, reason = reason),
+            )
         }
+    }
+
+    /**
+     * The result notice of a run that reached a terminal status. A finished run tells what it did
+     * in its last reply. A run that failed or waits for approval tells why, because its last
+     * reply is only the middle of the work.
+     */
+    private fun resultOf(
+        task: ScheduleTaskView,
+        status: String,
+        outcome: TurnOutcome,
+        connection: SessionConnection,
+    ): RunResult {
+        val completed = status == "completed"
+        return RunResult(
+            taskId = task.id,
+            taskTitle = task.draft.title,
+            success = completed,
+            awaitingApproval = status == "waiting_approval",
+            sessionId = connection.sessionId,
+            reply = if (completed) runCatching { connection.lastReply() }.getOrDefault("") else "",
+            reason = approvalReason(status) ?: failureNote(outcome.failure),
+        )
     }
 
     /**

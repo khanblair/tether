@@ -64,5 +64,7 @@ class AgentPlatformTest {
         override fun deny(toolCallId: String) = Unit
 
         override fun setAppForeground(foreground: Boolean) = Unit
+
+        override fun lastReply(): String = ""
     }
 }

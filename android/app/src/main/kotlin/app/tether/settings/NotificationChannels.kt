@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.tether.R
+import app.tether.updates.UPDATE_CHANNEL_ID
 
 /**
  * One notification channel the app creates. The importance decides how each kind of notification
@@ -58,6 +59,12 @@ val TETHER_CHANNELS: List<ChannelSpec> =
             id = "scheduled_tasks",
             nameRes = R.string.scheduled_channel_name,
             descriptionRes = R.string.scheduled_channel_description,
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
+        ),
+        ChannelSpec(
+            id = UPDATE_CHANNEL_ID,
+            nameRes = R.string.settings_area_channel_updates,
+            descriptionRes = R.string.settings_area_channel_updates_desc,
             importance = NotificationManager.IMPORTANCE_DEFAULT,
         ),
         ChannelSpec(

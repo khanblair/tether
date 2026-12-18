@@ -26,6 +26,8 @@ internal class PackageInstallerUpdateInstaller(
 
     private val resultAction = context.packageName + ".UPDATE_INSTALL_RESULT"
 
+    private val marker = InstallMarker(context)
+
     override fun canRequestInstalls(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     override fun openInstallPermissionSettings() {
@@ -59,6 +61,9 @@ internal class PackageInstallerUpdateInstaller(
             try {
                 receiver = registerResultReceiver(listener)
                 copyApk(session, apk)
+                // Android ends the app while it installs. The new version reads this mark on its
+                // first start and tells the person that the update is installed.
+                marker.mark(System.currentTimeMillis())
                 session.commit(resultIntent(sessionId).intentSender)
                 committed = true
             } catch (e: IOException) {
@@ -67,6 +72,7 @@ internal class PackageInstallerUpdateInstaller(
                 if (!committed) {
                     // Any failure before the commit, not only an IOException, must stop listening and
                     // free the session; a later exception still reaches the caller.
+                    marker.clear()
                     receiver?.unregister()
                     session.abandon()
                 }
@@ -144,6 +150,7 @@ internal class PackageInstallerUpdateInstaller(
             if (status == PackageInstaller.STATUS_SUCCESS) {
                 listener.onSuccess()
             } else {
+                marker.clear()
                 listener.onFailure(installFailureFor(status) ?: InstallFailure.Other)
             }
         }

@@ -8,7 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -21,6 +24,7 @@ import app.tether.greeting.GreetingKind
 import app.tether.greeting.StartGreeting
 import app.tether.greeting.Suggestion
 import app.tether.greeting.SuggestionSaver
+import app.tether.platform.clearTurnNotice
 import app.tether.session.FirstMessageSaver
 import app.tether.session.SessionConnection
 import app.tether.session.SessionSheetEnv
@@ -45,6 +49,11 @@ internal fun SessionRoute(
 ) {
     val onBack: () -> Unit = nav::back
     val scope = rememberCoroutineScope()
+    // The finished-turn notice of this session has done its job once the session is on screen.
+    val context = LocalContext.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        sessionId?.let { clearTurnNotice(context, it) }
+    }
     val screenMissing = stringResource(R.string.compose_command_screen_missing)
     val startMessages = rememberStartMessages()
     val changeFailed = stringResource(R.string.session_error_settings)

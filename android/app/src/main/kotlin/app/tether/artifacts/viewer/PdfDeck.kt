@@ -32,26 +32,41 @@ private const val TITLE_SUBTITLE_GAP_PT = 12f
 private const val SHRINK = 0.9f
 private const val MAX_SHRINKS = 6
 
-/** The pages of a deck: one 16:9 page per slide, numbered "n / N" at the bottom right. */
+/**
+ * The pages of a deck: one 16:9 page per slide, numbered "n / N" at the bottom right. A slide that
+ * is still too tall after the last shrink continues on more pages with the same number, so no text
+ * is lost.
+ */
 internal fun deckPages(markdown: String): List<PdfPage> {
     val slides = splitDeck(markdown)
     val pages =
-        slides.mapIndexed { index, slide ->
-            slidePage(slide, "${index + 1} / ${slides.size}")
+        slides.flatMapIndexed { index, slide ->
+            slidePages(slide, "${index + 1} / ${slides.size}")
         }
-    return pages.ifEmpty { listOf(slidePage("", "")) }
+    return pages.ifEmpty { slidePages("", "") }
 }
 
-private fun slidePage(
+private fun slidePages(
     slide: String,
     footer: String,
-): PdfPage {
+): List<PdfPage> {
     val blocks = splitMarkdown(slide)
     val title = isTitleSlide(slide)
     val pieces = fitSlide(blocks, title)
+    val groups = paginate(pieces.map { it.height }, SLIDE_CONTENT_HEIGHT.toFloat())
+    if (groups.size > 1) {
+        return groups.map { group ->
+            slidePage(group.map { pieces[it] }, footer)
+        }
+    }
     val centering = if (title) listOf(spacerPiece(centerOffset(pieces))) else emptyList()
-    return PdfPage(SLIDE_WIDTH, SLIDE_HEIGHT, SLIDE_MARGIN.toFloat(), centering + pieces, footer)
+    return listOf(slidePage(centering + pieces, footer))
 }
+
+private fun slidePage(
+    pieces: List<PdfPiece>,
+    footer: String,
+) = PdfPage(SLIDE_WIDTH, SLIDE_HEIGHT, SLIDE_MARGIN.toFloat(), pieces, footer)
 
 /** The space above a title slide's content that centers it vertically. */
 private fun centerOffset(pieces: List<PdfPiece>): Float =

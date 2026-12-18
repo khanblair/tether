@@ -159,6 +159,21 @@ impl Store {
     /// # Errors
     /// Returns an error when the transcript cannot be read or written.
     pub fn repair_interrupted(&mut self, session_id: &SessionId) -> Result<(), StoreError> {
+        self.repair_unanswered(
+            session_id,
+            "This call was interrupted when the app stopped. Its effect is unknown. Check the current state before you retry it.",
+        )
+    }
+
+    /// Adds synthetic results for calls left open when a turn ended.
+    ///
+    /// # Errors
+    /// Returns an error when the transcript cannot be read or written.
+    pub fn repair_unanswered(
+        &mut self,
+        session_id: &SessionId,
+        text: &str,
+    ) -> Result<(), StoreError> {
         let messages = self.messages(session_id)?;
         let parts = || messages.iter().flat_map(|message| &message.parts);
         let calls = parts()
@@ -180,7 +195,7 @@ impl Store {
                 &[MessagePart::ToolResult {
                     tool_call_id: call,
                     is_error: true,
-                    text: "This call was interrupted when the app stopped. Its effect is unknown. Check the current state before you retry it.".into(),
+                    text: text.into(),
                     result_ref: Some("synthetic".into()),
                 }],
                 0,

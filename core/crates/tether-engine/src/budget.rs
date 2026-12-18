@@ -14,9 +14,9 @@ use crate::usage::utc_day_from_ms;
 struct GateState {
     paused: Option<BudgetScope>,
     continued_session: Option<u64>,
-    continued_day: Option<u64>,
+    continued_day: Option<(String, u64)>,
     warned_session: bool,
-    warned_day: bool,
+    warned_day: Option<String>,
     continue_requested: bool,
     price: PriceGate,
 }
@@ -48,12 +48,13 @@ pub(crate) struct CheckTarget<'a> {
 }
 
 /// One budget scope with its spend, its limit, and any amount already allowed past it.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct ScopeSpend {
     scope: BudgetScope,
     spent: u64,
     limit: u64,
     saved_continued: Option<u64>,
+    day: Option<String>,
 }
 
 impl BudgetGate {
@@ -72,7 +73,7 @@ impl BudgetGate {
             && (state.paused.is_some() || state.price == PriceGate::Paused)
         {
             state.continue_requested = true;
-            self.notify.notify_waiters();
+            self.notify.notify_one();
         }
     }
 
@@ -89,6 +90,7 @@ impl BudgetGate {
     ) -> Result<(), CoreError> {
         let settings = store.budgets().map_err(|_| storage_error())?;
         let day = utc_day_from_ms(now_ms);
+        self.reset_day(&day)?;
         let day_spent = store
             .usage_totals(&day)
             .map_err(|_| storage_error())?
@@ -110,6 +112,7 @@ impl BudgetGate {
                 spent: session_spent,
                 limit,
                 saved_continued: override_limit.and_then(|value| value.1),
+                day: None,
             };
             self.check_scope(store, target, usage).await?;
         }
@@ -119,6 +122,7 @@ impl BudgetGate {
                 spent: day_spent,
                 limit,
                 saved_continued: None,
+                day: Some(day),
             };
             self.check_scope(store, target, usage).await?;
         }
@@ -165,15 +169,15 @@ impl BudgetGate {
         target: CheckTarget<'_>,
         usage: ScopeSpend,
     ) -> Result<(), CoreError> {
-        self.emit_warning_if_needed(target, usage)?;
-        if !self.reached(usage) {
+        self.emit_warning_if_needed(target, &usage)?;
+        if !self.reached(&usage) {
             return Ok(());
         }
-        self.pause(store, target, usage)?;
+        self.pause(store, target, &usage)?;
         tokio::select! {
             () = target.cancel.cancelled() => Err(cancelled()),
             () = self.notify.notified() => {
-                self.finish_continue(store, target, usage)
+                self.finish_continue(store, target, &usage)
             },
         }
     }
@@ -181,15 +185,18 @@ impl BudgetGate {
     fn emit_warning_if_needed(
         &self,
         target: CheckTarget<'_>,
-        usage: ScopeSpend,
+        usage: &ScopeSpend,
     ) -> Result<(), CoreError> {
         let mut state = self.state.lock().map_err(|_| storage_error())?;
         let warned = match usage.scope {
-            BudgetScope::Session => &mut state.warned_session,
-            BudgetScope::Day => &mut state.warned_day,
+            BudgetScope::Session => state.warned_session,
+            BudgetScope::Day => state.warned_day.as_deref() == usage.day.as_deref(),
         };
-        if !*warned && usage.spent.saturating_mul(100) >= usage.limit.saturating_mul(80) {
-            *warned = true;
+        if !warned && usage.spent.saturating_mul(100) >= usage.limit.saturating_mul(80) {
+            match usage.scope {
+                BudgetScope::Session => state.warned_session = true,
+                BudgetScope::Day => state.warned_day.clone_from(&usage.day),
+            }
             target.sink.on_event(CoreEvent::BudgetWarning {
                 session_id: target.session.id.clone(),
                 scope: usage.scope,
@@ -205,7 +212,7 @@ impl BudgetGate {
         &self,
         store: &mut Store,
         target: CheckTarget<'_>,
-        usage: ScopeSpend,
+        usage: &ScopeSpend,
     ) -> Result<(), CoreError> {
         let mut state = self.state.lock().map_err(|_| storage_error())?;
         state.paused = Some(usage.scope);
@@ -262,7 +269,7 @@ impl BudgetGate {
         &self,
         store: &Store,
         target: CheckTarget<'_>,
-        usage: ScopeSpend,
+        usage: &ScopeSpend,
     ) -> Result<(), CoreError> {
         let mut state = self.state.lock().map_err(|_| storage_error())?;
         if !state.continue_requested {
@@ -277,22 +284,46 @@ impl BudgetGate {
                     .set_continued_past(&target.session.id, usage.spent)
                     .map_err(|_| storage_error())?;
             }
-            BudgetScope::Day => state.continued_day = Some(usage.spent),
+            BudgetScope::Day => {
+                state.continued_day = usage.day.clone().map(|day| (day, usage.spent));
+            }
         }
         drop(state);
         Self::resume(store, target)
     }
 
-    fn reached(&self, usage: ScopeSpend) -> bool {
+    fn reached(&self, usage: &ScopeSpend) -> bool {
         let continued = usage.saved_continued.or_else(|| {
             self.state.lock().ok().and_then(|state| match usage.scope {
                 BudgetScope::Session => state.continued_session,
-                BudgetScope::Day => state.continued_day,
+                BudgetScope::Day => state
+                    .continued_day
+                    .as_ref()
+                    .and_then(|(day, anchor)| (usage.day.as_ref() == Some(day)).then_some(*anchor)),
             })
         });
         continued.map_or(usage.spent >= usage.limit, |anchor| {
             usage.spent >= anchor.saturating_add(usage.limit / 5)
         })
+    }
+
+    fn reset_day(&self, day: &str) -> Result<(), CoreError> {
+        let mut state = self.state.lock().map_err(|_| storage_error())?;
+        if state
+            .continued_day
+            .as_ref()
+            .is_some_and(|(continued_day, _)| continued_day != day)
+        {
+            state.continued_day = None;
+        }
+        if state
+            .warned_day
+            .as_deref()
+            .is_some_and(|warned_day| warned_day != day)
+        {
+            state.warned_day = None;
+        }
+        Ok(())
     }
 }
 
@@ -327,3 +358,7 @@ fn cancelled() -> CoreError {
 #[cfg(test)]
 #[path = "budget_price_tests.rs"]
 mod price_tests;
+
+#[cfg(test)]
+#[path = "budget_tests.rs"]
+mod tests;

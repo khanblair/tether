@@ -129,6 +129,10 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         version: 29,
         sql: include_str!("../migrations/0029_session_bypass.sql"),
     },
+    Migration {
+        version: 30,
+        sql: include_str!("../migrations/0030_rebuild_message_fts.sql"),
+    },
 ];
 
 /// The schema version kept in `PRAGMA user_version`. A new database reports 0.

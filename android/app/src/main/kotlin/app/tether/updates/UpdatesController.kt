@@ -80,9 +80,18 @@ class UpdatesController(
         }
     }
 
-    /** Closes the update prompt for the release it shows, and remembers that across launches. */
+    /**
+     * Closes the update prompt. At the offer (Available) it closes it for that version and
+     * remembers that across launches. At any later step it only hides the sheet of that step, for
+     * now, so a download goes on and the next step opens the sheet again.
+     */
     fun dismissPrompt() {
-        val version = state.value.release?.version ?: return
+        val current = state.value
+        val version = current.release?.version ?: return
+        if (current.phase != UpdatePhase.Available) {
+            mutableState.update { it.copy(promptHiddenPhase = current.phase) }
+            return
+        }
         mutableState.update { it.copy(promptDismissedVersion = version) }
         scope.launch { call { store.dismissPrompt(version) } }
     }
@@ -98,17 +107,21 @@ class UpdatesController(
                 phase = UpdatePhase.Available,
                 release = release,
                 promptDismissedVersion = null,
+                promptHiddenPhase = null,
                 problem = null,
             )
         }
     }
 
-    /** Checks in the background when the last check is over 12 hours old. Failures stay silent. */
+    /**
+     * Checks in the background when a check is due (see [checkDue]). It runs at launch and each
+     * time the app comes to the front. Failures stay silent and do not count as a check.
+     */
     fun checkIfDue() {
         if (!automaticChecksEnabled) return
         scope.launch {
-            val last = withContext(io) { store.lastCheckMs() }
-            val due = last == null || clock() - last >= CHECK_INTERVAL_MS
+            val holdsRelease = state.value.release != null
+            val due = withContext(io) { checkDue(store, currentVersion, clock(), holdsRelease) }
             if (!due) return@launch
             val before = reserveCheck(showChecking = false) ?: return@launch
             runCheck(manual = false, before = before)
@@ -155,6 +168,7 @@ class UpdatesController(
                 phase = UpdatePhase.Downloading,
                 downloadedBytes = 0L,
                 totalBytes = release.apkSizeBytes,
+                promptHiddenPhase = null,
                 problem = null,
             )
         }
@@ -186,7 +200,11 @@ class UpdatesController(
             !installer.installsInApp -> installer.openStorePage()
             !installer.canRequestInstalls() ->
                 mutableState.update {
-                    it.copy(phase = UpdatePhase.NeedsPermission, problem = null)
+                    it.copy(
+                        phase = UpdatePhase.NeedsPermission,
+                        promptHiddenPhase = null,
+                        problem = null,
+                    )
                 }
             else -> startInstall(path)
         }
@@ -211,14 +229,10 @@ class UpdatesController(
     ) {
         try {
             val result = call { gateway.check(currentVersion) }
-            // The store is written before the lock, which only covers quick state changes.
-            remember(
-                // The newer version to remember: the one found, none when up to date, else the old.
-                result.fold(
-                    onSuccess = { (it as? UpdateCheckView.Available)?.release?.version },
-                    onFailure = { state.value.release?.version ?: state.value.knownNewerVersion },
-                ),
-            )
+            // A failed check is not recorded, so one failure (for example no network at launch)
+            // does not silence the next checks. The store is written before the lock, which only
+            // covers quick state changes.
+            result.onSuccess { remember((it as? UpdateCheckView.Available)?.release?.version) }
             synchronized(checkLock) {
                 // Free the slot first: a state collector that runs inline may ask for a new check
                 // the moment the result is published, and it must find the slot free.
@@ -304,7 +318,9 @@ class UpdatesController(
     }
 
     private fun startInstall(path: String) {
-        mutableState.update { it.copy(phase = UpdatePhase.Installing, problem = null) }
+        mutableState.update {
+            it.copy(phase = UpdatePhase.Installing, promptHiddenPhase = null, problem = null)
+        }
         val listener =
             object : InstallListener {
                 override fun onConfirmationShown() = Unit
@@ -358,7 +374,6 @@ class UpdatesController(
         }
 
     private companion object {
-        const val CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
         const val CANCEL_RETRY_MS = 100L
         val CHECKABLE =
             setOf(UpdatePhase.Idle, UpdatePhase.UpToDate, UpdatePhase.Available, UpdatePhase.Failed)

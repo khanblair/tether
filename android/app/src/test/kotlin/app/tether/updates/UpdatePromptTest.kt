@@ -71,6 +71,17 @@ class UpdatePromptStateTest {
     fun aPolicyWithoutABannerShowsNoPrompt() {
         assertFalse(state(UpdatePhase.Available, banner = false).showPrompt)
     }
+
+    @Test
+    fun aHiddenStepHidesItsOwnSheetOnly() {
+        val hidden =
+            state(
+                UpdatePhase.Downloading,
+            ).copy(promptHiddenPhase = UpdatePhase.Downloading)
+        assertFalse(hidden.showPrompt)
+        assertTrue(hidden.copy(phase = UpdatePhase.Ready).showPrompt)
+        assertTrue(hidden.copy(phase = UpdatePhase.Failed).showPrompt)
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,17 +90,19 @@ class UpdatePromptControllerTest {
     private val store = FakeUpdateStore()
     private var now = 100L * HOUR_MS
 
-    private fun TestScope.controller(isDebuggable: Boolean = false) =
-        UpdatesController(
-            gateway = gateway,
-            installer = FakeUpdateInstaller(),
-            store = store,
-            currentVersion = "0.0.2",
-            scope = this,
-            io = StandardTestDispatcher(testScheduler),
-            clock = { now },
-            isDebuggable = isDebuggable,
-        )
+    private fun TestScope.controller(
+        isDebuggable: Boolean = false,
+        installer: FakeUpdateInstaller = FakeUpdateInstaller(),
+    ) = UpdatesController(
+        gateway = gateway,
+        installer = installer,
+        store = store,
+        currentVersion = "0.0.2",
+        scope = this,
+        io = StandardTestDispatcher(testScheduler),
+        clock = { now },
+        isDebuggable = isDebuggable,
+    )
 
     @Test
     fun theCheckAtStartOpensThePromptForANewerRelease() =
@@ -164,5 +177,75 @@ class UpdatePromptControllerTest {
             c.dismissPrompt()
             advanceUntilIdle()
             assertNull(store.dismissed)
+        }
+
+    @Test
+    fun aNewerVersionFromAnEarlierLaunchOpensThePromptBeforeTheTimerIsDue() =
+        runTest {
+            store.last = now - HOUR_MS
+            store.available = "0.0.3"
+            gateway.checkResult = UpdateCheckView.Available(releaseView())
+            val c = controller()
+            c.restore()
+            c.checkIfDue()
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls.size)
+            assertTrue(c.state.value.showPrompt)
+            c.checkIfDue()
+            advanceUntilIdle()
+            assertEquals(1, gateway.calls.size)
+        }
+
+    @Test
+    fun aKnownVersionThePersonClosedDoesNotForceACheck() =
+        runTest {
+            store.last = now - HOUR_MS
+            store.available = "0.0.3"
+            store.dismissed = "0.0.3"
+            val c = controller()
+            c.restore()
+            c.checkIfDue()
+            advanceUntilIdle()
+            assertTrue(gateway.calls.isEmpty())
+            assertTrue(c.state.value.updateAvailable)
+        }
+
+    @Test
+    fun theSheetStepsAsideForTheBackgroundDownloadAndComesBackWhenItIsReady() =
+        runTest {
+            gateway.checkResult = UpdateCheckView.Available(releaseView())
+            val c = controller()
+            c.checkNow()
+            advanceUntilIdle()
+            var shownDuring: Boolean? = null
+            gateway.onDownload = {
+                c.dismissPrompt()
+                shownDuring = c.state.value.showPrompt
+            }
+            c.download()
+            advanceUntilIdle()
+            assertEquals(false, shownDuring)
+            assertNull(store.dismissed)
+            assertEquals(UpdatePhase.Ready, c.state.value.phase)
+            assertTrue(c.state.value.showPrompt)
+        }
+
+    @Test
+    fun laterAtReadyHidesTheSheetForNowAndSavesNothing() =
+        runTest {
+            gateway.checkResult = UpdateCheckView.Available(releaseView())
+            val c = controller(installer = FakeUpdateInstaller().apply { canInstall = false })
+            c.checkNow()
+            advanceUntilIdle()
+            c.download()
+            advanceUntilIdle()
+            c.dismissPrompt()
+            advanceUntilIdle()
+            assertEquals(UpdatePhase.Ready, c.state.value.phase)
+            assertFalse(c.state.value.showPrompt)
+            assertNull(store.dismissed)
+            c.install()
+            assertEquals(UpdatePhase.NeedsPermission, c.state.value.phase)
+            assertTrue(c.state.value.showPrompt)
         }
 }

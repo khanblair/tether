@@ -3,8 +3,11 @@ package app.tether.updates
 import androidx.annotation.StringRes
 import app.tether.R
 
-/** A button on the update card. Each action maps to one call on the update controller. */
-enum class UpdateAction { Check, Download, Cancel, Install, OpenSettings, OpenStore }
+/**
+ * A button on the update card or sheet. Each action maps to one call on the update controller.
+ * Dismiss closes the update sheet: for good at the offer, for now at any later step.
+ */
+enum class UpdateAction { Check, Download, Cancel, Install, OpenSettings, OpenStore, Dismiss }
 
 /**
  * What the update card shows for one state. It holds string resource ids and flags only, so a
@@ -129,7 +132,7 @@ private fun failedCard(state: UpdatesUiState) =
     )
 
 /** Install when the APK is verified, else a fresh download or the store, else a new check. */
-private fun failedPrimary(state: UpdatesUiState): UpdateAction =
+internal fun failedPrimary(state: UpdatesUiState): UpdateAction =
     when {
         state.installsInApp && state.apkPath != null -> UpdateAction.Install
         state.release != null ->

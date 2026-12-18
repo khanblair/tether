@@ -124,14 +124,14 @@ class UpdatesControllerTest {
         }
 
     @Test
-    fun the_background_check_runs_only_when_twelve_hours_have_passed() =
+    fun the_background_check_runs_only_when_six_hours_have_passed() =
         runTest {
             val c = controller()
-            store.last = now - 11 * HOUR_MS
+            store.last = now - 5 * HOUR_MS
             c.checkIfDue()
             advanceUntilIdle()
             assertTrue(gateway.calls.isEmpty())
-            store.last = now - 12 * HOUR_MS
+            store.last = now - 6 * HOUR_MS
             c.checkIfDue()
             advanceUntilIdle()
             assertEquals(listOf("check:0.0.2"), gateway.calls)
@@ -427,31 +427,32 @@ class UpdatesControllerTest {
         }
 
     @Test
-    fun a_failed_background_check_counts_for_the_throttle_and_keeps_the_known_version() =
+    fun a_failed_background_check_is_not_recorded_and_keeps_the_known_version() =
         runTest {
             store.available = "0.0.3"
+            store.last = now - 7 * HOUR_MS
             val c = controller()
             c.restore()
             advanceUntilIdle()
             gateway.failNext = UpdaterException.Network()
             c.checkIfDue()
             advanceUntilIdle()
-            assertEquals(now, store.last)
+            assertEquals(now - 7 * HOUR_MS, store.last)
             assertEquals("0.0.3", store.available)
             assertEquals(1, gateway.calls.count { it.startsWith("check") })
             c.checkIfDue()
             advanceUntilIdle()
-            assertEquals(1, gateway.calls.count { it.startsWith("check") })
+            assertEquals(2, gateway.calls.count { it.startsWith("check") })
         }
 
     @Test
-    fun a_failed_manual_check_is_recorded_too() =
+    fun a_failed_manual_check_is_not_recorded_either() =
         runTest {
             val c = controller()
             gateway.failNext = UpdaterException.Network()
             c.checkNow()
             advanceUntilIdle()
-            assertEquals(now, store.last)
+            assertNull(store.last)
             assertNull(store.available)
         }
 

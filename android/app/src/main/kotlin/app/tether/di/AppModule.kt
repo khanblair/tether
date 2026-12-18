@@ -152,7 +152,7 @@ class AppModule(
 
     /** The public client ID of the GitHub OAuth app for the device flow. Blank when not set. */
     private val githubClientId: String = context.getString(R.string.github_oauth_client_id)
-    val shareInbox = ShareInbox()
+    val shareInbox = ShareInbox(ownPackage = context.packageName)
     val shareIntake: ShareIntake by lazy {
         ShareIntake(sessionStarter::start, CoreShareFileStore(databasePath, workspacesRoot))
     }

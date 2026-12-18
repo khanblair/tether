@@ -29,6 +29,7 @@ data class SharedText(
 
 /** Keeps an incoming share until the user picks a project. */
 class ShareInbox(
+    private val ownPackage: String = "",
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + io),
 ) {
@@ -80,7 +81,11 @@ class ShareInbox(
         pendingValue.value = null
     }
 
+    /** The shared files. Only a `content://` URI of another app is read, see [isShareableUri]. */
     private fun sharedUris(intent: Intent): List<Uri> =
+        allSharedUris(intent).filter { isShareableUri(it.scheme, it.authority, ownPackage) }
+
+    private fun allSharedUris(intent: Intent): List<Uri> =
         if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
             IntentCompat
                 .getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
@@ -129,4 +134,20 @@ class ShareInbox(
     companion object {
         private const val MAX_SHARED_TEXT = 32_768
     }
+}
+
+/**
+ * True when a shared file may be read: it is a `content://` URI, and its provider is not this app's
+ * own. A `file://` URI would open any file this app's user id can read, and one of this app's own
+ * providers would hand back its own private files, so neither is read from a share.
+ */
+internal fun isShareableUri(
+    scheme: String?,
+    authority: String?,
+    ownPackage: String,
+): Boolean {
+    if (!"content".equals(scheme, ignoreCase = true)) return false
+    val provider = authority.orEmpty().lowercase()
+    val own = ownPackage.lowercase()
+    return own.isEmpty() || (provider != own && !provider.startsWith("$own."))
 }

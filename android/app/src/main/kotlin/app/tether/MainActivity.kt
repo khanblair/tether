@@ -94,8 +94,12 @@ class MainActivity : ComponentActivity() {
         }
         requestNotificationsOnFirstRun()
         val module = (application as TetherApp).module
-        module.shareInbox.accept(intent, contentResolver)
-        module.acceptNavigationIntent(intent)
+        // A recreation (rotation, theme or locale change, process restore) hands back the launch
+        // intent again. The first launch already used it, so a restored activity must not.
+        if (savedInstanceState == null) {
+            module.shareInbox.accept(intent, contentResolver)
+            module.acceptNavigationIntent(intent)
+        }
         setContent {
             val mode by module.themeMode.collectAsStateWithLifecycle()
             val locked by (application as TetherApp).appLock.locked.collectAsStateWithLifecycle()

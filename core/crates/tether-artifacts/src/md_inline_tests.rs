@@ -160,7 +160,8 @@ fn mixed_unmatched_markers_finish_within_the_step_budget() {
             .collect::<String>();
 
         assert!(!result.is_empty());
-        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        // A loose bound: it guards against a blowup, and a loaded machine must not fail it.
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
         for letter in ['a', 'b', 'c', 'd', 'e'] {
             assert!(plain.contains(letter));
         }

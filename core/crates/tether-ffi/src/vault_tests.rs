@@ -351,3 +351,29 @@ fn vault_sync_keeps_two_sided_edits_and_reports_platform_failure() {
     assert!(runtime.read("Note.conflict-shared.md").is_ok());
     assert!(runtime.sync_with_platform(Arc::new(FailingFolder)).is_err());
 }
+
+#[test]
+fn import_order_puts_notes_first_and_the_catalog_last_whatever_the_listing_order() {
+    let names = |files: &[(String, std::path::PathBuf)]| {
+        files
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>()
+    };
+    let make = |list: &[&str]| {
+        list.iter()
+            .map(|name| ((*name).to_owned(), std::path::PathBuf::from(name)))
+            .collect::<Vec<_>>()
+    };
+    let expected = ["Note.md", "image.png", "zeta.md", "index.md", "log.md"];
+
+    for listing in [
+        ["log.md", "zeta.md", "index.md", "image.png", "Note.md"],
+        ["Note.md", "image.png", "index.md", "log.md", "zeta.md"],
+        ["index.md", "Note.md", "log.md", "zeta.md", "image.png"],
+    ] {
+        let mut files = make(&listing);
+        crate::vault_archive::sort_for_import(&mut files);
+        assert_eq!(names(&files), expected);
+    }
+}

@@ -108,6 +108,7 @@ fn import_staged(
     if files.iter().any(|(path, _)| reserved_path(path)) {
         return Err(VaultRuntimeError::InvalidPath);
     }
+    sort_for_import(&mut files);
     let mut report = VaultImportReportView::default();
     for (relative, source) in files {
         if !allowed_file(&source) {
@@ -117,6 +118,18 @@ fn import_staged(
         import_file(root, &relative, &source, date, &mut report)?;
     }
     Ok(report)
+}
+
+/// Puts the files in an order that does not depend on the file system. Writing a note adds lines
+/// to the catalog and the log, so those two come last: a note that arrives with its lines then
+/// leaves the destination equal to the archive, and the two are skipped, not counted as conflicts.
+/// Directory listings are sorted on some systems and arbitrary on others, so the result must not
+/// follow them.
+pub(crate) fn sort_for_import(files: &mut [(String, PathBuf)]) {
+    files.sort_by(|left, right| {
+        let catalog = |path: &str| matches!(path, "index.md" | "log.md");
+        (catalog(&left.0), &left.0).cmp(&(catalog(&right.0), &right.0))
+    });
 }
 
 fn collect_files(

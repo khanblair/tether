@@ -107,7 +107,7 @@ flavor declares `MANAGE_EXTERNAL_STORAGE` only for its optional shared projects 
 |---|---|---|---|
 | Approvals | High (heads-up) | "Run in sandbox: `pytest -q`" or "Edit 3 files in app/" | Allow, Deny, Open |
 | Agent running | Low (silent, ongoing) | Project, current step, elapsed time | Interrupt, Open |
-| Run results | Default | "Session finished: 4 files changed, tests passing" or the failure | Open, Review diff |
+| Run results | Default | The session title, then a glimpse of what was done: the first lines of the last reply with the Markdown marks removed (one line collapsed, up to 6 lines and 500 characters expanded), or the plain reason when the turn failed. A scheduled task shows its name, the outcome, and the same glimpse, with a Task details action | A tap opens the session (the task when no session started) |
 | CI | Default | "CI failed on tether/fix-login: 2 tests" | Open |
 | Linux mode setup | Low | Download and install progress | Cancel |
 | Linux session | Low, ongoing | Linux shell and server activity | Open |
@@ -116,7 +116,8 @@ Rules:
 - One ongoing notification per running session; it is updated in place, never stacked.
 - Approval notifications for edits show a summary only; full diffs need the app.
 - Notification text follows ui-rules.md writing rules; no key material, no file contents beyond a 1-line command.
-- On the lock screen, approval notifications show only the project name and "Approval needed" unless the user allows full content in Settings.
+- Run results show while Tether is in the background, whether the person is in another app or the screen is off. They never show for a turn the person stopped. A newer result for a session replaces its older one.
+- On the lock screen, approval, run result, and scheduled task notifications show only what happened ("Approval needed", "Turn finished", "Scheduled task finished"), never the tool target or the reply. The details show once the screen lock is cleared (`VISIBILITY_PRIVATE` with a public version). Allow on an approval also needs the screen lock cleared (`setAuthenticationRequired`).
 
 ## 7. Mobile screens and gestures
 

@@ -8,12 +8,15 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import app.tether.MainActivity
 import app.tether.R
+import app.tether.platform.PrefsRunGlimpseSetting
+import app.tether.platform.RunGlimpseSetting
 import app.tether.platform.glimpseLine
 import app.tether.platform.glimpseText
 
 /** The notices a scheduled run shows: the running notice with Stop, and the result notice. */
 internal class ScheduleRunNotices(
     private val context: Context,
+    private val glimpseSetting: RunGlimpseSetting = PrefsRunGlimpseSetting(context),
 ) {
     fun notifyRunning(
         taskId: String,
@@ -26,7 +29,8 @@ internal class ScheduleRunNotices(
 
     fun finished(result: RunResult) {
         val outcome = context.getString(finishedTitleRes(result.success, result.awaitingApproval))
-        val content = runResultContent(result.taskTitle, outcome, result.reply, result.reason)
+        val shown = result.withGlimpse(glimpseSetting.enabled())
+        val content = runResultContent(shown.taskTitle, outcome, shown.reply, shown.reason)
         // The lock screen shows only the outcome. The task name and what was done wait for the
         // unlock, because the reply can hold private text.
         val locked =
@@ -186,3 +190,10 @@ internal fun runResultContent(
         RunResultContent(taskTitle, outcome, line, text)
     }
 }
+
+/**
+ * The result a notice may show. With the glimpse off, the notice names the task and the outcome
+ * and shows no result text.
+ */
+internal fun RunResult.withGlimpse(enabled: Boolean): RunResult =
+    if (enabled) this else copy(reply = "", reason = null)

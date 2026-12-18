@@ -215,7 +215,12 @@ private fun NavGraphBuilder.notificationAndPrivacyRoutes(nav: TetherNav) {
                 viewModel(
                     factory =
                         viewModelFactory {
-                            initializer { NotificationsViewModel(deps.notifications) }
+                            initializer {
+                                NotificationsViewModel(
+                                    deps.notifications,
+                                    deps.runGlimpse,
+                                )
+                            }
                         },
                 ),
             onBack = nav::back,

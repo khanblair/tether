@@ -1,6 +1,7 @@
 package app.tether.settings
 
 import app.tether.core.generated.ProviderView
+import app.tether.platform.RunGlimpseSetting
 import app.tether.review.ReviewGateway
 import app.tether.review.ReviewModelChoice
 import app.tether.review.ReviewResult
@@ -154,4 +155,15 @@ class FakeNotifications(
     override fun importance(channelId: String): Int? = importances[channelId]
 
     override fun canAskForPermission(): Boolean = canAsk
+}
+
+/** The glimpse setting in memory. */
+class FakeRunGlimpse(
+    var on: Boolean = true,
+) : RunGlimpseSetting {
+    override fun enabled(): Boolean = on
+
+    override fun save(enabled: Boolean) {
+        on = enabled
+    }
 }

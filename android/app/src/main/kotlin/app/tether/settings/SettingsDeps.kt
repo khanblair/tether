@@ -2,6 +2,8 @@ package app.tether.settings
 
 import android.content.Context
 import app.tether.di.AppModule
+import app.tether.platform.PrefsRunGlimpseSetting
+import app.tether.platform.RunGlimpseSetting
 import app.tether.storage.AppStatsSource
 import app.tether.storage.SystemAppStatsSource
 
@@ -50,4 +52,7 @@ class SettingsDeps(
 
     /** Notification state from the system. */
     val notifications: NotificationSource = SystemNotificationSource(context)
+
+    /** Whether a finished-run notice shows a glimpse of the result. */
+    val runGlimpse: RunGlimpseSetting = PrefsRunGlimpseSetting(context)
 }

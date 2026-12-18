@@ -78,6 +78,11 @@
     <string name="settings_area_channel_finished_desc">Default importance.</string>
     <string name="settings_area_channel_budget">Budget and errors</string>
     <string name="settings_area_channel_budget_desc">Heads-up when a limit or an error stops work.</string>
+    <string name="settings_area_channel_updates">App updates</string>
+    <string name="settings_area_channel_updates_desc">Tells you when an update is installed.</string>
+    <string name="settings_area_notice_results_section">Finished runs</string>
+    <string name="settings_area_notice_results">Show results in notices</string>
+    <string name="settings_area_notice_results_body">The notice for a finished turn or scheduled task shows a short glimpse of what it did. Turn this off to show only that it finished. The lock screen never shows the result.</string>
     <string name="settings_area_selected">Selected</string>
 
     <!-- Privacy and the app lock. -->

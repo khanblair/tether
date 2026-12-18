@@ -84,3 +84,19 @@ private fun clip(
     val cut = if (space > limit / 2) room.take(space) else room
     return cut.trimEnd() + ELLIPSIS
 }
+
+/**
+ * The result text a notice may show: nothing when the person turned the glimpse off, otherwise the
+ * reply of a turn that worked or the message of one that failed.
+ */
+internal fun noticeResultText(
+    enabled: Boolean,
+    ok: Boolean,
+    reply: String,
+    message: String,
+): String =
+    when {
+        !enabled -> ""
+        ok -> reply
+        else -> message
+    }

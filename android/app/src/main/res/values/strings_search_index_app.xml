@@ -5,6 +5,7 @@
     <string name="search_words_accent">colour swatch hue palette</string>
     <string name="search_words_allow_access">storage permission manage external</string>
     <string name="search_words_allow_notifications">permission alerts</string>
+    <string name="search_words_notice_results">glimpse preview summary private lock screen</string>
     <string name="search_words_api_key">token secret password</string>
     <string name="search_words_app_lock">fingerprint face pin passcode lock</string>
     <string name="search_words_appearance">theme dark light colors text size font</string>

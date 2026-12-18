@@ -3,6 +3,7 @@ package app.tether.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -61,6 +62,19 @@ fun NotificationsScreen(
         }
         SectionTitle(text = stringResource(R.string.settings_area_channels))
         ChannelRows(state.channels, onOpenChannel)
+        SectionTitle(text = stringResource(R.string.settings_area_notice_results_section))
+        ListGroup {
+            ListRow(
+                title = stringResource(R.string.settings_area_notice_results),
+                subtitle = stringResource(R.string.settings_area_notice_results_body),
+                trailing = {
+                    Switch(
+                        checked = state.showResults,
+                        onCheckedChange = viewModel::setShowResults,
+                    )
+                },
+            )
+        }
     }
 }
 

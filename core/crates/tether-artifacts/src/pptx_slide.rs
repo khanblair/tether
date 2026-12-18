@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::deck::{DeckSlide, SlideLayout, parse_deck};
 use crate::md_blocks::Block;
 use crate::md_inline::Inline;
-use crate::ooxml::xml_text;
+use crate::ooxml::{allowed_link_target, xml_text};
 
 const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const PRESENTATION_NS: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -262,7 +262,7 @@ fn run(inline: &Inline, style: ParagraphStyle, links: &mut LinkState) -> String 
     if code {
         properties.push_str("<a:latin typeface=\"Consolas\"/>");
     }
-    if let Some(url) = inline.link.as_deref() {
+    if let Some(url) = inline.link.as_deref().and_then(allowed_link_target) {
         let id = links.id_for(url);
         properties.push_str(&format!("<a:hlinkClick r:id=\"rId{id}\"/>"));
     }

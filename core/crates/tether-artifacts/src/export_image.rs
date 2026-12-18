@@ -103,7 +103,7 @@ pub(crate) fn png_color(fill: Option<&str>) -> [u8; 4] {
     let Some(hex) = fill.and_then(|value| value.strip_prefix('#')) else {
         return [32, 32, 32, 255];
     };
-    if hex.len() != 6 && hex.len() != 8 {
+    if !hex.is_ascii() || (hex.len() != 6 && hex.len() != 8) {
         return [32, 32, 32, 255];
     }
     let parsed = (0..hex.len())

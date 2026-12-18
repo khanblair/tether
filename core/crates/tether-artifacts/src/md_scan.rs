@@ -30,10 +30,23 @@ impl ScanIndex {
                 ')' => parentheses.push(index),
                 _ => {}
             }
-            for (slot, marker) in ["***", "**", "*", "__", "_"].iter().enumerate() {
-                if text[index..].starts_with(marker) {
-                    markers[slot].push(index);
+            match character {
+                '*' => {
+                    if text[index..].starts_with("***") {
+                        markers[0].push(index);
+                    }
+                    if text[index..].starts_with("**") {
+                        markers[1].push(index);
+                    }
+                    markers[2].push(index);
                 }
+                '_' => {
+                    if text[index..].starts_with("__") {
+                        markers[3].push(index);
+                    }
+                    markers[4].push(index);
+                }
+                _ => {}
             }
         }
         Self {

@@ -219,6 +219,21 @@ fn repeated_links_share_relationships_and_external_targets() {
 }
 
 #[test]
+fn docx_allows_only_safe_external_link_schemes() {
+    let mut archive = package(
+        "[http](http://one.test) [https](HTTPS://two.test) [mail](mailto:one@test) [file](file:///etc/passwd) [script](javascript:alert(1)) [data](data:text/plain,x) [unc](\\\\server\\share) [relative](docs/readme) [empty]()",
+    );
+    let document = part(&mut archive, "word/document.xml");
+    let relationships = part(&mut archive, "word/_rels/document.xml.rels");
+
+    assert_eq!(relationships.matches("TargetMode=\"External\"").count(), 3);
+    assert_eq!(document.matches("<w:hyperlink").count(), 3);
+    for label in ["file", "script", "data", "unc", "relative", "empty"] {
+        assert!(document.contains(label));
+    }
+}
+
+#[test]
 fn every_list_has_its_own_numbering_so_a_new_list_starts_at_one() {
     // A shared abstract numbering with a start override still continues the count in some
     // renderers (Quick Look showed 4 and 5 for a second list), so each list gets its own.

@@ -145,3 +145,63 @@ fn emphasis_nests_a_few_levels_deep_as_before() {
         [("a ", true, false), ("b", true, true), (" c", true, false)]
     );
 }
+
+#[test]
+fn mixed_unmatched_markers_finish_within_the_step_budget() {
+    let source = "*a_b**c__d***e";
+    for repeat in [200, 2_000] {
+        let input = source.repeat(repeat);
+        let started = std::time::Instant::now();
+
+        let result = parse_inlines(&input);
+        let plain = result
+            .iter()
+            .map(|inline| inline.text.as_str())
+            .collect::<String>();
+
+        assert!(!result.is_empty());
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        for letter in ['a', 'b', 'c', 'd', 'e'] {
+            assert!(plain.contains(letter));
+        }
+    }
+}
+
+#[test]
+fn mixed_emphasis_keeps_its_existing_run_shape() {
+    let actual = parse_inlines("**bold _it_ text** and *em*");
+
+    let expected = vec![
+        run("bold ", true, false, false, None),
+        run("it", true, true, false, None),
+        run(" text", true, false, false, None),
+        run(" and ", false, false, false, None),
+        run("em", false, true, false, None),
+    ];
+
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn a_large_valid_inline_document_reaches_its_last_line() {
+    let mut input = "**a** _b_ `code`\n".repeat(2_000);
+    input.push_str("**last** _last_ `lastcode`");
+
+    let result = parse_inlines(&input);
+
+    assert!(
+        result
+            .iter()
+            .any(|inline| inline.text == "last" && inline.bold)
+    );
+    assert!(
+        result
+            .iter()
+            .any(|inline| inline.text == "last" && inline.italic)
+    );
+    assert!(
+        result
+            .iter()
+            .any(|inline| inline.text == "lastcode" && inline.code)
+    );
+}

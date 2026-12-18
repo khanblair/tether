@@ -22,6 +22,19 @@ pub(crate) fn xml_text(text: &str) -> String {
     output
 }
 
+pub(crate) fn allowed_link_target(target: &str) -> Option<&str> {
+    let target = target.trim();
+    let scheme = target.split_once(':')?.0;
+    if matches!(
+        scheme.to_ascii_lowercase().as_str(),
+        "http" | "https" | "mailto"
+    ) {
+        Some(target)
+    } else {
+        None
+    }
+}
+
 pub(crate) fn zip_file(
     zip: &mut ZipWriter<std::io::Cursor<Vec<u8>>>,
     options: SimpleFileOptions,

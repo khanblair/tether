@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::docx_parts::{LIST_LEVELS, ListKind, NumberingState};
 use crate::md_blocks::{Block, parse_blocks};
 use crate::md_inline::Inline;
-use crate::ooxml::xml_text;
+use crate::ooxml::{allowed_link_target, xml_text};
 
 pub(crate) struct DocumentBody {
     pub(crate) xml: String,
@@ -168,7 +168,7 @@ impl BodyWriter {
         reason = "Hyperlink XML is bounded by the Markdown body."
     )]
     fn write_inline(&mut self, inline: &Inline, force_bold: bool) {
-        let Some(url) = inline.link.as_deref() else {
+        let Some(url) = inline.link.as_deref().and_then(allowed_link_target) else {
             self.write_run(inline, force_bold, false);
             return;
         };

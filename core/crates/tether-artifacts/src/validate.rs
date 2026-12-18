@@ -4,6 +4,7 @@ use crate::payload::{ArtifactPayload, DesignElement};
 
 pub(crate) const MAX_BYTES: usize = 5 * 1024 * 1024;
 pub(crate) const MAX_TEXT_BYTES: usize = 5 * 1024 * 1024;
+pub(crate) const MAX_ELEMENTS: usize = 2_000;
 
 impl ArtifactPayload {
     #[expect(
@@ -156,6 +157,11 @@ fn validate_svg(text: &str) -> Result<(), ArtifactError> {
 }
 
 fn validate_elements(elements: &[DesignElement]) -> Result<(), ArtifactError> {
+    if elements.len() > MAX_ELEMENTS {
+        return Err(ArtifactError::Invalid(format!(
+            "A design can have at most {MAX_ELEMENTS} elements."
+        )));
+    }
     let mut ids = std::collections::HashSet::new();
     for element in elements {
         validate_element(element)?;

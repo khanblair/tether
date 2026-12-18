@@ -1,4 +1,5 @@
 use crate::md_scan::ScanIndex;
+use std::cell::Cell;
 
 /// One run of text with its marks.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -28,11 +29,21 @@ struct Marks {
 /// markers cannot overflow the stack.
 const MAX_EMPHASIS_DEPTH: u8 = 16;
 
+struct Ctx<'a> {
+    scan: &'a ScanIndex,
+    steps: &'a Cell<usize>,
+}
+
 /// Parses the supported inline Markdown without returning an error.
 #[must_use]
 pub fn parse_inlines(text: &str) -> Vec<Inline> {
     let scan = ScanIndex::new(text);
-    parse_range(text, 0, None, Marks::default(), &scan).0
+    let steps = Cell::new(text.len().saturating_mul(32).saturating_add(4096));
+    let ctx = Ctx {
+        scan: &scan,
+        steps: &steps,
+    };
+    parse_range(text, 0, None, Marks::default(), &ctx).0
 }
 
 fn parse_range(
@@ -40,11 +51,12 @@ fn parse_range(
     mut index: usize,
     closing: Option<&str>,
     marks: Marks,
-    scan: &ScanIndex,
+    ctx: &Ctx<'_>,
 ) -> (Vec<Inline>, usize, bool) {
     let mut output = Vec::new();
     let mut after_image = false;
     while index < text.len() {
+        spend_step(ctx.steps);
         if let Some(marker) = closing
             && text[index..].starts_with(marker)
         {
@@ -55,17 +67,17 @@ fn parse_range(
             index = next;
             continue;
         }
-        if let Some(next) = parse_image_or_link(text, index, marks, &mut output, scan) {
+        if let Some(next) = parse_image_or_link(text, index, marks, &mut output, ctx) {
             after_image = text[index..].starts_with("![");
             index = next;
             continue;
         }
-        if let Some(next) = parse_code_inline(text, index, &mut output, scan) {
+        if let Some(next) = parse_code_inline(text, index, &mut output, ctx.scan) {
             after_image = false;
             index = next;
             continue;
         }
-        if let Some((next, inner)) = parse_marked(text, index, marks, scan) {
+        if let Some((next, inner)) = parse_marked(text, index, marks, ctx) {
             after_image = false;
             output.extend(inner);
             index = next;
@@ -82,6 +94,14 @@ fn parse_range(
         }
     }
     (output, index, closing.is_none())
+}
+
+#[inline]
+fn spend_step(steps: &Cell<usize>) {
+    let remaining = steps.get();
+    if remaining > 0 {
+        steps.set(remaining - 1);
+    }
 }
 
 fn parse_escape(text: &str, index: usize, output: &mut Vec<Inline>, marks: Marks) -> Option<usize> {
@@ -105,7 +125,7 @@ fn parse_image_or_link(
     index: usize,
     marks: Marks,
     output: &mut Vec<Inline>,
-    scan: &ScanIndex,
+    ctx: &Ctx<'_>,
 ) -> Option<usize> {
     let image = text[index..].starts_with("![");
     let link = image || text[index..].starts_with('[');
@@ -113,19 +133,23 @@ fn parse_image_or_link(
         return None;
     }
     let label_start = index + usize::from(image) + 1;
-    let label_end = scan.find_unescaped(label_start, ']')?;
+    let label_end = ctx.scan.find_unescaped(label_start, ']')?;
     if text.get(label_end + 1..)?.chars().next()? != '(' {
         return None;
     }
     let url_start = label_end + 2;
-    let url_end = scan.find_unescaped(url_start, ')')?;
+    let url_end = ctx.scan.find_unescaped(url_start, ')')?;
     let url = &text[url_start..url_end];
     let label = &text[label_start..label_end];
     if image {
         append_new(output, label, marks, None);
     } else {
         let nested_scan = ScanIndex::new(label);
-        let (mut inlines, _, _) = parse_range(label, 0, None, marks, &nested_scan);
+        let nested_ctx = Ctx {
+            scan: &nested_scan,
+            steps: ctx.steps,
+        };
+        let (mut inlines, _, _) = parse_range(label, 0, None, marks, &nested_ctx);
         for inline in &mut inlines {
             inline.link = Some(url.to_owned());
         }
@@ -160,10 +184,13 @@ fn parse_marked(
     text: &str,
     index: usize,
     marks: Marks,
-    scan: &ScanIndex,
+    ctx: &Ctx<'_>,
 ) -> Option<(usize, Vec<Inline>)> {
     let (marker, bold, italic) = opening_marker(text, index)?;
-    if marks.depth >= MAX_EMPHASIS_DEPTH || !scan.has_marker_after(marker, index + marker.len()) {
+    if ctx.steps.get() == 0
+        || marks.depth >= MAX_EMPHASIS_DEPTH
+        || !ctx.scan.has_marker_after(marker, index + marker.len())
+    {
         return None;
     }
     let inner_marks = Marks {
@@ -173,7 +200,7 @@ fn parse_marked(
         depth: marks.depth + 1,
     };
     let (inner, next, matched) =
-        parse_range(text, index + marker.len(), Some(marker), inner_marks, scan);
+        parse_range(text, index + marker.len(), Some(marker), inner_marks, ctx);
     matched.then_some((next, inner))
 }
 

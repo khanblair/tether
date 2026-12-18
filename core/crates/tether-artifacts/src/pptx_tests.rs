@@ -348,6 +348,21 @@ fn inline_marks_and_links_write_run_properties_and_distinct_relationships() {
 }
 
 #[test]
+fn pptx_allows_only_safe_external_link_schemes() {
+    let mut archive = package(
+        "[http](http://one.test) [https](HTTPS://two.test) [mail](mailto:one@test) [file](file:///etc/passwd) [script](javascript:alert(1)) [data](data:text/plain,x) [unc](\\\\server\\share) [relative](docs/readme) [empty]()",
+    );
+    let slide = part(&mut archive, "ppt/slides/slide1.xml");
+    let relationships = part(&mut archive, "ppt/slides/_rels/slide1.xml.rels");
+
+    assert_eq!(relationships.matches("TargetMode=\"External\"").count(), 3);
+    assert_eq!(slide.matches("<a:hlinkClick").count(), 3);
+    for label in ["file", "script", "data", "unc", "relative", "empty"] {
+        assert!(slide.contains(label));
+    }
+}
+
+#[test]
 fn code_blocks_keep_one_monospace_paragraph_per_line_and_leading_spaces() {
     let mut archive = package("```rust\n  first\n second\n```");
     let slide = part(&mut archive, "ppt/slides/slide1.xml");

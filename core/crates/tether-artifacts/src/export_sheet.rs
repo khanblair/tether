@@ -1,9 +1,11 @@
+use std::collections::{HashMap, HashSet};
+
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::error::ArtifactError;
 use crate::model::Artifact;
 use crate::ooxml::{xml_text, zip_file};
-use crate::payload::{ArtifactPayload, Sheet};
+use crate::payload::{ArtifactPayload, CellFormat, Formula, Sheet};
 
 pub(crate) fn csv(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
     let rows: Vec<Vec<String>> = match &a.payload {
@@ -86,9 +88,10 @@ pub(crate) fn xlsx(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
     let mut relationships = String::from(
         "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
     );
+    let mut used_names = HashSet::new();
     for (index, sheet) in workbook.sheets.iter().enumerate() {
         let number = index + 1;
-        let name = excel_sheet_name(&sheet.name, number);
+        let name = excel_sheet_name(&sheet.name, number, &mut used_names);
         workbook_xml.push_str(&format!(
             "<sheet name=\"{}\" sheetId=\"{number}\" r:id=\"rId{number}\"/>",
             xml_text(&name)
@@ -125,6 +128,7 @@ pub(crate) fn xlsx(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
     reason = "worksheet XML is bounded by the artifact payload limit"
 )]
 fn worksheet_xml(sheet: &Sheet) -> String {
+    let (formulas, formats) = worksheet_indexes(sheet);
     let mut xml = String::from(
         "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>",
     );
@@ -133,26 +137,22 @@ fn worksheet_xml(sheet: &Sheet) -> String {
         xml.push_str(&format!("<row r=\"{row_number}\">"));
         for (column_index, value) in row.iter().enumerate() {
             let address = format!("{}{}", excel_column(column_index), row_number);
-            if let Some(formula) = sheet
-                .formulas
-                .iter()
-                .find(|formula| formula.cell.eq_ignore_ascii_case(&address))
-            {
+            if let Some(formula) = formulas.get(&address.to_ascii_uppercase()) {
                 xml.push_str(&format!(
                     "<c r=\"{address}\"><f>{}</f></c>",
                     xml_text(formula.expression.trim_start_matches('='))
                 ));
             } else {
-                let kind = sheet
-                    .cell_formats
-                    .iter()
-                    .find(|format| format.cell.eq_ignore_ascii_case(&address))
+                let kind = formats
+                    .get(&address.to_ascii_uppercase())
                     .map(|format| format.kind.as_str());
                 match kind {
-                    Some("number") if value.parse::<f64>().is_ok() => xml.push_str(&format!(
-                        "<c r=\"{address}\"><v>{}</v></c>",
-                        xml_text(value)
-                    )),
+                    Some("number") if value.parse::<f64>().is_ok_and(f64::is_finite) => {
+                        xml.push_str(&format!(
+                            "<c r=\"{address}\"><v>{}</v></c>",
+                            xml_text(value)
+                        ));
+                    }
                     Some("boolean") => xml.push_str(&format!(
                         "<c r=\"{address}\" t=\"b\"><v>{}</v></c>",
                         u8::from(value.eq_ignore_ascii_case("true"))
@@ -170,6 +170,20 @@ fn worksheet_xml(sheet: &Sheet) -> String {
     xml
 }
 
+fn worksheet_indexes(sheet: &Sheet) -> (HashMap<String, &Formula>, HashMap<String, &CellFormat>) {
+    let formulas = sheet
+        .formulas
+        .iter()
+        .map(|formula| (formula.cell.to_ascii_uppercase(), formula))
+        .collect();
+    let formats = sheet
+        .cell_formats
+        .iter()
+        .map(|format| (format.cell.to_ascii_uppercase(), format))
+        .collect();
+    (formulas, formats)
+}
+
 pub(crate) fn excel_column(mut index: usize) -> String {
     let mut name = String::new();
     loop {
@@ -182,13 +196,34 @@ pub(crate) fn excel_column(mut index: usize) -> String {
     name
 }
 
-fn excel_sheet_name(name: &str, number: usize) -> String {
+fn excel_sheet_name(name: &str, number: usize, used_names: &mut HashSet<String>) -> String {
     let clean = clean_sheet_name(name).chars().take(31).collect::<String>();
-    if clean.trim().is_empty() {
+    let base = if clean.trim().is_empty() {
         format!("Sheet {number}")
     } else {
         clean
+    };
+    for occurrence in 1.. {
+        let suffix = if occurrence == 1 {
+            String::new()
+        } else {
+            format!(" ({occurrence})")
+        };
+        let suffix_length = suffix.chars().count();
+        let candidate = if suffix_length >= 31 {
+            suffix.chars().take(31).collect()
+        } else {
+            format!(
+                "{}{}",
+                base.chars().take(31 - suffix_length).collect::<String>(),
+                suffix
+            )
+        };
+        if used_names.insert(candidate.to_ascii_lowercase()) {
+            return candidate;
+        }
     }
+    base.chars().take(31).collect()
 }
 
 pub(crate) fn excel_table_sheet_name(name: &str) -> String {

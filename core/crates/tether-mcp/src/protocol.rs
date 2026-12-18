@@ -7,6 +7,11 @@ use tokio_util::sync::CancellationToken;
 use crate::session::McpSession;
 use crate::transport::{BodyStream, HttpReply, McpError};
 
+#[cfg(test)]
+pub(crate) const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
+#[cfg(not(test))]
+const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+
 #[expect(
     clippy::excessive_nesting,
     reason = "SSE messages require an event loop inside a response loop"
@@ -124,6 +129,11 @@ async fn read_body(
 ) -> Result<Vec<u8>, McpError> {
     let mut bytes = Vec::new();
     while let Some(chunk) = next_body(body, session, expected_id, cancel).await? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+            return Err(McpError::ResponseTooLarge {
+                server: session.server_name().to_owned(),
+            });
+        }
         bytes.extend_from_slice(&chunk);
     }
     Ok(bytes)

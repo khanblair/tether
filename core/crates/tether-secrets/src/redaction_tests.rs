@@ -40,6 +40,19 @@ fn ordinary_text_is_kept() {
 }
 
 #[test]
+fn multibyte_lines_are_kept_without_panicking() {
+    let redactor = Redactor::default();
+    for line in [
+        "你好世界你好世界",
+        "😀😀😀😀😀",
+        "éééééééééééééééééééé",
+        "mixed 你好 😀 é text",
+    ] {
+        assert_eq!(redactor.redact(line), line);
+    }
+}
+
+#[test]
 fn s7_export_shapes_and_registered_values_are_hidden() {
     let vault_value = Secret::from_text("vault-private-value-12345");
     let mut redactor = Redactor::default();

@@ -156,6 +156,10 @@ fn change_memory_hash(manifest: &mut BackupManifest) {
     file.sha256 = "0".repeat(64);
 }
 
+fn exceed_extraction_cap(manifest: &mut BackupManifest) {
+    manifest.files[0].bytes = crate::read_copy::MAX_EXTRACTED_BYTES + 1;
+}
+
 #[test]
 fn creates_and_verifies_plain_backup_with_manifest_hashes() {
     let (temp, input) = fixture();
@@ -427,6 +431,28 @@ fn refuses_entry_that_holds_more_than_declared() {
 
     assert!(extract(&smaller, &temp.path().join("work"), None, &output, None).is_err());
     assert!(!output.join("memory/MEMORY.md").exists());
+    assert_eq!(fs::read_dir(output.join("memory")).unwrap().count(), 0);
+}
+
+#[test]
+fn refuses_manifest_over_extraction_cap_before_writing() {
+    let (temp, input) = fixture();
+    let original = create_backup(&temp, &input, None);
+    let oversized = temp.path().join("oversized.zip");
+    rewrite_backup(
+        &original,
+        &oversized,
+        None,
+        false,
+        Some(exceed_extraction_cap),
+    );
+    let output = temp.path().join("oversized-output");
+
+    assert!(matches!(
+        extract(&oversized, &temp.path().join("work"), None, &output, None),
+        Err(BackupError::Corrupt)
+    ));
+    assert!(!output.exists());
 }
 
 #[test]

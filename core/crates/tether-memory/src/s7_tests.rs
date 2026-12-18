@@ -31,3 +31,4 @@ fn memory_text_redacts_each_supported_key_shape() {
         "[REDACTED] ".repeat(8) + "[REDACTED]"
     );
 }
+

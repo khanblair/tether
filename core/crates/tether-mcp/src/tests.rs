@@ -86,6 +86,14 @@ fn initialize_reply() -> HttpReply {
     }
 }
 
+fn response_body(body: BodyStream) -> HttpReply {
+    HttpReply {
+        status: 200,
+        headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+        body,
+    }
+}
+
 #[tokio::test]
 async fn handshake_sends_client_info_and_session_headers() {
     let transport = Arc::new(FakeTransport::new(vec![
@@ -157,4 +165,46 @@ async fn sse_reply_handles_split_events_and_ping() {
     let ping: Value = serde_json::from_slice(&posts[3].body).unwrap();
     assert_eq!(ping["id"], 9);
     assert_eq!(ping["result"], serde_json::json!({}));
+}
+
+#[tokio::test]
+async fn non_sse_response_under_limit_is_read() {
+    let mut body = br#"{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}"#.to_vec();
+    body.resize(crate::protocol::MAX_RESPONSE_BYTES - 1, b' ');
+    let transport = Arc::new(FakeTransport::new(vec![
+        initialize_reply(),
+        empty_reply(202),
+        response_body(BodyStream::from_chunks(vec![body])),
+    ]));
+    let cancel = CancellationToken::new();
+    let mut session = McpSession::connect(config(), transport, cancel.clone())
+        .await
+        .unwrap();
+
+    let listing = session.list_tools(&cancel).await.unwrap();
+
+    assert_eq!(listing.tools.len(), 0);
+}
+
+#[tokio::test]
+async fn non_sse_response_stops_before_reading_past_limit() {
+    let first = vec![b'x'; crate::protocol::MAX_RESPONSE_BYTES / 2];
+    let second = vec![b'x'; crate::protocol::MAX_RESPONSE_BYTES / 2 + 1];
+    let transport = Arc::new(FakeTransport::new(vec![
+        initialize_reply(),
+        empty_reply(202),
+        response_body(BodyStream::from_results(vec![
+            Ok(first),
+            Ok(second),
+            Err("tail was read".to_owned()),
+        ])),
+    ]));
+    let cancel = CancellationToken::new();
+    let mut session = McpSession::connect(config(), transport, cancel.clone())
+        .await
+        .unwrap();
+
+    let result = session.list_tools(&cancel).await;
+
+    assert!(matches!(result, Err(McpError::ResponseTooLarge { .. })));
 }

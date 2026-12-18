@@ -5,17 +5,18 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 use zip::read::ZipFile;
 
 use crate::crypt::{decrypt, is_encrypted};
 use crate::manifest::{BackupFile, BackupManifest, MANIFEST_PATH};
+use crate::read_copy::{
+    ExtractionBudget, MAX_EXTRACTED_BYTES, copy_entry, hash_entry, validate_manifest_size,
+};
 use crate::{BackupError, manifest};
 
 const MAX_ENTRIES: usize = 100_000;
 const MAX_JSON_BYTES: u64 = 8 * 1024 * 1024;
-const READ_CHUNK_SIZE: usize = 65_536;
 
 /// A validated backup manifest and its encryption state.
 pub struct BackupSummary {
@@ -59,14 +60,16 @@ pub fn verify(
         let file = File::open(plain_path).map_err(io_error)?;
         let mut archive = open_archive(file)?;
         let manifest = read_manifest_from_archive(&mut archive)?;
+        validate_manifest_size(&manifest, MAX_EXTRACTED_BYTES)?;
         let entries = index_entries(&mut archive, &manifest)?;
+        let mut budget = ExtractionBudget::new(MAX_EXTRACTED_BYTES);
         for file in &manifest.files {
             let index = entries
                 .get(&file.path)
                 .copied()
                 .ok_or_else(|| corrupt("manifest file is missing from the zip"))?;
             let mut entry = archive.by_index(index).map_err(zip_error)?;
-            verify_entry(&mut entry, file)?;
+            verify_entry(&mut entry, file, &mut budget)?;
         }
         Ok(BackupSummary {
             manifest,
@@ -102,8 +105,10 @@ fn extract_plain(
     let file = File::open(path).map_err(io_error)?;
     let mut archive = open_archive(file)?;
     let manifest = read_manifest_from_archive(&mut archive)?;
+    validate_manifest_size(&manifest, MAX_EXTRACTED_BYTES)?;
     let entries = index_entries(&mut archive, &manifest)?;
     fs::create_dir_all(dest_dir).map_err(io_error)?;
+    let mut budget = ExtractionBudget::new(MAX_EXTRACTED_BYTES);
     for file in &manifest.files {
         if should_skip_project(file, &manifest, only_projects) {
             continue;
@@ -112,7 +117,7 @@ fn extract_plain(
             .get(&file.path)
             .copied()
             .ok_or_else(|| corrupt("manifest file is missing from the zip"))?;
-        extract_entry(&mut archive, index, file, dest_dir)?;
+        extract_entry(&mut archive, index, file, dest_dir, &mut budget)?;
     }
     Ok(BackupSummary {
         manifest,
@@ -138,8 +143,9 @@ fn should_skip_project(
 fn verify_entry<R: Read + ?Sized>(
     entry: &mut ZipFile<'_, R>,
     expected: &BackupFile,
+    budget: &mut ExtractionBudget,
 ) -> Result<(), BackupError> {
-    let (bytes, sha256) = hash_entry(entry, expected.bytes)?;
+    let (bytes, sha256) = hash_entry(entry, expected.bytes, budget)?;
     if bytes != expected.bytes || sha256 != expected.sha256 {
         return Err(corrupt(
             "backup file size or SHA-256 does not match the manifest",
@@ -153,6 +159,7 @@ fn extract_entry(
     index: usize,
     expected: &BackupFile,
     dest_dir: &Path,
+    budget: &mut ExtractionBudget,
 ) -> Result<(), BackupError> {
     if !manifest::is_safe_relative_path(&expected.path) {
         return Err(corrupt("backup file path is unsafe"));
@@ -167,7 +174,7 @@ fn extract_entry(
         .create_new(true)
         .open(&destination)
         .map_err(io_error)?;
-    let result = write_and_hash_entry(archive, index, expected, &mut output);
+    let result = write_and_hash_entry(archive, index, expected, &mut output, budget);
     if result.is_err() {
         ignore_cleanup(fs::remove_file(&destination).map_err(io_error));
     }
@@ -179,57 +186,16 @@ fn write_and_hash_entry(
     index: usize,
     expected: &BackupFile,
     output: &mut File,
+    budget: &mut ExtractionBudget,
 ) -> Result<(), BackupError> {
     let mut entry = archive.by_index(index).map_err(zip_error)?;
-    let (bytes, sha256) = copy_entry(&mut entry, expected.bytes, output)?;
+    let (bytes, sha256) = copy_entry(&mut entry, expected.bytes, output, budget)?;
     if bytes != expected.bytes || sha256 != expected.sha256 {
         return Err(corrupt(
             "backup file size or SHA-256 does not match the manifest",
         ));
     }
     output.flush().map_err(io_error)
-}
-
-fn hash_entry<R: Read + ?Sized>(
-    entry: &mut ZipFile<'_, R>,
-    expected_bytes: u64,
-) -> Result<(u64, String), BackupError> {
-    let mut sink = io::sink();
-    copy_entry(entry, expected_bytes, &mut sink)
-}
-
-fn copy_entry<R: Read + ?Sized, W: Write>(
-    entry: &mut ZipFile<'_, R>,
-    expected_bytes: u64,
-    output: &mut W,
-) -> Result<(u64, String), BackupError> {
-    if entry.size() > expected_bytes {
-        return Err(corrupt("zip entry is larger than the manifest declares"));
-    }
-    let mut remaining = expected_bytes;
-    let mut bytes = 0;
-    let mut hash = Sha256::new();
-    let mut buffer = vec![0; READ_CHUNK_SIZE];
-    while remaining > 0 {
-        let wanted = usize::try_from(remaining.min(READ_CHUNK_SIZE as u64))
-            .map_err(|_| corrupt("backup entry size is too large"))?;
-        let read = entry.read(&mut buffer[..wanted]).map_err(zip_io_error)?;
-        if read == 0 {
-            break;
-        }
-        output.write_all(&buffer[..read]).map_err(io_error)?;
-        hash.update(&buffer[..read]);
-        bytes += read as u64;
-        remaining -= read as u64;
-    }
-    let mut extra = [0; 1];
-    if entry.read(&mut extra).map_err(zip_io_error)? != 0 {
-        return Err(corrupt("zip entry contains more bytes than declared"));
-    }
-    Ok((
-        bytes,
-        crate::create_support::digest_hex(hash.finalize().as_ref()),
-    ))
 }
 
 fn read_manifest(path: &Path) -> Result<BackupManifest, BackupError> {
@@ -361,7 +327,7 @@ fn open_archive(file: File) -> Result<ZipArchive<File>, BackupError> {
     ZipArchive::new(file).map_err(|_| BackupError::NotABackup)
 }
 
-fn corrupt(_detail: &str) -> BackupError {
+pub(crate) fn corrupt(_detail: &str) -> BackupError {
     BackupError::Corrupt
 }
 
@@ -369,7 +335,7 @@ fn corrupt(_detail: &str) -> BackupError {
     clippy::needless_pass_by_value,
     reason = "map_err supplies owned I/O errors, whose text is retained in the crate error."
 )]
-fn io_error(error: io::Error) -> BackupError {
+pub(crate) fn io_error(error: io::Error) -> BackupError {
     BackupError::Io {
         detail: error.to_string(),
     }
@@ -379,7 +345,7 @@ fn zip_error(_error: zip::result::ZipError) -> BackupError {
     BackupError::Corrupt
 }
 
-fn zip_io_error(_error: io::Error) -> BackupError {
+pub(crate) fn zip_io_error(_error: io::Error) -> BackupError {
     BackupError::Corrupt
 }
 

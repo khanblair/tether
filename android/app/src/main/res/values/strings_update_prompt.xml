@@ -9,4 +9,6 @@
     <string name="updates_restart_action">Restart</string>
     <string name="updates_later_action">Later</string>
     <string name="updates_keep_using_action">Keep using Tether</string>
+    <string name="updates_notice_installed_title">Tether is updated</string>
+    <string name="updates_notice_installed_body">Version %1$s is installed. Tap to open Tether.</string>
 </resources>

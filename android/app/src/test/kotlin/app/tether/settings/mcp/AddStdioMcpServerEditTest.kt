@@ -28,8 +28,8 @@ class AddStdioMcpServerEditTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.editModel(): AddStdioMcpServerViewModel {
-        val vm = AddStdioMcpServerViewModel(gateway, dispatcher, editing = savedServer())
+    private fun TestScope.editModel(server: McpServer = savedServer()): AddStdioMcpServerViewModel {
+        val vm = AddStdioMcpServerViewModel(gateway, dispatcher, editing = server)
         advanceUntilIdle()
         return vm
     }
@@ -93,6 +93,29 @@ class AddStdioMcpServerEditTest {
         }
 
     @Test
+    fun an_unedited_argument_list_is_sent_as_it_was_saved() =
+        runTest(dispatcher) {
+            val saved = listOf("--option", "", "two\nlines", "server")
+            val vm = editModel(savedServer(args = saved))
+            vm.onEnvironmentValueChange(0, "typed-value")
+            vm.add()
+            advanceUntilIdle()
+
+            assertEquals(saved, gateway.updateRequests.single().args)
+        }
+
+    @Test
+    fun an_edited_argument_text_replaces_the_saved_list() =
+        runTest(dispatcher) {
+            val vm = editModel(savedServer(args = listOf("--option", "", "server")))
+            vm.onArgumentsChange("--option\nother")
+            vm.add()
+            advanceUntilIdle()
+
+            assertEquals(listOf("--option", "other"), gateway.updateRequests.single().args)
+        }
+
+    @Test
     fun the_environment_takes_at_most_16_rows_in_edit_mode_too() =
         runTest(dispatcher) {
             val state =
@@ -103,12 +126,12 @@ class AddStdioMcpServerEditTest {
             assertFalse(state.canAddEnvironment)
         }
 
-    private fun savedServer(): McpServer =
+    private fun savedServer(args: List<String> = listOf("-y", "server-docs")): McpServer =
         sampleServer(id = "docs-search").copy(
             transport = McpTransport.Stdio,
             displayCommand = "npx -y server-docs",
             command = "npx",
-            args = listOf("-y", "server-docs"),
+            args = args,
             url = "",
             headerNames = emptyList(),
             envNames = listOf("API_KEY"),

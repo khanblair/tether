@@ -36,6 +36,8 @@ data class AddStdioMcpServerUiState(
     val arguments: String = "",
     val environment: List<StdioEnvironmentDraft> = emptyList(),
     val savedEnvironmentNames: List<String> = emptyList(),
+    val savedArguments: List<String> = emptyList(),
+    val savedArgumentsText: String = "",
     val adding: Boolean = false,
     val problem: McpProblem? = null,
     val addedId: String? = null,
@@ -133,7 +135,7 @@ class AddStdioMcpServerViewModel(
 
     /** Adds the server, or sends the changes to the one being edited. Returns its id. */
     private fun save(typed: AddStdioMcpServerUiState): String {
-        val arguments = stdioArguments(typed.arguments)
+        val arguments = argumentsToSave(typed)
         val editingId = typed.editingId
         if (editingId == null) {
             return gateway.addStdio(
@@ -202,6 +204,17 @@ class AddStdioMcpServerViewModel(
 }
 
 /**
+ * The argument list to send. The text box cannot show an empty argument or one with a line break,
+ * so an edit that left the text alone sends the saved list as it was.
+ */
+private fun argumentsToSave(typed: AddStdioMcpServerUiState): List<String> =
+    if (typed.editing && typed.arguments == typed.savedArgumentsText) {
+        typed.savedArguments
+    } else {
+        stdioArguments(typed.arguments)
+    }
+
+/**
  * An empty value is allowed when the form adds a server. In edit mode it is allowed only for a
  * saved name, which then keeps its saved value.
  */
@@ -218,6 +231,8 @@ private fun initialStdioState(server: McpServer?): AddStdioMcpServerUiState {
         name = server.name,
         command = server.command.orEmpty(),
         arguments = server.args.joinToString("\n"),
+        savedArguments = server.args,
+        savedArgumentsText = server.args.joinToString("\n"),
         environment = server.envNames.map { StdioEnvironmentDraft(name = it) },
         savedEnvironmentNames = server.envNames,
     )

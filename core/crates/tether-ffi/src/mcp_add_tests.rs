@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
 use tether_engine::{
-    McpAddRequest, McpAddTarget, McpManager, McpServerAdder, McpTestOutcome, McpTransportFactory,
+    McpAddRequest, McpAddTarget, McpHeaderSpec, McpManager, McpServerAdder, McpTestOutcome,
+    McpTransportFactory, McpUpdateRequest,
 };
 use tether_mcp::{
     BodyStream, HttpDelete, HttpPost, HttpReply, McpTransport, Secret, StdioChild,
@@ -79,9 +80,9 @@ impl McpTransport for ScriptedTransport {
     fn post(&self, request: HttpPost) -> tether_mcp::TransportFuture {
         if self.fail {
             return Box::pin(async {
-                Err(tether_mcp::McpError::Network {
+                Err(tether_mcp::McpError::Http {
                     server: "broken".into(),
-                    message: "scripted failure".into(),
+                    status: 401,
                 })
             });
         }
@@ -210,6 +211,20 @@ fn http_request(name: &str) -> McpAddRequest {
         name: name.into(),
         target: McpAddTarget::Http {
             url: "https://example.test/mcp".into(),
+            headers: Vec::new(),
+        },
+    }
+}
+
+fn http_secret_request(name: &str) -> McpAddRequest {
+    McpAddRequest {
+        name: name.into(),
+        target: McpAddTarget::Http {
+            url: "https://example.test/mcp/${TOKEN}".into(),
+            headers: vec![McpHeaderSpec {
+                name: "Authorization".into(),
+                prefix: "Bearer ".into(),
+            }],
         },
     }
 }
@@ -269,6 +284,184 @@ async fn http_add_saves_enabled_row_and_cached_tools() {
     assert!(server.enabled);
     assert_eq!(manager.cached_server_tools().len(), 1);
     assert_eq!(manager.cached_server_tools()[0].1.name, "read");
+}
+
+#[tokio::test]
+async fn http_add_stages_header_and_url_secrets_without_leaking_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("tether.db");
+    Store::open(&database).unwrap();
+    let staged = Arc::new(StagedMcpEnv::new());
+    stage(
+        &staged,
+        "call",
+        vec![("Authorization", "header-value"), ("TOKEN", "url-value")],
+    );
+    let vault = vault(dir.path(), Arc::new(PlainPlatform));
+    let manager = McpManager::with_transport_factory(Vec::new(), factory(false));
+    let adder = adder(
+        &database,
+        Arc::clone(&vault),
+        Arc::clone(&manager),
+        Arc::clone(&staged),
+        true,
+    );
+    let outcome = add(&adder, http_secret_request("docs"), "call")
+        .await
+        .unwrap();
+    let store = Store::open(&database).unwrap();
+    let headers = store.mcp_server_headers(&outcome.server_id).unwrap();
+    let urls = store.mcp_server_url_secrets(&outcome.server_id).unwrap();
+    assert_eq!(
+        vault.reveal(&headers[0].secret_ref).unwrap(),
+        Some("Bearer header-value".into())
+    );
+    assert_eq!(
+        vault.reveal(&urls[0].secret_ref).unwrap(),
+        Some("url-value".into())
+    );
+    assert!(!format!("{outcome:?}").contains("header-value"));
+    assert!(staged.take("call").is_none());
+}
+
+#[tokio::test]
+async fn http_add_refuses_a_staged_name_mismatch_and_clears_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("tether.db");
+    Store::open(&database).unwrap();
+    let staged = Arc::new(StagedMcpEnv::new());
+    stage(&staged, "call", vec![("Authorization", "value")]);
+    let adder = adder(
+        &database,
+        vault(dir.path(), Arc::new(PlainPlatform)),
+        McpManager::with_transport_factory(Vec::new(), factory(false)),
+        Arc::clone(&staged),
+        true,
+    );
+    assert!(
+        add(&adder, http_secret_request("docs"), "call")
+            .await
+            .unwrap_err()
+            .contains("not entered")
+    );
+    assert!(staged.take("call").is_none());
+}
+
+fn replacing_header_request() -> McpUpdateRequest {
+    McpUpdateRequest {
+        name: "docs".into(),
+        rename_to: Some("renamed".into()),
+        url: Some("https://new.test/mcp/${TOKEN}".into()),
+        command: None,
+        args: None,
+        secret_headers: Some(vec![McpHeaderSpec {
+            name: "Authorization".into(),
+            prefix: "Bearer ".into(),
+        }]),
+        env_names: None,
+    }
+}
+
+async fn apply_replacement(adder: &FfiMcpAdder) -> tether_engine::McpAddOutcome {
+    adder
+        .update_server(
+            replacing_header_request(),
+            &ToolCallId::new("call"),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn update_replaces_header_renames_and_changes_url() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("tether.db");
+    Store::open(&database).unwrap();
+    let staged = Arc::new(StagedMcpEnv::new());
+    stage(
+        &staged,
+        "call",
+        vec![("Authorization", "new-key"), ("TOKEN", "token")],
+    );
+    let vault = vault(dir.path(), Arc::new(PlainPlatform));
+    let manager = McpManager::with_transport_factory(Vec::new(), factory(false));
+    let adder = adder(
+        &database,
+        Arc::clone(&vault),
+        Arc::clone(&manager),
+        Arc::clone(&staged),
+        true,
+    );
+    let mut store = Store::open(&database).unwrap();
+    let server = store
+        .create_mcp_server("docs", "https://old.test/mcp", true, 1)
+        .unwrap();
+    let old_ref = "mcp-old-header";
+    vault
+        .store
+        .put(
+            &tether_secrets::SecretRef::new(old_ref).unwrap(),
+            &Secret::from_text("old"),
+        )
+        .unwrap();
+    store
+        .replace_mcp_server_headers(&server.id, &[("Authorization".into(), old_ref.into())])
+        .unwrap();
+    let outcome = apply_replacement(&adder).await;
+    assert_eq!(outcome.name, "renamed");
+    let saved = Store::open(&database)
+        .unwrap()
+        .list_mcp_servers()
+        .unwrap()
+        .remove(0);
+    assert_eq!(saved.name, "renamed");
+    assert_eq!(saved.url, "https://new.test/mcp/${TOKEN}");
+    assert!(!vault.has(old_ref).unwrap());
+    assert!(staged.take("call").is_none());
+}
+
+#[tokio::test]
+async fn failed_update_reports_unauthorized_and_keeps_the_saved_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("tether.db");
+    let store = Store::open(&database).unwrap();
+    let server = store
+        .create_mcp_server("docs", "https://old.test/mcp", true, 1)
+        .unwrap();
+    let adder = adder(
+        &database,
+        vault(dir.path(), Arc::new(PlainPlatform)),
+        McpManager::with_transport_factory(Vec::new(), factory(true)),
+        Arc::new(StagedMcpEnv::new()),
+        true,
+    );
+    let request = McpUpdateRequest {
+        name: "docs".into(),
+        rename_to: None,
+        url: Some("https://new.test/mcp".into()),
+        command: None,
+        args: None,
+        secret_headers: None,
+        env_names: None,
+    };
+    let outcome = adder
+        .update_server(request, &ToolCallId::new("call"), CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        outcome.test,
+        McpTestOutcome::Failed("The server refused the credentials. Check the key.".into())
+    );
+    assert_eq!(
+        Store::open(&database)
+            .unwrap()
+            .load_mcp_server(&server.id)
+            .unwrap()
+            .unwrap()
+            .url,
+        "https://new.test/mcp"
+    );
 }
 
 #[tokio::test]
@@ -383,10 +576,10 @@ async fn stdio_stores_values_only_in_the_vault_and_consumes_staging() {
     let store = Store::open(&database).unwrap();
     let rows = store.mcp_server_env(&outcome.server_id).unwrap();
     assert_eq!(rows[0].env_name, "TOKEN");
-    assert_eq!(
-        rows[0].secret_ref,
-        format!("mcp-{}-env-0", outcome.server_id.to_ascii_lowercase())
-    );
+    assert!(rows[0].secret_ref.starts_with(&format!(
+        "mcp-{}-e-",
+        outcome.server_id.to_ascii_lowercase()
+    )));
     assert!(!format!("{rows:?}").contains("secret-value"));
     assert_eq!(
         vault.reveal(&rows[0].secret_ref).unwrap(),

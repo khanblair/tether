@@ -80,8 +80,9 @@ pub(crate) fn manager_for_session(
 ) -> Result<Arc<McpManager>, SessionRuntimeError> {
     let project_id = project_id.clone();
     let database_path = database_path.to_owned();
-    let network = Arc::new(move || project_network_policy(&database_path, &project_id));
-    manager_from_store_for_workspace_with_factory(
+    let network_path = database_path.clone();
+    let network = Arc::new(move || project_network_policy(&network_path, &project_id));
+    let manager = manager_from_store_for_workspace_with_factory(
         store,
         vault,
         files_root,
@@ -89,7 +90,9 @@ pub(crate) fn manager_for_session(
         factory,
         network,
     )
-    .map_err(|_| SessionRuntimeError::Unavailable)
+    .map_err(|_| SessionRuntimeError::Unavailable)?;
+    crate::mcp_live::register(&database_path, &manager);
+    Ok(manager)
 }
 
 #[expect(
@@ -338,6 +341,8 @@ mod tests {
             url: "https://example.test/mcp".to_owned(),
             enabled,
             headers: Vec::new(),
+            url_secrets: Vec::new(),
+            secrets_missing: false,
             stdio: None,
             tool_settings: Vec::new(),
         }

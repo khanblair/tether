@@ -62,7 +62,22 @@ fn public_v6(ip: Ipv6Addr) -> bool {
     if let Some(mapped) = ip.to_ipv4_mapped() {
         return public_v4(mapped);
     }
+    if segments[..6] == [0x0064, 0xff9b, 0, 0, 0, 0] {
+        return public_v4(embedded_ipv4(segments[6], segments[7]));
+    }
+    if segments[0] == 0x2002 {
+        return public_v4(embedded_ipv4(segments[1], segments[2]));
+    }
+    if segments[0] == 0x2001 && segments[1] == 0 {
+        let server = embedded_ipv4(segments[2], segments[3]);
+        let client = embedded_ipv4(!segments[6], !segments[7]);
+        return public_v4(server) && public_v4(client);
+    }
     true
+}
+
+fn embedded_ipv4(high: u16, low: u16) -> Ipv4Addr {
+    Ipv4Addr::from((u32::from(high) << 16) | u32::from(low))
 }
 
 #[cfg(test)]
@@ -106,5 +121,89 @@ mod tests {
         for value in ["8.8.8.8", "1.1.1.1", "2001:4860:4860::8888"] {
             assert!(is_public_ip(IpAddr::from_str(value).unwrap()), "{value}");
         }
+    }
+
+    #[test]
+    fn checks_ipv4_embedded_in_special_ipv6_formats() {
+        for value in [
+            "10.0.0.1",
+            "127.0.0.1",
+            "169.254.169.254",
+            "192.168.1.1",
+            "100.64.0.1",
+        ] {
+            let ip = value.parse().unwrap();
+
+            assert!(!is_public_ip(IpAddr::V6(nat64(ip))), "NAT64 {value}");
+            assert!(!is_public_ip(IpAddr::V6(six_to_four(ip))), "6to4 {value}");
+            assert!(
+                !is_public_ip(IpAddr::V6(teredo(Ipv4Addr::new(8, 8, 4, 4), ip))),
+                "Teredo {value}"
+            );
+        }
+
+        let public = Ipv4Addr::new(8, 8, 8, 8);
+        assert!(is_public_ip(IpAddr::V6(nat64(public))));
+        assert!(is_public_ip(IpAddr::V6(six_to_four(public))));
+        assert!(is_public_ip(IpAddr::V6(teredo(
+            Ipv4Addr::new(8, 8, 4, 4),
+            public
+        ))));
+    }
+
+    #[test]
+    fn checks_both_teredo_ipv4_addresses() {
+        let client = Ipv4Addr::new(8, 8, 8, 8);
+        let private_server = Ipv4Addr::new(10, 0, 0, 1);
+
+        assert!(!is_public_ip(IpAddr::V6(teredo(private_server, client))));
+    }
+
+    #[test]
+    fn keeps_addresses_outside_nat64_prefix_as_ipv6() {
+        assert!(is_public_ip("64:ff9b:1::".parse().unwrap()));
+    }
+
+    fn nat64(ip: Ipv4Addr) -> Ipv6Addr {
+        let [a, b, c, d] = ip.octets();
+        Ipv6Addr::new(
+            0x0064,
+            0xff9b,
+            0,
+            0,
+            0,
+            0,
+            u16::from_be_bytes([a, b]),
+            u16::from_be_bytes([c, d]),
+        )
+    }
+
+    fn six_to_four(ip: Ipv4Addr) -> Ipv6Addr {
+        let [a, b, c, d] = ip.octets();
+        Ipv6Addr::new(
+            0x2002,
+            u16::from_be_bytes([a, b]),
+            u16::from_be_bytes([c, d]),
+            0,
+            0,
+            0,
+            0,
+            0,
+        )
+    }
+
+    fn teredo(server: Ipv4Addr, client: Ipv4Addr) -> Ipv6Addr {
+        let [server_a, server_b, server_c, server_d] = server.octets();
+        let [client_a, client_b, client_c, client_d] = client.octets();
+        Ipv6Addr::new(
+            0x2001,
+            0,
+            u16::from_be_bytes([server_a, server_b]),
+            u16::from_be_bytes([server_c, server_d]),
+            0,
+            0,
+            !u16::from_be_bytes([client_a, client_b]),
+            !u16::from_be_bytes([client_c, client_d]),
+        )
     }
 }

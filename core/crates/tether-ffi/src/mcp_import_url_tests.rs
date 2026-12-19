@@ -1,0 +1,103 @@
+use super::super::{ParsedServer, parse_mcp_config};
+
+fn parse(text: &str) -> ParsedServer {
+    parse_mcp_config(text, &[]).unwrap().servers.remove(0)
+}
+
+#[test]
+fn decodes_a_percent_encoded_url_secret_once() {
+    let server = parse(
+        r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp?api_key=abc%2Fdef%3D"}}}"#,
+    );
+
+    assert_eq!(server.url, "https://example.test/mcp?api_key=${API_KEY}");
+    assert_eq!(server.url_secrets[0].value.as_deref(), Some("abc/def="));
+}
+
+#[test]
+fn gives_duplicate_sanitized_url_names_unique_suffixes() {
+    let server = parse(
+        r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp?api-key=one&api_key=two"}}}"#,
+    );
+
+    assert_eq!(server.url_secrets[0].name, "API_KEY");
+    assert_eq!(server.url_secrets[1].name, "API_KEY_2");
+    assert!(
+        server
+            .url
+            .ends_with("api-key=${API_KEY}&api_key=${API_KEY_2}")
+    );
+}
+
+#[test]
+fn avoids_a_header_slot_name_when_making_a_url_slot() {
+    let server = parse(
+        r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp?api_key=one","headers":{"API_KEY":"header"}}}}"#,
+    );
+
+    assert_eq!(server.url_secrets[0].name, "API_KEY_2");
+    assert!(server.url.ends_with("api_key=${API_KEY_2}"));
+}
+
+#[test]
+fn leaves_the_ninth_url_key_literal_and_redacted() {
+    let query = (1..=9)
+        .map(|index| format!("key{index}=value{index}"))
+        .collect::<Vec<_>>()
+        .join("&");
+    let text =
+        format!(r#"{{"mcpServers":{{"remote":{{"url":"https://example.test/mcp?{query}"}}}}}}"#);
+    let server = parse(&text);
+
+    assert_eq!(server.url_secrets.len(), 8);
+    assert!(server.url.contains("key8=${KEY8}"));
+    assert!(server.url.contains("key9=value9"));
+    assert!(server.address.contains("key9=<redacted>"));
+    assert!(server.notes.iter().any(|note| note == "key in the URL"));
+}
+
+#[test]
+fn leaves_invalid_utf8_url_secret_literal_and_redacts_it() {
+    let server = parse(r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp?token=%FF"}}}"#);
+
+    assert!(server.url_secrets.is_empty());
+    assert!(server.url.ends_with("token=%FF"));
+    assert!(server.address.ends_with("token=<redacted>"));
+    assert!(server.notes.iter().any(|note| note == "key in the URL"));
+}
+
+#[test]
+fn leaves_control_and_oversized_decoded_values_literal() {
+    let oversized = "a".repeat(4097);
+    let text = format!(
+        r#"{{"mcpServers":{{"remote":{{"url":"https://example.test/mcp?token=%0A&api_key={oversized}"}}}}}}"#
+    );
+    let server = parse(&text);
+
+    assert!(server.url_secrets.is_empty());
+    assert!(server.url.contains("token=%0A"));
+    assert!(server.url.contains("api_key="));
+    assert!(server.address.contains("token=<redacted>"));
+    assert!(server.address.contains("api_key=<redacted>"));
+}
+
+#[test]
+fn leaves_non_key_and_empty_query_values_untouched() {
+    let server =
+        parse(r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp?mode=fast&token="}}}"#);
+
+    assert!(server.url_secrets.is_empty());
+    assert!(server.address.ends_with("mode=fast&token="));
+    assert!(!server.notes.iter().any(|note| note == "key in the URL"));
+}
+
+#[test]
+fn does_not_handle_key_like_text_in_a_path_or_fragment() {
+    let server = parse(
+        r#"{"mcpServers":{"remote":{"url":"https://example.test/token/literal#api_key=fragment"}}}"#,
+    );
+
+    assert!(server.url_secrets.is_empty());
+    assert_eq!(server.address, server.url);
+    assert!(!server.notes.iter().any(|note| note == "key in the URL"));
+}

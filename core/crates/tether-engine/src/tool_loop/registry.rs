@@ -223,6 +223,11 @@ pub trait ToolHandler: Send + Sync {
         context: ExecuteContext<'a>,
     ) -> BoxFuture<'a, Result<ToolOutput, String>>;
 
+    /// Returns true when this handler serves `name` although `name` was not in `specs()` when the registry was built (tools that appear later, such as MCP tools).
+    fn serves(&self, _name: &str) -> bool {
+        false
+    }
+
     /// Returns whether this call must be blocked in Plan mode.
     fn blocks_in_plan(&self, _call: &PreparedCall) -> bool {
         false
@@ -301,16 +306,11 @@ impl ToolRegistry {
         args_json: &str,
         context: &PrepareContext<'_>,
     ) -> Result<PreparedCall, String> {
-        let Some(tool) = resolve::tool_name(&self.owners, name) else {
-            return Ok(PreparedCall {
-                tool: name.to_owned(),
-                effect: Effect::Unknown,
-                target: String::new(),
-                executor: None,
-                payload: Value::Null,
-            });
+        let (tool, index) = match resolve::tool_name(&self.owners, name) {
+            Some(tool) => (tool, self.owner_of(tool)),
+            None => (name, self.owner_of(name)),
         };
-        let Some(index) = self.owners.get(tool).copied() else {
+        let Some(index) = index else {
             return Ok(PreparedCall {
                 tool: name.to_owned(),
                 effect: Effect::Unknown,
@@ -339,28 +339,25 @@ impl ToolRegistry {
         call: PreparedCall,
         context: ExecuteContext<'a>,
     ) -> BoxFuture<'a, Result<ToolOutput, String>> {
-        let Some(index) = self.owners.get(&call.tool).copied() else {
+        let Some(index) = self.owner_of(&call.tool) else {
             return resolve::unknown_tool();
         };
         self.handlers[index].execute(call, context)
     }
 
     pub(crate) fn blocks_in_plan(&self, call: &PreparedCall) -> bool {
-        self.owners
-            .get(&call.tool)
-            .is_some_and(|index| self.handlers[*index].blocks_in_plan(call))
+        self.owner_of(&call.tool)
+            .is_some_and(|index| self.handlers[index].blocks_in_plan(call))
     }
 
     pub(crate) fn auto_approves(&self, call: &PreparedCall) -> bool {
-        self.owners
-            .get(&call.tool)
-            .is_some_and(|index| self.handlers[*index].auto_approves(call))
+        self.owner_of(&call.tool)
+            .is_some_and(|index| self.handlers[index].auto_approves(call))
     }
 
     pub(crate) fn result_limit(&self, tool: &str) -> Option<usize> {
-        self.owners
-            .get(tool)
-            .and_then(|index| self.handlers[*index].result_limit(tool))
+        self.owner_of(tool)
+            .and_then(|index| self.handlers[index].result_limit(tool))
     }
 }
 
@@ -381,6 +378,8 @@ mod builders;
 pub(crate) mod fence;
 mod resolve;
 pub(crate) use builders::{default_registry, read_only, registry_with};
+#[cfg(test)]
+mod dynamic_tests;
 #[cfg(test)]
 mod fence_tests;
 #[cfg(test)]

@@ -44,6 +44,10 @@ impl ToolHandler for McpToolsHandler {
             .collect()
     }
 
+    fn serves(&self, name: &str) -> bool {
+        name.starts_with("mcp__") && self.manager.lookup_tool(name).is_ok()
+    }
+
     fn prepare(
         &self,
         name: &str,

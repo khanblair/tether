@@ -40,11 +40,11 @@ impl ToolLoop {
         let turn = options.turn;
         let limits = options.limits;
         let usage_target = &mut options.usage_target;
-        request.tools = self.specs();
         let mut usage = UsageSnapshot::default();
         let mut failure_streak = FailureStreak::default();
         let mut tool_calls = 0;
         for exchange in 1..=limits.max_exchanges {
+            request.tools = self.specs();
             if limits
                 .deadline
                 .is_some_and(|deadline| Instant::now() >= deadline)

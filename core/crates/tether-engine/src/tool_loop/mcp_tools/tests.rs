@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use super::*;
 use crate::McpToolsHandler;
 use crate::permissions::Effect;
-use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler};
+use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolRegistry};
 
 pub(super) struct ScriptedTransport {
     replies: Mutex<VecDeque<HttpReply>>,
@@ -181,6 +181,33 @@ async fn bypass_allows_an_mcp_tool_without_an_approval_prompt() {
         ),
         crate::permissions::Decision::Allow
     );
+}
+
+#[tokio::test]
+async fn refreshed_mcp_tools_route_through_an_existing_registry() {
+    let manager = manager_with_settings(vec![McpToolSetting {
+        tool_name: "read".into(),
+        enabled: true,
+        approval: McpApproval::Ask,
+    }]);
+    let handler = Arc::new(McpToolsHandler::new(Arc::clone(&manager)));
+    let registry = ToolRegistry::new(vec![handler]).unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+
+    let before = registry
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    assert_eq!(before.effect, Effect::Unknown);
+
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let after = registry
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    assert_eq!(after.effect, Effect::Network);
 }
 
 pub(super) fn malicious_manager_with(approval: McpApproval) -> Arc<McpManager> {

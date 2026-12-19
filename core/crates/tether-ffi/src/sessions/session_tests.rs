@@ -280,7 +280,7 @@ fn workspace_session_requires_a_saved_project_folder() {
         .unwrap();
     let store = Store::open(&db).unwrap();
     let saved = store.load_session(&session_id).unwrap().unwrap();
-    let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
+    let task_runtime = tokio::runtime::Runtime::new().unwrap();
     let tools = session_tool_runtime(
         &store,
         &saved,
@@ -290,12 +290,13 @@ fn workspace_session_requires_a_saved_project_folder() {
             database_path: &db,
             approver: Arc::new(ApprovalBroker::new()),
             vault,
-            mcp_manager,
             sink: Arc::new(EngineNoopSink),
+            runtime: task_runtime.handle().clone(),
+            staged_mcp_env: Arc::new(crate::mcp_staged_env::StagedMcpEnv::new()),
         },
     )
     .unwrap();
-    assert!(!tools.0.approver.interactive());
+    assert!(!tools.tools.approver.interactive());
     assert!(
         runtime
             .open_session_with_workspace(session_id.as_str(), root.to_str().unwrap())
@@ -316,7 +317,7 @@ fn plain_project_sessions_advertise_git_tools_for_initialization() {
         dir.path().join("secrets").to_string_lossy().into_owned(),
         Arc::new(PlainPlatform),
     );
-    let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
+    let task_runtime = tokio::runtime::Runtime::new().unwrap();
     let tools = session_tool_runtime(
         &store,
         &session,
@@ -326,15 +327,18 @@ fn plain_project_sessions_advertise_git_tools_for_initialization() {
             database_path: &db,
             approver: Arc::new(ApprovalBroker::new()),
             vault,
-            mcp_manager,
             sink: Arc::new(EngineNoopSink),
+            runtime: task_runtime.handle().clone(),
+            staged_mcp_env: Arc::new(crate::mcp_staged_env::StagedMcpEnv::new()),
         },
     )
     .unwrap();
-    let registry = ToolLoop::with_handlers(tools.0.guard, tools.0.handlers).unwrap();
+    let registry = ToolLoop::with_handlers(tools.tools.guard, tools.tools.handlers).unwrap();
     let names: Vec<_> = registry.specs().into_iter().map(|spec| spec.name).collect();
     assert!(names.contains(&"git_init".to_owned()));
     assert!(names.contains(&"github_repo_create".to_owned()));
+    assert!(names.contains(&"mcp_add_server".to_owned()));
+    assert!(names.contains(&"mcp_list_servers".to_owned()));
 }
 
 #[test]

@@ -174,6 +174,8 @@ fn fixture(with_background: bool) -> Fixture {
         runtime: Arc::clone(&runtime.runtime),
         valid: AtomicBool::new(true),
         background,
+        mcp_manager: None,
+        mcp_cancel: tokio_util::sync::CancellationToken::new(),
         session_id: session.id.clone(),
         provider: session.provider,
         image_support: tether_types::Support::Unknown,

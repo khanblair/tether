@@ -119,7 +119,7 @@ fn convert_query_part(
         state.unstored = true;
         return part.to_owned();
     };
-    let placeholder = unique_name(name, used);
+    let placeholder = unique_name(&crate::mcp_import_name::decode_name(name), used);
     slots.push(ParsedSlot {
         name: placeholder.clone(),
         prefix: String::new(),

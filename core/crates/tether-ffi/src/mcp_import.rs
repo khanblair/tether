@@ -349,8 +349,10 @@ fn redact_query_part(part: &str, redacted: &mut bool) -> String {
     }
 }
 
+/// Whether a name looks like it holds a key. A query name may be percent-encoded, so
+/// `%74oken` is read as `token`.
 pub(crate) fn looks_like_key(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
+    let lower = crate::mcp_import_name::decode_name(name).to_ascii_lowercase();
     ["key", "token", "secret", "password", "auth"]
         .iter()
         .any(|part| lower.contains(part))

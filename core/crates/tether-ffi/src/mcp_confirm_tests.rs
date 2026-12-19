@@ -68,6 +68,8 @@ fn fixture_manager(root: &Path, server_id: &str, launches: &Arc<AtomicUsize>) ->
             url: String::new(),
             enabled: true,
             headers: Vec::new(),
+            url_secrets: Vec::new(),
+            secrets_missing: false,
             stdio: Some(StdioServerConfig {
                 name: "local-tool".to_owned(),
                 command: "npx".to_owned(),

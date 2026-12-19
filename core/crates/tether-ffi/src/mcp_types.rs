@@ -1,7 +1,7 @@
 //! UniFFI MCP records and errors.
 
 /// A header supplied while adding an MCP server.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, PartialEq, Eq, uniffi::Record)]
 pub struct McpHeaderInput {
     /// Header name.
     pub name: String,
@@ -9,13 +9,52 @@ pub struct McpHeaderInput {
     pub value: String,
 }
 
+impl std::fmt::Debug for McpHeaderInput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("McpHeaderInput")
+            .field("name", &self.name)
+            .field("value", &"<secret>")
+            .finish()
+    }
+}
+
 /// An environment value supplied while adding a stdio MCP server.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, PartialEq, Eq, uniffi::Record)]
 pub struct McpEnvEntryInput {
     /// Environment variable name.
     pub name: String,
     /// Environment value. It is written only to the secret store.
     pub value: String,
+}
+
+impl std::fmt::Debug for McpEnvEntryInput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("McpEnvEntryInput")
+            .field("name", &self.name)
+            .field("value", &"<secret>")
+            .finish()
+    }
+}
+
+/// A URL placeholder and its secret value.
+#[derive(Clone, PartialEq, Eq, uniffi::Record)]
+pub struct McpUrlSecretInput {
+    /// Placeholder name.
+    pub name: String,
+    /// Secret value. It is written only to the secret store.
+    pub value: String,
+}
+
+impl std::fmt::Debug for McpUrlSecretInput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("McpUrlSecretInput")
+            .field("name", &self.name)
+            .field("value", &"<secret>")
+            .finish()
+    }
 }
 
 /// One MCP tool shown in server settings.
@@ -53,6 +92,10 @@ pub struct McpServerView {
     pub transport: String,
     /// Stdio command with secret values masked.
     pub display_command: Option<String>,
+    /// Saved stdio command without secret values.
+    pub command: Option<String>,
+    /// Saved stdio arguments.
+    pub args: Vec<String>,
     /// Whether the server is enabled.
     pub enabled: bool,
     /// `connected`, `failed`, `disabled`, or `not_tried`.
@@ -61,6 +104,8 @@ pub struct McpServerView {
     pub header_names: Vec<String>,
     /// Saved stdio environment names only.
     pub env_names: Vec<String>,
+    /// Saved URL placeholder names only.
+    pub url_secret_names: Vec<String>,
     /// Cached server tools and their local settings.
     pub tools: Vec<McpToolView>,
 }
@@ -68,6 +113,9 @@ pub struct McpServerView {
 /// An MCP settings operation failed.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum McpRuntimeError {
+    /// The pasted MCP config is not a supported JSON config.
+    #[error("invalid MCP config")]
+    InvalidConfig,
     /// The server name is outside the supported form.
     #[error("invalid MCP server name")]
     InvalidName,
@@ -80,8 +128,8 @@ pub enum McpRuntimeError {
     /// A stdio argument list is too large.
     #[error("MCP stdio arguments are too large")]
     ArgumentsTooLong,
-    /// More than eight stdio environment entries were supplied.
-    #[error("MCP servers support at most 8 environment entries")]
+    /// More than sixteen stdio environment entries were supplied.
+    #[error("MCP servers support at most 16 environment entries")]
     TooManyEnvironmentEntries,
     /// A stdio environment name is invalid.
     #[error("invalid MCP environment name")]
@@ -98,6 +146,33 @@ pub enum McpRuntimeError {
     /// A header value is too large.
     #[error("MCP header values are limited to 4 KiB")]
     HeaderTooLong,
+    /// A header is reserved for MCP protocol use.
+    #[error("MCP header name is reserved")]
+    HeaderDenied,
+    /// A URL secret name is invalid.
+    #[error("invalid MCP URL secret name")]
+    InvalidUrlSecretName,
+    /// A URL secret value is invalid.
+    #[error("invalid MCP URL secret value")]
+    InvalidUrlSecretValue,
+    /// A secret name is used in more than one group.
+    #[error("MCP secret names must be unique")]
+    DuplicateSecretName,
+    /// URL placeholders and URL secret names differ.
+    #[error("MCP URL placeholders and secrets do not match")]
+    UrlSecretMismatch,
+    /// A saved secret is absent from the vault.
+    #[error("A saved key is missing. Edit the server and enter it again.")]
+    SecretMissing,
+    /// The server rejected its credentials.
+    #[error("The server refused the credentials. Check the key.")]
+    Unauthorized,
+    /// An edit attempted to change the server transport.
+    #[error("MCP server transport cannot change")]
+    TransportChange,
+    /// The requested name is already used by another server.
+    #[error("An MCP server with that name already exists")]
+    NameTaken,
     /// The requested server does not exist.
     #[error("MCP server not found")]
     NotFound,

@@ -104,6 +104,10 @@ Images and native web search (P1-16, P9-07) are request options in `tether-provi
 
 Stdio MCP servers (P7-08) run as child processes inside Linux mode. `ProotStdioLauncher` (`tether-ffi/src/mcp_stdio.rs`) builds the PRoot command through `tether-linux` with the project's network policy. `stdio_session.rs` in `tether-mcp` writes requests to the server's stdin and reads lines from its stdout. Migration 0023 stores `transport`, `command`, and `args_json` on `mcp_servers`, and each environment name with a secret reference in `mcp_server_env`.
 
+Each project session builds its own `McpManager` (`tether-ffi/src/sessions/mcp_wiring.rs`). Its stdio launcher is always the Linux one, so a saved stdio server never runs as a plain host process: without Linux mode it fails with the setup marker. The launcher reads the project's network setting at every launch. At session open a background task fills the tool list of each enabled HTTP server (15 seconds each), and the manager shuts down with the session. The tool loop reads the tool specifications on every exchange, and `ToolHandler::serves` lets the MCP handler route a `mcp__` tool that appeared after the session opened, so a server just added is usable in the next exchange. Settings keeps its own manager (`McpRuntime`).
+
+The agent adds a server with `mcp_add_server` (`tether-engine/src/tool_loop/mcp_tools/add.rs`) and lists servers with `mcp_list_servers`. The tool takes a name and one of `url` or `command` with `args` and `env_names`. It never takes a header or an environment value. Its effect is `McpAdd`: Plan blocks it, and every other mode asks, including Bypass, with no rule able to allow it. The approval card shows the exact URL or the exact command with one `NAME=<secret>` token per environment name. For a command with names, Android opens a sheet where the person types each value. The values go to `SessionRuntime::stage_mcp_env`, are held in memory for one call (at most 8 calls, 10 minutes), and the add reads them once and writes them to the secret store as `mcp-<id>-env-<index>`. After approval the server is saved, tested, and enabled; a failed test leaves it saved and disabled. HTTP headers are added only from Settings.
+
 ### Android (`android/`)
 
 | Module | Owns |
@@ -363,6 +367,7 @@ The session tool registry includes these Git actions. `git_init` is available fo
 | `linux_install()` / `linux_repair()` / `linux_remove()` / `linux_status()` | Linux mode |
 | `runtime_packs()` / `install_runtime_pack(id)` | Sandbox runtimes |
 | `add_mcp_server(spec)` / `remove_mcp_server(id)` | MCP |
+| `stage_mcp_env(tool_call_id, entries)` / `clear_mcp_env(tool_call_id)` | Keeps the secret values typed on the add-server approval card in memory for one call, or drops them |
 | `usage(range, group_by)` | Cost data |
 | `export_session(id)` | Markdown export |
 
@@ -431,7 +436,8 @@ Backups: Android cloud backup and phone-to-phone transfer are off (`allowBackup=
 | Tampered update APK | The Rust core downloads the APK and checks its SHA-256 against the release `SHA256SUMS`; the Kotlin layer then hands it to `PackageInstaller`, and Android rejects an APK signed with a different key. `SHA256SUMS` is not signed: the release workflow fails unless the APK carries the key pinned in `TETHER_CERT_SHA256`, so authenticity rests on that key |
 | Runaway cost | Budgets with pause; cost visible at all times |
 | Shoulder surfing and screenshots | Optional `FLAG_SECURE` (off by default); key reveal needs a biometric or the device PIN |
-| Malicious MCP server | Servers added only by the user; each tool approval-gated by default, except in Bypass, which runs MCP tools with no prompt; server output treated as data |
+| Malicious MCP server | A server is added by the user in Settings, or by the agent only after the person approves a card that shows the exact URL or command, in every mode including Bypass (decision D97). Each tool is approval-gated by default, except in Bypass, which runs the tools of a server the person added with no prompt. Server output is treated as data |
+| An injected instruction that adds a server or steals a secret | `mcp_add_server` has the `McpAdd` effect, which asks in every mode except Plan (blocked) and cannot be allowed by a rule (`permissions/mod.rs`). The tool refuses headers and environment values, non-ASCII URLs, and invisible or direction-changing characters, so the card cannot show text that differs from what runs. Secret values are typed on the card, never in chat or tool arguments, and a stdio server runs only inside Linux mode |
 | Tool output carrying instructions | `tool_loop/registry/fence.rs` wraps file, run, Git, GitHub, and PR results in `<tool_result>` tags marked as data, and escapes tag text inside the result. The fence goes only on the copy sent to the provider; the stored result and the app show the original text |
 | Untrusted vault and skill text | `redact_untrusted` in `tether-memory` (vault prompt) and `tether-skills` (skill prompt block) masks known key prefixes such as `sk-`, `AIza`, and `ghp_` before the text enters the prompt. Skill bodies also sit in `<skill>` tags |
 | Agent edits to its own instructions and config | File edits to `.tether/config.toml`, `tether.md`, `AGENTS.md`, `CLAUDE.md`, `.tether/skills/`, and `.agents/skills/` use the `ProtectedEdit` effect (`tool_loop/registry.rs`; names match without case). They ask in every mode except Bypass, and Plan blocks them. A sandbox or Linux run in Auto mode could change these files without asking, so `executors/run/protected_guard.rs` takes a snapshot of them before such a run and restores them after it, and the tool result says which file was restored. A parent folder that a run swapped for a symlink is replaced by a real folder, so a restore never writes through a link out of the workspace. Bypass and the modes that already ask for the run are not guarded |
@@ -468,6 +474,7 @@ Network: provider, GitHub API, and `web_fetch` calls go through reqwest 0.12 wit
 | Bindings | UniFFI | Hand-written JNI | Some type-shape limits, for generated Kotlin and Swift from one definition |
 | Default executor | WASM sandbox | Linux mode by default | Narrower runtime support, for speed, isolation, and iOS portability |
 | Linux mode | PRoot + Alpine, opt-in, `full` flavor | No Linux mode; full VM | Platform and policy risk, for real tooling without a PC |
+| Who adds an MCP server | The person in Settings, or the agent through `mcp_add_server` after an approval card, in every mode (D97) | Settings only; the agent adds with no card in Bypass | A prompt-injected agent can ask for a server, so the card shows the exact target, secrets never pass through the agent, and a stdio server runs only in Linux mode
 | Heavy builds | GitHub Actions | Own cloud runners | Needs a GitHub repo and minutes, for zero infrastructure |
 | Git | gitoxide | libgit2 via `git2` | Some features still maturing in gitoxide, for a pure Rust build with no C dependency |
 | Storage | SQLite + blob files | An object database; flat JSON | Schema migrations to maintain, for queries and reliability |

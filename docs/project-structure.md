@@ -80,7 +80,7 @@ tether/
 │       ├── tether-providers/  lib.rs (ChatProvider, ModelCatalog), catalog.rs, client.rs (shared HTTP client), error.rs, event.rs, image.rs, pricing/ and data/prices/, request.rs, sse.rs (SseParser), transport.rs (shared request and stream code), deepseek.rs, openrouter.rs; adapters anthropic/, openai/, gemini/, openai_compat/ (each with http, messages, models, request, stream, wire, and tests/)
 │       ├── tether-ffi/        UniFFI surface, builds libtether_core.so
 │       │   ├── uniffi.toml
-│       │   └── src/{lib,approvals,archive,artifacts,attachments,backup,backup_support,backup_views,backup_restore_support,callbacks,ci,ci_service,ci_types,commands,commands_skills,config,connectors,connectors_runtime_approvals,connectors_runtime_methods,connectors_runtime_support,context,drawer,environment_view,executors,executors_download,executors_http,executors_linux,executors_paths,files,files_bytes,git,git_clone,git_remote,git_support,git_types,github,github_token_info,google,google_views,highlight,knowledge,logging,mcp,mcp_helpers,mcp_ops,mcp_stdio,mcp_support,mcp_types,memory,network,notify,project_location,provider_settings,quality,questions,resources,resume,review,schedules,schedules_views,secrets,session_control,sessions,shell,skills,skills_samples,storage,storage_archive,storage_archive_verify,storage_delete,storage_machine,storage_reset,storage_retention,storage_views,updater,usage,vault,vault_archive,vault_manifest,vault_sync,vault_views,workspace_edit}.rs; folders sessions/ (new_session, open, prompt, provider, recovery, rewind_message, runner_turns, runs, tool_results, types, user_runs, ux), projects/, review/ (models), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), updater/, views/ (approval, checkpoint, context, error, event, new_session, plan, process, project, question, run, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
+│       │   └── src/{lib,approvals,archive,artifacts,attachments,backup,backup_support,backup_views,backup_restore_support,callbacks,ci,ci_service,ci_types,commands,commands_skills,config,connectors,connectors_runtime_approvals,connectors_runtime_methods,connectors_runtime_support,context,drawer,environment_view,executors,executors_download,executors_http,executors_linux,executors_paths,files,files_bytes,git,git_clone,git_remote,git_support,git_types,github,github_token_info,google,google_views,highlight,knowledge,logging,mcp,mcp_add,mcp_helpers,mcp_ops,mcp_staged_env,mcp_stdio,mcp_support,mcp_types,memory,network,notify,project_location,provider_settings,quality,questions,resources,resume,review,schedules,schedules_views,secrets,session_control,sessions,shell,skills,skills_samples,storage,storage_archive,storage_archive_verify,storage_delete,storage_machine,storage_reset,storage_retention,storage_views,updater,usage,vault,vault_archive,vault_manifest,vault_sync,vault_views,workspace_edit}.rs; folders sessions/ (new_session, open, prompt, provider, recovery, rewind_message, runner_turns, runs, tool_results, types, user_runs, ux), projects/, review/ (models), skills_install/ (api, download, github_url, preview, quarantine, scope, tree, upkeep, views), updater/, views/ (approval, checkpoint, context, error, event, new_session, plan, process, project, question, run, session, todo, types, usage), bin/ (uniffi-bindgen); test modules
 │       ├── tether-quality/    Quality gate: smell and slop rules, prose checks, linters, review parsing, highlighting, thresholds
 │       │   ├── data/{generic_names.txt,slop_patterns.toml,slop_words.txt} (shared with slop-lint)
 │       │   └── src/{lib,highlight,language,manifest,model,prose,registry,report,review,thresholds}.rs; linters/{command,parse}.rs; rules/{mod,slop,smell,smell_text,tests_rules,util}.rs; tests/ (integration tests, Markdown and Rust fixtures)
@@ -138,7 +138,7 @@ tether/
 │   │           ├── session/   Transcript screen and content, composer, Markdown, message bubbles, model, mode, rewind, and search sheets, image attachments, transcript citations, export
 │   │           ├── session/agent/       Agent loop state and gateway, agent screen, agent tool cards, full-output gateway, question mapping
 │   │           ├── session/servers/     Background server state, bar, and server preview wiring
-│   │           ├── session/approval/    Approval bar, always-allow menu, deny reason sheet, approval view model
+│   │           ├── session/approval/    Approval bar, always-allow menu, deny reason sheet, secret values sheet for a server the agent adds, approval view model
 │   │           ├── session/cards/       Ask-user card, plan card, checklist pin, PR card, CI run card, review card
 │   │           ├── session/tools/       Tool call and group cards, run card, full output, quality report, system notes, tool titles and icons
 │   │           ├── session/notices/     Budget, context, cost, network, and interrupted-turn notices
@@ -309,6 +309,8 @@ core/
     │       ├── github.rs      GitHub sign-in and identity views
     │       ├── knowledge.rs   FFI settings and staged diff access for knowledge tools
     │       ├── mcp.rs         UniFFI controls for MCP servers and their secret-backed headers
+    │       ├── mcp_add.rs     App side of the `mcp_add_server` tool: save, test, enable, roll back, list
+    │       ├── mcp_staged_env.rs In-memory secret values typed on the add-server card, single use, expiring
     │       ├── mcp_support.rs MCP store and view adapters
     │       ├── mcp_types.rs   MCP records and errors
     │       ├── memory.rs      Capped memory files and session snapshot
@@ -322,7 +324,7 @@ core/
     │       ├── secrets.rs     Secret store platform callback and vault calls
     │       ├── session_control.rs    Checklist, plan, and plan execution calls
     │       ├── sessions.rs    Session creation, transcript reads, plain chat turns
-    │       ├── sessions/      open.rs, prompt.rs (session prompt sections, global instructions), provider.rs (provider key lookup and factory), recovery.rs (one-time recovery of interrupted sessions), user_runs.rs (user command runs and reruns), ux.rs (saved settings, model catalog, usage, search, archive and delete)
+    │       ├── sessions/      open.rs, mcp_wiring.rs (the per-session MCP manager with the Linux launcher, its background tool refresh, and the add-server handler wiring), mcp_env.rs (`stage_mcp_env` and `clear_mcp_env`), prompt.rs (session prompt sections, global instructions), provider.rs (provider key lookup and factory), recovery.rs (one-time recovery of interrupted sessions), user_runs.rs (user command runs and reruns), ux.rs (saved settings, model catalog, usage, search, archive and delete)
     │       ├── skills.rs      Read-only skill discovery
     │       ├── skills_install.rs  Skill quarantine, installation, and prune-only upkeep
     │       ├── skills_install/    api.rs (install entry points), download.rs (validated codeload ZIP), github_url.rs (URL parsing), preview.rs (quarantine preview), quarantine.rs (quarantine folders), scope.rs (storage roots, name checks), tree.rs (skill tree walk), upkeep.rs (usage scan, archive moves), views.rs (install records)
@@ -356,7 +358,7 @@ core/
     │       ├── tool_loop/ci_tools/        GitHub Actions tools for one project
     │       ├── tool_loop/git_tools/       local.rs (status, diff, log, branch), remote.rs (push and pull request), validation.rs (argument checks), mod.rs (Git and GitHub tools for one workspace)
     │       ├── tool_loop/knowledge_tools/ execute.rs (tool execution), support.rs (validation and storage helpers), mod.rs (skill, memory, session search, and vault tools)
-    │       ├── tool_loop/mcp_tools/       manager.rs and manager_impl.rs (lazy MCP sessions, tool-list cache), mcp.rs (namespaced MCP tool handler), web.rs (public web fetch tool), google.rs, google_args.rs and google_output.rs (the six Google Drive and Sheets tools), mod.rs (MCP, web and Google network tools)
+    │       ├── tool_loop/mcp_tools/       manager.rs and manager_impl.rs (lazy MCP sessions, tool-list cache), mcp.rs (namespaced MCP tool handler), add.rs and add_validate.rs (the `mcp_add_server` and `mcp_list_servers` tools and their argument checks), web.rs (public web fetch tool), google.rs, google_args.rs and google_output.rs (the six Google Drive and Sheets tools), mod.rs (MCP, web and Google network tools)
     │       ├── tool_loop/session_tools/   Checklist, question, and plan tools; validation.rs (argument checks)
     │       ├── checkpoint_capture.rs  Guarded snapshots of prior file bytes before an edit batch
     │       ├── rewind.rs      Restore a saved edit checkpoint

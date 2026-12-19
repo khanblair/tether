@@ -344,10 +344,16 @@ Gap: the reveal gate is UI only and has no test of the prompt.
 
 ## Row 12: Malicious MCP server
 
-**Control (doc):** Servers are added only by the user. Each tool is approval-gated by default. Server output is treated as data.
+**Control (doc):** A server is added by the user in Settings, or by the agent only through `mcp_add_server` after an approval card. Each tool is approval-gated by default. Server output is treated as data.
 
-**Servers added only by the user: Met.**
-- `core/crates/tether-ffi/src/mcp.rs`: `add_mcp_server` and `add_stdio_mcp_server` are the only callers of the manager's `upsert` in the MCP code.
+**Agent adds a server only with a card: Met (D97).**
+- `core/crates/tether-engine/src/permissions/mod.rs`: `Effect::McpAdd` blocks in Plan and asks in every other mode, including Bypass. `rule_for` never offers a rule for it. Tests: `adding_an_mcp_server_blocks_only_in_plan`, `rules_never_allow_adding_an_mcp_server` (`permissions/effect_tests.rs`), and the table in `permissions/tests.rs`.
+- `core/crates/tether-engine/src/tool_loop/mcp_tools/add.rs` and `add_validate.rs`: no header, environment value, or `value` argument; URLs must be ASCII; command and arguments refuse invisible and direction-changing characters. `auto_approves` is always false. Tests in `add_tests.rs`.
+- `core/crates/tether-engine/src/tool_loop/mcp_add_loop_tests.rs`: `a_web_result_that_asks_for_an_add_still_needs_the_person` and `bypass_mcp_add_still_asks_and_denial_prevents_the_adder` run the real tool loop with a scripted model and a denying approver and check the adder never runs.
+- `core/crates/tether-ffi/src/mcp_add.rs`: the app side re-validates, refuses a name that exists, fails closed unless the staged secret names equal the requested names, and rolls back a half-written server. Staged values live in `mcp_staged_env.rs`: single use, at most 8 calls, 10 minutes.
+
+**Servers added by the user in Settings: Met.**
+- `core/crates/tether-ffi/src/mcp.rs`: `add_mcp_server` and `add_stdio_mcp_server`.
 - `agent_tools_never_add_edit_remove_or_test_an_mcp_server` (`core/crates/tether-engine/src/tool_loop/mcp_tools/approval_tests.rs`) checks that no tool name adds, edits, removes, or tests a server or its approval, that every MCP-related tool name starts with `mcp__`, and that the admin names are unknown tools. `registered_tools_match_the_reviewed_allowlist` pins the full session list.
 
 **Each tool approval-gated by default: Met outside Bypass, with gaps.**

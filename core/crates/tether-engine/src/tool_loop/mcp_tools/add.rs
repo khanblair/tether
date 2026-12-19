@@ -10,12 +10,13 @@ use tether_types::ToolCallId;
 use tokio_util::sync::CancellationToken;
 
 use super::add_validate::parse_request;
+use super::update::{McpUpdateRequest, UPDATE_TOOL, prepare_update, run_update, update_spec};
 use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolOutput};
 
 const ADD_TOOL: &str = "mcp_add_server";
 const LIST_TOOL: &str = "mcp_list_servers";
-const SECRET_ERROR: &str = "Secrets are never passed to this tool. Pass env_names and the person types the values on the approval card. HTTP headers are added from Settings.";
+pub(crate) const SECRET_ERROR: &str = "Secrets are never passed to this tool. Pass names only and the person types the values on the approval card. Use a header or environment variable when the server supports it. Never copy a pasted key into a tool call. A pasted key is in the chat history, so the person may want to rotate it.";
 
 /// A request to add one MCP server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +33,8 @@ pub enum McpAddTarget {
     Http {
         /// The server URL.
         url: String,
+        /// Secret-backed request headers.
+        headers: Vec<McpHeaderSpec>,
     },
     /// A local stdio server.
     Stdio {
@@ -42,6 +45,14 @@ pub enum McpAddTarget {
         /// Names of environment values the person supplies.
         env_names: Vec<String>,
     },
+}
+/// A secret-backed HTTP header without its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct McpHeaderSpec {
+    /// Header name.
+    pub name: String,
+    /// Text placed before the typed secret.
+    pub prefix: String,
 }
 /// The result of adding and testing an MCP server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +105,21 @@ pub trait McpServerAdder: Send + Sync {
         tool_call_id: &'a ToolCallId,
         cancel: CancellationToken,
     ) -> BoxFuture<'a, Result<McpAddOutcome, String>>;
+    /// Updates one saved server and tests the new configuration.
+    fn update_server<'a>(
+        &'a self,
+        _request: McpUpdateRequest,
+        _tool_call_id: &'a ToolCallId,
+        _cancel: CancellationToken,
+    ) -> BoxFuture<'a, Result<McpAddOutcome, String>> {
+        Box::pin(std::future::ready(Err(
+            "Updating MCP servers is not available here".to_owned(),
+        )))
+    }
+    /// Returns a safe saved address for an update card.
+    fn saved_address(&self, _name: &str) -> Option<String> {
+        None
+    }
 }
 /// Handles MCP server add and list requests.
 pub struct McpAddHandler {
@@ -144,9 +170,10 @@ impl ToolHandler for McpAddHandler {
         vec![
             ToolSpec {
                 name: ADD_TOOL.to_owned(),
-                description: "Add an MCP server. The person must approve a card showing the exact URL or command. Secrets are never passed to this tool. env_names are only names, and the person types the values on the card. HTTP servers that need headers are added from Settings. The server's tools can be used after it is added.".to_owned(),
+                description: "Add a Streamable HTTP or stdio MCP server. The person approves a card with the exact URL or command and types each secret on it. Use secret_headers (name and prefix) for a key sent in a header, env_names for a local server's environment variables, and ${NAME} inside url when the server takes the key in the URL. Read the server's official docs for the exact header name and scheme. Prefer a header or environment variable over a key in the URL. Refuse OAuth-only and legacy SSE-only servers because this tool cannot configure them. Send secret names only. Never copy a pasted key into a call. A pasted key is in the chat history, so the person may want to rotate it. Map Authorization: \"Bearer ${API_KEY}\" to header Authorization with prefix \"Bearer \".".to_owned(),
                 input_schema_json: ADD_SCHEMA.to_owned(),
             },
+            update_spec(),
             ToolSpec {
                 name: LIST_TOOL.to_owned(),
                 description: "List saved MCP servers with their transport, status, and tool count.".to_owned(),
@@ -163,6 +190,7 @@ impl ToolHandler for McpAddHandler {
     ) -> Result<PreparedCall, String> {
         match name {
             ADD_TOOL => self.prepare_add(args_json),
+            UPDATE_TOOL => prepare_update(&self.adder, args_json),
             LIST_TOOL => prepare_list(args_json),
             _ => Err("unknown tool".to_owned()),
         }
@@ -177,11 +205,14 @@ impl ToolHandler for McpAddHandler {
             let text = format_servers(&self.adder.list_servers());
             return Box::pin(std::future::ready(Ok(ToolOutput { text })));
         }
+        if call.tool == UPDATE_TOOL {
+            return Box::pin(run_update(&self.adder, call.payload, context));
+        }
         Box::pin(self.run_add(call.payload, context))
     }
 
     fn blocks_in_plan(&self, call: &PreparedCall) -> bool {
-        call.tool == ADD_TOOL
+        matches!(call.tool.as_str(), ADD_TOOL | UPDATE_TOOL)
     }
 
     fn auto_approves(&self, _call: &PreparedCall) -> bool {
@@ -189,9 +220,9 @@ impl ToolHandler for McpAddHandler {
     }
 }
 
-const ADD_SCHEMA: &str = r#"{"type":"object","properties":{"name":{"type":"string"},"url":{"type":"string"},"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"env_names":{"type":"array","items":{"type":"string"}}},"required":["name"],"additionalProperties":false}"#;
+const ADD_SCHEMA: &str = r#"{"type":"object","properties":{"name":{"type":"string"},"url":{"type":"string"},"command":{"type":"string"},"args":{"type":"array","items":{"type":"string"}},"env_names":{"type":"array","items":{"type":"string"}},"secret_headers":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"prefix":{"type":"string"}},"required":["name"],"additionalProperties":false}}},"required":["name"],"additionalProperties":false}"#;
 const LIST_SCHEMA: &str = r#"{"type":"object","properties":{},"additionalProperties":false}"#;
-fn parse_object(args_json: &str) -> Result<Map<String, Value>, String> {
+pub(crate) fn parse_object(args_json: &str) -> Result<Map<String, Value>, String> {
     let value = serde_json::from_str::<Value>(args_json).map_err(|_| "arguments must be JSON")?;
     let object = value
         .as_object()
@@ -217,9 +248,14 @@ fn prepare_list(args_json: &str) -> Result<PreparedCall, String> {
         payload: Value::Object(object),
     })
 }
-fn display_target(request: &McpAddRequest) -> String {
+pub(crate) fn display_target(request: &McpAddRequest) -> String {
     match &request.target {
-        McpAddTarget::Http { url } => url.clone(),
+        McpAddTarget::Http { url, headers } => format_card(
+            url,
+            headers,
+            &[],
+            &super::add_validate::placeholder_names(url),
+        ),
         McpAddTarget::Stdio {
             command,
             args,
@@ -236,6 +272,34 @@ fn display_target(request: &McpAddRequest) -> String {
         }
         .display_command(),
     }
+}
+
+pub(crate) fn format_card(
+    address: &str,
+    headers: &[McpHeaderSpec],
+    env_names: &[String],
+    url_names: &Result<Vec<String>, String>,
+) -> String {
+    let mut lines = vec![address.to_owned()];
+    lines.extend(headers.iter().map(|header| {
+        format!(
+            "secret {} | header, sent as: {}<secret>",
+            header.name, header.prefix
+        )
+    }));
+    if let Ok(url_names) = url_names {
+        lines.extend(
+            url_names
+                .iter()
+                .map(|name| format!("secret {name} | in the URL as ${{{name}}}")),
+        );
+    }
+    lines.extend(
+        env_names
+            .iter()
+            .map(|name| format!("secret {name} | environment variable")),
+    );
+    lines.join("\n")
 }
 fn request_payload(request: &McpAddRequest) -> Result<Value, String> {
     serde_json::to_value(request).map_err(|_| "MCP add payload is invalid".to_owned())

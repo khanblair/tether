@@ -82,9 +82,9 @@ pub use tool_loop::git_tools::{
 pub use tool_loop::knowledge_tools::{KnowledgeTools, SkillCatalogSource, staged_skill_change};
 pub use tool_loop::mcp_tools::{
     GoogleTools, McpAddHandler, McpAddOutcome, McpAddRequest, McpAddTarget, McpApproval,
-    McpManager, McpServerAdder, McpServerDefinition, McpServerSnapshot, McpServerStatus,
-    McpServerSummary, McpTestOutcome, McpToolSetting, McpToolsHandler, McpTransportFactory,
-    WebTools,
+    McpHeaderSpec, McpManager, McpServerAdder, McpServerDefinition, McpServerSnapshot,
+    McpServerStatus, McpServerSummary, McpTestOutcome, McpToolSetting, McpToolsHandler,
+    McpTransportFactory, McpUpdateRequest, WebTools,
 };
 pub use tool_loop::session_tools::{SESSION_TOOL_SPECS, SessionToolSpec, SessionTools};
 pub use tool_loop::{

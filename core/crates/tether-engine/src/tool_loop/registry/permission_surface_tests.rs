@@ -39,6 +39,7 @@ const REGISTERED_TOOLS: &[&str] = &[
     "list_dir",
     "mcp_add_server",
     "mcp_list_servers",
+    "mcp_update_server",
     "memory",
     "move_file",
     "multi_edit",

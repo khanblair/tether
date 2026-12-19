@@ -42,6 +42,9 @@ impl McpManager {
         state: &mut ServerState,
         cancel: &CancellationToken,
     ) -> Result<Vec<McpTool>, String> {
+        if state.definition.secrets_missing {
+            return Err("A saved key is missing. Edit the server and enter it again.".to_owned());
+        }
         if !state.definition.enabled {
             return Err("MCP server is disabled".to_owned());
         }

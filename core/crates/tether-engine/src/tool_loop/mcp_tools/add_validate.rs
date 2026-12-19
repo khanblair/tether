@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::add::{McpAddRequest, McpAddTarget};
+use super::add::{McpAddRequest, McpAddTarget, McpHeaderSpec, SECRET_ERROR};
 
 pub(super) fn parse_request(object: &Map<String, Value>) -> Result<McpAddRequest, String> {
     let raw: RawAdd =
@@ -17,14 +17,19 @@ pub(super) fn parse_request(object: &Map<String, Value>) -> Result<McpAddRequest
     if has_url == has_command {
         return Err("provide exactly one of url or command".to_owned());
     }
+    let headers = parse_headers(raw.secret_headers)?;
     let target = if has_url {
         if raw.args.is_some() || raw.env_names.is_some() {
             return Err("args and env_names are only valid for stdio MCP servers".to_owned());
         }
         let url = raw.url.ok_or("url is missing")?;
         validate_url(&url)?;
-        McpAddTarget::Http { url }
+        validate_secret_names(&url, &headers, &[])?;
+        McpAddTarget::Http { url, headers }
     } else {
+        if !headers.is_empty() {
+            return Err("secret_headers are only valid for HTTP MCP servers".to_owned());
+        }
         let command = raw.command.ok_or("command is missing")?;
         validate_command(&command)?;
         let args = raw.args.unwrap_or_default();
@@ -47,8 +52,93 @@ struct RawAdd {
     command: Option<String>,
     args: Option<Vec<String>>,
     env_names: Option<Vec<String>>,
+    secret_headers: Option<Vec<Value>>,
 }
-fn validate_name(name: &str) -> Result<(), String> {
+
+fn parse_headers(raw: Option<Vec<Value>>) -> Result<Vec<McpHeaderSpec>, String> {
+    raw.unwrap_or_default()
+        .into_iter()
+        .map(|value| {
+            let object = value.as_object().ok_or_else(|| SECRET_ERROR.to_owned())?;
+            if object.keys().any(|key| key != "name" && key != "prefix") {
+                return Err(SECRET_ERROR.to_owned());
+            }
+            let name = object
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "secret_headers items need a name".to_owned())?;
+            let prefix = object.get("prefix").map_or(Ok(String::new()), |value| {
+                value
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "prefix must be a string".to_owned())
+            })?;
+            validate_header_spec(name, &prefix)?;
+            Ok(McpHeaderSpec {
+                name: name.to_owned(),
+                prefix,
+            })
+        })
+        .collect()
+}
+
+pub(super) fn validate_header_spec(name: &str, prefix: &str) -> Result<(), String> {
+    if !(1..=64).contains(&name.len())
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        return Err("invalid secret header name".to_owned());
+    }
+    if [
+        "host",
+        "content-length",
+        "transfer-encoding",
+        "connection",
+        "accept",
+        "content-type",
+        "mcp-session-id",
+        "mcp-protocol-version",
+    ]
+    .contains(&name.to_ascii_lowercase().as_str())
+    {
+        return Err("secret header name is reserved".to_owned());
+    }
+    if prefix.len() > 64 || !prefix.bytes().all(|byte| (0x20..=0x7e).contains(&byte)) {
+        return Err(
+            "secret header prefix must be printable ASCII and at most 64 characters".to_owned(),
+        );
+    }
+    Ok(())
+}
+
+fn validate_secret_names(
+    url: &str,
+    headers: &[McpHeaderSpec],
+    env_names: &[String],
+) -> Result<(), String> {
+    if headers.len() > 8 {
+        return Err("secret_headers must contain at most 8 entries".to_owned());
+    }
+    let mut names = HashSet::new();
+    for header in headers {
+        if !names.insert(header.name.to_ascii_lowercase()) {
+            return Err("secret names must not repeat".to_owned());
+        }
+    }
+    for name in env_names {
+        if !names.insert(name.to_ascii_lowercase()) {
+            return Err("secret names must be unique across groups".to_owned());
+        }
+    }
+    for name in placeholder_names(url)? {
+        if !names.insert(name.to_ascii_lowercase()) {
+            return Err("secret names must be unique across groups".to_owned());
+        }
+    }
+    Ok(())
+}
+pub(super) fn validate_name(name: &str) -> Result<(), String> {
     let chars = name.chars().collect::<Vec<_>>();
     if !(1..=40).contains(&chars.len())
         || !chars[0].is_ascii_lowercase()
@@ -75,14 +165,15 @@ fn is_deceptive(character: char) -> bool {
     )
 }
 
-fn validate_url(url: &str) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
+pub(super) fn validate_url(url: &str) -> Result<(), String> {
+    let replaced = replace_placeholders(url)?;
+    if !(replaced.starts_with("https://") || replaced.starts_with("http://")) {
         return Err("url must start with https:// or http://".to_owned());
     }
-    if url.chars().count() > 2_048 {
+    if replaced.chars().count() > 2_048 {
         return Err("url must be at most 2048 characters".to_owned());
     }
-    if url.chars().any(|character| {
+    if replaced.chars().any(|character| {
         character.is_whitespace() || character.is_control() || !character.is_ascii()
     }) {
         return Err(
@@ -92,7 +183,82 @@ fn validate_url(url: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn validate_command(command: &str) -> Result<(), String> {
+
+fn replace_placeholders(url: &str) -> Result<String, String> {
+    let authority_start = url.find("://").map_or(0, |index| index + 3);
+    let authority_end = url[authority_start..]
+        .find(['/', '?', '#'])
+        .map_or(url.len(), |index| authority_start + index);
+    let mut output = String::with_capacity(url.len());
+    let mut cursor = 0;
+    let mut names = HashSet::new();
+    while let Some(relative) = url[cursor..].find("${") {
+        let start = cursor + relative;
+        let close = url[start + 2..]
+            .find('}')
+            .map_or(usize::MAX, |index| start + 2 + index);
+        if close == usize::MAX {
+            return Err("url contains a stray ${".to_owned());
+        }
+        let name = &url[start + 2..close];
+        if !valid_placeholder_name(name)
+            || start < authority_start
+            || (authority_start..authority_end).contains(&start)
+        {
+            return Err("url placeholders must be valid and outside the host".to_owned());
+        }
+        names.insert(name.to_owned());
+        if names.len() > 8 {
+            return Err("url supports at most 8 secret placeholders".to_owned());
+        }
+        output.push_str(&url[cursor..start]);
+        output.push('x');
+        cursor = close + 1;
+    }
+    output.push_str(&url[cursor..]);
+    Ok(output)
+}
+
+fn valid_placeholder_name(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= 64
+        && bytes
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
+pub(super) fn placeholder_names(url: &str) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    let mut cursor = 0;
+    while let Some(relative) = url[cursor..].find("${") {
+        let start = cursor + relative;
+        let close = url[start + 2..]
+            .find('}')
+            .map_or(usize::MAX, |index| start + 2 + index);
+        if close == usize::MAX {
+            return Err("url contains a stray ${".to_owned());
+        }
+        let name = &url[start + 2..close];
+        if !valid_placeholder_name(name) {
+            return Err("url placeholders must be valid and outside the host".to_owned());
+        }
+        if !names.iter().any(|seen| seen == name) {
+            names.push(name.to_owned());
+        }
+        cursor = close + 1;
+    }
+    Ok(names)
+}
+
+pub(super) fn valid_env_name(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+pub(super) fn validate_command(command: &str) -> Result<(), String> {
     if command.is_empty() || command.chars().count() > 256 {
         return Err("command must be 1 to 256 characters".to_owned());
     }
@@ -104,7 +270,7 @@ fn validate_command(command: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn validate_args(args: &[String]) -> Result<(), String> {
+pub(super) fn validate_args(args: &[String]) -> Result<(), String> {
     if args.len() > 64 {
         return Err("args must contain at most 64 entries".to_owned());
     }

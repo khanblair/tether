@@ -7,6 +7,7 @@ mod google_args;
 mod google_output;
 mod manager;
 mod mcp;
+mod update;
 mod web;
 
 #[cfg(test)]
@@ -16,8 +17,8 @@ mod add_tests;
 mod google_tests;
 
 pub use add::{
-    McpAddHandler, McpAddOutcome, McpAddRequest, McpAddTarget, McpServerAdder, McpServerSummary,
-    McpTestOutcome,
+    McpAddHandler, McpAddOutcome, McpAddRequest, McpAddTarget, McpHeaderSpec, McpServerAdder,
+    McpServerSummary, McpTestOutcome,
 };
 pub use google::GoogleTools;
 pub use manager::{
@@ -25,4 +26,5 @@ pub use manager::{
     McpToolSetting, McpTransportFactory,
 };
 pub use mcp::McpToolsHandler;
+pub use update::McpUpdateRequest;
 pub use web::WebTools;

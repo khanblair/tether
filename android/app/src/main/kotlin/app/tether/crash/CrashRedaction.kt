@@ -14,7 +14,10 @@ private val NAMED_VALUE =
 private val URL_CREDENTIALS =
     Regex("""(?i)\b([a-z][a-z0-9+.-]{0,15}://)[^\s/@:]{1,200}(?::[^\s/@]{0,200})?@""")
 
-/** Token shapes that are secret by their form alone. Every repeat is bounded or consumes its run. */
+/**
+ * Token shapes that are secret by their form alone. Every repeat is bounded or consumes its
+ * run, so none of them backtracks over hostile text.
+ */
 private val TOKEN_SHAPES =
     listOf(
         Regex("""\bgh[pousr]_[A-Za-z0-9]{20,}"""),

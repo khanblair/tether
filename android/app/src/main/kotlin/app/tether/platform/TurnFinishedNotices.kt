@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import app.tether.MainActivity
 import app.tether.R
+import app.tether.internalOpenIntent
 import java.util.concurrent.Executors
 
 private const val FINISHED_CHANNEL_ID = "finished_turns"
@@ -119,7 +119,7 @@ internal class TurnFinishedNotices(
         PendingIntent.getActivity(
             context,
             noticeId(sessionId),
-            Intent(context, MainActivity::class.java)
+            internalOpenIntent(context)
                 .putExtra(AgentRunService.EXTRA_SESSION_ID, sessionId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

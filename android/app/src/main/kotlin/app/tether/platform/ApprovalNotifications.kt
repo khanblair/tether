@@ -10,9 +10,9 @@ import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import app.tether.MainActivity
 import app.tether.R
 import app.tether.core.generated.NotifyPlatform
+import app.tether.internalOpenIntent
 import java.util.concurrent.ConcurrentHashMap
 
 private const val APPROVAL_CHANNEL_ID = "approvals"
@@ -160,7 +160,7 @@ class ApprovalNotificationPlatform(
         PendingIntent.getActivity(
             context,
             notificationId(sessionId),
-            Intent(context, MainActivity::class.java)
+            internalOpenIntent(context)
                 .putExtra(AgentRunService.EXTRA_SESSION_ID, sessionId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

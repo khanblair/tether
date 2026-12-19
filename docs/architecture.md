@@ -405,7 +405,7 @@ All under the app's private `files/` directory unless noted.
 | `linux/cache/` | The downloaded root filesystem image and its `.part` files |
 | `linux/tmp/`, `linux/etc/`, `linux/git-baseline.json` | PRoot temp directory, generated network and askpass files, and the Git baseline |
 | `executors/paths.conf` | Executor paths and the public keys that verify packs and the root filesystem; rewritten at app start |
-| `crash/last.txt` | The last crash report (one file, overwritten) |
+| `crash/last.txt` | The last crash report (one file, overwritten). Secrets in the text are masked before it is saved (`CrashRedaction.kt`: header values, key shapes, URL credentials); this is best effort |
 | `workspaces/.trash/` | A private project folder waiting to be deleted; finished at the next app start |
 | `logs/tether.log` | Redacted core log, written through `LogGuard::write_line` (`tether-ffi/src/logging.rs`). The file rotates at 1 MiB and keeps three old copies |
 | `cache/updates/`, `cache/exports/`, `cache/imports/`, `cache/vault-export/`, `cache/vault-import/`, `cache/camera/` (Android cache dir) | The downloaded update APK (256 MiB cap, older ones removed), zip staging, and camera photos waiting to attach. Android may clear them. The model catalog is in the database, not in a cache file |

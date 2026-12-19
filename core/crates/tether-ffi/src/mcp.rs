@@ -21,15 +21,18 @@ mod helpers;
 mod ops;
 #[path = "mcp_support.rs"]
 mod support;
-use helpers::now_ms;
+pub(crate) use helpers::now_ms;
 #[cfg(test)]
 use ops::{MAX_HEADER_VALUE_BYTES, MAX_HEADERS};
-use ops::{
+pub(crate) use ops::{
     map_manager_error, map_store_error, parse_approval, put_env, put_headers, validate_args,
     validate_command, validate_env, validate_headers, validate_name, validate_url,
 };
-pub(crate) use support::manager_from_store;
-use support::{definition_from_store, server_view};
+pub(crate) use support::definition_from_store;
+use support::server_view;
+pub(crate) use support::{
+    default_http_factory, manager_from_store, manager_from_store_for_workspace_with_factory,
+};
 
 /// Owns saved MCP servers, their manager, and the secret store.
 #[derive(uniffi::Object)]
@@ -375,7 +378,7 @@ impl McpRuntime {
     }
 }
 
-fn status_text(status: &McpServerStatus) -> String {
+pub(crate) fn status_text(status: &McpServerStatus) -> String {
     match status {
         McpServerStatus::Connected => "connected".to_owned(),
         McpServerStatus::Failed(_) => "failed".to_owned(),

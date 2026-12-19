@@ -11,18 +11,20 @@ use tether_workspace::PathGuard;
 use super::artifact_source;
 use super::chat_tools::{chat_tool_runtime, session_root};
 use super::environment::LiveEnvironment;
+use super::mcp_wiring;
+pub(super) use super::mcp_wiring::{SessionToolRuntime, ToolWiring};
 use super::skill_install_tool;
 use super::{
-    ApprovalBroker, SessionRunner, SessionRuntime, SessionRuntimeError, open_registry,
-    provider_key, session_provider_factory,
+    SessionRunner, SessionRuntime, SessionRuntimeError, open_registry, provider_key,
+    session_provider_factory,
 };
 use crate::git::current_project_remote;
 use crate::google::google_handler;
-
+use tokio_util::sync::CancellationToken;
 impl SessionRuntime {
     #[expect(
         clippy::too_many_lines,
-        reason = "opening a runner validates credentials and wires prompt sources"
+        reason = "The project and chat branches keep their complete wiring together."
     )]
     pub(super) fn open(
         &self,
@@ -51,8 +53,10 @@ impl SessionRuntime {
         provider_key(&self.vault, session.provider)?;
         let provider_factory = session_provider_factory(Arc::clone(&self.vault), session.provider);
         let sink = self.session_sink();
-        let (actor, handle, background) = if let Some(root) = workspaces_root {
-            let (tools, background, environment) = session_tool_runtime(
+        let (actor, handle, background, mcp_manager, mcp_cancel) = if let Some(root) =
+            workspaces_root
+        {
+            let (tools, background, environment, mcp_manager, mcp_cancel) = session_tool_runtime(
                 &store,
                 &session,
                 ToolWiring {
@@ -61,10 +65,12 @@ impl SessionRuntime {
                     database_path: Path::new(&self.database_path),
                     approver: Arc::clone(&self.broker),
                     vault: Arc::clone(&self.vault),
-                    mcp_manager: Arc::clone(&self.mcp_manager),
                     sink: Arc::clone(&sink),
+                    runtime: self.runtime.handle().clone(),
+                    staged_mcp_env: Arc::clone(&self.staged_mcp_env),
                 },
-            )?;
+            )?
+            .into_parts();
             let project = store
                 .load_project(&session.project_id)
                 .map_err(|_| SessionRuntimeError::Unavailable)?
@@ -101,7 +107,7 @@ impl SessionRuntime {
                     attachments_root: Some(self.files_root.join("attachments")),
                 },
             )
-            .map(|(actor, handle)| (actor, handle, Some(background)))
+            .map(|(actor, handle)| (actor, handle, Some(background), mcp_manager, mcp_cancel))
         } else {
             let project = store
                 .load_project(&session.project_id)
@@ -132,7 +138,7 @@ impl SessionRuntime {
                     attachments_root: Some(self.files_root.join("attachments")),
                 },
             )
-            .map(|(actor, handle)| (actor, handle, None))
+            .map(|(actor, handle)| (actor, handle, None, None, CancellationToken::new()))
         }
         .map_err(|_| SessionRuntimeError::Unavailable)?;
         self.runtime.spawn(actor.run());
@@ -141,6 +147,8 @@ impl SessionRuntime {
             runtime: Arc::clone(&self.runtime),
             valid: AtomicBool::new(true),
             background,
+            mcp_manager,
+            mcp_cancel,
             session_id: id.clone(),
             provider: session.provider,
             image_support,
@@ -151,31 +159,6 @@ impl SessionRuntime {
         Ok(runner)
     }
 }
-
-/// Paths and shared services that a session's tool runtime is built from.
-pub(super) struct ToolWiring<'a> {
-    /// Workspaces root folder that holds the project folders.
-    pub(super) root: &'a Path,
-    /// Private application files root containing skills and memory.
-    pub(super) files_root: &'a Path,
-    /// Path of the SQLite database, opened again for the session tools.
-    pub(super) database_path: &'a Path,
-    /// Approval broker shared with the session.
-    pub(super) approver: Arc<ApprovalBroker>,
-    /// Secret vault used by the git tools.
-    pub(super) vault: Arc<crate::SecretVault>,
-    /// Shared MCP manager for this process runtime.
-    pub(super) mcp_manager: Arc<tether_engine::McpManager>,
-    /// Event sink for process and preview events.
-    pub(super) sink: Arc<dyn tether_engine::EventSink>,
-}
-
-pub(super) type SessionToolRuntime = (
-    ToolRuntime,
-    Arc<tether_engine::BackgroundProcesses>,
-    Arc<dyn tether_engine::EnvironmentSource>,
-);
-
 #[expect(
     clippy::too_many_lines,
     reason = "the session tool list is built in one place so its dispatch order stays visible"
@@ -193,6 +176,22 @@ pub(super) fn session_tool_runtime(
     if project.kind == ProjectKind::Chat {
         return chat_tool_runtime(session, wiring, project_root);
     }
+    let mcp_manager = mcp_wiring::default_manager_for_session(
+        store,
+        &wiring.vault,
+        wiring.database_path,
+        wiring.files_root,
+        &project_root,
+        &session.project_id,
+    )?;
+    let mcp_cancel = CancellationToken::new();
+    let server_ids = mcp_wiring::enabled_http_server_ids(store)?;
+    drop(mcp_wiring::spawn_background_refresh(
+        &wiring.runtime,
+        Arc::clone(&mcp_manager),
+        server_ids,
+        mcp_cancel.clone(),
+    ));
     let root = wiring.root;
     let guard =
         PathGuard::new(project_root.clone()).map_err(|_| SessionRuntimeError::Unavailable)?;
@@ -256,8 +255,14 @@ pub(super) fn session_tool_runtime(
     handlers.extend(git_handler);
     handlers.extend(ci_tool_handler(store, session, &project_root, &wiring)?);
     handlers.push(Arc::new(tether_engine::McpToolsHandler::new(Arc::clone(
-        &wiring.mcp_manager,
+        &mcp_manager,
     ))));
+    handlers.push(mcp_wiring::mcp_add_handler(
+        &wiring,
+        Arc::clone(&mcp_manager),
+        &project_root,
+        &session.project_id,
+    ));
     handlers.push(Arc::new(
         tether_engine::WebTools::new().map_err(|_| SessionRuntimeError::Unavailable)?,
     ));
@@ -286,8 +291,8 @@ pub(super) fn session_tool_runtime(
         &environment,
     ))));
     let approver_dyn: Arc<dyn tether_engine::Approver> = wiring.approver;
-    Ok((
-        ToolRuntime {
+    Ok(SessionToolRuntime {
+        tools: ToolRuntime {
             guard,
             blobs,
             approver: approver_dyn,
@@ -297,9 +302,10 @@ pub(super) fn session_tool_runtime(
         },
         background,
         environment,
-    ))
+        mcp_manager: Some(mcp_manager),
+        mcp_cancel,
+    })
 }
-
 pub(super) fn skill_catalog(
     store: &Store,
     project_root: Option<&Path>,

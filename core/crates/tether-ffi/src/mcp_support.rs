@@ -17,12 +17,7 @@ pub(crate) fn manager_from_store(
     store: &Store,
     vault: &SecretVault,
 ) -> Result<Arc<McpManager>, McpRuntimeError> {
-    let definitions = store
-        .list_mcp_servers()
-        .map_err(map_store_error)?
-        .into_iter()
-        .map(|server| definition_from_store(store, vault, &server))
-        .collect::<Result<Vec<_>, _>>()?;
+    let definitions = definitions_from_store(store, vault)?;
     Ok(McpManager::new(definitions))
 }
 
@@ -33,12 +28,7 @@ pub(crate) fn manager_from_store_for_workspace(
     workspace: &std::path::Path,
     network: NetworkPolicy,
 ) -> Result<Arc<McpManager>, McpRuntimeError> {
-    let definitions = store
-        .list_mcp_servers()
-        .map_err(map_store_error)?
-        .into_iter()
-        .map(|server| definition_from_store(store, vault, &server))
-        .collect::<Result<Vec<_>, _>>()?;
+    let definitions = definitions_from_store(store, vault)?;
     Ok(McpManager::with_stdio_launcher(
         definitions,
         default_http_factory(),
@@ -47,7 +37,43 @@ pub(crate) fn manager_from_store_for_workspace(
     ))
 }
 
-pub(super) fn definition_from_store(
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The session workspace manager needs all store and launcher inputs."
+)]
+pub(crate) fn manager_from_store_for_workspace_with_factory(
+    store: &Store,
+    vault: &SecretVault,
+    files_root: &std::path::Path,
+    workspace: &std::path::Path,
+    factory: tether_engine::McpTransportFactory,
+    network: Arc<dyn Fn() -> NetworkPolicy + Send + Sync>,
+) -> Result<Arc<McpManager>, McpRuntimeError> {
+    let definitions = definitions_from_store(store, vault)?;
+    Ok(McpManager::with_stdio_launcher(
+        definitions,
+        factory,
+        Arc::new(ProotStdioLauncher::new_with_network(
+            files_root, workspace, network,
+        )),
+        Some(workspace.to_owned()),
+    ))
+}
+
+fn definitions_from_store(
+    store: &Store,
+    vault: &SecretVault,
+) -> Result<Vec<McpServerDefinition>, McpRuntimeError> {
+    let definitions = store
+        .list_mcp_servers()
+        .map_err(map_store_error)?
+        .into_iter()
+        .map(|server| definition_from_store(store, vault, &server))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(definitions)
+}
+
+pub(crate) fn definition_from_store(
     store: &Store,
     vault: &SecretVault,
     server: &McpServerRecord,

@@ -12,6 +12,7 @@ use super::{
 };
 
 const MAX_RUNNING: usize = 8;
+const PORT_SCAN_CARRY_CAP: usize = 4 * 1024;
 
 impl ProcessState {
     pub(super) fn new(id: String, command: String, cwd: String) -> Self {
@@ -75,6 +76,7 @@ fn run_process(worker: ProcessWorker) {
         state: Arc::clone(&state),
         session_id: session_id.clone(),
         sink: Arc::clone(&sink),
+        port_scanner: PortScanner::default(),
     };
     let result = runner.run(&request, &mut output, &cancel);
     let status = process_status(result, &cancel);
@@ -111,6 +113,7 @@ struct BackgroundOutput {
     state: Arc<ProcessState>,
     session_id: SessionId,
     sink: Arc<dyn crate::EventSink>,
+    port_scanner: PortScanner,
 }
 
 impl OutputSink for BackgroundOutput {
@@ -124,23 +127,55 @@ impl OutputSink for BackgroundOutput {
 }
 
 impl BackgroundOutput {
-    fn write(&self, bytes: &[u8]) {
+    fn write(&mut self, bytes: &[u8]) {
         let text = String::from_utf8_lossy(bytes);
-        let pending = if let Ok(mut logs) = self.state.logs.lock() {
+        if let Ok(mut logs) = self.state.logs.lock() {
             logs.append(bytes);
-            logs.pending.clone()
-        } else {
-            String::new()
-        };
-        let ports = detect_port(&text)
-            .into_iter()
-            .chain(text.lines().filter_map(detect_port))
-            .chain(std::iter::once(pending).filter_map(|line| detect_port(&line)));
-        for port in ports {
+        }
+        let (port, _) = self.port_scanner.scan_chunk(&text);
+        if let Some(port) = port {
             set_port(&self.state, port, &self.session_id, &self.sink);
         }
         self.state.signal.notify_all();
     }
+}
+
+#[derive(Debug, Default)]
+struct PortScanner {
+    carry: String,
+}
+
+impl PortScanner {
+    fn scan_chunk(&mut self, text: &str) -> (Option<u16>, usize) {
+        let mut candidate = String::with_capacity(self.carry.len() + text.len());
+        candidate.push_str(&self.carry);
+        candidate.push_str(text);
+        self.carry.clear();
+
+        let mut port = None;
+        let mut scanned = 0;
+        let mut line_start = 0;
+        for (newline, _) in candidate.match_indices('\n') {
+            let line = &candidate[line_start..newline];
+            scanned += line.len();
+            port = port.or_else(|| detect_port(line));
+            line_start = newline + 1;
+        }
+        let unfinished = &candidate[line_start..];
+        scanned += unfinished.len();
+        port = port.or_else(|| detect_port(unfinished));
+        self.carry = bounded_tail(unfinished);
+        (port, scanned)
+    }
+}
+
+fn bounded_tail(text: &str) -> String {
+    let start = text.len().saturating_sub(PORT_SCAN_CARRY_CAP);
+    let boundary = text
+        .char_indices()
+        .find_map(|(index, _)| (index >= start).then_some(index))
+        .unwrap_or(0);
+    text[boundary..].to_owned()
 }
 
 pub(super) fn set_port(
@@ -209,3 +244,7 @@ pub(super) fn now_ms() -> i64 {
         .and_then(|duration| i64::try_from(duration.as_millis()).ok())
         .unwrap_or(0)
 }
+
+#[cfg(test)]
+#[path = "process_tests.rs"]
+mod tests;

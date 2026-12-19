@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tether_secrets::Secret;
+use tokio::sync::Notify;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -12,7 +13,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-enum Scenario {
+pub(crate) enum Scenario {
     Normal,
     Error,
     Timeout,
@@ -20,24 +21,35 @@ enum Scenario {
     PingError,
     Exit,
     HugeLine,
+    ModernFast,
+    ModernDiscover,
+    ModernDiscoverFailure,
+    ModernExitAfterInitialize,
+    ModernTimeout,
+    ModernNewer,
+    ModernInputRequired,
+    ModernBogus,
+    ModernCancel,
 }
 
-struct FakeLauncher {
-    scenario: Scenario,
-    writes: Arc<Mutex<Vec<Value>>>,
-    specs: Arc<Mutex<Vec<StdioLaunchSpec>>>,
-    closed: Arc<Mutex<bool>>,
-    order: Arc<Mutex<Vec<&'static str>>>,
+pub(crate) struct FakeLauncher {
+    pub(crate) scenario: Scenario,
+    pub(crate) writes: Arc<Mutex<Vec<Value>>>,
+    pub(crate) specs: Arc<Mutex<Vec<StdioLaunchSpec>>>,
+    pub(crate) closed: Arc<Mutex<bool>>,
+    pub(crate) order: Arc<Mutex<Vec<&'static str>>>,
+    pub(crate) call_started: Arc<Notify>,
 }
 
 impl FakeLauncher {
-    fn new(scenario: Scenario) -> Self {
+    pub(crate) fn new(scenario: Scenario) -> Self {
         Self {
             scenario,
             writes: Arc::new(Mutex::new(Vec::new())),
             specs: Arc::new(Mutex::new(Vec::new())),
             closed: Arc::new(Mutex::new(false)),
             order: Arc::new(Mutex::new(Vec::new())),
+            call_started: Arc::new(Notify::new()),
         }
     }
 }
@@ -50,8 +62,9 @@ impl StdioLauncher for FakeLauncher {
         let (output_tx, output_rx) = mpsc::channel(8);
         let closed = Arc::clone(&self.closed);
         let order = Arc::clone(&self.order);
+        let call_started = Arc::clone(&self.call_started);
         self.specs.lock().expect("spec lock").push(spec);
-        tokio::spawn(fake_server(scenario, input_rx, output_tx));
+        tokio::spawn(fake_server(scenario, input_rx, output_tx, call_started));
         Box::pin(async move {
             Ok(Box::new(FakeChild {
                 input: Some(input_tx),
@@ -73,17 +86,20 @@ struct FakeChild {
 }
 
 impl StdioChild for FakeChild {
+    #[expect(clippy::excessive_nesting)]
     fn write_stdin(&mut self, bytes: &[u8]) -> StdioFuture<'_, ()> {
         let value = serde_json::from_slice(bytes).expect("JSON request");
-        self.writes.lock().expect("write lock").push(value);
         let input = self.input.clone();
         let bytes = bytes.to_vec();
         Box::pin(async move {
-            input
+            let result = input
                 .ok_or("stdin closed".to_owned())?
                 .send(bytes)
                 .await
-                .map_err(|_| "server closed stdin".to_owned())
+                .map_err(|_| "server closed stdin".to_owned());
+            result.map(|()| {
+                self.writes.lock().expect("write lock").push(value);
+            })
         })
     }
 
@@ -135,7 +151,12 @@ async fn fake_server(
     scenario: Scenario,
     mut input: mpsc::Receiver<Vec<u8>>,
     output: mpsc::Sender<String>,
+    call_started: Arc<Notify>,
 ) {
+    if is_modern(scenario) {
+        modern_fake_server(scenario, &mut input, &output, call_started).await;
+        return;
+    }
     while let Some(bytes) = input.recv().await {
         let value: Value = serde_json::from_slice(&bytes).expect("request JSON");
         let method = value["method"].as_str().unwrap_or_default();
@@ -192,11 +213,142 @@ async fn fake_server(
     }
 }
 
+fn is_modern(scenario: Scenario) -> bool {
+    !matches!(
+        scenario,
+        Scenario::Normal
+            | Scenario::Error
+            | Scenario::Timeout
+            | Scenario::NeverAnswers
+            | Scenario::PingError
+            | Scenario::Exit
+            | Scenario::HugeLine
+    )
+}
+
+#[expect(clippy::excessive_nesting)]
+async fn modern_fake_server(
+    scenario: Scenario,
+    input: &mut mpsc::Receiver<Vec<u8>>,
+    output: &mpsc::Sender<String>,
+    call_started: Arc<Notify>,
+) {
+    while let Some(bytes) = input.recv().await {
+        let value: Value = serde_json::from_slice(&bytes).expect("request JSON");
+        let method = value["method"].as_str().unwrap_or_default();
+        if method == "initialize" {
+            modern_initialize(scenario, &value, output).await;
+            if matches!(scenario, Scenario::ModernExitAfterInitialize) {
+                return;
+            }
+            continue;
+        }
+        if method == "notifications/cancelled" {
+            assert_eq!(value["params"]["reason"], "cancelled");
+            continue;
+        }
+        if !valid_modern_request(&value) {
+            send(
+                output,
+                json!({"jsonrpc":"2.0","id":value.get("id"),"error":{"code":-32602,"message":"invalid request"}}),
+            )
+            .await;
+            continue;
+        }
+        if method == "tools/call" && matches!(scenario, Scenario::ModernCancel) {
+            call_started.notify_one();
+            continue;
+        }
+        modern_result(scenario, &value, output).await;
+    }
+}
+
+async fn modern_initialize(scenario: Scenario, request: &Value, output: &mpsc::Sender<String>) {
+    let result = if matches!(scenario, Scenario::ModernFast) {
+        json!({"data":{"supported":["2026-07-28"]}})
+    } else {
+        json!({})
+    };
+    let code = if matches!(scenario, Scenario::ModernFast) {
+        -32602
+    } else {
+        -32601
+    };
+    send(
+        output,
+        json!({"jsonrpc":"2.0","id":request.get("id"),"error":{"code":code,"message":"unsupported","data":result["data"]}}),
+    )
+    .await;
+}
+
+#[expect(clippy::cognitive_complexity)]
+async fn modern_result(scenario: Scenario, request: &Value, output: &mpsc::Sender<String>) {
+    let method = request["method"].as_str().unwrap_or_default();
+    if method == "server/discover" {
+        if matches!(scenario, Scenario::ModernTimeout) {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            return;
+        }
+        if matches!(scenario, Scenario::ModernDiscoverFailure) {
+            send(
+                output,
+                json!({"jsonrpc":"2.0","id":request.get("id"),"error":{"code":-32601,"message":"not found"}}),
+            )
+            .await;
+            return;
+        }
+        let versions = if matches!(scenario, Scenario::ModernNewer) {
+            vec!["2027-01-01"]
+        } else {
+            vec!["2026-07-28"]
+        };
+        send(
+            output,
+            json!({"jsonrpc":"2.0","id":request.get("id"),"result":{"supportedVersions":versions}}),
+        )
+        .await;
+        return;
+    }
+    let mut result = if method == "tools/list" {
+        json!({"tools":[]})
+    } else if method == "tools/call" {
+        json!({"content":[{"type":"text","text":"echoed"}]})
+    } else {
+        json!({})
+    };
+    if matches!(scenario, Scenario::ModernInputRequired) {
+        result["resultType"] = json!("input_required");
+    }
+    if matches!(scenario, Scenario::ModernBogus) {
+        result["resultType"] = json!("bogus");
+    }
+    send(
+        output,
+        json!({"jsonrpc":"2.0","id":request.get("id"),"result":result}),
+    )
+    .await;
+}
+
+fn valid_modern_request(value: &Value) -> bool {
+    let Some(meta) = value.pointer("/params/_meta").and_then(Value::as_object) else {
+        return false;
+    };
+    value.get("method").and_then(Value::as_str) != Some("initialize")
+        && meta
+            .get("io.modelcontextprotocol/protocolVersion")
+            .and_then(Value::as_str)
+            == Some("2026-07-28")
+        && meta.get("io.modelcontextprotocol/clientInfo").is_some()
+        && meta
+            .get("io.modelcontextprotocol/clientCapabilities")
+            .is_some()
+}
+
 async fn send(output: &mpsc::Sender<String>, value: Value) {
     drop(output.send(value.to_string()).await);
 }
 
-fn config() -> StdioServerConfig {
+pub(crate) fn config() -> StdioServerConfig {
     StdioServerConfig {
         name: "Local Server".into(),
         command: "node".into(),

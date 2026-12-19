@@ -121,10 +121,25 @@ prototype:
     node tokens/generate.ts --css tools/prototype/tokens.css
     python3 -m http.server 4173 --bind 127.0.0.1 --directory tools/prototype
 
-# Run before every push.
-check: lint slop smells smell-fixtures test
+# Run before every push. Frees the build output afterwards, pass or fail. Set KEEP_BUILD=1 to keep it.
+check:
+    #!/usr/bin/env bash
+    set +e
+    just check-steps
+    status=$?
+    if [ -z "${KEEP_BUILD:-}" ]; then just clean-build; fi
+    exit "$status"
+
+# The steps of `check`, without the cleanup.
+check-steps: lint slop smells smell-fixtures test
     tools/gen-bindings.sh
     git diff --exit-code -- android/core-bridge/src/main/kotlin/app/tether/core/generated
+
+# Delete build output so it does not fill the disk: the cargo targets and the Gradle build folders. The next build starts from nothing. Shared caches in your home folder stay.
+clean-build:
+    cd android && ./gradlew --stop >/dev/null 2>&1 || true
+    rm -rf core/target tools/slop-lint/target android/build android/.gradle
+    rm -rf android/app/build android/core-bridge/build android/designsystem/build android/build-logic/build
 
 # One-time: create the release keystore and store it, with its password, as GitHub secrets. Run in your own terminal.
 release-signing:

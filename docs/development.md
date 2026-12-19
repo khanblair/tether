@@ -132,7 +132,8 @@ The sample skills live in `core/crates/tether-skills/samples/`, one folder per s
 | `just proot` | Build the pinned full-flavor PRoot libraries for arm64 and copy them into `jniLibs` |
 | `just linux-key` | Create the Linux manifest signing key outside the repository and print its public key |
 | `just linux-manifest` | Download the pinned Alpine rootfs, verify its checksum, and prepare signed release files in `dist/linux/` |
-| `just check` | `lint`, `slop`, `smells`, `smell-fixtures`, `test`, and a bindings diff check: run before every push |
+| `just check` | `check-steps` (`lint`, `slop`, `smells`, `smell-fixtures`, `test`, and a bindings diff check), then `clean-build`: run before every push. Set `KEEP_BUILD=1` to keep the build output |
+| `just clean-build` | Deletes the cargo targets and the Gradle build folders. The next build starts from nothing. Shared caches in your home folder stay |
 | `just release-signing` | One time: create the release keystore and store it as the four GitHub secrets (run it in your own terminal) |
 | `just release` | Build `assembleFullRelease` and `bundlePlayRelease` (needs the signing variables) |
 

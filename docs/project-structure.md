@@ -310,12 +310,13 @@ core/
     │       ├── knowledge.rs   FFI settings and staged diff access for knowledge tools
     │       ├── mcp.rs         UniFFI controls for MCP servers and their secret-backed headers
     │       ├── mcp_add.rs     App side of the `mcp_add_server` tool: save, test, enable, roll back, list
-    │       ├── mcp_add_secrets.rs, mcp_add_update.rs  Agent add with keys, and agent update of a saved server
+    │       ├── mcp_add_secrets.rs, mcp_add_update.rs, mcp_add_update_tests.rs  Agent add with keys, and agent update of a saved server (bound to the approved address)
     │       ├── mcp_import.rs, mcp_import_parse.rs, mcp_import_url.rs  Settings import of a pasted MCP config (mcp_import_url.rs moves a literal key in a URL query into a URL secret)
     │       ├── mcp_live.rs    Registry of open MCP managers; a saved change reaches every manager on the same database
     │       ├── mcp_secrets.rs Secret names and cleanup helpers shared by add and update
     │       ├── mcp_staged_env.rs In-memory secret values typed on the add-server card, single use, expiring
     │       ├── mcp_update.rs  `update_mcp_server` and its shared async update
+    │       ├── mcp_update_lock.rs  One lock per saved server, so two updates of it never overlap
     │       ├── mcp_support.rs MCP store and view adapters
     │       ├── mcp_types.rs   MCP records and errors
     │       ├── memory.rs      Capped memory files and session snapshot

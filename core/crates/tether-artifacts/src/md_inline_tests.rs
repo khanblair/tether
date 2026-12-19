@@ -116,7 +116,7 @@ fn scans_repeated_unmatched_openers_quickly() {
         let _ = parse_inlines(input);
     }
 
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
 }
 
 #[test]

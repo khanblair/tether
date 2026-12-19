@@ -1,4 +1,8 @@
-use crate::credential_prefixes::{OAUTH_PREFIXES, PREFIXES};
+use crate::credential_prefixes::PREFIXES;
+
+/// Google OAuth access (`ya29.`) and refresh (`1//`) token prefixes. They are kept here and not in
+/// the shared prefix list, because the memory and skill scans include that list as it is.
+const OAUTH_PREFIXES: &[&str] = &["ya29.", "1//"];
 
 const MIN_KEY_CHARS: usize = 8;
 pub(crate) const MIN_VALUE_CHARS: usize = 4;

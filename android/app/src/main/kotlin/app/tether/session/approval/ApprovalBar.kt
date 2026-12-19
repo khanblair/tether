@@ -106,7 +106,10 @@ fun ApprovalBar(
                 target = approvalTarget(approval.tool, approval.target),
                 // A server the agent adds is shown in full: the exact address or command is
                 // what the person approves, so it is never cut in the middle.
-                expanded = expanded || kind == ApprovalKind.McpServerAdd,
+                expanded =
+                    expanded ||
+                        kind == ApprovalKind.McpServerAdd ||
+                        kind == ApprovalKind.McpServerUpdate,
                 onToggle = onToggleExpanded,
             )
             if (expanded && (kind == ApprovalKind.Push || kind == ApprovalKind.ForcePush)) {

@@ -107,12 +107,12 @@ class ApprovalViewModel(
     }
 
     /**
-     * Allows the call [toolCallId] once. A call that adds a local server with environment names
-     * opens the sheet for their values first, and is allowed from [confirmMcpEnv].
+     * Allows the call [toolCallId] once. A call that adds or changes an MCP server with secret
+     * slots opens the sheet for their values first, and is allowed from [confirmMcpEnv].
      */
     fun allow(toolCallId: String) {
         val approval = find(toolCallId)
-        if (approval != null && mcpEnvNames(approval.tool, approval.target).isNotEmpty()) {
+        if (approval != null && mcpSecretSlots(approval.tool, approval.target).isNotEmpty()) {
             local.update { it.copy(sheet = ApprovalSheet.McpEnv(toolCallId), failure = null) }
             return
         }

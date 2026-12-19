@@ -6,7 +6,10 @@ use tokio_util::sync::CancellationToken;
 
 use crate::stdio::MAX_LINE_BYTES;
 use crate::transport::McpError;
+use crate::versions::{FALLBACK_VERSION, LEGACY_VERSION};
 use crate::{McpServer, McpSession};
+
+use crate::modern_stdio;
 
 impl McpSession {
     pub(crate) async fn initialize_stdio(
@@ -19,19 +22,23 @@ impl McpSession {
             "id": id,
             "method": "initialize",
             "params": {
-                "protocolVersion": "2025-06-18",
+                "protocolVersion": LEGACY_VERSION,
                 "capabilities": {},
                 "clientInfo": {"name": "tether", "version": env!("CARGO_PKG_VERSION")}
             }
         });
-        let response = self.stdio_round_trip(body, id, cancel).await?;
+        let response = self.initialize_response(body, id, cancel).await?;
         let version = response
-            .get("protocolVersion")
+            .pointer("/result/protocolVersion")
             .and_then(Value::as_str)
             .ok_or_else(|| {
                 crate::protocol::protocol(self.server_name(), "missing protocol version")
-            })?;
-        if !matches!(version, "2025-06-18" | "2025-03-26") {
+            });
+        let version = match version {
+            Ok(version) => version,
+            Err(original) => return modern_stdio::fallback(self, response, original, cancel).await,
+        };
+        if !matches!(version, LEGACY_VERSION | FALLBACK_VERSION) {
             return Err(crate::protocol::protocol(
                 self.server_name(),
                 "unsupported protocol version",
@@ -60,24 +67,40 @@ impl McpSession {
         .await
     }
 
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "The bounded JSON-RPC receive loop handles interleaved messages"
-    )]
     async fn stdio_round_trip(
         &mut self,
         body: Value,
         expected_id: u64,
         cancel: &CancellationToken,
     ) -> Result<Value, McpError> {
+        let response = self
+            .stdio_round_trip_raw(body, Value::from(expected_id), cancel, false)
+            .await?;
+        response_value(&response, self.server_name())
+    }
+
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "The bounded JSON-RPC receive loop handles interleaved messages"
+    )]
+    pub(crate) async fn stdio_round_trip_raw(
+        &mut self,
+        body: Value,
+        expected_id: Value,
+        cancel: &CancellationToken,
+        modern_cancel: bool,
+    ) -> Result<Value, McpError> {
         self.write_stdio(body).await?;
         loop {
             if cancel.is_cancelled() {
-                return Err(McpError::Cancelled {
-                    server: self.server_name().to_owned(),
-                });
+                return Err(self.cancelled_stdio(&expected_id, modern_cancel).await);
             }
-            let line = self.read_stdio_line(cancel).await?;
+            let line = match self.read_stdio_line(cancel).await {
+                Err(_error @ McpError::Cancelled { .. }) if modern_cancel => {
+                    return Err(self.cancelled_stdio(&expected_id, true).await);
+                }
+                result => result?,
+            };
             let Some(line) = line else {
                 return Err(self.server_exited());
             };
@@ -93,10 +116,45 @@ impl McpSession {
             if self.handle_server_message(&value).await? {
                 continue;
             }
-            if value.get("id").and_then(Value::as_u64) != Some(expected_id) {
+            if value.get("id") != Some(&expected_id) {
                 continue;
             }
-            return response_value(&value, self.server_name());
+            return Ok(value);
+        }
+    }
+
+    async fn initialize_response(
+        &mut self,
+        body: Value,
+        id: u64,
+        cancel: &CancellationToken,
+    ) -> Result<Value, McpError> {
+        match tokio::time::timeout(
+            self.timeout,
+            self.stdio_round_trip_raw(body, Value::from(id), cancel, false),
+        )
+        .await
+        {
+            Ok(response) => response,
+            Err(_) => Err(McpError::Timeout {
+                server: self.server_name().to_owned(),
+            }),
+        }
+    }
+
+    async fn cancelled_stdio(&mut self, request_id: &Value, modern_cancel: bool) -> McpError {
+        if modern_cancel {
+            drop(
+                self.write_stdio(json!({
+                    "jsonrpc": "2.0",
+                    "method": "notifications/cancelled",
+                    "params": {"requestId": request_id, "reason": "cancelled"}
+                }))
+                .await,
+            );
+        }
+        McpError::Cancelled {
+            server: self.server_name().to_owned(),
         }
     }
 
@@ -142,7 +200,7 @@ impl McpSession {
         Ok(true)
     }
 
-    async fn write_stdio(&mut self, value: Value) -> Result<(), McpError> {
+    pub(crate) async fn write_stdio(&mut self, value: Value) -> Result<(), McpError> {
         let mut bytes = serde_json::to_vec(&value)
             .map_err(|_| self.stdio_error("cannot encode stdio request"))?;
         bytes.push(b'\n');
@@ -194,7 +252,7 @@ impl McpSession {
     }
 }
 
-fn response_value(value: &Value, server: &str) -> Result<Value, McpError> {
+pub(crate) fn response_value(value: &Value, server: &str) -> Result<Value, McpError> {
     if let Some(error) = value.get("error") {
         let message = error
             .get("message")

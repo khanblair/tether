@@ -5,7 +5,18 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::stdio_tests::{FakeLauncher, Scenario, config};
-use crate::{McpConnection, McpError, McpServer, McpSession};
+use crate::{
+    McpConnection, McpError, McpServer, McpSession, StdioLaunchFuture, StdioLaunchSpec,
+    StdioLauncher, StdioServerConfig, TokioStdioLauncher,
+};
+
+struct PendingLauncher;
+
+impl StdioLauncher for PendingLauncher {
+    fn launch(&self, _spec: StdioLaunchSpec) -> StdioLaunchFuture {
+        Box::pin(std::future::pending())
+    }
+}
 
 fn methods(launcher: &FakeLauncher) -> Vec<String> {
     launcher
@@ -24,6 +35,34 @@ fn modern_meta(value: &Value) -> &Value {
         .pointer("/params/_meta")
         .and_then(|meta| meta.get("io.modelcontextprotocol/protocolVersion"))
         .expect("modern protocol version")
+}
+
+fn late_answer_config() -> StdioServerConfig {
+    let mut config = config();
+    config.name = "Modern late answer".to_owned();
+    config.command = "sh".to_owned();
+    config.args = vec![
+        "-c".to_owned(),
+        r#"
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
+  case "$line" in
+    *notifications/initialized*) ;;
+    *initialize*) printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32602,"message":"unsupported","data":{"supported":["2026-07-28"]}}}\n' "$id" ;;
+    *tools/call*)
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"late"}]}}' "$id"
+      sleep 0.1
+      printf '\n'
+      ;;
+    *tools/list*) printf '{"jsonrpc":"2.0","id":%s,"result":{"tools":[]}}\n' "$id" ;;
+  esac
+done
+"#
+        .to_owned(),
+    ];
+    config.env = Vec::new();
+    config.cwd = None;
+    config
 }
 
 #[tokio::test]
@@ -181,6 +220,72 @@ async fn modern_cancel_writes_cancelled_notification() {
         cancelled["params"],
         json!({"requestId": 2, "reason": "cancelled"})
     );
+}
+
+#[tokio::test]
+async fn modern_call_timeout_is_bounded() {
+    let launcher = Arc::new(FakeLauncher::new(Scenario::ModernCancel));
+    let mut session = McpSession::connect_stdio(config(), launcher, CancellationToken::new())
+        .await
+        .expect("modern handshake");
+    session.set_timeout(Duration::from_millis(50));
+
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        session.call_tool("echo", "{}", &CancellationToken::new()),
+    )
+    .await
+    .expect("modern call should finish");
+
+    assert!(matches!(result, Err(McpError::Timeout { .. })));
+}
+
+#[tokio::test]
+async fn modern_late_answer_is_discarded_before_next_request() {
+    let mut session = McpSession::connect_stdio(
+        late_answer_config(),
+        Arc::new(TokioStdioLauncher),
+        CancellationToken::new(),
+    )
+    .await
+    .expect("modern handshake");
+    session.set_timeout(Duration::from_millis(50));
+
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        session.call_tool("echo", "{}", &CancellationToken::new()),
+    )
+    .await
+    .expect("modern call should finish");
+    assert!(matches!(result, Err(McpError::Timeout { .. })));
+
+    session.set_timeout(Duration::from_millis(200));
+    let listing = tokio::time::timeout(
+        Duration::from_secs(2),
+        session.list_tools(&CancellationToken::new()),
+    )
+    .await
+    .expect("modern list should finish")
+    .expect("modern list should succeed");
+
+    assert_eq!(listing.tools.len(), 0);
+}
+
+#[tokio::test]
+async fn stdio_launch_timeout_is_bounded() {
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        McpSession::connect_server_with_timeout(
+            McpServer::Stdio(config()),
+            McpConnection::Stdio(Arc::new(PendingLauncher)),
+            CancellationToken::new(),
+            Duration::from_millis(50),
+        ),
+    )
+    .await
+    .expect("stdio connect should finish");
+
+    assert!(matches!(result, Err(McpError::Timeout { .. })));
 }
 
 #[tokio::test]

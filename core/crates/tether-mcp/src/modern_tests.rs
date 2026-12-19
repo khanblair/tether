@@ -1,11 +1,15 @@
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use crate::modern::mcp_name;
-use crate::{BodyStream, HttpDelete, HttpPost, HttpReply, McpError, McpServerConfig, McpSession};
+use crate::{
+    BodyStream, HttpDelete, HttpPost, HttpReply, McpConnection, McpError, McpServer,
+    McpServerConfig, McpSession,
+};
 use crate::{McpTransport, Secret, TransportFuture};
 
 #[derive(Clone)]
@@ -27,7 +31,7 @@ struct ModernMock {
     initialize: InitializeReply,
     discover: DiscoverReply,
     result_type: Option<String>,
-    pending_call: bool,
+    pending_method: Option<&'static str>,
     posts: Mutex<Vec<HttpPost>>,
     deletes: Mutex<Vec<HttpDelete>>,
     call_started: Notify,
@@ -39,7 +43,7 @@ impl ModernMock {
             initialize,
             discover,
             result_type: None,
-            pending_call: false,
+            pending_method: None,
             posts: Mutex::new(Vec::new()),
             deletes: Mutex::new(Vec::new()),
             call_started: Notify::new(),
@@ -160,8 +164,10 @@ impl McpTransport for ModernMock {
             .and_then(Value::as_str)
             .unwrap_or_default();
         self.posts.lock().unwrap().push(request.clone());
-        if method == "tools/call" && self.pending_call {
+        if self.pending_method == Some(method) && method == "tools/call" {
             self.call_started.notify_one();
+        }
+        if self.pending_method == Some(method) {
             return Box::pin(std::future::pending());
         }
         let reply = self.reply_for(&body, &request.headers);
@@ -282,6 +288,91 @@ async fn fast_path_uses_modern_list_and_call_without_session_work() {
 }
 
 #[tokio::test]
+async fn modern_call_timeout_is_bounded() {
+    let mut mock = ModernMock::new(InitializeReply::Fast, DiscoverReply::Failed(500));
+    mock.pending_method = Some("tools/call");
+    let mock = Arc::new(mock);
+    let mut session = McpSession::connect(config(), mock, CancellationToken::new())
+        .await
+        .unwrap();
+    session.set_timeout(Duration::from_millis(50));
+
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        session.call_tool("get_weather", "{}", &CancellationToken::new()),
+    )
+    .await
+    .expect("modern call should finish");
+
+    assert!(matches!(result, Err(McpError::Timeout { .. })));
+}
+
+#[tokio::test]
+async fn modern_list_timeout_is_bounded() {
+    let mut mock = ModernMock::new(InitializeReply::Fast, DiscoverReply::Failed(500));
+    mock.pending_method = Some("tools/list");
+    let mock = Arc::new(mock);
+    let mut session = McpSession::connect(config(), mock, CancellationToken::new())
+        .await
+        .unwrap();
+    session.set_timeout(Duration::from_millis(50));
+
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        session.list_tools(&CancellationToken::new()),
+    )
+    .await
+    .expect("modern list should finish");
+
+    assert!(matches!(result, Err(McpError::Timeout { .. })));
+}
+
+#[tokio::test]
+async fn modern_discover_timeout_is_bounded_during_connect() {
+    let mut mock = ModernMock::new(
+        InitializeReply::Plain(400),
+        DiscoverReply::Supported(vec!["2026-07-28".to_owned()]),
+    );
+    mock.pending_method = Some("server/discover");
+    let mock = Arc::new(mock);
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        McpSession::connect_server_with_timeout(
+            McpServer::Http(config()),
+            McpConnection::Http(mock),
+            CancellationToken::new(),
+            Duration::from_millis(50),
+        ),
+    )
+    .await
+    .expect("modern connect should finish");
+
+    assert!(matches!(
+        result,
+        Err(McpError::Timeout { .. } | McpError::Http { status: 400, .. })
+    ));
+}
+
+#[tokio::test]
+async fn modern_initialize_timeout_is_bounded_during_connect() {
+    let mut mock = ModernMock::new(InitializeReply::Fast, DiscoverReply::Failed(500));
+    mock.pending_method = Some("initialize");
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        McpSession::connect_server_with_timeout(
+            McpServer::Http(config()),
+            McpConnection::Http(Arc::new(mock)),
+            CancellationToken::new(),
+            Duration::from_millis(50),
+        ),
+    )
+    .await
+    .expect("modern connect should finish");
+
+    assert!(matches!(result, Err(McpError::Timeout { .. })));
+}
+
+#[tokio::test]
 async fn plain_400_and_404_initialize_replies_probe_modern() {
     for status in [400, 404] {
         let mock = Arc::new(ModernMock::new(
@@ -396,7 +487,7 @@ async fn result_type_controls_modern_tool_results() {
 #[tokio::test]
 async fn modern_cancellation_posts_no_cancelled_notification() {
     let mut mock = ModernMock::new(InitializeReply::Fast, DiscoverReply::Failed(500));
-    mock.pending_call = true;
+    mock.pending_method = Some("tools/call");
     let mock = Arc::new(mock);
     let mut session = McpSession::connect(config(), mock.clone(), CancellationToken::new())
         .await

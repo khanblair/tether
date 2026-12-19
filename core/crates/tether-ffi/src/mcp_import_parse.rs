@@ -170,13 +170,20 @@ fn parse_http(object: &Map<String, Value>, server: &mut ParsedServer, variables:
     if let Some(problem) = problem {
         set_problem(&mut server.problem, &problem);
     }
-    server.url = url::convert_query_keys(
+    let (converted, unstored) = url::convert_query_keys(
         &server.url,
         &mut server.url_secrets,
         &server.headers,
         &server.env,
         &mut server.notes,
     );
+    server.url = converted;
+    if unstored {
+        set_problem(
+            &mut server.problem,
+            "A key in the URL cannot be stored safely (more than 8 keys, or a value that is too long or not text). Add this server by hand.",
+        );
+    }
 }
 
 fn parse_stdio(

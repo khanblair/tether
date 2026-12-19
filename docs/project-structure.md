@@ -76,7 +76,7 @@ tether/
 │       ├── tether-engine/     Sessions, turn loop, permissions, executors, tool loop, checkpoints, prompts, config, quality gate, review, updates
 │       │   ├── src/{lib,budget,checkpoint_capture,context,environment,environment_notice,environment_text,network,notify,path_utils,project_profile,provider_connection,rewind,session_provider,usage}.rs; folders commands/, config/, executors/ (background, hints, process_tools, router, run), permissions/, prompt/, quality/, review/, session/ (compact, dispatch, handle, prompt, reasoning, rewind, stream, turn, turn_attachments), updates/; test modules (*_tests.rs, tests.rs)
 │       │   └── src/tool_loop/     Folders ci_tools/, explore_tools/ (the read-only `explore` sub-agent), file_tools/, git_tools/, knowledge_tools/, mcp_tools/, session_tools/; approval.rs, execution.rs, exchange.rs, network.rs, offload.rs (large tool results go to blobs), quality_report.rs, registry.rs (with fence), stream.rs, streak.rs
-│       ├── tether-secrets/    SecretStore, SecretRef, Secret, redaction (RedactingWriter), SecretsPlatform trait, errors (src/{lib,error,platform,reference,redaction,secret,store}.rs; test modules)
+│       ├── tether-secrets/    SecretStore, SecretRef, Secret, redaction (RedactingWriter), SecretsPlatform trait, errors (src/{lib,error,platform,reference,redaction,redaction_shapes,secret,store}.rs; test modules)
 │       ├── tether-providers/  lib.rs (ChatProvider, ModelCatalog), catalog.rs, client.rs (shared HTTP client), error.rs, event.rs, image.rs, pricing/ and data/prices/, request.rs, sse.rs (SseParser), transport.rs (shared request and stream code), deepseek.rs, openrouter.rs; adapters anthropic/, openai/, gemini/, openai_compat/ (each with http, messages, models, request, stream, wire, and tests/)
 │       ├── tether-ffi/        UniFFI surface, builds libtether_core.so
 │       │   ├── uniffi.toml
@@ -102,7 +102,7 @@ tether/
 │       ├── tether-schedules/  Recurrence, task definitions, run records, and disabled starter templates
 │       │   └── src/{lib,model,templates,time}.rs; store.rs and store/runs.rs (run lifecycle)
 │       ├── tether-artifacts/  Typed artifacts: model, validation, private store, templates, formulas, queries, exports
-│       │   └── src/{lib,model,payload,validate,store,export,export_image,export_pdf,export_sheet,templates,query,formula,error}.rs; test modules (*_tests.rs)
+│       │   └── src/{lib,model,payload,validate,store,export,export_image,export_pdf,export_sheet,export_formula,templates,query,formula,error}.rs; test modules (*_tests.rs)
 │       ├── tether-linux/      Linux mode: PRoot runs, Alpine root filesystem, apk packages, git baseline, PTY shell
 │       │   └── src/{lib,error,extract,git_baseline,manifest,packages,proot,rootfs,rootfs_io,rootfs_remove,runner,shell}.rs; tests/ (integration and hardening tests)
 │       ├── tether-backup/     In-app backup file: manifest, zip create, read and extract, optional passphrase encryption (ChaCha20-Poly1305 and Argon2id)
@@ -450,7 +450,7 @@ core/
     │   │   ├── manifest.rs    Root filesystem manifest, image checks, and the fetcher trait
     │   │   ├── extract.rs     Extract and repair the root filesystem archive
     │   │   ├── proot.rs       PRoot command plan, network policy, and session kinds
-    │   │   ├── runner.rs      Runs commands inside the guest and reports outcomes
+    │   │   ├── runner.rs      Runs commands inside the guest and reports outcomes (output goes through a bounded queue of 64 chunks)
     │   │   ├── shell.rs       Interactive shell over a PTY
     │   │   └── packages.rs    Base package install and setup through apk
     │   └── tests/             Integration and hardening tests (fixtures, command builder, manifest, packages, rootfs, runner, shell, archive hardening)
@@ -549,7 +549,7 @@ core/
     │       ├── fetch.rs       Safe web fetching and model rendering
     │       ├── html.rs        HTML cleanup and readable text conversion
     │       ├── content.rs     Content type and charset helpers
-    │       ├── ip.rs          Public IP address classification for SSRF protection
+    │       ├── ip.rs          Public IP address classification for SSRF protection (looks inside IPv4-mapped, NAT64, 6to4, and Teredo addresses)
     │       └── hardening_tests.rs  Hardening test module
     ├── tether-mcp/
     │   └── src/

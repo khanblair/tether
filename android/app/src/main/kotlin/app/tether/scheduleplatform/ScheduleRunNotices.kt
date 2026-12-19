@@ -6,8 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
-import app.tether.MainActivity
 import app.tether.R
+import app.tether.internalOpenIntent
 import app.tether.platform.PrefsRunGlimpseSetting
 import app.tether.platform.RunGlimpseSetting
 import app.tether.platform.glimpseLine
@@ -90,7 +90,7 @@ internal class ScheduleRunNotices(
             PendingIntent.getActivity(
                 context,
                 resultNotificationId(result.taskId),
-                Intent(context, MainActivity::class.java)
+                internalOpenIntent(context)
                     .putExtra("schedule_task_id", result.taskId)
                     .putExtra("schedule_session_id", result.sessionId)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -103,7 +103,7 @@ internal class ScheduleRunNotices(
         PendingIntent.getActivity(
             context,
             notificationId(taskId),
-            Intent(context, MainActivity::class.java)
+            internalOpenIntent(context)
                 .putExtra("schedule_task_id", taskId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

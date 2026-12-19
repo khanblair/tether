@@ -8,9 +8,9 @@ import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import app.tether.MainActivity
 import app.tether.R
 import app.tether.core.generated.RunServicePlatform
+import app.tether.internalOpenIntent
 
 /** Keeps an interactive agent turn alive while the screen is off. */
 class AgentRunService : Service() {
@@ -59,7 +59,7 @@ class AgentRunService : Service() {
         PendingIntent.getActivity(
             this,
             OPEN_REQUEST_CODE,
-            Intent(this, MainActivity::class.java)
+            internalOpenIntent(this)
                 .putExtra(EXTRA_SESSION_ID, sessionId)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

@@ -57,6 +57,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Notices of this app open the app through this alias. It is not exported, so only
+             this app can start it, and a route in an intent counts only when it came through it. -->
+        <activity-alias
+            android:name=".InternalOpen"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

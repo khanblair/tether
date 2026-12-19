@@ -22,6 +22,11 @@ pub(crate) async fn update(
     cancel: CancellationToken,
 ) -> Result<McpAddOutcome, String> {
     let server = saved_server(adder, &request.name)?;
+    let current_address = safe_address(adder, &server)?;
+    if request.approved_address.as_deref() != Some(current_address.as_str()) {
+        drop(adder.staged.take(tool_call_id.as_str()));
+        return Err("The saved server changed after you approved it. Ask again.".to_owned());
+    }
     let staged = take_staged(adder, &request, tool_call_id)?;
     let input = build_input(&server, &request, &staged)?;
     update_mcp_server_async(

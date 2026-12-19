@@ -350,6 +350,7 @@ async fn http_add_refuses_a_staged_name_mismatch_and_clears_it() {
 fn replacing_header_request() -> McpUpdateRequest {
     McpUpdateRequest {
         name: "docs".into(),
+        approved_address: Some("https://old.test/mcp".into()),
         rename_to: Some("renamed".into()),
         url: Some("https://new.test/mcp/${TOKEN}".into()),
         command: None,
@@ -438,6 +439,7 @@ async fn failed_update_reports_unauthorized_and_keeps_the_saved_config() {
     );
     let request = McpUpdateRequest {
         name: "docs".into(),
+        approved_address: Some("https://old.test/mcp".into()),
         rename_to: None,
         url: Some("https://new.test/mcp".into()),
         command: None,

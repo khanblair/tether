@@ -36,6 +36,9 @@ mod mcp;
 mod mcp_add;
 mod mcp_add_secrets;
 mod mcp_add_update;
+#[cfg(test)]
+#[path = "mcp_add_update_tests.rs"]
+mod mcp_add_update_tests;
 mod mcp_import;
 mod mcp_import_parse;
 mod mcp_live;

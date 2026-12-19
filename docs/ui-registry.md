@@ -174,7 +174,8 @@ All components start as **Planned**. Screenshot tests start with the first featu
 | `ApprovalBar` | Pending approval above the composer | `approval`, `busy`, `failure`, `onAllow`, `onDeny`, `onAlwaysAllow` | command, edit, network, push, expanded detail | P3 | Built |
 | `AlwaysAllowMenu` | Shows the rule that will be created | `rule`, `busy`, `failure`, `onConfirm`, `onCancel` | default | P3 | Built |
 | `DenyReasonSheet` | Optional reason for denial | `reason`, `busy`, `failure`, `onReasonChange`, `onSubmit`, `onCancel` | empty, filled | P3 | Built |
-| `McpEnvSheet` | Secret values for a local MCP server the agent wants to add, with the exact command | `command`, `names`, `busy`, `failure`, `onConfirm`, `onCancel` | empty, filled, busy, failure | P13 | Built |
+| `McpEnvSheet` | Keys for an MCP server the agent wants to add or change, with the exact target, the host that gets the keys, and one field per key | `target`, `slots`, `busy`, `failure`, `onConfirm`, `onCancel` | empty, filled, busy, failure | P13 | Built |
+| `ImportMcpConfigSheet` | Paste a full MCP config, preview its servers, type the keys it only names, import | `state`, `callbacks` | paste, preview, importing, done, problem | P13 | Built |
 | `ModePicker` | Sheet listing the five modes with one-line descriptions | `current`, `onPick` | each mode selected | P3 | Planned |
 | `BypassConfirm` | Biometric-gated confirmation | `onConfirmed` | prompt, failed | P3 | Planned |
 

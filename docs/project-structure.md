@@ -71,7 +71,7 @@ tether/
 │   └── crates/
 │       ├── tether-types/      ids, message, model catalog, plan, session, text, todo, usage, error, event (CoreEvent); no UniFFI code
 │       ├── tether-store/      SQLite storage: schema, migrations, sessions, projects, checkpoints, approvals, budgets, MCP servers, skills, vault index
-│       │   ├── migrations/{0001_init,0002_message_fts,0003_checkpoints,0004_approvals,0005_prompt_snapshot,0006_session_todos,0007_project_trust,0008_project_network,0009_git_identity,0010_budgets,0011_context,0012_mcp_servers,0013_skills_memory,0014_session_reasoning,0015_session_archive,0016_project_root,0017_github_token_info,0018_checkpoint_pruned,0019_project_archive,0020_vault_index,0021_session_web_search,0022_message_part_citations,0023_mcp_stdio,0024_project_network_unset,0025_pins}.sql
+│       │   ├── migrations/{0001_init,0002_message_fts,0003_checkpoints,0004_approvals,0005_prompt_snapshot,0006_session_todos,0007_project_trust,0008_project_network,0009_git_identity,0010_budgets,0011_context,0012_mcp_servers,0013_skills_memory,0014_session_reasoning,0015_session_archive,0016_project_root,0017_github_token_info,0018_checkpoint_pruned,0019_project_archive,0020_vault_index,0021_session_web_search,0022_message_part_citations,0023_mcp_stdio,0024_project_network_unset,0025_pins,0026_connector_links,0027_project_kind,0028_session_origin,0029_session_bypass,0030_rebuild_message_fts,0031_mcp_url_secrets}.sql
 │       │   └── src/{lib,db,error,migrations,models,projects,project_metadata,project_delete,project_network,project_trust,sessions,session_rows,session_load,session_search,session_archive,session_fts,session_context,session_plans,session_title,checkpoints,checkpoint_inputs,approvals,permission_rules,prompt_snapshots,provider_configs,todos,usage,budgets,context,mcp_servers,skill_settings,vault_index,blob_prune,retention,run_history,drawer_preferences}.rs; folders sessions/ (transcript.rs), checkpoints/, session_fts/; test modules (*_tests.rs, tests.rs)
 │       ├── tether-engine/     Sessions, turn loop, permissions, executors, tool loop, checkpoints, prompts, config, quality gate, review, updates
 │       │   ├── src/{lib,budget,checkpoint_capture,context,environment,environment_notice,environment_text,network,notify,path_utils,project_profile,provider_connection,rewind,session_provider,usage}.rs; folders commands/, config/, executors/ (background, hints, process_tools, router, run), permissions/, prompt/, quality/, review/, session/ (compact, dispatch, handle, prompt, reasoning, rewind, stream, turn, turn_attachments), updates/; test modules (*_tests.rs, tests.rs)
@@ -163,7 +163,7 @@ tether/
 │   │           ├── connectorplatform/   Foreground service, poll loop, action runner, and relay of approvals and results for chat connectors
 │   │           ├── settings/            Settings and privacy screens (including the screenshot protection switch), data, permissions, notifications, profile, model defaults, app lock, logs export
 │   │           ├── settings/github/     GitHub account, clone, and Git identity screens, device code panel
-│   │           ├── settings/mcp/        MCP server list, server detail, HTTP and stdio add sheets, command confirmation, tool rows, MCP gateway
+│   │           ├── settings/mcp/        MCP server list, server detail, HTTP and stdio add and edit sheets, config import sheet, command confirmation, tool rows, MCP gateway
 │   │           ├── settings/executors/  Executors screen, Linux setup card, runtime packs, CI runs screen
 │   │           ├── settings/budgets/    Budgets and cost screens, budget editor, cost chart, money formatting
 │   │           ├── storage/             Storage gateway over the core, app and free space reads, size bar, typed confirmation sheet
@@ -310,7 +310,12 @@ core/
     │       ├── knowledge.rs   FFI settings and staged diff access for knowledge tools
     │       ├── mcp.rs         UniFFI controls for MCP servers and their secret-backed headers
     │       ├── mcp_add.rs     App side of the `mcp_add_server` tool: save, test, enable, roll back, list
+    │       ├── mcp_add_secrets.rs, mcp_add_update.rs  Agent add with keys, and agent update of a saved server
+    │       ├── mcp_import.rs, mcp_import_parse.rs, mcp_import_url.rs  Settings import of a pasted MCP config (mcp_import_url.rs moves a literal key in a URL query into a URL secret)
+    │       ├── mcp_live.rs    Registry of open MCP managers; a saved change reaches every manager on the same database
+    │       ├── mcp_secrets.rs Secret names and cleanup helpers shared by add and update
     │       ├── mcp_staged_env.rs In-memory secret values typed on the add-server card, single use, expiring
+    │       ├── mcp_update.rs  `update_mcp_server` and its shared async update
     │       ├── mcp_support.rs MCP store and view adapters
     │       ├── mcp_types.rs   MCP records and errors
     │       ├── memory.rs      Capped memory files and session snapshot
@@ -358,7 +363,7 @@ core/
     │       ├── tool_loop/ci_tools/        GitHub Actions tools for one project
     │       ├── tool_loop/git_tools/       local.rs (status, diff, log, branch), remote.rs (push and pull request), validation.rs (argument checks), mod.rs (Git and GitHub tools for one workspace)
     │       ├── tool_loop/knowledge_tools/ execute.rs (tool execution), support.rs (validation and storage helpers), mod.rs (skill, memory, session search, and vault tools)
-    │       ├── tool_loop/mcp_tools/       manager.rs and manager_impl.rs (lazy MCP sessions, tool-list cache), mcp.rs (namespaced MCP tool handler), add.rs and add_validate.rs (the `mcp_add_server` and `mcp_list_servers` tools and their argument checks), web.rs (public web fetch tool), google.rs, google_args.rs and google_output.rs (the six Google Drive and Sheets tools), mod.rs (MCP, web and Google network tools)
+    │       ├── tool_loop/mcp_tools/       manager.rs and manager_impl.rs (lazy MCP sessions, tool-list cache), mcp.rs (namespaced MCP tool handler), add.rs, add_validate.rs and update.rs (the `mcp_add_server`, `mcp_update_server` and `mcp_list_servers` tools and their argument checks), web.rs (public web fetch tool), google.rs, google_args.rs and google_output.rs (the six Google Drive and Sheets tools), mod.rs (MCP, web and Google network tools)
     │       ├── tool_loop/session_tools/   Checklist, question, and plan tools; validation.rs (argument checks)
     │       ├── checkpoint_capture.rs  Guarded snapshots of prior file bytes before an edit batch
     │       ├── rewind.rs      Restore a saved edit checkpoint
@@ -537,6 +542,7 @@ core/
     │       ├── usage.rs             Usage history and budget persistence
     │       ├── context.rs           Persisted context compaction and interrupted-turn operations
     │       ├── mcp_servers.rs       MCP server, header-reference, and tool-setting queries
+    │       ├── mcp_servers_update.rs In-place MCP server update and URL-secret references in one transaction
     │       ├── skill_settings.rs    Settings and small records for skills, memory, and vault tools
     │       ├── blob_prune.rs        Removes blobs no checkpoint row references, with a 15 minute grace period
     │       ├── checkpoint_inputs.rs Checkpoint file reads used by pruning and rewind
@@ -559,10 +565,13 @@ core/
     │       ├── transport.rs   Transport contracts and the production HTTP transport
     │       ├── protocol.rs    JSON-RPC and SSE response handling
     │       ├── session.rs     MCP initialization and tool operations
+    │       ├── modern.rs, modern_stdio.rs  The 2026-07-28 protocol form over HTTP and stdio (discover probe, request metadata, headers, result types)
+    │       ├── versions.rs    Protocol version constants
+    │       ├── url.rs         Fills `${NAME}` placeholders in an MCP URL with percent-encoded secrets and hides the URL in Debug output
     │       ├── names.rs       Stable names for tools exposed by remote servers
     │       ├── render.rs      MCP result rendering
     │       ├── tests.rs       Test module
-    │       └── hardening_tests.rs  Hardening test module
+    │       └── hardening_tests.rs, modern_tests.rs, modern_stdio_tests.rs  Test modules
     ├── tether-secrets/
     │   └── src/
     │       └── lib.rs         Secret refs, wrap and unwrap through the platform callback

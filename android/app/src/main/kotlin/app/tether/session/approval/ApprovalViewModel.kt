@@ -34,6 +34,11 @@ sealed interface ApprovalSheet {
     data class Deny(
         override val toolCallId: String,
     ) : ApprovalSheet
+
+    /** The sheet where the person types the secret values for the server in [toolCallId]. */
+    data class McpEnv(
+        override val toolCallId: String,
+    ) : ApprovalSheet
 }
 
 /**
@@ -101,9 +106,49 @@ class ApprovalViewModel(
         local.update { it.copy(sheet = null, reason = "", failure = null) }
     }
 
-    /** Allows the call [toolCallId] once. */
+    /**
+     * Allows the call [toolCallId] once. A call that adds a local server with environment names
+     * opens the sheet for their values first, and is allowed from [confirmMcpEnv].
+     */
     fun allow(toolCallId: String) {
+        val approval = find(toolCallId)
+        if (approval != null && mcpEnvNames(approval.tool, approval.target).isNotEmpty()) {
+            local.update { it.copy(sheet = ApprovalSheet.McpEnv(toolCallId), failure = null) }
+            return
+        }
         resolve(toolCallId) { gateway.approve(sessionId, toolCallId, always = false) }
+    }
+
+    /**
+     * Keeps the typed [values] in the core, then allows the call [toolCallId]. The values are not
+     * kept here. Nothing happens unless there is one non-empty value for each name of the call.
+     * When the allow fails, the staged values are dropped again.
+     */
+    fun confirmMcpEnv(
+        toolCallId: String,
+        values: Map<String, String>,
+    ) {
+        if (!hasEveryEnvValue(toolCallId, values)) return
+        resolve(toolCallId) {
+            gateway.stageMcpEnv(toolCallId, values)
+            try {
+                gateway.approve(sessionId, toolCallId, always = false)
+            } catch (error: AgentLoopException) {
+                gateway.clearMcpEnv(toolCallId)
+                throw error
+            }
+        }
+    }
+
+    private fun hasEveryEnvValue(
+        toolCallId: String,
+        values: Map<String, String>,
+    ): Boolean {
+        val approval = find(toolCallId) ?: return false
+        val names = mcpEnvNames(approval.tool, approval.target)
+        return names.isNotEmpty() &&
+            values.keys == names.toSet() &&
+            values.values.none { it.isEmpty() }
     }
 
     /** Allows a first-use network request and saves the choice for this project. */

@@ -21,8 +21,15 @@ class FakeAgentLoopGateway : AgentLoopGateway {
     /** The exception the next call throws. It clears after one throw. */
     var failNext: Exception? = null
 
+    /** How many calls pass before [failNext] throws. It counts down to zero. */
+    var callsBeforeFail = 0
+
     private fun record(entry: String) {
         log += entry
+        if (callsBeforeFail > 0) {
+            callsBeforeFail -= 1
+            return
+        }
         failNext?.let {
             failNext = null
             throw it
@@ -45,6 +52,22 @@ class FakeAgentLoopGateway : AgentLoopGateway {
         toolCallId: String,
         reason: String?,
     ) = record("deny:$sessionId,$toolCallId,$reason")
+
+    /** The values staged by [stageMcpEnv], by tool call id. The log never holds a value. */
+    val stagedEnv = mutableMapOf<String, Map<String, String>>()
+
+    override fun stageMcpEnv(
+        toolCallId: String,
+        values: Map<String, String>,
+    ) {
+        record("stageMcpEnv:$toolCallId,${values.keys.sorted()}")
+        stagedEnv[toolCallId] = values
+    }
+
+    override fun clearMcpEnv(toolCallId: String) {
+        record("clearMcpEnv:$toolCallId")
+        stagedEnv.remove(toolCallId)
+    }
 
     override fun pendingQuestion(sessionId: String): QuestionUi? {
         record("pendingQuestion:$sessionId")

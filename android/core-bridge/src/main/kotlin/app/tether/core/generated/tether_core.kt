@@ -1431,6 +1431,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_environment_report(
     ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_clear_mcp_env(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_sessionruntime_stage_mcp_env(
+    ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_move_session_to_project(
     ): Int
     external fun uniffi_tether_core_checksum_method_sessionruntime_new_session_preview(
@@ -2327,6 +2331,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_environment_report(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_sessionruntime_clear_mcp_env(`ptr`: Long,`toolCallId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_sessionruntime_stage_mcp_env(`ptr`: Long,`toolCallId`: RustBuffer.ByValue,`entries`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_tether_core_fn_method_sessionruntime_move_session_to_project(`ptr`: Long,`sessionId`: RustBuffer.ByValue,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_sessionruntime_new_session_preview(`ptr`: Long,`projectId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -3419,6 +3427,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_environment_report() and 0xFFFF) != 58743) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_clear_mcp_env() and 0xFFFF) != 4807) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_stage_mcp_env() and 0xFFFF) != 58712) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_move_session_to_project() and 0xFFFF) != 31868) {
@@ -17319,6 +17333,19 @@ public interface SessionRuntimeInterface {
     fun `environmentReport`(`projectId`: kotlin.String): EnvironmentReportView
     
     /**
+     * Drops staged MCP environment values for one tool call.
+     */
+    fun `clearMcpEnv`(`toolCallId`: kotlin.String)
+    
+    /**
+     * Stages secret environment values for one approved MCP add call.
+     *
+     * # Errors
+     * Returns `EmptyInput` when the call id, names, count, or values are invalid.
+     */
+    fun `stageMcpEnv`(`toolCallId`: kotlin.String, `entries`: List<McpEnvEntryInput>)
+    
+    /**
      * Moves an idle chat into a project. The chat folder is copied into the project as
      * `from-chat-<id>`, then the session takes the project. Its checkpoints are removed, and a
      * system note names the folder. The chat folder is removed only after the database change.
@@ -19047,6 +19074,43 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Drops staged MCP environment values for one tool call.
+     */override fun `clearMcpEnv`(`toolCallId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_clear_mcp_env(
+        it,
+        
+        FfiConverterString.lower(`toolCallId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Stages secret environment values for one approved MCP add call.
+     *
+     * # Errors
+     * Returns `EmptyInput` when the call id, names, count, or values are invalid.
+     */
+    @Throws(SessionRuntimeException::class)override fun `stageMcpEnv`(`toolCallId`: kotlin.String, `entries`: List<McpEnvEntryInput>)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(SessionRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_sessionruntime_stage_mcp_env(
+        it,
+        
+        FfiConverterString.lower(`toolCallId`),
+        FfiConverterSequenceTypeMcpEnvEntryInput.lower(`entries`),_status)
+}
+    }
+    
     
 
     

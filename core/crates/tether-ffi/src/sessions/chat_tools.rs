@@ -77,8 +77,8 @@ pub(super) fn chat_tool_runtime(
         Arc::clone(&wiring.sink),
     ));
     let approver: Arc<dyn Approver> = wiring.approver;
-    Ok((
-        ToolRuntime {
+    Ok(SessionToolRuntime {
+        tools: ToolRuntime {
             guard,
             blobs,
             approver,
@@ -88,7 +88,9 @@ pub(super) fn chat_tool_runtime(
         },
         background,
         environment,
-    ))
+        mcp_manager: None,
+        mcp_cancel: tokio_util::sync::CancellationToken::new(),
+    })
 }
 
 /// The handlers a chat adds to the file and explore tools: questions, web fetch, and knowledge.

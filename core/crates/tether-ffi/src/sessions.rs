@@ -34,6 +34,9 @@ mod image_paths;
 #[cfg(test)]
 #[path = "sessions/live_tests.rs"]
 mod live_tests;
+mod mcp_env;
+#[path = "sessions/mcp_wiring.rs"]
+mod mcp_wiring;
 mod move_to_project;
 #[cfg(test)]
 mod move_to_project_tests;
@@ -89,8 +92,8 @@ pub struct SessionRuntime {
     pub(crate) files_root: PathBuf,
     pub(crate) network: Arc<tether_engine::network::NetworkControl>,
     pub(crate) notify: Arc<crate::notify::NotifyState>,
-    pub(crate) mcp_manager: Arc<tether_engine::McpManager>,
     pub(crate) linux_shell_slot: Arc<crate::shell::ShellSlot>,
+    pub(crate) staged_mcp_env: Arc<crate::mcp_staged_env::StagedMcpEnv>,
 }
 
 #[uniffi::export]
@@ -105,10 +108,7 @@ impl SessionRuntime {
         vault: Arc<SecretVault>,
         sink: Arc<dyn EventSink>,
     ) -> Result<Arc<Self>, SessionRuntimeError> {
-        let store =
-            Store::open(Path::new(database_path)).map_err(|_| SessionRuntimeError::Unavailable)?;
-        let mcp_manager = crate::mcp::manager_from_store(&store, &vault)
-            .map_err(|_| SessionRuntimeError::Unavailable)?;
+        Store::open(Path::new(database_path)).map_err(|_| SessionRuntimeError::Unavailable)?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
@@ -125,8 +125,8 @@ impl SessionRuntime {
             files_root,
             network: Arc::new(tether_engine::network::NetworkControl::new()),
             notify: Arc::new(crate::notify::NotifyState::new()),
-            mcp_manager,
             linux_shell_slot: crate::shell::ShellSlot::new(),
+            staged_mcp_env: Arc::new(crate::mcp_staged_env::StagedMcpEnv::new()),
         }))
     }
 
@@ -344,6 +344,8 @@ pub struct SessionRunner {
     runtime: Arc<tokio::runtime::Runtime>,
     valid: AtomicBool,
     pub(crate) background: Option<Arc<tether_engine::BackgroundProcesses>>,
+    pub(crate) mcp_manager: Option<Arc<tether_engine::McpManager>>,
+    pub(crate) mcp_cancel: tokio_util::sync::CancellationToken,
     pub(crate) session_id: SessionId,
     pub(crate) provider: tether_types::Provider,
     pub(crate) image_support: tether_types::Support,
@@ -354,6 +356,17 @@ impl SessionRunner {
     pub(crate) fn shutdown_background(&self) {
         if let Some(background) = &self.background {
             background.shutdown();
+        }
+        self.mcp_cancel.cancel();
+        let Some(manager) = &self.mcp_manager else {
+            return;
+        };
+        let manager = Arc::clone(manager);
+        let shutdown = async move { drop(manager.shutdown().await) };
+        if tokio::runtime::Handle::try_current().is_ok() {
+            drop(self.runtime.spawn(shutdown));
+        } else {
+            self.runtime.block_on(shutdown);
         }
     }
 }

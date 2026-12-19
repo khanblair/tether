@@ -2,36 +2,59 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tether_linux::{NetworkPolicy, ProotConfig, RootfsManager, RootfsStatus};
 use tether_mcp::{StdioLaunchFuture, StdioLaunchSpec, StdioLauncher, TokioStdioLauncher};
 
 const LINUX_REQUIRED: &str = "linux_mode_required: install or repair Linux mode";
 
 /// Launches MCP stdio servers inside the project's Linux workspace.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct ProotStdioLauncher {
     files_root: PathBuf,
     workspace: PathBuf,
-    network: NetworkPolicy,
+    network: Arc<dyn Fn() -> NetworkPolicy + Send + Sync>,
 }
 
 impl ProotStdioLauncher {
     /// Creates a launcher for one project workspace.
     #[must_use]
     pub(crate) fn new(files_root: &Path, workspace: &Path, network: NetworkPolicy) -> Self {
+        Self::new_with_network(files_root, workspace, Arc::new(move || network))
+    }
+
+    /// Creates a launcher that reads network policy before every launch.
+    pub(crate) fn new_with_network(
+        files_root: &Path,
+        workspace: &Path,
+        network: Arc<dyn Fn() -> NetworkPolicy + Send + Sync>,
+    ) -> Self {
         Self {
             files_root: files_root.to_owned(),
             workspace: workspace.to_owned(),
             network,
         }
     }
+
+    /// Returns whether the installed Linux mode can launch a process.
+    #[must_use]
+    pub(crate) fn linux_ready(&self) -> bool {
+        proot_config(&self.files_root, &self.workspace, NetworkPolicy::Off).is_ok()
+    }
 }
 
 impl StdioLauncher for ProotStdioLauncher {
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "The launcher keeps Linux setup and process conversion together."
+    )]
     fn launch(&self, spec: StdioLaunchSpec) -> StdioLaunchFuture {
         let files_root = self.files_root.clone();
         let workspace = self.workspace.clone();
-        let network = self.network;
+        if !self.linux_ready() {
+            return Box::pin(async { Err(LINUX_REQUIRED.to_owned()) });
+        }
+        let network = (self.network)();
         Box::pin(async move {
             let config = proot_config(&files_root, &workspace, network)?;
             let command = config
@@ -122,7 +145,7 @@ fn env_entry(name: &OsStr, value: &OsStr) -> (String, String) {
 }
 
 pub(crate) fn is_linux_required(error: &str) -> bool {
-    error.starts_with(LINUX_REQUIRED)
+    error.contains(LINUX_REQUIRED)
 }
 
 #[cfg(test)]
@@ -134,6 +157,7 @@ mod tests {
     async fn missing_linux_mode_returns_the_typed_setup_marker() {
         let temp = tempfile::tempdir().unwrap();
         let launcher = ProotStdioLauncher::new(temp.path(), temp.path(), NetworkPolicy::Off);
+        assert!(!launcher.linux_ready());
         let result = launcher
             .launch(StdioLaunchSpec {
                 command: "node".into(),

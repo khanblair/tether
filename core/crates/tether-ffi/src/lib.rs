@@ -33,6 +33,8 @@ mod highlight;
 mod knowledge;
 mod logging;
 mod mcp;
+mod mcp_add;
+mod mcp_staged_env;
 mod mcp_stdio;
 mod mcp_types;
 mod memory;

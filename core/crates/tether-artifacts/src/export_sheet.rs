@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet};
 
 use zip::{ZipWriter, write::SimpleFileOptions};
 
+use crate::csv_read::read_csv;
 use crate::error::ArtifactError;
+use crate::export_formula::{check_formula, csv_cell, needs_csv_prefix};
 use crate::model::Artifact;
 use crate::ooxml::{xml_text, zip_file};
 use crate::payload::{ArtifactPayload, CellFormat, Formula, Sheet};
@@ -41,11 +43,20 @@ pub fn export_csv_sheet(a: &Artifact, sheet_index: usize) -> Result<Vec<u8>, Art
     Ok(csv_rows(sheet.rows.clone()))
 }
 
+pub(crate) fn csv_text(text: &str) -> Vec<u8> {
+    let rows = read_csv(text);
+    if rows.iter().flatten().any(|value| needs_csv_prefix(value)) {
+        csv_rows(rows)
+    } else {
+        text.as_bytes().to_vec()
+    }
+}
+
 fn csv_rows(rows: Vec<Vec<String>>) -> Vec<u8> {
     rows.into_iter()
         .map(|r| {
             r.into_iter()
-                .map(|v| format!("\"{}\"", v.replace('"', "\"\"")))
+                .map(|v| csv_cell(&v))
                 .collect::<Vec<_>>()
                 .join(",")
         })
@@ -101,7 +112,7 @@ pub(crate) fn xlsx(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
             &mut zip,
             options,
             &format!("xl/worksheets/sheet{number}.xml"),
-            &worksheet_xml(sheet),
+            &worksheet_xml(sheet)?,
         )?;
     }
     workbook_xml.push_str("</sheets></workbook>");
@@ -127,7 +138,7 @@ pub(crate) fn xlsx(a: &Artifact) -> Result<Vec<u8>, ArtifactError> {
     clippy::format_push_string,
     reason = "worksheet XML is bounded by the artifact payload limit"
 )]
-fn worksheet_xml(sheet: &Sheet) -> String {
+fn worksheet_xml(sheet: &Sheet) -> Result<String, ArtifactError> {
     let (formulas, formats) = worksheet_indexes(sheet);
     let mut xml = String::from(
         "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>",
@@ -138,6 +149,7 @@ fn worksheet_xml(sheet: &Sheet) -> String {
         for (column_index, value) in row.iter().enumerate() {
             let address = format!("{}{}", excel_column(column_index), row_number);
             if let Some(formula) = formulas.get(&address.to_ascii_uppercase()) {
+                check_formula(&address, &formula.expression)?;
                 xml.push_str(&format!(
                     "<c r=\"{address}\"><f>{}</f></c>",
                     xml_text(formula.expression.trim_start_matches('='))
@@ -167,7 +179,7 @@ fn worksheet_xml(sheet: &Sheet) -> String {
         xml.push_str("</row>");
     }
     xml.push_str("</sheetData></worksheet>");
-    xml
+    Ok(xml)
 }
 
 fn worksheet_indexes(sheet: &Sheet) -> (HashMap<String, &Formula>, HashMap<String, &CellFormat>) {

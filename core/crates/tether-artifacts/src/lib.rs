@@ -14,6 +14,10 @@ pub(crate) mod docx_tests;
 mod error;
 mod export;
 mod export_docx;
+mod export_formula;
+#[cfg(test)]
+#[path = "export_formula_tests.rs"]
+mod export_formula_tests;
 mod export_image;
 mod export_pdf;
 mod export_pptx;

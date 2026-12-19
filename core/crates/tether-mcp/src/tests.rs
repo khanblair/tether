@@ -71,6 +71,7 @@ fn config() -> McpServerConfig {
             "Authorization".to_owned(),
             Secret::from_text("header-secret"),
         )],
+        url_secrets: Vec::new(),
     }
 }
 fn initialize_reply() -> HttpReply {

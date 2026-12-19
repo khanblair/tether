@@ -1,5 +1,7 @@
 //! MCP client for Streamable HTTP servers.
 
+mod modern;
+mod modern_stdio;
 mod names;
 mod protocol;
 mod render;
@@ -9,6 +11,8 @@ mod stdio;
 mod stdio_session;
 mod tool_parsing;
 mod transport;
+mod url;
+mod versions;
 
 pub use names::{namespaced_tool_name, parse_namespaced_tool_name};
 pub use session::{McpConnection, McpSession, McpTool, McpToolList, McpToolResult};
@@ -29,4 +33,14 @@ mod tests;
 mod hardening_tests;
 
 #[cfg(test)]
+#[path = "url_tests.rs"]
+mod url_tests;
+
+#[cfg(test)]
 mod stdio_tests;
+
+#[cfg(test)]
+mod modern_stdio_tests;
+
+#[cfg(test)]
+mod modern_tests;

@@ -1,5 +1,6 @@
 use crate::McpSession;
 use crate::protocol::protocol;
+use crate::session::Era;
 use crate::stdio::{McpServer, StdioChild, StdioLauncher};
 use crate::transport::{HttpPost, HttpReply, McpError, McpServerConfig};
 use serde_json::Value;
@@ -43,7 +44,7 @@ impl McpSession {
             .as_ref()
             .ok_or_else(|| self.stdio_error("HTTP transport is unavailable"))?
             .post(HttpPost {
-                url: self.http_config()?.url.clone(),
+                url: self.http_config()?.request_url()?,
                 headers,
                 body,
             })
@@ -109,6 +110,11 @@ impl McpSession {
     }
 
     pub(crate) async fn cancelled(&self, id: u64) -> McpError {
+        if self.era == Era::Modern {
+            return McpError::Cancelled {
+                server: self.server_name().to_owned(),
+            };
+        }
         let token = tokio_util::sync::CancellationToken::new();
         drop(
             self.post(

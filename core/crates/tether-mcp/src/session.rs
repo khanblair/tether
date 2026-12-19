@@ -12,15 +12,21 @@ use crate::session_support::{launch_stdio, validate_stdio, with_server};
 use crate::stdio::{McpServer, StdioChild, StdioLauncher};
 use crate::tool_parsing::{add_tools, list_params};
 use crate::transport::{HttpDelete, McpError, McpServerConfig, McpTransport};
+use crate::versions::LEGACY_VERSION;
+use crate::{modern, modern_stdio};
 
 #[path = "session_types.rs"]
 mod session_types;
 pub use session_types::{McpTool, McpToolList, McpToolResult};
 
-const CURRENT_VERSION: &str = "2025-06-18";
-const FALLBACK_VERSION: &str = "2025-03-26";
 const MAX_TOOLS: usize = 500;
 const MAX_PAGES: usize = 100;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Era {
+    Legacy,
+    Modern,
+}
 
 /// A stateful client session with one MCP server.
 pub struct McpSession {
@@ -29,6 +35,7 @@ pub struct McpSession {
     pub(crate) stdio: Option<Box<dyn StdioChild>>,
     pub(crate) session_id: Option<String>,
     pub(crate) protocol_version: String,
+    pub(crate) era: Era,
     pub(crate) next_id: u64,
     pub(crate) timeout: Duration,
 }
@@ -123,7 +130,8 @@ impl McpSession {
             },
             stdio: None,
             session_id: None,
-            protocol_version: CURRENT_VERSION.to_owned(),
+            protocol_version: LEGACY_VERSION.to_owned(),
+            era: Era::Legacy,
             next_id: 1,
             timeout,
         };
@@ -227,6 +235,9 @@ impl McpSession {
         if self.stdio.is_some() {
             return self.close_stdio().await;
         }
+        if self.era == Era::Modern {
+            return Ok(());
+        }
         if self.session_id.is_none() {
             return Ok(());
         }
@@ -236,7 +247,7 @@ impl McpSession {
             .as_ref()
             .ok_or_else(|| self.stdio_error("HTTP transport is unavailable"))?
             .delete(HttpDelete {
-                url: self.http_config()?.url.clone(),
+                url: self.http_config()?.request_url()?,
                 headers,
             })
             .await
@@ -253,40 +264,9 @@ impl McpSession {
 
     async fn initialize(&mut self, cancel: &CancellationToken) -> Result<(), McpError> {
         if self.stdio.is_some() {
-            let timeout = self.timeout;
-            return tokio::time::timeout(timeout, self.initialize_stdio(cancel))
-                .await
-                .map_err(|_| McpError::Timeout {
-                    server: self.server_name().to_owned(),
-                })?;
+            return self.initialize_stdio(cancel).await;
         }
-        let id = self.next_id();
-        let body = json!({"jsonrpc":"2.0","id":id,"method":"initialize","params":{"protocolVersion":CURRENT_VERSION,"capabilities":{},"clientInfo":{"name":"tether","version":env!("CARGO_PKG_VERSION")}}});
-        let reply = self.post(body, false, cancel).await?;
-        let (response, session_id) = read_response(reply, id, self, cancel).await?;
-        let version = response
-            .get("protocolVersion")
-            .and_then(Value::as_str)
-            .ok_or_else(|| protocol(self.server_name(), "missing protocol version"))?;
-        if version != CURRENT_VERSION && version != FALLBACK_VERSION {
-            return Err(protocol(self.server_name(), "unsupported protocol version"));
-        }
-        version.clone_into(&mut self.protocol_version);
-        self.session_id = session_id;
-        let reply = self
-            .post(
-                json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
-                true,
-                cancel,
-            )
-            .await?;
-        if !(200..300).contains(&reply.status) {
-            return Err(McpError::Http {
-                server: self.server_name().to_owned(),
-                status: reply.status,
-            });
-        }
-        Ok(())
+        modern::initialize(self, cancel).await
     }
 
     #[expect(
@@ -300,6 +280,9 @@ impl McpSession {
         cancel: &CancellationToken,
     ) -> Result<Value, McpError> {
         if self.stdio.is_some() {
+            if self.era == Era::Modern {
+                return modern_stdio::request(self, method, params, cancel).await;
+            }
             let result =
                 tokio::time::timeout(self.timeout, self.stdio_request(method, params, cancel))
                     .await;
@@ -316,6 +299,9 @@ impl McpSession {
                     })
                 }
             };
+        }
+        if self.era == crate::session::Era::Modern {
+            return modern::request(self, method, params, cancel).await;
         }
         let id = self.next_id();
         let body = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});

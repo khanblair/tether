@@ -11,7 +11,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 ulid.workspace = true
-jiff = "=0.2.46"
+jiff = "=1.0.3"
 
 [dev-dependencies]
 tempfile.workspace = true

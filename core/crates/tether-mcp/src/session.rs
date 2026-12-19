@@ -136,7 +136,13 @@ impl McpSession {
             timeout,
         };
         if let McpConnection::Stdio(launcher) = connection {
-            session.stdio = Some(launch_stdio(&session.server, launcher).await?);
+            let child = match tokio::time::timeout(timeout, launch_stdio(&session.server, launcher))
+                .await
+            {
+                Ok(child) => child?,
+                Err(_) => return Err(McpError::Timeout { server: name }),
+            };
+            session.stdio = Some(child);
         }
         session.initialize(&cancel).await?;
         Ok(session)
@@ -263,10 +269,15 @@ impl McpSession {
     }
 
     async fn initialize(&mut self, cancel: &CancellationToken) -> Result<(), McpError> {
-        if self.stdio.is_some() {
-            return self.initialize_stdio(cancel).await;
+        let result = if self.stdio.is_some() {
+            tokio::time::timeout(self.timeout, self.initialize_stdio(cancel)).await
+        } else {
+            tokio::time::timeout(self.timeout, modern::initialize(self, cancel)).await
+        };
+        match result {
+            Ok(result) => result,
+            Err(_) => Err(self.timeout_error()),
         }
-        modern::initialize(self, cancel).await
     }
 
     #[expect(
@@ -280,12 +291,11 @@ impl McpSession {
         cancel: &CancellationToken,
     ) -> Result<Value, McpError> {
         if self.stdio.is_some() {
-            if self.era == Era::Modern {
-                return modern_stdio::request(self, method, params, cancel).await;
-            }
-            let result =
-                tokio::time::timeout(self.timeout, self.stdio_request(method, params, cancel))
-                    .await;
+            let result = tokio::time::timeout(
+                self.timeout,
+                self.stdio_request_for_era(method, params, cancel),
+            )
+            .await;
             return match result {
                 Ok(Err(error @ McpError::Cancelled { .. })) => {
                     self.discard_stale_stdio_line();
@@ -294,14 +304,17 @@ impl McpSession {
                 Ok(result) => result,
                 Err(_) => {
                     self.discard_stale_stdio_line();
-                    Err(McpError::Timeout {
-                        server: self.server_name().to_owned(),
-                    })
+                    Err(self.timeout_error())
                 }
             };
         }
         if self.era == crate::session::Era::Modern {
-            return modern::request(self, method, params, cancel).await;
+            return tokio::time::timeout(
+                self.timeout,
+                modern::request(self, method, params, cancel),
+            )
+            .await
+            .map_err(|_| self.timeout_error())?;
         }
         let id = self.next_id();
         let body = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});
@@ -325,6 +338,19 @@ impl McpSession {
             };
         }
         first
+    }
+
+    async fn stdio_request_for_era(
+        &mut self,
+        method: &str,
+        params: Value,
+        cancel: &CancellationToken,
+    ) -> Result<Value, McpError> {
+        if self.era == Era::Modern {
+            modern_stdio::request(self, method, params, cancel).await
+        } else {
+            self.stdio_request(method, params, cancel).await
+        }
     }
 
     async fn request_once(
@@ -352,9 +378,15 @@ impl McpSession {
         Ok(read_response(reply, id, self, cancel).await?.0)
     }
 
-    fn discard_stale_stdio_line(&mut self) {
+    pub(crate) fn discard_stale_stdio_line(&mut self) {
         if let Some(child) = self.stdio.as_mut() {
             child.discard_partial_line();
+        }
+    }
+
+    fn timeout_error(&self) -> McpError {
+        McpError::Timeout {
+            server: self.server_name().to_owned(),
         }
     }
 }

@@ -27,10 +27,18 @@ pub(crate) async fn fallback(
     }
     let probe = tokio::time::timeout(session.timeout, discover(session, cancel)).await;
     let versions = match probe {
-        Ok(Err(error @ (McpError::Cancelled { .. } | McpError::ServerExited { .. }))) => {
+        Ok(Err(error @ McpError::Cancelled { .. })) => {
+            session.discard_stale_stdio_line();
             return Err(error);
         }
-        Err(_) | Ok(Err(_)) => return Err(original),
+        Ok(Err(error @ McpError::ServerExited { .. })) => {
+            return Err(error);
+        }
+        Err(_) => {
+            session.discard_stale_stdio_line();
+            return Err(original);
+        }
+        Ok(Err(_)) => return Err(original),
         Ok(Ok(versions)) => versions,
     };
     if versions.iter().any(|version| version == MODERN_VERSION) {

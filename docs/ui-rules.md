@@ -254,6 +254,7 @@ Compact (phone portrait), from top to bottom:
 - Allow sits on the right, under the thumb. Deny is a text button; long-press or its arrow adds a reason.
 - "Always allow" opens a menu showing the exact rule that will be created.
 - While an approval is pending, the composer stays usable for typing a reply that denies with that reason.
+- An agent request to add an MCP server is titled "Add an MCP server" and always shows its exact URL or command in full, never cut in the middle. It asks in every mode and offers no Always allow. When the command has environment names, Allow opens a sheet with the exact command and one hidden field per name (the `SecretField` component). The typed values stay in the sheet, go to the core only when the person taps Add server, and the agent never sees them.
 - A git command that uses the GitHub login is titled "Use your GitHub login" and shows the exact command, the working folder, and the GitHub remote on separate lines. It asks in every mode, and the Always allow menu is not offered for it.
 
 ### Composer

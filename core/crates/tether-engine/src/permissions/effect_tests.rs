@@ -32,6 +32,65 @@ fn state_writes_ask_in_ask_and_accept_edits_modes() {
 }
 
 #[test]
+fn adding_an_mcp_server_blocks_only_in_plan() {
+    let blocked = Decision::Block {
+        reason: "Plan mode blocks adding an MCP server".into(),
+    };
+    for (mode, expected) in [
+        (PermissionMode::Plan, blocked),
+        (PermissionMode::Ask, Decision::Ask),
+        (PermissionMode::AcceptEdits, Decision::Ask),
+        (PermissionMode::Auto, Decision::Ask),
+        (PermissionMode::Bypass, Decision::Ask),
+    ] {
+        assert_eq!(
+            decide(
+                mode,
+                Effect::McpAdd,
+                &[],
+                request("mcp_add_server", "https://example.test")
+            ),
+            expected,
+            "{mode:?}"
+        );
+    }
+}
+
+#[test]
+fn rules_never_allow_adding_an_mcp_server() {
+    for (effect, tool, target) in [
+        (Effect::Network, "mcp_add_server", "https://example.test"),
+        (Effect::RunHost, "mcp_add_server", "node server.js"),
+    ] {
+        let rule = PermissionRule {
+            id: "matching".into(),
+            tool: tool.into(),
+            pattern: "*".into(),
+            executor: None,
+        };
+        assert_eq!(
+            decide(
+                PermissionMode::Bypass,
+                Effect::McpAdd,
+                std::slice::from_ref(&rule),
+                request(tool, target)
+            ),
+            Decision::Ask,
+            "{effect:?} rule must not allow MCP add"
+        );
+    }
+    assert_eq!(
+        rule_for(
+            Effect::McpAdd,
+            "mcp_add_server",
+            "https://example.test",
+            None
+        ),
+        None
+    );
+}
+
+#[test]
 fn gated_state_writes_ask_in_every_mode_except_bypass() {
     let blocked = Decision::Block {
         reason: "Plan mode blocks memory, vault, and skill writes because they persist after the session".into(),

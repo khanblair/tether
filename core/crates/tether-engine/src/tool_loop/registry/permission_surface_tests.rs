@@ -11,7 +11,8 @@ use crate::executors::{CiRunRequest, ExecutorError, RunReport};
 use crate::{
     Answer, Asker, BackgroundProcesses, CiLogResult, CiLogsRequest, CiRunService, CiTools,
     EnvironmentTool, EventSink, GitIdentityReader, GitRemoteWriter, GitTools, GitToolsConfig,
-    GithubClientFactory, KnowledgeTools, McpManager, McpToolsHandler, NoEnvironment, ProcessTools,
+    GithubClientFactory, KnowledgeTools, McpAddHandler, McpAddOutcome, McpAddRequest, McpManager,
+    McpServerAdder, McpServerSummary, McpToolsHandler, NoEnvironment, ProcessTools,
     QuestionRequest, SessionTools, TransportFactory, WebTools,
 };
 
@@ -36,6 +37,8 @@ const REGISTERED_TOOLS: &[&str] = &[
     "glob",
     "grep",
     "list_dir",
+    "mcp_add_server",
+    "mcp_list_servers",
     "memory",
     "move_file",
     "multi_edit",
@@ -64,6 +67,27 @@ const REGISTERED_TOOLS: &[&str] = &[
     "web_fetch",
     "write_file",
 ];
+
+struct NoAdder;
+
+impl McpServerAdder for NoAdder {
+    fn stdio_available(&self) -> bool {
+        false
+    }
+
+    fn list_servers(&self) -> Vec<McpServerSummary> {
+        Vec::new()
+    }
+
+    fn add_server<'a>(
+        &'a self,
+        _request: McpAddRequest,
+        _tool_call_id: &'a tether_types::ToolCallId,
+        _cancel: CancellationToken,
+    ) -> crate::BoxFuture<'a, Result<McpAddOutcome, String>> {
+        Box::pin(async { Err("not used".to_owned()) })
+    }
+}
 
 struct NoSink;
 
@@ -189,6 +213,7 @@ fn full_registry() -> ToolRegistry {
             "main".into(),
         )),
         Arc::new(McpToolsHandler::new(McpManager::new(Vec::new()))),
+        Arc::new(McpAddHandler::new(Arc::new(NoAdder))),
         Arc::new(WebTools::new().unwrap()),
         Arc::new(knowledge),
         Arc::new(ProcessTools::new(processes)),

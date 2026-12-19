@@ -133,6 +133,10 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         version: 30,
         sql: include_str!("../migrations/0030_rebuild_message_fts.sql"),
     },
+    Migration {
+        version: 31,
+        sql: include_str!("../migrations/0031_mcp_url_secrets.sql"),
+    },
 ];
 
 /// The schema version kept in `PRAGMA user_version`. A new database reports 0.

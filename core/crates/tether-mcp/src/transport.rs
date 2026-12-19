@@ -2,11 +2,14 @@
 
 use reqwest::Client;
 use reqwest::header::{HeaderName, HeaderValue};
+use std::collections::HashMap;
 use std::fmt;
 use tether_providers::http_client;
 use tether_secrets::Secret;
 use thiserror::Error;
 use tokio::sync::mpsc;
+
+use crate::url::{fill_url, redact_url};
 
 /// A stream of response byte chunks.
 pub struct BodyStream {
@@ -189,6 +192,8 @@ pub struct McpServerConfig {
     pub url: String,
     /// Headers sent to this server.
     pub headers: Vec<(String, Secret)>,
+    /// URL placeholder values.
+    pub url_secrets: Vec<(String, Secret)>,
 }
 
 impl fmt::Debug for McpServerConfig {
@@ -205,13 +210,22 @@ impl fmt::Debug for McpServerConfig {
                     .map(|(name, _)| name)
                     .collect::<Vec<_>>(),
             )
+            .field(
+                "url_secrets",
+                &self
+                    .url_secrets
+                    .iter()
+                    .map(|(name, _)| name)
+                    .collect::<Vec<_>>(),
+            )
             .finish()
     }
 }
 
 impl McpServerConfig {
     pub(crate) fn validate(&self) -> Result<(), McpError> {
-        let parsed = reqwest::Url::parse(&self.url).map_err(|_| invalid(&self.name, "URL"))?;
+        let filled = self.request_url()?;
+        let parsed = reqwest::Url::parse(&filled).map_err(|_| invalid(&self.name, "URL"))?;
         if parsed.scheme() != "https"
             || !parsed.username().is_empty()
             || parsed.password().is_some()
@@ -225,25 +239,24 @@ impl McpServerConfig {
         }
         Ok(())
     }
+
+    pub(crate) fn request_url(&self) -> Result<String, McpError> {
+        let mut values = HashMap::new();
+        for (name, secret) in &self.url_secrets {
+            let value = secret
+                .expose_text()
+                .map_err(|_| invalid(&self.name, "URL"))?;
+            values.insert(name.as_str(), value.to_owned());
+        }
+        fill_url(&self.name, &self.url, &values)
+    }
 }
 
-fn invalid(server: &str, thing: &str) -> McpError {
+pub(crate) fn invalid(server: &str, thing: &str) -> McpError {
     McpError::InvalidConfig {
         server: server.to_owned(),
         message: format!("invalid {thing}"),
     }
-}
-
-fn redact_url(url: &str) -> String {
-    reqwest::Url::parse(url).map_or_else(
-        |_| "<invalid>".to_owned(),
-        |mut parsed| {
-            parsed.set_query(None);
-            parsed.set_password(None).ok();
-            parsed.set_username("").ok();
-            parsed.to_string()
-        },
-    )
 }
 
 /// An async transport for MCP HTTP requests.
@@ -361,6 +374,7 @@ mod tests {
                 "authorization".to_owned(),
                 Secret::from_text("header-secret"),
             )],
+            url_secrets: Vec::new(),
         };
         let debug = format!("{config:?}");
         assert!(!debug.contains("header-secret"));
@@ -378,6 +392,7 @@ mod tests {
                 name: "server".to_owned(),
                 url: url.to_owned(),
                 headers: vec![],
+                url_secrets: Vec::new(),
             };
             assert!(config.validate().is_err());
         }

@@ -12,37 +12,115 @@ pub(crate) const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 #[cfg(not(test))]
 const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 
+struct ResponseMode {
+    raw_error: bool,
+    modern_cancel: bool,
+}
+
+pub(crate) async fn read_response(
+    reply: HttpReply,
+    expected_id: u64,
+    session: &McpSession,
+    cancel: &CancellationToken,
+) -> Result<(Value, Option<String>), McpError> {
+    read_response_with_id(
+        reply,
+        Value::from(expected_id),
+        session,
+        cancel,
+        ResponseMode {
+            raw_error: false,
+            modern_cancel: false,
+        },
+    )
+    .await
+}
+
+pub(crate) async fn read_raw_response(
+    reply: HttpReply,
+    expected_id: u64,
+    session: &McpSession,
+    cancel: &CancellationToken,
+) -> Result<(Value, Option<String>), McpError> {
+    read_response_with_id(
+        reply,
+        Value::from(expected_id),
+        session,
+        cancel,
+        ResponseMode {
+            raw_error: true,
+            modern_cancel: false,
+        },
+    )
+    .await
+}
+
+pub(crate) async fn read_modern_response_with_id(
+    reply: HttpReply,
+    expected_id: Value,
+    session: &McpSession,
+    cancel: &CancellationToken,
+) -> Result<(Value, Option<String>), McpError> {
+    read_response_with_id(
+        reply,
+        expected_id,
+        session,
+        cancel,
+        ResponseMode {
+            raw_error: false,
+            modern_cancel: true,
+        },
+    )
+    .await
+}
+
 #[expect(
     clippy::excessive_nesting,
     reason = "SSE messages require an event loop inside a response loop"
 )]
-pub(crate) async fn read_response(
+async fn read_response_with_id(
     mut reply: HttpReply,
-    expected_id: u64,
+    expected_id: Value,
     session: &McpSession,
     cancel: &CancellationToken,
+    mode: ResponseMode,
 ) -> Result<(Value, Option<String>), McpError> {
     let session_id = header(&reply.headers, "mcp-session-id");
     let sse = header(&reply.headers, "content-type")
         .is_some_and(|value| value.starts_with("text/event-stream"));
     if !sse {
-        let bytes = read_body(&mut reply.body, session, expected_id, cancel).await?;
+        let bytes = read_body(
+            &mut reply.body,
+            session,
+            expected_id.as_u64().unwrap_or(0),
+            cancel,
+            mode.modern_cancel,
+        )
+        .await?;
         let value: Value = serde_json::from_slice(&bytes)
             .map_err(|_| protocol(session.server_name(), "response is not JSON"))?;
-        let value = message(value, expected_id, session)
+        let value = message(value, &expected_id, session, mode.raw_error)
             .await?
             .ok_or_else(|| protocol(session.server_name(), "response id did not match"))?;
         return Ok((value, session_id));
     }
     let mut parser = SseParser::new();
-    while let Some(chunk) = next_body(&mut reply.body, session, expected_id, cancel).await? {
+    while let Some(chunk) = next_body(
+        &mut reply.body,
+        session,
+        expected_id.as_u64().unwrap_or(0),
+        cancel,
+        mode.modern_cancel,
+    )
+    .await?
+    {
         for event in parser.push(&chunk) {
             if event.data.is_empty() {
                 continue;
             }
             let value: Value = serde_json::from_str(&event.data)
                 .map_err(|_| protocol(session.server_name(), "SSE data is not JSON"))?;
-            if let Some(value) = message(value, expected_id, session).await? {
+            if let Some(value) = message(value, &expected_id, session, mode.raw_error).await? {
                 return Ok((value, session_id));
             }
         }
@@ -55,8 +133,9 @@ pub(crate) async fn read_response(
 
 async fn message(
     value: Value,
-    expected_id: u64,
+    expected_id: &Value,
     session: &McpSession,
+    raw_error: bool,
 ) -> Result<Option<Value>, McpError> {
     let Some(object) = value.as_object() else {
         return Err(protocol(
@@ -81,10 +160,13 @@ async fn message(
         );
         return Ok(None);
     }
-    if object.get("id").and_then(Value::as_u64) != Some(expected_id) {
+    if object.get("id") != Some(expected_id) {
         return Ok(None);
     }
     if let Some(error) = object.get("error") {
+        if raw_error {
+            return Ok(Some(value));
+        }
         let message = error
             .get("message")
             .and_then(Value::as_str)
@@ -113,10 +195,17 @@ async fn next_body(
     session: &McpSession,
     expected_id: u64,
     cancel: &CancellationToken,
+    modern_cancel: bool,
 ) -> Result<Option<Vec<u8>>, McpError> {
     tokio::select! {
         biased;
-        () = cancel.cancelled() => Err(session.cancelled(expected_id).await),
+        () = cancel.cancelled() => {
+            if modern_cancel {
+                Err(McpError::Cancelled { server: session.server_name().to_owned() })
+            } else {
+                Err(session.cancelled(expected_id).await)
+            }
+        },
         chunk = body.next_chunk() => chunk.map_err(|_| McpError::Network { server: session.server_name().to_owned(), message: "response body read failed".to_owned() }),
     }
 }
@@ -126,9 +215,10 @@ async fn read_body(
     session: &McpSession,
     expected_id: u64,
     cancel: &CancellationToken,
+    modern_cancel: bool,
 ) -> Result<Vec<u8>, McpError> {
     let mut bytes = Vec::new();
-    while let Some(chunk) = next_body(body, session, expected_id, cancel).await? {
+    while let Some(chunk) = next_body(body, session, expected_id, cancel, modern_cancel).await? {
         if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
             return Err(McpError::ResponseTooLarge {
                 server: session.server_name().to_owned(),

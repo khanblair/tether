@@ -4,7 +4,7 @@ use tether_types::{Executor, PermissionMode, PermissionRule};
 #[test]
 fn every_mode_table_cell_has_the_exact_decision() {
     let cells = table_cells();
-    assert_eq!(cells.len(), 40);
+    assert_eq!(cells.len(), 45);
     for (mode, effect, expected) in cells {
         assert_eq!(
             decide(mode, effect, &[], request("tool", "target")),
@@ -23,7 +23,7 @@ fn table_cells() -> Vec<(PermissionMode, Effect, Decision)> {
         .collect()
 }
 
-fn plan_cells() -> [(PermissionMode, Effect, Decision); 8] {
+fn plan_cells() -> [(PermissionMode, Effect, Decision); 9] {
     [
         (PermissionMode::Plan, Effect::Read, Decision::Allow),
         (
@@ -57,10 +57,15 @@ fn plan_cells() -> [(PermissionMode, Effect, Decision); 8] {
             Effect::Login,
             block(PermissionMode::Plan, "logins"),
         ),
+        (
+            PermissionMode::Plan,
+            Effect::McpAdd,
+            block(PermissionMode::Plan, "adding an MCP server"),
+        ),
     ]
 }
 
-fn ask_cells() -> [(PermissionMode, Effect, Decision); 8] {
+fn ask_cells() -> [(PermissionMode, Effect, Decision); 9] {
     [
         (PermissionMode::Ask, Effect::Read, Decision::Allow),
         (PermissionMode::Ask, Effect::Edit, Decision::Ask),
@@ -70,10 +75,11 @@ fn ask_cells() -> [(PermissionMode, Effect, Decision); 8] {
         (PermissionMode::Ask, Effect::Push, Decision::Ask),
         (PermissionMode::Ask, Effect::ForcePush, Decision::Ask),
         (PermissionMode::Ask, Effect::Login, Decision::Ask),
+        (PermissionMode::Ask, Effect::McpAdd, Decision::Ask),
     ]
 }
 
-fn accept_edits_cells() -> [(PermissionMode, Effect, Decision); 8] {
+fn accept_edits_cells() -> [(PermissionMode, Effect, Decision); 9] {
     [
         (PermissionMode::AcceptEdits, Effect::Read, Decision::Allow),
         (PermissionMode::AcceptEdits, Effect::Edit, Decision::Allow),
@@ -91,10 +97,11 @@ fn accept_edits_cells() -> [(PermissionMode, Effect, Decision); 8] {
             Decision::Ask,
         ),
         (PermissionMode::AcceptEdits, Effect::Login, Decision::Ask),
+        (PermissionMode::AcceptEdits, Effect::McpAdd, Decision::Ask),
     ]
 }
 
-fn auto_cells() -> [(PermissionMode, Effect, Decision); 8] {
+fn auto_cells() -> [(PermissionMode, Effect, Decision); 9] {
     [
         (PermissionMode::Auto, Effect::Read, Decision::Allow),
         (PermissionMode::Auto, Effect::Edit, Decision::Allow),
@@ -104,10 +111,11 @@ fn auto_cells() -> [(PermissionMode, Effect, Decision); 8] {
         (PermissionMode::Auto, Effect::Push, Decision::Ask),
         (PermissionMode::Auto, Effect::ForcePush, Decision::Ask),
         (PermissionMode::Auto, Effect::Login, Decision::Ask),
+        (PermissionMode::Auto, Effect::McpAdd, Decision::Ask),
     ]
 }
 
-fn bypass_cells() -> [(PermissionMode, Effect, Decision); 8] {
+fn bypass_cells() -> [(PermissionMode, Effect, Decision); 9] {
     [
         (PermissionMode::Bypass, Effect::Read, Decision::Allow),
         (PermissionMode::Bypass, Effect::Edit, Decision::Allow),
@@ -117,6 +125,7 @@ fn bypass_cells() -> [(PermissionMode, Effect, Decision); 8] {
         (PermissionMode::Bypass, Effect::Push, Decision::Allow),
         (PermissionMode::Bypass, Effect::ForcePush, Decision::Ask),
         (PermissionMode::Bypass, Effect::Login, Decision::Ask),
+        (PermissionMode::Bypass, Effect::McpAdd, Decision::Ask),
     ]
 }
 

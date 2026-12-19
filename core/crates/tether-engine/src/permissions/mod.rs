@@ -29,6 +29,8 @@ pub enum Effect {
     StateWriteGated,
     /// Changes a protected project file that alters how the agent behaves or which gates run.
     ProtectedEdit,
+    /// Adds an MCP server, which runs code or reaches a host later.
+    McpAdd,
     /// Is not owned by a registered handler.
     Unknown,
 }
@@ -89,6 +91,9 @@ pub fn rule_for(
     target: &str,
     executor: Option<Executor>,
 ) -> Option<NewRule> {
+    if effect == Effect::McpAdd {
+        return None;
+    }
     if !matches!(effect, Effect::Edit | Effect::RunSandbox | Effect::RunHost) {
         return None;
     }
@@ -150,6 +155,10 @@ fn table_decision(mode: PermissionMode, effect: Effect) -> Decision {
         },
         Effect::Login => match mode {
             PermissionMode::Plan => block(mode, "logins"),
+            _ => Decision::Ask,
+        },
+        Effect::McpAdd => match mode {
+            PermissionMode::Plan => block(mode, "adding an MCP server"),
             _ => Decision::Ask,
         },
         Effect::StateWrite | Effect::StateWriteGated | Effect::ProtectedEdit => {

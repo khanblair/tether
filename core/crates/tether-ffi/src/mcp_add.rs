@@ -64,6 +64,12 @@ impl FfiMcpAdder {
                     .set_enabled(&server.id, false)
                     .await
                     .map_err(|_| "MCP server could not be disabled".to_owned())?;
+                crate::mcp_live::sync_server(
+                    &self.database_path,
+                    &self.vault,
+                    &server.id,
+                    Some(&self.manager),
+                );
                 drop(references);
                 Ok(McpAddOutcome {
                     server_id: server.id,

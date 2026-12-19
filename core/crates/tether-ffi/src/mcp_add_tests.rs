@@ -674,6 +674,43 @@ async fn failed_test_disables_the_saved_server_and_redacts_reason() {
 }
 
 #[tokio::test]
+async fn failed_test_reaches_another_open_manager_as_disabled() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("tether.db");
+    Store::open(&database).unwrap();
+    let other = McpManager::with_transport_factory(Vec::new(), factory(false));
+    crate::mcp_live::register(&database, &other);
+
+    let outcome = add(
+        &adder(
+            &database,
+            vault(dir.path(), Arc::new(PlainPlatform)),
+            McpManager::with_transport_factory(Vec::new(), factory(true)),
+            Arc::new(StagedMcpEnv::new()),
+            true,
+        ),
+        http_request("broken"),
+        "call",
+    )
+    .await
+    .unwrap();
+
+    assert!(matches!(outcome.test, McpTestOutcome::Failed(_)));
+    let disabled = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        wait_until_disabled(other, outcome.server_id),
+    )
+    .await;
+    assert!(disabled.is_ok());
+}
+
+async fn wait_until_disabled(manager: Arc<McpManager>, id: String) {
+    while manager.status(&id) != Some(tether_engine::McpServerStatus::Disabled) {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+}
+
+#[tokio::test]
 async fn secret_write_failure_rolls_back_row_secret_and_manager() {
     let dir = tempfile::tempdir().unwrap();
     let database = dir.path().join("tether.db");

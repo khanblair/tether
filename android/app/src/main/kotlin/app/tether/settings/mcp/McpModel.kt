@@ -71,12 +71,34 @@ data class McpServer(
     val url: String,
     val transport: McpTransport = McpTransport.Https,
     val displayCommand: String? = null,
+    val command: String? = null,
+    val args: List<String> = emptyList(),
     val enabled: Boolean,
     val status: McpStatus,
     val headerNames: List<String>,
     val envNames: List<String> = emptyList(),
+    val urlSecretNames: List<String> = emptyList(),
     val tools: List<McpTool>,
 )
+
+/** The kind of a saved key. Only the name of a key is ever saved in the UI type. */
+enum class McpKeyKind {
+    Header,
+    Environment,
+    UrlSecret,
+}
+
+/** One saved key name, shown on the detail screen. It never holds a value. */
+data class McpSavedKey(
+    val kind: McpKeyKind,
+    val name: String,
+)
+
+/** The names of every saved key of [this] server: headers, then variables, then URL keys. */
+fun McpServer.savedKeys(): List<McpSavedKey> =
+    headerNames.map { McpSavedKey(McpKeyKind.Header, it) } +
+        envNames.map { McpSavedKey(McpKeyKind.Environment, it) } +
+        urlSecretNames.map { McpSavedKey(McpKeyKind.UrlSecret, it) }
 
 /** One stdio environment value. [toString] never includes the value. */
 class McpEnvironmentEntry(
@@ -114,6 +136,14 @@ enum class McpProblem {
     Unavailable,
     TestFailed,
     LinuxModeRequired,
+    InvalidConfig,
+    HeaderDenied,
+    InvalidUrlSecret,
+    DuplicateSecretName,
+    SecretMissing,
+    Unauthorized,
+    TransportChange,
+    NameTaken,
 }
 
 /**
@@ -141,6 +171,40 @@ class McpHeader(
     override fun toString(): String = "McpHeader(name=$name, value=<hidden>)"
 }
 
+/** One value for a `${NAME}` placeholder in an address. [toString] hides the value. */
+class McpUrlSecret(
+    val name: String,
+    val value: String,
+) {
+    override fun toString(): String = "McpUrlSecret(name=$name, value=<hidden>)"
+}
+
+/**
+ * One saved secret in an update. A null [value] keeps the saved value. [toString] hides the value.
+ */
+class McpSecretUpdate(
+    val name: String,
+    val value: String?,
+) {
+    override fun toString(): String =
+        "McpSecretUpdate(name=$name, value=${if (value == null) "<kept>" else "<hidden>"})"
+}
+
+/**
+ * A change to a saved server. Each secret group that is null is left alone. A group that is set
+ * replaces the saved group, so every name in it must be listed.
+ */
+data class McpServerUpdate(
+    val id: String,
+    val name: String,
+    val url: String?,
+    val command: String?,
+    val args: List<String>?,
+    val headers: List<McpSecretUpdate>?,
+    val env: List<McpSecretUpdate>?,
+    val urlSecrets: List<McpSecretUpdate>?,
+)
+
 /** The core's view of a server, as the UI type. */
 fun McpServerView.toMcpServer(): McpServer =
     McpServer(
@@ -149,10 +213,13 @@ fun McpServerView.toMcpServer(): McpServer =
         url = url,
         transport = McpTransport.fromCore(transport),
         displayCommand = displayCommand,
+        command = command,
+        args = args,
         enabled = enabled,
         status = McpStatus.fromCore(status),
         headerNames = headerNames,
         envNames = envNames,
+        urlSecretNames = urlSecretNames,
         tools = tools.map { it.toMcpTool() },
     )
 
@@ -176,15 +243,28 @@ internal fun McpRuntimeException.problem(): McpProblem =
         is McpRuntimeException.InvalidEnvironmentName,
         is McpRuntimeException.EnvironmentValueTooLong,
         -> stdioProblem()
-        is McpRuntimeException.InvalidHeaderName -> McpProblem.InvalidHeaderName
-        is McpRuntimeException.TooManyHeaders -> McpProblem.TooManyHeaders
-        is McpRuntimeException.HeaderTooLong -> McpProblem.HeaderTooLong
-        is McpRuntimeException.NotFound -> McpProblem.NotFound
-        is McpRuntimeException.InvalidApproval -> McpProblem.InvalidApproval
-        is McpRuntimeException.Unavailable -> McpProblem.Unavailable
-        is McpRuntimeException.TestFailed -> McpProblem.TestFailed
-        is McpRuntimeException.LinuxModeRequired -> McpProblem.LinuxModeRequired
-        is McpRuntimeException.ConfirmationRequired -> McpProblem.Unavailable
+        is McpRuntimeException.InvalidHeaderName,
+        is McpRuntimeException.TooManyHeaders,
+        is McpRuntimeException.HeaderTooLong,
+        is McpRuntimeException.HeaderDenied,
+        -> headerProblem()
+        is McpRuntimeException.InvalidUrlSecretName,
+        is McpRuntimeException.InvalidUrlSecretValue,
+        is McpRuntimeException.UrlSecretMismatch,
+        is McpRuntimeException.DuplicateSecretName,
+        is McpRuntimeException.SecretMissing,
+        -> secretProblem()
+        is McpRuntimeException.NotFound,
+        is McpRuntimeException.InvalidApproval,
+        is McpRuntimeException.Unavailable,
+        is McpRuntimeException.TestFailed,
+        is McpRuntimeException.LinuxModeRequired,
+        is McpRuntimeException.ConfirmationRequired,
+        is McpRuntimeException.InvalidConfig,
+        is McpRuntimeException.Unauthorized,
+        is McpRuntimeException.TransportChange,
+        is McpRuntimeException.NameTaken,
+        -> serverProblem()
     }
 
 private fun McpRuntimeException.stdioProblem(): McpProblem =
@@ -195,6 +275,41 @@ private fun McpRuntimeException.stdioProblem(): McpProblem =
         is McpRuntimeException.InvalidEnvironmentName -> McpProblem.InvalidEnvironmentName
         is McpRuntimeException.EnvironmentValueTooLong -> McpProblem.EnvironmentValueTooLong
         else -> error("Expected a stdio validation error")
+    }
+
+private fun McpRuntimeException.headerProblem(): McpProblem =
+    when (this) {
+        is McpRuntimeException.InvalidHeaderName -> McpProblem.InvalidHeaderName
+        is McpRuntimeException.TooManyHeaders -> McpProblem.TooManyHeaders
+        is McpRuntimeException.HeaderTooLong -> McpProblem.HeaderTooLong
+        is McpRuntimeException.HeaderDenied -> McpProblem.HeaderDenied
+        else -> error("Expected a header error")
+    }
+
+private fun McpRuntimeException.secretProblem(): McpProblem =
+    when (this) {
+        is McpRuntimeException.InvalidUrlSecretName,
+        is McpRuntimeException.InvalidUrlSecretValue,
+        is McpRuntimeException.UrlSecretMismatch,
+        -> McpProblem.InvalidUrlSecret
+        is McpRuntimeException.DuplicateSecretName -> McpProblem.DuplicateSecretName
+        is McpRuntimeException.SecretMissing -> McpProblem.SecretMissing
+        else -> error("Expected a secret error")
+    }
+
+private fun McpRuntimeException.serverProblem(): McpProblem =
+    when (this) {
+        is McpRuntimeException.NotFound -> McpProblem.NotFound
+        is McpRuntimeException.InvalidApproval -> McpProblem.InvalidApproval
+        is McpRuntimeException.Unavailable -> McpProblem.Unavailable
+        is McpRuntimeException.TestFailed -> McpProblem.TestFailed
+        is McpRuntimeException.LinuxModeRequired -> McpProblem.LinuxModeRequired
+        is McpRuntimeException.ConfirmationRequired -> McpProblem.Unavailable
+        is McpRuntimeException.InvalidConfig -> McpProblem.InvalidConfig
+        is McpRuntimeException.Unauthorized -> McpProblem.Unauthorized
+        is McpRuntimeException.TransportChange -> McpProblem.TransportChange
+        is McpRuntimeException.NameTaken -> McpProblem.NameTaken
+        else -> error("Expected a server error")
     }
 
 /** The problem behind a failed call. Any other failure counts as [McpProblem.Unavailable]. */
@@ -213,14 +328,59 @@ internal fun McpProblem.messageRes(): Int =
         McpProblem.InvalidEnvironmentName,
         McpProblem.EnvironmentValueTooLong,
         -> stdioMessageRes()
+        McpProblem.InvalidHeaderName,
+        McpProblem.TooManyHeaders,
+        McpProblem.HeaderTooLong,
+        McpProblem.HeaderDenied,
+        -> headerMessageRes()
+        McpProblem.InvalidUrlSecret,
+        McpProblem.DuplicateSecretName,
+        McpProblem.SecretMissing,
+        -> secretMessageRes()
+        McpProblem.NotFound,
+        McpProblem.InvalidApproval,
+        McpProblem.Unavailable,
+        McpProblem.TestFailed,
+        McpProblem.LinuxModeRequired,
+        McpProblem.InvalidConfig,
+        McpProblem.Unauthorized,
+        McpProblem.TransportChange,
+        McpProblem.NameTaken,
+        -> serverMessageRes()
+    }
+
+@StringRes
+private fun McpProblem.headerMessageRes(): Int =
+    when (this) {
         McpProblem.InvalidHeaderName -> R.string.mcp_error_invalid_header_name
         McpProblem.TooManyHeaders -> R.string.mcp_error_too_many_headers
         McpProblem.HeaderTooLong -> R.string.mcp_error_header_too_long
+        McpProblem.HeaderDenied -> R.string.mcp_error_header_denied
+        else -> error("Expected a header problem")
+    }
+
+@StringRes
+private fun McpProblem.secretMessageRes(): Int =
+    when (this) {
+        McpProblem.InvalidUrlSecret -> R.string.mcp_error_invalid_url_secret
+        McpProblem.DuplicateSecretName -> R.string.mcp_error_duplicate_secret_name
+        McpProblem.SecretMissing -> R.string.mcp_error_secret_missing
+        else -> error("Expected a secret problem")
+    }
+
+@StringRes
+private fun McpProblem.serverMessageRes(): Int =
+    when (this) {
         McpProblem.NotFound -> R.string.mcp_error_not_found
         McpProblem.InvalidApproval -> R.string.mcp_error_invalid_approval
         McpProblem.Unavailable -> R.string.mcp_error_unavailable
         McpProblem.TestFailed -> R.string.mcp_error_test_failed
         McpProblem.LinuxModeRequired -> R.string.mcp_stdio_error_linux_required
+        McpProblem.InvalidConfig -> R.string.mcp_error_invalid_config
+        McpProblem.Unauthorized -> R.string.mcp_error_unauthorized
+        McpProblem.TransportChange -> R.string.mcp_error_transport_change
+        McpProblem.NameTaken -> R.string.mcp_error_name_taken
+        else -> error("Expected a server problem")
     }
 
 @StringRes

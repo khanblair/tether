@@ -77,7 +77,8 @@ private fun AddStdioMcpServerSheet(
     callbacks: StdioFormCallbacks,
     onDone: () -> Unit,
 ) {
-    TetherSheet(title = stringResource(R.string.mcp_stdio_add_title), onDismiss = onDone) {
+    val title = if (state.editing) R.string.mcp_stdio_edit_title else R.string.mcp_stdio_add_title
+    TetherSheet(title = stringResource(title), onDismiss = onDone) {
         Column(
             modifier =
                 Modifier
@@ -96,34 +97,57 @@ private fun AddStdioMcpServerSheet(
             StdioBasics(state, callbacks)
             EnvironmentFields(state, callbacks)
             if (state.addedId == null) {
-                PrimaryButton(
-                    label = stringResource(R.string.mcp_add_server),
-                    onClick = callbacks.onAdd,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = state.canAdd,
-                    loading = state.adding,
-                )
+                StdioSaveButton(state, callbacks.onAdd)
             } else {
-                InlineBanner(
-                    text = stringResource(R.string.mcp_stdio_saved),
-                    tone = BannerTone.Success,
-                )
-                state.displayCommand?.let { command ->
-                    Text(
-                        text = stringResource(R.string.mcp_stdio_display_command),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = TetherTheme.colors.text,
-                    )
-                    Text(text = command, style = TetherTheme.mono, color = TetherTheme.colors.text)
-                }
-                PrimaryButton(
-                    label = stringResource(R.string.mcp_add_done),
-                    onClick = onDone,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                StdioSavedNotice(state, onDone)
             }
         }
     }
+}
+
+@Composable
+private fun StdioSaveButton(
+    state: AddStdioMcpServerUiState,
+    onAdd: () -> Unit,
+) {
+    PrimaryButton(
+        label =
+            stringResource(
+                if (state.editing) R.string.mcp_edit_save else R.string.mcp_add_server,
+            ),
+        onClick = onAdd,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = state.canAdd,
+        loading = state.adding,
+    )
+}
+
+/** What shows after a save: the note, the exact command that was saved, and a Done button. */
+@Composable
+private fun StdioSavedNotice(
+    state: AddStdioMcpServerUiState,
+    onDone: () -> Unit,
+) {
+    InlineBanner(
+        text =
+            stringResource(
+                if (state.editing) R.string.mcp_stdio_edit_saved else R.string.mcp_stdio_saved,
+            ),
+        tone = BannerTone.Success,
+    )
+    state.displayCommand?.let { command ->
+        Text(
+            text = stringResource(R.string.mcp_stdio_display_command),
+            style = MaterialTheme.typography.labelLarge,
+            color = TetherTheme.colors.text,
+        )
+        Text(text = command, style = TetherTheme.mono, color = TetherTheme.colors.text)
+    }
+    PrimaryButton(
+        label = stringResource(R.string.mcp_add_done),
+        onClick = onDone,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -226,6 +250,12 @@ private fun EnvironmentRow(
             revealLabel = stringResource(R.string.mcp_add_reveal),
             hideLabel = stringResource(R.string.mcp_add_hide),
             pasteLabel = stringResource(R.string.mcp_add_paste),
+            hint =
+                if (draft.value.isEmpty() && draft.name in state.savedEnvironmentNames) {
+                    stringResource(R.string.mcp_edit_keep_hint)
+                } else {
+                    null
+                },
             enabled = editable,
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

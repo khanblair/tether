@@ -13,7 +13,10 @@ const val MCP_HEADER_VALUE_MAX_BYTES = 4096
 const val MCP_MAX_HEADERS = 8
 
 /** Most environment variables one server can carry. */
-const val MCP_MAX_ENVIRONMENT_ENTRIES = 8
+const val MCP_MAX_ENVIRONMENT_ENTRIES = 16
+
+/** Most distinct `${NAME}` placeholders one address can carry. */
+const val MCP_URL_SECRET_MAX = 8
 
 /** Largest total stdio argument list, in UTF-8 bytes. */
 const val MCP_ARGUMENTS_MAX_BYTES = 64 * 1024
@@ -30,6 +33,24 @@ private const val ELLIPSIS = "…"
 private val NAME_RULE = Regex("[a-z0-9][a-z0-9-]{0,${MCP_NAME_MAX - 1}}")
 private val HEADER_NAME_RULE = Regex("[A-Za-z0-9-]{1,$MCP_HEADER_NAME_MAX}")
 private val ENVIRONMENT_NAME_RULE = Regex("[A-Za-z_][A-Za-z0-9_]*")
+private val PLACEHOLDER_RULE = Regex("\\$\\{([A-Za-z_][A-Za-z0-9_]{0,63})\\}")
+private const val PLACEHOLDER_OPEN = "\${"
+
+/**
+ * Header names that the core or the transport sets itself. They are refused on every path.
+ * Compared in lowercase.
+ */
+private val RESERVED_HEADER_NAMES =
+    setOf(
+        "host",
+        "content-length",
+        "transfer-encoding",
+        "connection",
+        "accept",
+        "content-type",
+        "mcp-session-id",
+        "mcp-protocol-version",
+    )
 
 /**
  * True when [name] fits the core's rule: a lowercase letter or digit first, then lowercase letters,
@@ -37,8 +58,12 @@ private val ENVIRONMENT_NAME_RULE = Regex("[A-Za-z_][A-Za-z0-9_]*")
  */
 fun isValidServerName(name: String): Boolean = NAME_RULE.matches(name)
 
-/** True when [name] is a header name: letters, digits, or hyphens, up to 64 characters. */
-fun isValidHeaderName(name: String): Boolean = HEADER_NAME_RULE.matches(name)
+/**
+ * True when [name] is a header name: letters, digits, or hyphens, up to 64 characters, and not a
+ * reserved name such as Host or Content-Type (any case).
+ */
+fun isValidHeaderName(name: String): Boolean =
+    HEADER_NAME_RULE.matches(name) && name.lowercase() !in RESERVED_HEADER_NAMES
 
 /**
  * True when [value] can be sent as a header: not blank, at most 4 KiB in UTF-8, and no control
@@ -73,10 +98,30 @@ fun isValidEnvironmentValue(value: String): Boolean =
     value.toByteArray(Charsets.UTF_8).size <= MCP_ENVIRONMENT_VALUE_MAX_BYTES
 
 /**
- * True when [url] starts with https://, has a host, and carries no user name or password. Only
- * ASCII printable characters are allowed, so no space or control character gets in.
+ * The distinct `${NAME}` placeholder names in [url], in order of first appearance. The names
+ * do not include the `${` and `}` marks.
+ */
+fun urlSecretNames(url: String): List<String> =
+    PLACEHOLDER_RULE
+        .findAll(url)
+        .map { it.groupValues[1] }
+        .distinct()
+        .toList()
+
+/**
+ * True when [url] is a valid address, where each `${NAME}` placeholder counts as `x`. The address
+ * starts with https://, has a host, and carries no user name or password. A placeholder is
+ * allowed only after the host, at most [MCP_URL_SECRET_MAX] distinct names, and no stray `${`.
  */
 fun isValidServerUrl(url: String): Boolean {
+    val filled = PLACEHOLDER_RULE.replace(url, "x")
+    return urlSecretNames(url).size <= MCP_URL_SECRET_MAX &&
+        PLACEHOLDER_OPEN !in hostOf(url) &&
+        PLACEHOLDER_OPEN !in filled &&
+        isPlainHttpsUrl(filled)
+}
+
+private fun isPlainHttpsUrl(url: String): Boolean {
     val printable = url.all { it.code > ' '.code && it.code <= '~'.code }
     val authority = hostOf(url)
     return url.startsWith(HTTPS_PREFIX) && printable && authority.isNotEmpty() && '@' !in authority

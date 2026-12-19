@@ -24,18 +24,24 @@ data class StdioEnvironmentDraft(
         "StdioEnvironmentDraft(name=$name, value=<hidden>, revealed=$revealed)"
 }
 
-/** State of the stdio add form. Environment values are cleared after the core saves them. */
+/**
+ * State of the stdio add or edit form. Environment values are cleared after the core saves them.
+ * [editingId] is set when the form edits a saved server. A saved variable may stay empty.
+ */
 @Immutable
 data class AddStdioMcpServerUiState(
+    val editingId: String? = null,
     val name: String = "",
     val command: String = "",
     val arguments: String = "",
     val environment: List<StdioEnvironmentDraft> = emptyList(),
+    val savedEnvironmentNames: List<String> = emptyList(),
     val adding: Boolean = false,
     val problem: McpProblem? = null,
     val addedId: String? = null,
     val displayCommand: String? = null,
 ) {
+    val editing: Boolean get() = editingId != null
     val nameValid: Boolean get() = isValidServerName(name)
     val commandValid: Boolean get() = isValidStdioCommand(command)
     val argumentsValid: Boolean get() = isValidStdioArguments(arguments)
@@ -43,7 +49,7 @@ data class AddStdioMcpServerUiState(
         get() =
             environment.all {
                 isValidEnvironmentName(it.name) &&
-                    isValidEnvironmentValue(it.value)
+                    it.valueAllowed(editing, savedEnvironmentNames)
             }
     val canAdd: Boolean
         get() =
@@ -66,8 +72,9 @@ data class AddStdioMcpServerUiState(
 class AddStdioMcpServerViewModel(
     private val gateway: McpGateway,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    editing: McpServer? = null,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(AddStdioMcpServerUiState())
+    private val mutableState = MutableStateFlow(initialStdioState(editing))
 
     val state: StateFlow<AddStdioMcpServerUiState> = mutableState.asStateFlow()
 
@@ -111,17 +118,9 @@ class AddStdioMcpServerViewModel(
     fun add() {
         val typed = state.value
         if (!typed.canAdd) return
-        val entries = typed.environment.map { McpEnvironmentEntry(it.name, it.value) }
         mutableState.update { it.copy(adding = true, problem = null) }
         viewModelScope.launch {
-            callCore(io) {
-                gateway.addStdio(
-                    typed.name,
-                    typed.command,
-                    stdioArguments(typed.arguments),
-                    entries,
-                )
-            }.fold(
+            callCore(io) { save(typed) }.fold(
                 onSuccess = { id -> onSaved(id) },
                 onFailure = { failure ->
                     mutableState.update {
@@ -130,6 +129,36 @@ class AddStdioMcpServerViewModel(
                 },
             )
         }
+    }
+
+    /** Adds the server, or sends the changes to the one being edited. Returns its id. */
+    private fun save(typed: AddStdioMcpServerUiState): String {
+        val arguments = stdioArguments(typed.arguments)
+        val editingId = typed.editingId
+        if (editingId == null) {
+            return gateway.addStdio(
+                typed.name,
+                typed.command,
+                arguments,
+                typed.environment.map { McpEnvironmentEntry(it.name, it.value) },
+            )
+        }
+        gateway.update(
+            McpServerUpdate(
+                id = editingId,
+                name = typed.name,
+                url = null,
+                command = typed.command,
+                args = arguments,
+                headers = emptyList(),
+                env =
+                    typed.environment.map {
+                        McpSecretUpdate(it.name, if (it.value.isEmpty()) null else it.value)
+                    },
+                urlSecrets = emptyList(),
+            ),
+        )
+        return editingId
     }
 
     private suspend fun onSaved(id: String) {
@@ -161,7 +190,37 @@ class AddStdioMcpServerViewModel(
     companion object {
         fun factory(gateway: McpGateway) =
             viewModelFactory { initializer { AddStdioMcpServerViewModel(gateway) } }
+
+        /** Builds the edit form for [server], prefilled from the saved names. */
+        fun factory(
+            gateway: McpGateway,
+            server: McpServer,
+        ) = viewModelFactory {
+            initializer { AddStdioMcpServerViewModel(gateway, editing = server) }
+        }
     }
+}
+
+/**
+ * An empty value is allowed when the form adds a server. In edit mode it is allowed only for a
+ * saved name, which then keeps its saved value.
+ */
+private fun StdioEnvironmentDraft.valueAllowed(
+    editing: Boolean,
+    savedNames: List<String>,
+): Boolean = if (value.isEmpty()) !editing || name in savedNames else isValidEnvironmentValue(value)
+
+/** The form for [server], prefilled with its saved command, arguments, and variable names. */
+private fun initialStdioState(server: McpServer?): AddStdioMcpServerUiState {
+    if (server == null) return AddStdioMcpServerUiState()
+    return AddStdioMcpServerUiState(
+        editingId = server.id,
+        name = server.name,
+        command = server.command.orEmpty(),
+        arguments = server.args.joinToString("\n"),
+        environment = server.envNames.map { StdioEnvironmentDraft(name = it) },
+        savedEnvironmentNames = server.envNames,
+    )
 }
 
 private fun List<StdioEnvironmentDraft>.updateAt(

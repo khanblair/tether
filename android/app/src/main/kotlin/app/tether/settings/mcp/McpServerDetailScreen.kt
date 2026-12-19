@@ -1,5 +1,6 @@
 package app.tether.settings.mcp
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,13 +29,14 @@ import app.tether.settings.SettingsPage
 
 /**
  * One server and its tools. [onRemoved] runs once the server is gone, so the host can leave this
- * screen. Every other action goes to the view model.
+ * screen. [onEdit] opens the edit form for the server. Every other action goes to the view model.
  */
 @Composable
 fun McpServerDetailScreen(
     viewModel: McpServerDetailViewModel,
     onBack: () -> Unit,
     onRemoved: () -> Unit,
+    onEdit: (McpServer) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.removed) {
@@ -43,6 +45,7 @@ fun McpServerDetailScreen(
     McpServerDetailContent(
         state = state,
         onBack = onBack,
+        onEdit = onEdit,
         onToggleTool = viewModel::setToolEnabled,
         onApproval = viewModel::setToolApproval,
         onTest = viewModel::test,
@@ -61,6 +64,7 @@ fun McpServerDetailScreen(
 internal fun McpServerDetailContent(
     state: McpServerDetailUiState,
     onBack: () -> Unit,
+    onEdit: (McpServer) -> Unit,
     onToggleTool: (String, Boolean) -> Unit,
     onApproval: (String, McpApproval) -> Unit,
     onTest: () -> Unit,
@@ -81,6 +85,7 @@ internal fun McpServerDetailContent(
                 ServerBody(
                     server = server,
                     state = state,
+                    onEdit = { onEdit(server) },
                     onToggleTool = onToggleTool,
                     onApproval = onApproval,
                     onTest = onTest,
@@ -112,6 +117,7 @@ internal fun McpServerDetailContent(
 private fun ServerBody(
     server: McpServer,
     state: McpServerDetailUiState,
+    onEdit: () -> Unit,
     onToggleTool: (String, Boolean) -> Unit,
     onApproval: (String, McpApproval) -> Unit,
     onTest: () -> Unit,
@@ -136,6 +142,8 @@ private fun ServerBody(
         color = TetherTheme.colors.text,
         modifier = Modifier.fillMaxWidth(),
     )
+    val keys = server.savedKeys()
+    if (keys.isNotEmpty()) SavedKeys(keys)
     state.problem?.let { problem ->
         InlineBanner(
             text = stringResource(problem.messageRes()),
@@ -190,6 +198,12 @@ private fun ServerBody(
         )
     }
     SecondaryButton(
+        label = stringResource(R.string.mcp_edit_server),
+        onClick = onEdit,
+        enabled = !state.busy,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    SecondaryButton(
         label = stringResource(R.string.mcp_test),
         onClick = onTest,
         enabled = !state.busy,
@@ -208,6 +222,33 @@ private fun ServerBody(
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/** The names of the saved keys. Only names are shown, never a value. */
+@Composable
+private fun SavedKeys(keys: List<McpSavedKey>) {
+    SectionTitle(text = stringResource(R.string.mcp_detail_saved_keys_title))
+    Text(
+        text = stringResource(R.string.mcp_detail_saved_keys_rule),
+        style = MaterialTheme.typography.bodySmall,
+        color = TetherTheme.colors.text2,
+    )
+    keys.forEach { key ->
+        Text(
+            text = stringResource(key.kind.labelRes(), key.name),
+            style = TetherTheme.mono,
+            color = TetherTheme.colors.text,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@StringRes
+private fun McpKeyKind.labelRes(): Int =
+    when (this) {
+        McpKeyKind.Header -> R.string.mcp_detail_key_header
+        McpKeyKind.Environment -> R.string.mcp_detail_key_environment
+        McpKeyKind.UrlSecret -> R.string.mcp_detail_key_url
+    }
 
 /** The banner for a server that is missing or could not be read. */
 @Composable

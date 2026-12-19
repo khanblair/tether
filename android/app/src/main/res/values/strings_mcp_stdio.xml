@@ -2,6 +2,8 @@
 <resources>
     <string name="mcp_add_stdio_server">Add stdio server</string>
     <string name="mcp_stdio_add_title">Add stdio MCP server</string>
+    <string name="mcp_stdio_edit_title">Edit stdio server</string>
+    <string name="mcp_stdio_edit_saved">Stdio server saved.</string>
     <string name="mcp_stdio_command_label">Command</string>
     <string name="mcp_stdio_command_rule">The program to run inside Linux mode.</string>
     <string name="mcp_stdio_arguments_label">Arguments</string>
@@ -22,7 +24,7 @@
     <string name="mcp_stdio_cancel">Cancel</string>
     <string name="mcp_stdio_error_invalid_command">Enter a command.</string>
     <string name="mcp_stdio_error_arguments_too_long">The arguments are larger than 64 KiB.</string>
-    <string name="mcp_stdio_error_too_many_environment">A server takes up to 8 environment variables.</string>
+    <string name="mcp_stdio_error_too_many_environment">A server takes up to 16 environment variables.</string>
     <string name="mcp_stdio_error_invalid_environment_name">Use letters, numbers, and underscores. Start with a letter or underscore.</string>
     <string name="mcp_stdio_error_environment_value_too_long">An environment value is larger than 4 KiB.</string>
     <string name="mcp_stdio_error_linux_required">Install or repair Linux mode before running this server.</string>

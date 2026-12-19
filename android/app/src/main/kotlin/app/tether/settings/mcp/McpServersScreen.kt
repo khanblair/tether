@@ -35,6 +35,7 @@ fun McpServersScreen(
     onOpenServer: (String) -> Unit,
     onAddServer: () -> Unit,
     onAddStdioServer: () -> Unit,
+    onImportConfig: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     McpServersContent(
@@ -43,6 +44,7 @@ fun McpServersScreen(
         onOpenServer = onOpenServer,
         onAddServer = onAddServer,
         onAddStdioServer = onAddStdioServer,
+        onImportConfig = onImportConfig,
         onToggle = viewModel::setEnabled,
         onTest = viewModel::test,
         onConfirmTest = viewModel::confirmTest,
@@ -60,6 +62,7 @@ internal fun McpServersContent(
     onOpenServer: (String) -> Unit,
     onAddServer: () -> Unit,
     onAddStdioServer: () -> Unit,
+    onImportConfig: () -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onTest: (String) -> Unit,
     onConfirmTest: () -> Unit,
@@ -84,7 +87,8 @@ internal fun McpServersContent(
         when {
             state.loading -> Unit
             state.loadFailed -> LoadFailed(onRetry)
-            state.servers.isEmpty() -> EmptyList(onAddServer, onAddStdioServer)
+            state.servers.isEmpty() ->
+                EmptyList(onAddServer, onAddStdioServer, onImportConfig)
             else ->
                 ServerList(
                     state,
@@ -93,6 +97,7 @@ internal fun McpServersContent(
                     onTest,
                     onAddServer,
                     onAddStdioServer,
+                    onImportConfig,
                 )
         }
     }
@@ -114,6 +119,7 @@ private fun ServerList(
     onTest: (String) -> Unit,
     onAddServer: () -> Unit,
     onAddStdioServer: () -> Unit,
+    onImportConfig: () -> Unit,
 ) {
     ListGroup {
         state.servers.forEachIndexed { index, server ->
@@ -145,6 +151,11 @@ private fun ServerList(
         icon = TetherIcons.Terminal,
         modifier = Modifier.fillMaxWidth(),
     )
+    SecondaryButton(
+        label = stringResource(R.string.mcp_import_config),
+        onClick = onImportConfig,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** The empty state: one sentence and the one action that fills it. */
@@ -152,6 +163,7 @@ private fun ServerList(
 private fun EmptyList(
     onAddServer: () -> Unit,
     onAddStdioServer: () -> Unit,
+    onImportConfig: () -> Unit,
 ) {
     ListGreeting(
         kind = GreetingKind.ListTools,
@@ -167,6 +179,11 @@ private fun EmptyList(
         label = stringResource(R.string.mcp_add_stdio_server),
         onClick = onAddStdioServer,
         icon = TetherIcons.Terminal,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    SecondaryButton(
+        label = stringResource(R.string.mcp_import_config),
+        onClick = onImportConfig,
         modifier = Modifier.fillMaxWidth(),
     )
 }

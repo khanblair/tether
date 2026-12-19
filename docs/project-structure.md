@@ -194,7 +194,7 @@ tether/
 │   └── gen-bindings.sh  gen-icons.ts  check-file-length.sh  check-commit-size.sh  check-smell-fixtures.sh  bump-version.sh  release-version.sh  setup.sh  setup-release-signing.sh
 └── .github/
     ├── workflows/{ci.yml, pr.yml, release.yml, pages.yml, bench.yml, packs.yml}
-    └── pull_request_template.md  CODEOWNERS  dependabot.yml
+    └── pull_request_template.md  CODEOWNERS
 ```
 
 Not present yet: `LICENSE` (no license chosen, see Q5), `nightly.yml` (nothing to run until P1), `core/fixtures/repos/`, the runtime pack manifest and rootfs package list (the pack build scripts live in `tools/packs/`, and `linux/` has only `linux/README.md`), feature modules (the Gradle build has only `app`, `core-bridge`, and `designsystem`), `service`, and `platform`.
@@ -776,7 +776,6 @@ tools/
 │   ├── pages.yml            Builds and deploys the docs site to GitHub Pages, also after each release
 │   └── release.yml          Build, sign, and publish a GitHub Release for both flavors on every merge that changes code
 ├── pull_request_template.md Checklist including docs and progress tracker
-├── dependabot.yml           Weekly dependency update PRs
 └── CODEOWNERS               Review owners per folder
 ```
 

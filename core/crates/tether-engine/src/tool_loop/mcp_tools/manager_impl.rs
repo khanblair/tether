@@ -1,8 +1,8 @@
 //! MCP manager operations.
 use super::{
-    CALL_TIMEOUT, McpApproval, McpManager, McpServerDefinition, McpServerSnapshot, McpServerStatus,
-    McpTool, McpTransportFactory, ServerState, cache_is_fresh, close_session, default_factory,
-    default_stdio_launcher, now_ms, snapshot,
+    CALL_TIMEOUT, CONFIG_CHANGED_ERROR, CallOptions, McpApproval, McpManager, McpServerDefinition,
+    McpServerSnapshot, McpServerStatus, McpTool, McpTransportFactory, ServerState, cache_is_fresh,
+    close_session, default_factory, default_stdio_launcher, now_ms, snapshot,
 };
 use std::sync::{Arc, RwLock};
 use tether_mcp::{McpToolList, McpToolResult, StdioLauncher};
@@ -176,14 +176,23 @@ impl McpManager {
         let Some(config) = state.definition.stdio.as_ref() else {
             return Ok(None);
         };
-        let workspace = self.workspace.as_deref().map_or_else(
-            || "/workspace".to_owned(),
-            |path| path.display().to_string(),
-        );
+        let workspace = self.workspace_display();
         Ok(Some(format!(
             "{} (workspace: {workspace})",
             config.display_command()
         )))
+    }
+
+    /// Returns a non-secret stamp for the connection shown in an approval card.
+    ///
+    /// # Errors
+    /// Returns an error when the server id is unknown or busy.
+    pub fn config_stamp(&self, id: &str) -> Result<String, String> {
+        let slot = self.slot(id)?;
+        let state = slot
+            .try_lock()
+            .map_err(|_| "MCP server is busy".to_owned())?;
+        Ok(self.config_stamp_for(&state.definition))
     }
 
     /// Returns whether a server starts a local process.
@@ -254,18 +263,57 @@ impl McpManager {
         args_json: &str,
         cancel: &CancellationToken,
     ) -> Result<McpToolResult, String> {
+        self.call_internal(
+            id,
+            tool_name,
+            args_json,
+            CallOptions {
+                expected_stamp: None,
+                cancel,
+            },
+        )
+        .await
+    }
+
+    /// Calls a tool only when its connection still matches an approval card.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::call`], or a stale approval error.
+    pub(crate) async fn call_checked(
+        &self,
+        id: &str,
+        tool_name: &str,
+        args_json: &str,
+        options: CallOptions<'_>,
+    ) -> Result<McpToolResult, String> {
+        self.call_internal(id, tool_name, args_json, options).await
+    }
+
+    async fn call_internal(
+        &self,
+        id: &str,
+        tool_name: &str,
+        args_json: &str,
+        options: CallOptions<'_>,
+    ) -> Result<McpToolResult, String> {
         let slot = self.slot(id)?;
         let mut state = slot.lock().await;
+        if options
+            .expected_stamp
+            .is_some_and(|expected| self.config_stamp_for(&state.definition) != expected)
+        {
+            return Err(CONFIG_CHANGED_ERROR.to_owned());
+        }
         if state.definition.stdio.is_some() && state.stdio_failures >= 2 {
             return Err("MCP stdio server failed twice; check its command and stderr".to_owned());
         }
         let listed = if state.session.is_some() && cache_is_fresh(state.cached_at, (self.clock)()) {
             state.tools.clone()
         } else {
-            self.refresh_locked(&mut state, cancel).await?.tools
+            self.refresh_locked(&mut state, options.cancel).await?.tools
         };
         if !listed.iter().any(|tool| tool.name == tool_name) {
-            let refreshed = self.refresh_locked(&mut state, cancel).await?;
+            let refreshed = self.refresh_locked(&mut state, options.cancel).await?;
             if !refreshed.tools.iter().any(|tool| tool.name == tool_name) {
                 return Err(format!("MCP tool no longer exists: {tool_name}"));
             }
@@ -274,7 +322,7 @@ impl McpManager {
             let session = state.session.as_mut().ok_or("MCP session is unavailable")?;
             session.set_timeout(CALL_TIMEOUT);
             session
-                .call_tool(tool_name, args_json, cancel)
+                .call_tool(tool_name, args_json, options.cancel)
                 .await
                 .map_err(|error| error.to_string())
         };
@@ -290,5 +338,37 @@ impl McpManager {
                 Err(Self::stdio_failure(&mut state, error))
             }
         }
+    }
+
+    fn workspace_display(&self) -> String {
+        self.workspace.as_deref().map_or_else(
+            || "/workspace".to_owned(),
+            |path| path.display().to_string(),
+        )
+    }
+
+    fn config_stamp_for(&self, definition: &McpServerDefinition) -> String {
+        let stamp = if let Some(config) = definition.stdio.as_ref() {
+            serde_json::json!({
+                "kind": "stdio",
+                "enabled": definition.enabled,
+                "secrets_missing": definition.secrets_missing,
+                "command": config.command,
+                "args": config.args,
+                "env_names": config.env.iter().map(|(name, _)| name).collect::<Vec<_>>(),
+                "cwd": config.cwd.as_ref().map(|path| path.display().to_string()),
+                "workspace": self.workspace_display(),
+            })
+        } else {
+            serde_json::json!({
+                "kind": "http",
+                "enabled": definition.enabled,
+                "secrets_missing": definition.secrets_missing,
+                "url": definition.url,
+                "header_names": definition.headers.iter().map(|(name, _)| name).collect::<Vec<_>>(),
+                "url_secret_names": definition.url_secrets.iter().map(|(name, _)| name).collect::<Vec<_>>(),
+            })
+        };
+        stamp.to_string()
     }
 }

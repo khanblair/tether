@@ -4,6 +4,7 @@ use super::{
     McpManager, McpServerDefinition, McpServerStatus, McpToolSetting, ServerState, close_session,
 };
 use std::sync::Arc;
+use tether_mcp::{Secret, StdioServerConfig};
 
 #[expect(
     clippy::excessive_nesting,
@@ -64,6 +65,10 @@ impl McpManager {
             }
         };
         let mut state = slot.lock().await;
+        if same_connection_config(&state.definition, &definition) {
+            state.definition.tool_settings = definition.tool_settings;
+            return Ok(());
+        }
         close_session(&mut state).await?;
         state.definition = definition;
         state.status = if state.definition.enabled {
@@ -129,5 +134,40 @@ impl McpManager {
             close_session(&mut state).await?;
         }
         Ok(())
+    }
+}
+
+fn same_connection_config(left: &McpServerDefinition, right: &McpServerDefinition) -> bool {
+    left.id == right.id
+        && left.name == right.name
+        && left.url == right.url
+        && left.enabled == right.enabled
+        && left.secrets_missing == right.secrets_missing
+        && same_secrets(&left.headers, &right.headers)
+        && same_secrets(&left.url_secrets, &right.url_secrets)
+        && same_stdio_config(left.stdio.as_ref(), right.stdio.as_ref())
+}
+
+fn same_secrets(left: &[(String, Secret)], right: &[(String, Secret)]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|((left_name, left_value), (right_name, right_value))| {
+                left_name == right_name && left_value.expose() == right_value.expose()
+            })
+}
+
+fn same_stdio_config(left: Option<&StdioServerConfig>, right: Option<&StdioServerConfig>) -> bool {
+    match (left, right) {
+        (None, None) => true,
+        (Some(left), Some(right)) => {
+            left.name == right.name
+                && left.command == right.command
+                && left.args == right.args
+                && left.cwd == right.cwd
+                && same_secrets(&left.env, &right.env)
+        }
+        _ => false,
     }
 }

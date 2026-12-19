@@ -21,6 +21,8 @@ mod manager_session;
 pub(super) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 pub(super) const TOOL_CACHE_MS: u64 = 5 * 60 * 1_000;
+pub(super) const CONFIG_CHANGED_ERROR: &str =
+    "The MCP server changed after you approved this call. Ask again.";
 
 /// Whether an MCP tool needs an approval prompt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,6 +113,11 @@ impl McpServerSnapshot {
 /// Factory used to inject scripted transports in tests.
 pub type McpTransportFactory =
     Arc<dyn Fn(&McpServerConfig) -> Result<Arc<dyn McpTransport>, String> + Send + Sync>;
+
+pub(crate) struct CallOptions<'a> {
+    pub(crate) expected_stamp: Option<&'a str>,
+    pub(crate) cancel: &'a tokio_util::sync::CancellationToken,
+}
 
 pub(super) struct ServerState {
     pub(super) definition: McpServerDefinition,

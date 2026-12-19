@@ -72,8 +72,8 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
         dir.path().join("secrets").to_string_lossy().into_owned(),
         Arc::new(PlainPlatform),
     );
-    let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
-    let (runtime, _background, _environment) = session_tool_runtime(
+    let task_runtime = tokio::runtime::Runtime::new().unwrap();
+    let runtime = session_tool_runtime(
         &store,
         &session,
         ToolWiring {
@@ -82,18 +82,20 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
             database_path: &db,
             approver: Arc::new(ApprovalBroker::new()),
             vault,
-            mcp_manager,
             sink: Arc::new(EngineNoopSink),
+            runtime: task_runtime.handle().clone(),
+            staged_mcp_env: Arc::new(crate::mcp_staged_env::StagedMcpEnv::new()),
         },
     )
     .unwrap();
-    assert!(runtime.handlers.iter().any(|handler| {
+    assert!(runtime.tools.handlers.iter().any(|handler| {
         handler
             .specs()
             .iter()
             .any(|spec| spec.name == "environment")
     }));
     let run = runtime
+        .tools
         .handlers
         .iter()
         .find(|handler| handler.specs().iter().any(|spec| spec.name == "run"))
@@ -104,7 +106,7 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
             "run",
             run_args,
             &PrepareContext {
-                guard: &runtime.guard,
+                guard: &runtime.tools.guard,
             },
         )
         .is_err()
@@ -115,13 +117,14 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
             "run",
             run_args,
             &PrepareContext {
-                guard: &runtime.guard,
+                guard: &runtime.tools.guard,
             },
         )
         .unwrap();
     assert_eq!(call.executor, Some(tether_types::Executor::Linux));
 
     let knowledge = runtime
+        .tools
         .handlers
         .iter()
         .find(|handler| handler.specs().iter().any(|spec| spec.name == "skill_view"))
@@ -137,7 +140,7 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
             "skill_view",
             r#"{"name":"live"}"#,
             &PrepareContext {
-                guard: &runtime.guard,
+                guard: &runtime.tools.guard,
             },
         )
         .unwrap();
@@ -153,7 +156,7 @@ fn opened_workspace_tools_read_linux_and_skills_live() {
                 tool_call_id: &call_id,
                 cancel: tokio_util::sync::CancellationToken::new(),
                 sink: None,
-                guard: &runtime.guard,
+                guard: &runtime.tools.guard,
                 before_edit: &mut before_edit,
             },
         ))
@@ -217,8 +220,8 @@ fn session_tool_names(with_refresh_token: bool) -> Vec<String> {
             .put("connector-google-refresh", "fake-refresh-token")
             .unwrap();
     }
-    let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
-    let (runtime, _background, _environment) = session_tool_runtime(
+    let task_runtime = tokio::runtime::Runtime::new().unwrap();
+    let runtime = session_tool_runtime(
         &store,
         &session,
         ToolWiring {
@@ -227,12 +230,14 @@ fn session_tool_names(with_refresh_token: bool) -> Vec<String> {
             database_path: &db,
             approver: Arc::new(ApprovalBroker::new()),
             vault,
-            mcp_manager,
             sink: Arc::new(EngineNoopSink),
+            runtime: task_runtime.handle().clone(),
+            staged_mcp_env: Arc::new(crate::mcp_staged_env::StagedMcpEnv::new()),
         },
     )
     .unwrap();
     runtime
+        .tools
         .handlers
         .iter()
         .flat_map(|handler| handler.specs())

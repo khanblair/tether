@@ -64,8 +64,8 @@ pub(super) fn tool_names_for(db: &Path, root: &Path, session_id: &SessionId) -> 
         root.join("secrets").to_string_lossy().into_owned(),
         Arc::new(PlainPlatform),
     );
-    let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
-    let (tools, _background, _environment) = session_tool_runtime(
+    let task_runtime = tokio::runtime::Runtime::new().unwrap();
+    let tools = session_tool_runtime(
         &store,
         &session,
         ToolWiring {
@@ -74,13 +74,18 @@ pub(super) fn tool_names_for(db: &Path, root: &Path, session_id: &SessionId) -> 
             database_path: db,
             approver: Arc::new(ApprovalBroker::new()),
             vault,
-            mcp_manager,
             sink: Arc::new(EngineNoopSink),
+            runtime: task_runtime.handle().clone(),
+            staged_mcp_env: Arc::new(crate::mcp_staged_env::StagedMcpEnv::new()),
         },
     )
     .unwrap();
-    let registry =
-        ToolLoop::with_handlers_and_linter(tools.guard, tools.handlers, tools.linter).unwrap();
+    let registry = ToolLoop::with_handlers_and_linter(
+        tools.tools.guard,
+        tools.tools.handlers,
+        tools.tools.linter,
+    )
+    .unwrap();
     registry.specs().into_iter().map(|spec| spec.name).collect()
 }
 
@@ -249,8 +254,8 @@ fn chat_file_root_is_its_own_folder_and_is_created() {
         dir.path().join("secrets").to_string_lossy().into_owned(),
         Arc::new(PlainPlatform),
     );
-    let mcp_manager = crate::mcp::manager_from_store(&store, &vault).unwrap();
-    let (tools, _background, _environment) = session_tool_runtime(
+    let task_runtime = tokio::runtime::Runtime::new().unwrap();
+    let tools = session_tool_runtime(
         &store,
         &chat,
         ToolWiring {
@@ -259,18 +264,19 @@ fn chat_file_root_is_its_own_folder_and_is_created() {
             database_path: &db,
             approver: Arc::new(ApprovalBroker::new()),
             vault,
-            mcp_manager,
             sink: Arc::new(EngineNoopSink),
+            runtime: task_runtime.handle().clone(),
+            staged_mcp_env: Arc::new(crate::mcp_staged_env::StagedMcpEnv::new()),
         },
     )
     .unwrap();
     let expected = root.join("chats").join(chat.id.as_str());
     assert_eq!(
-        tools.guard.root(),
+        tools.tools.guard.root(),
         expected.canonicalize().unwrap().as_path()
     );
     assert!(expected.is_dir());
-    assert!(tools.linter.is_none());
+    assert!(tools.tools.linter.is_none());
 }
 
 #[test]
@@ -336,6 +342,8 @@ const FORBIDDEN_IN_CHAT: &[&str] = &[
     "drive_read",
     "drive_create",
     "drive_update",
+    "mcp_add_server",
+    "mcp_list_servers",
 ];
 
 const FORBIDDEN_PREFIXES: &[&str] = &["git_", "pr_", "ci_", "process_", "drive_", "mcp__"];

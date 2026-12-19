@@ -110,15 +110,10 @@ impl fmt::Debug for StagedMcpEnv {
 }
 
 pub(crate) fn valid_env_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 128
-        && name.bytes().enumerate().all(|(index, byte)| {
-            if index == 0 {
-                byte.is_ascii_alphabetic() || byte == b'_'
-            } else {
-                byte.is_ascii_alphanumeric() || byte == b'_'
-            }
-        })
+    (1..=128).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
 }
 
 fn validate_entries(tool_call_id: &str, entries: &[(String, Secret)]) -> Result<(), StageError> {
@@ -215,8 +210,13 @@ mod tests {
             Err(StageError::TooManyEntries)
         );
         assert_eq!(
-            staged.stage("call", vec![value("bad-name", "secret")]),
+            staged.stage("call", vec![value("bad name", "secret")]),
             Err(StageError::InvalidName)
+        );
+        assert!(
+            staged
+                .stage("call", vec![value("X-API-Key", "secret")])
+                .is_ok()
         );
         assert_eq!(
             staged.stage(

@@ -6,7 +6,7 @@ use tether_secrets::Secret;
 
 #[uniffi::export]
 impl SessionRuntime {
-    /// Stages secret environment values for one approved MCP add call.
+    /// Stages secret values for one approved MCP add or update call.
     ///
     /// # Errors
     /// Returns `EmptyInput` when the call id, names, count, or values are invalid.

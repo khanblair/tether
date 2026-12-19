@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
-use super::{ParsedSlot, add_variable, placeholder_name};
+use super::{ParsedSlot, add_variable, placeholder_name, set_problem};
 
 const MAX_URL_SECRETS: usize = 8;
 const MAX_URL_SECRET_BYTES: usize = 4096;
@@ -11,6 +11,7 @@ pub(super) fn parse_url(
     value: &str,
     slots: &mut Vec<ParsedSlot>,
     notes: &mut Vec<String>,
+    problem: &mut Option<String>,
     variables: &mut Vec<String>,
 ) -> String {
     let mut result = String::new();
@@ -20,6 +21,7 @@ pub(super) fn parse_url(
         result.push_str(&value[offset..start]);
         let Some(close) = value[start + 2..].find('}') else {
             notes.push("invalid URL placeholder".to_owned());
+            set_problem(problem, "The URL has a placeholder that Tether cannot use.");
             return value.to_owned();
         };
         let close = start + 2 + close;
@@ -34,7 +36,11 @@ pub(super) fn parse_url(
                     return value.to_owned();
                 }
             }
-            Err(problem) => notes.push(problem),
+            Err(text) => {
+                notes.push(text);
+                set_problem(problem, "The URL has a placeholder that Tether cannot use.");
+                result.push_str(&value[start..=close]);
+            }
         }
         offset = close + 1;
     }

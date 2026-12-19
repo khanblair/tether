@@ -105,3 +105,29 @@ fn does_not_handle_key_like_text_in_a_path_or_fragment() {
     assert_eq!(server.address, server.url);
     assert!(!server.notes.iter().any(|note| note == "key in the URL"));
 }
+
+#[test]
+fn a_percent_encoded_key_name_is_still_a_secret() {
+    let server =
+        parse(r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp?%74oken=abc"}}}"#);
+
+    assert_eq!(server.url, "https://example.test/mcp?%74oken=${TOKEN}");
+    assert_eq!(server.url_secrets[0].value.as_deref(), Some("abc"));
+    assert!(server.problem.is_none());
+}
+
+#[test]
+fn a_percent_encoded_key_name_is_redacted_when_it_cannot_be_stored() {
+    let query = (1..=8)
+        .map(|index| format!("key{index}=value{index}"))
+        .collect::<Vec<_>>()
+        .join("&");
+    let text = format!(
+        r#"{{"mcpServers":{{"remote":{{"url":"https://example.test/mcp?{query}&%74oken=ninth"}}}}}}"#
+    );
+    let server = parse(&text);
+
+    assert!(server.address.contains("%74oken=<redacted>"));
+    assert!(!server.address.contains("ninth"));
+    assert!(server.problem.is_some());
+}

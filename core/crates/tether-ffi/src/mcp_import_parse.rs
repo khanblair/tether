@@ -60,7 +60,14 @@ pub(crate) fn parse_mcp_config(
     };
     let servers = servers
         .iter()
-        .map(|(name, value)| parse_server(name, value, &notes, &mut used, &mut variables))
+        .map(|(name, value)| {
+            let variable_count = variables.len();
+            let server = parse_server(name, value, &notes, &mut used, &mut variables);
+            if server.problem.is_some() {
+                variables.truncate(variable_count);
+            }
+            server
+        })
         .collect();
     Ok(ParsedConfig { servers, variables })
 }

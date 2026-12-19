@@ -110,6 +110,7 @@ pub(crate) async fn update_mcp_server_async(
     manager: &Arc<McpManager>,
     update: McpServerUpdateInput,
 ) -> Result<(), McpRuntimeError> {
+    let _update_lock = super::update_lock::lock(Path::new(database_path), &update.id).await;
     let mut store =
         Store::open(Path::new(database_path)).map_err(|_| McpRuntimeError::Unavailable)?;
     let current = store
@@ -149,6 +150,8 @@ pub(crate) async fn update_mcp_server_async(
         &env.values,
         &url_secrets.values,
     )?;
+    #[cfg(test)]
+    super::update_lock::pause_before_transaction(&update.id, &update.name).await;
     let new_references = new_references(
         &old_headers,
         &old_env,

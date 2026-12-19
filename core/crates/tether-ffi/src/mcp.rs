@@ -24,6 +24,8 @@ pub(crate) mod secrets;
 mod support;
 #[path = "mcp_update.rs"]
 mod update;
+#[path = "mcp_update_lock.rs"]
+pub(crate) mod update_lock;
 pub(crate) use helpers::{now_ms, status_text};
 #[cfg(test)]
 use ops::{MAX_HEADER_VALUE_BYTES, MAX_HEADERS};

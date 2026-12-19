@@ -57,7 +57,6 @@ struct ProcessState {
 struct OutputRing {
     bytes: VecDeque<u8>,
     first: String,
-    pending: String,
 }
 
 impl OutputRing {
@@ -65,7 +64,6 @@ impl OutputRing {
         Self {
             bytes: VecDeque::with_capacity(LOG_CAP),
             first: String::new(),
-            pending: String::new(),
         }
     }
 
@@ -78,15 +76,6 @@ impl OutputRing {
             let remaining = FIRST_OUTPUT_CAP - self.first.chars().count();
             self.first
                 .extend(String::from_utf8_lossy(bytes).chars().take(remaining));
-        }
-        self.pending.push_str(&String::from_utf8_lossy(bytes));
-        if self.pending.len() > LOG_CAP {
-            let tail: String = self
-                .pending
-                .chars()
-                .skip(self.pending.chars().count().saturating_sub(LOG_CAP))
-                .collect();
-            self.pending = tail;
         }
     }
 

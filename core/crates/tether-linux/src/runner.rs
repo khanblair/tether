@@ -2,8 +2,8 @@ use std::io::Read;
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::thread;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 #[cfg(unix)]
@@ -91,6 +91,8 @@ pub struct LinuxRunner {
     config: ProotConfig,
 }
 
+const STREAM_CHANNEL_CAPACITY: usize = 64;
+
 impl LinuxRunner {
     /// Creates a runner for one PRoot configuration.
     #[must_use]
@@ -136,9 +138,9 @@ impl LinuxRunner {
             .stderr
             .take()
             .ok_or_else(|| LinuxError::Process("missing standard error".into()))?;
-        let (sender, receiver) = mpsc::channel();
-        spawn_reader(stdout, false, sender.clone());
-        spawn_reader(stderr, true, sender);
+        let (sender, receiver) = stream_channel();
+        let _stdout_reader = spawn_reader(stdout, false, sender.clone());
+        let _stderr_reader = spawn_reader(stderr, true, sender);
         stream_process(&mut child, &receiver, request, sink, cancel)
     }
 
@@ -170,11 +172,15 @@ fn request_argv(request: &RunRequest) -> Result<Vec<String>, LinuxError> {
     }
 }
 
+fn stream_channel() -> (SyncSender<StreamChunk>, Receiver<StreamChunk>) {
+    mpsc::sync_channel(STREAM_CHANNEL_CAPACITY)
+}
+
 fn spawn_reader<R: Read + Send + 'static>(
     mut reader: R,
     stderr: bool,
-    sender: Sender<StreamChunk>,
-) {
+    sender: SyncSender<StreamChunk>,
+) -> JoinHandle<()> {
     thread::spawn(move || {
         let mut buffer = [0_u8; 16 * 1024];
         while read_and_send(&mut reader, &mut buffer, stderr, &sender) {}
@@ -182,7 +188,7 @@ fn spawn_reader<R: Read + Send + 'static>(
             stderr,
             bytes: Vec::new(),
         }));
-    });
+    })
 }
 
 #[derive(Debug)]
@@ -268,7 +274,7 @@ fn receive_chunk(
     }
 }
 
-fn send_chunk(sender: &Sender<StreamChunk>, stderr: bool, bytes: &[u8]) -> bool {
+fn send_chunk(sender: &SyncSender<StreamChunk>, stderr: bool, bytes: &[u8]) -> bool {
     sender
         .send(StreamChunk {
             stderr,
@@ -281,7 +287,7 @@ fn read_and_send<R: Read>(
     reader: &mut R,
     buffer: &mut [u8],
     stderr: bool,
-    sender: &Sender<StreamChunk>,
+    sender: &SyncSender<StreamChunk>,
 ) -> bool {
     match reader.read(buffer) {
         Ok(0) | Err(_) => false,
@@ -324,3 +330,7 @@ fn status_outcome(status: std::process::ExitStatus) -> RunOutcome {
     #[cfg(not(unix))]
     RunOutcome::Killed(0)
 }
+
+#[cfg(test)]
+#[path = "runner_tests.rs"]
+mod tests;

@@ -108,7 +108,7 @@ impl ScheduleStore {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut database = self.read()?;
         let task = ScheduleTask {
-            id: Ulid::new().to_string(),
+            id: Ulid::generate().to_string(),
             draft,
             enabled: false,
             next_run_at_ms: None,

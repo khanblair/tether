@@ -134,7 +134,7 @@ impl Store {
         if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
             return Err(StoreError::InvalidProjectName);
         }
-        let id = ProjectId::new(Ulid::new().to_string());
+        let id = ProjectId::new(Ulid::generate().to_string());
         let path = project_path(name, &id);
         let root = self.new_project_root()?;
         self.conn.execute(

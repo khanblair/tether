@@ -73,7 +73,7 @@ impl Store {
         enabled: bool,
         created_at: i64,
     ) -> Result<McpServerRecord, StoreError> {
-        let id = Ulid::new().to_string();
+        let id = Ulid::generate().to_string();
         self.conn.execute(
             "INSERT INTO mcp_servers (id, name, url, enabled, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![id, name, url, i64::from(enabled), created_at],
@@ -106,7 +106,7 @@ impl Store {
         enabled: bool,
         created_at: i64,
     ) -> Result<McpServerRecord, StoreError> {
-        let id = Ulid::new().to_string();
+        let id = Ulid::generate().to_string();
         self.conn.execute(
             "INSERT INTO mcp_servers (id, name, url, transport, command, args_json, enabled, created_at)
              VALUES (?1, ?2, '', 'stdio', ?3, ?4, ?5, ?6)",

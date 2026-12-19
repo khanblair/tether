@@ -75,7 +75,7 @@ impl BlobStore {
                 "compressed blob is too large",
             ));
         }
-        let temporary = path.with_extension(format!("tmp-{}", Ulid::new()));
+        let temporary = path.with_extension(format!("tmp-{}", Ulid::generate()));
         let result = (|| {
             let mut file = OpenOptions::new()
                 .write(true)
@@ -312,7 +312,7 @@ impl Store {
             return Err(StoreError::InvalidCheckpointPath);
         }
         let files = checkpoint_files(blobs, snapshots)?;
-        let id = Ulid::new().to_string();
+        let id = Ulid::generate().to_string();
         let tx = self.conn.transaction()?;
         tx.execute(
             "INSERT INTO checkpoints (id, session_id, message_id, created_at) VALUES (?1, ?2, ?3, ?4)",

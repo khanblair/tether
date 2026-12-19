@@ -297,7 +297,7 @@ fn interruption_target(args: &str) -> String {
 /// Makes a new compaction marker id.
 #[must_use]
 pub fn new_compaction_id() -> String {
-    Ulid::new().to_string()
+    Ulid::generate().to_string()
 }
 
 #[cfg(test)]

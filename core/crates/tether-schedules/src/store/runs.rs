@@ -68,7 +68,7 @@ impl ScheduleStore {
             RunStatus::Running
         };
         let run = Run {
-            id: Ulid::new().to_string(),
+            id: Ulid::generate().to_string(),
             task_id: id.to_owned(),
             status,
             scheduled_at_ms,

@@ -67,7 +67,7 @@ impl Store {
     /// Returns an error when SQLite cannot read or write the project row.
     pub fn chat_workspace(&mut self, now_ms: i64) -> Result<ProjectRecord, StoreError> {
         let root = self.new_project_root()?;
-        let id = ProjectId::new(Ulid::new().to_string());
+        let id = ProjectId::new(Ulid::generate().to_string());
         self.conn.execute(
             "INSERT INTO projects (id, name, path, root, created_at, kind)
              VALUES (?1, ?2, ?3, ?4, ?5, 'chat')

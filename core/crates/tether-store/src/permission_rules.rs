@@ -17,7 +17,7 @@ impl Store {
         rule: &NewRule,
         created_at: i64,
     ) -> Result<PermissionRule, StoreError> {
-        let id = Ulid::new().to_string();
+        let id = Ulid::generate().to_string();
         self.conn.execute(
             "INSERT OR IGNORE INTO permission_rules (id, project_id, tool, pattern, executor, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![id, project_id.as_str(), rule.tool, rule.pattern, rule.executor.map(Executor::as_str), created_at],

@@ -26,7 +26,7 @@ pub(crate) fn insert_message(
         [session.as_str()],
         |row| row.get(0),
     )?;
-    let id = MessageId::new(Ulid::new().to_string());
+    let id = MessageId::new(Ulid::generate().to_string());
     tx.execute(
         "INSERT INTO messages (id, session_id, role, seq, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![id.as_str(), session.as_str(), role.as_str(), seq, now_ms],
@@ -43,7 +43,7 @@ pub(crate) fn insert_part(
     let body = serde_json::to_string(part).map_err(StoreError::MessagePartJson)?;
     tx.execute(
         "INSERT INTO message_parts (id, message_id, seq, kind, body_json) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![Ulid::new().to_string(), message.as_str(), seq, part.kind(), body],
+        params![Ulid::generate().to_string(), message.as_str(), seq, part.kind(), body],
     )?;
     Ok(())
 }

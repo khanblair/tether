@@ -135,7 +135,7 @@ impl Store {
         if mode == PermissionMode::Bypass {
             return Err(StoreError::BypassNeedsConfirmation);
         }
-        let id = SessionId::new(Ulid::new().to_string());
+        let id = SessionId::new(Ulid::generate().to_string());
         self.conn.execute(
             "INSERT INTO sessions (id, project_id, provider, model_id, mode, status, created_at, updated_at, origin) \
              VALUES (?1, ?2, ?3, ?4, ?5, 'idle', ?6, ?6, ?7)",

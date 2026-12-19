@@ -11,7 +11,7 @@ impl ArtifactId {
     /// Generates a new identifier.
     #[must_use]
     pub fn new() -> Self {
-        Self(Ulid::new().to_string())
+        Self(Ulid::generate().to_string())
     }
     /// Returns the identifier text.
     #[must_use]

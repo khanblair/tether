@@ -139,6 +139,29 @@ fn a_bad_server_does_not_stop_other_servers() {
 }
 
 #[test]
+fn imports_a_valid_server_without_values_for_a_skipped_server() {
+    let (runtime, _, _) = runtime(Path::new("/tmp"));
+    let text = r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"sse","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#;
+    let values = vec![McpEnvEntryInput {
+        name: "A".into(),
+        value: "value-a".into(),
+    }];
+
+    let results = runtime.import_mcp_config(text.to_owned(), values).unwrap();
+
+    assert!(
+        results
+            .iter()
+            .any(|result| result.name == "good" && result.server_id.is_some())
+    );
+    assert_eq!(
+        result_problem(&results, "old"),
+        "legacy SSE and WebSocket servers are not supported"
+    );
+    assert_eq!(runtime.list_mcp_servers().unwrap().len(), 1);
+}
+
+#[test]
 fn a_missing_variable_only_blocks_its_server() {
     let (runtime, _, _) = runtime(Path::new("/tmp"));
     let text = r#"{"mcpServers":{"needs-key":{"url":"https://example.test","headers":{"X-Key":"${MISSING}"}},"local":{"command":"server","env":{"MODE":"prod"}}}}"#;

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::mcp::{McpRuntime, McpServerUpdateInput, definition_from_store};
-use crate::mcp_live::{register, registry_count};
+use crate::mcp_live::{apply_update, register, registry_count, test_next_sequence};
 use crate::{SecretVault, SecretsPlatform, SecretsPlatformFailure};
 use tether_engine::{McpManager, McpTransportFactory};
 use tether_mcp::{BodyStream, HttpDelete, HttpPost, HttpReply, McpTransport};
@@ -155,6 +155,19 @@ async fn wait_for_tools(manager: &McpManager, id: &str, urls: &Mutex<Vec<String>
 
 fn runtime(database: &Path, vault: Arc<SecretVault>) -> Arc<McpRuntime> {
     McpRuntime::new(database.to_str().unwrap(), vault).unwrap()
+}
+
+async fn pending_refresh(manager: Arc<McpManager>, id: String) {
+    drop(manager.refresh(&id, &CancellationToken::new()).await);
+}
+
+async fn wait_for_url(urls: Arc<Mutex<Vec<String>>>, wanted: &str) {
+    loop {
+        if urls.lock().unwrap().iter().any(|url| url == wanted) {
+            return;
+        }
+        tokio::task::yield_now().await;
+    }
 }
 
 #[tokio::test]
@@ -371,10 +384,6 @@ fn register_prunes_a_dropped_manager() {
 }
 
 #[tokio::test]
-#[expect(
-    clippy::excessive_nesting,
-    reason = "The busy-manager test keeps the pending refresh setup together."
-)]
 async fn update_does_not_wait_for_a_busy_other_manager() {
     let dir = tempfile::tempdir().unwrap();
     let (database, vault, id) = setup_server(dir.path(), "https://old.test/mcp");
@@ -400,11 +409,7 @@ async fn update_does_not_wait_for_a_busy_other_manager() {
             true,
         ),
     );
-    let busy = tokio::spawn({
-        let manager = Arc::clone(&b);
-        let id = id.clone();
-        async move { manager.refresh(&id, &CancellationToken::new()).await }
-    });
+    let busy = tokio::spawn(pending_refresh(Arc::clone(&b), id.clone()));
     tokio::task::yield_now().await;
 
     let result = tokio::time::timeout(
@@ -420,6 +425,96 @@ async fn update_does_not_wait_for_a_busy_other_manager() {
     busy.abort();
 
     assert!(result.is_ok());
+}
+
+#[tokio::test]
+async fn update_reaches_a_manager_after_its_slot_is_released() {
+    let dir = tempfile::tempdir().unwrap();
+    let (database, vault, id) = setup_server(dir.path(), "https://old.test/mcp");
+    let a = manager(
+        &database,
+        &vault,
+        &id,
+        factory(
+            Arc::new(Mutex::new(Vec::new())),
+            Arc::new(AtomicUsize::new(0)),
+            Arc::new(AtomicUsize::new(0)),
+            false,
+        ),
+    );
+    let b_urls = Arc::new(Mutex::new(Vec::new()));
+    let b = manager(
+        &database,
+        &vault,
+        &id,
+        factory(
+            Arc::clone(&b_urls),
+            Arc::new(AtomicUsize::new(0)),
+            Arc::new(AtomicUsize::new(0)),
+            true,
+        ),
+    );
+    let busy = tokio::spawn(pending_refresh(Arc::clone(&b), id.clone()));
+    tokio::task::yield_now().await;
+
+    crate::mcp::update_mcp_server_async(
+        database.to_str().unwrap(),
+        &vault,
+        &a,
+        update(&id, "https://new.test/mcp"),
+    )
+    .await
+    .unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    busy.abort();
+
+    let reached = tokio::time::timeout(
+        Duration::from_secs(2),
+        wait_for_url(Arc::clone(&b_urls), "https://new.test/mcp"),
+    )
+    .await;
+    assert!(reached.is_ok());
+}
+
+#[tokio::test]
+async fn an_older_live_update_is_skipped_after_a_newer_sequence() {
+    let dir = tempfile::tempdir().unwrap();
+    let (database, vault, id) = setup_server(dir.path(), "https://old.test/mcp");
+    let urls = Arc::new(Mutex::new(Vec::new()));
+    let manager = manager(
+        &database,
+        &vault,
+        &id,
+        factory(
+            Arc::clone(&urls),
+            Arc::new(AtomicUsize::new(0)),
+            Arc::new(AtomicUsize::new(0)),
+            false,
+        ),
+    );
+    let store = Store::open(&database).unwrap();
+    let old_record = store.load_mcp_server(&id).unwrap().unwrap();
+    let old_definition = definition_from_store(&store, &vault, &old_record).unwrap();
+    let mut new_record = old_record;
+    new_record.url = "https://new.test/mcp".to_owned();
+    let new_definition = definition_from_store(&store, &vault, &new_record).unwrap();
+    let old_sequence = test_next_sequence(&database, &id);
+    let new_sequence = test_next_sequence(&database, &id);
+
+    apply_update(
+        Arc::clone(&manager),
+        &database,
+        id.clone(),
+        Some(new_definition),
+        new_sequence,
+    )
+    .await;
+    apply_update(manager, &database, id, Some(old_definition), old_sequence).await;
+
+    assert_eq!(
+        urls.lock().unwrap().last().map(String::as_str),
+        Some("https://new.test/mcp")
+    );
 }
 
 #[test]

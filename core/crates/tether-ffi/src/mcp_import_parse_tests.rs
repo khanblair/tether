@@ -77,6 +77,47 @@ fn reports_legacy_sse_as_a_server_problem() {
 }
 
 #[test]
+fn skips_variables_from_an_unsupported_server() {
+    let config = parse_mcp_config(
+        r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"sse","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#,
+        &[],
+    )
+    .unwrap();
+
+    assert_eq!(config.variables, ["A"]);
+    assert_eq!(
+        config
+            .servers
+            .iter()
+            .find(|server| server.name == "old")
+            .and_then(|server| server.problem.as_deref()),
+        Some("legacy SSE and WebSocket servers are not supported")
+    );
+}
+
+#[test]
+fn keeps_a_variable_used_by_a_valid_and_skipped_server() {
+    let config = parse_mcp_config(
+        r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"sse","url":"https://example.test","headers":{"X-One":"${A}","X-Two":"${B}"}}}}"#,
+        &[],
+    )
+    .unwrap();
+
+    assert_eq!(config.variables, ["A"]);
+}
+
+#[test]
+fn only_skipped_servers_need_no_variables() {
+    let config = parse_mcp_config(
+        r#"{"mcpServers":{"old":{"type":"sse","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#,
+        &[],
+    )
+    .unwrap();
+
+    assert_eq!(config.variables, Vec::<String>::new());
+}
+
+#[test]
 fn reports_unknown_keys_as_ignored_notes() {
     let server = parse(
         r#"{"mcpServers":{"docs":{"url":"https://example.test","oauth":{},"cwd":"/tmp","custom":true}}}"#,

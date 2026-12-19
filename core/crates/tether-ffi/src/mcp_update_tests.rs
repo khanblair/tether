@@ -1,10 +1,12 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use super::{
     McpRuntime, McpSecretUpdate, McpServerUpdateInput, definition_from_store, status_text,
 };
+use crate::mcp::update_lock::{clear_pause, install_pause};
 use crate::mcp_types::McpRuntimeError;
 use crate::{SecretVault, SecretsPlatform, SecretsPlatformFailure};
 use tether_engine::{McpManager, McpTransportFactory};
@@ -167,6 +169,21 @@ pub(crate) fn update(id: &str, name: &str) -> McpServerUpdateInput {
     }
 }
 
+async fn wait_for_new_header(database: &Path, id: &str, old_reference: &str) {
+    loop {
+        let reference = Store::open(database)
+            .unwrap()
+            .mcp_server_headers(id)
+            .unwrap()
+            .remove(0)
+            .secret_ref;
+        if reference != old_reference {
+            return;
+        }
+        tokio::task::yield_now().await;
+    }
+}
+
 #[test]
 fn update_renames_a_server_and_changes_its_url() {
     let dir = tempfile::tempdir().unwrap();
@@ -220,6 +237,106 @@ fn update_replaces_a_header_and_deletes_the_old_vault_entry() {
     assert_ne!(old, new);
     assert_eq!(runtime.vault.reveal(&old).unwrap(), None);
     assert_eq!(runtime.vault.reveal(&new).unwrap(), Some("new".into()));
+}
+
+fn concurrent_fixture(
+    dir: &Path,
+) -> (
+    std::path::PathBuf,
+    Arc<SecretVault>,
+    String,
+    Arc<McpManager>,
+    Arc<McpManager>,
+    String,
+) {
+    let database = dir.join("tether.db");
+    let vault = SecretVault::new(
+        dir.join("secrets").display().to_string(),
+        Arc::new(PlainPlatform),
+    );
+    let mut store = Store::open(&database).unwrap();
+    let server = store
+        .create_mcp_server("docs", "https://example.test/mcp", true, 1)
+        .unwrap();
+    vault.put("mcp-initial", "old").unwrap();
+    store
+        .replace_mcp_server_headers(
+            &server.id,
+            &[("Authorization".into(), "mcp-initial".into())],
+        )
+        .unwrap();
+    let id = server.id;
+    let server = store.load_mcp_server(&id).unwrap().unwrap();
+    let first = definition_from_store(&store, &vault, &server).unwrap();
+    let second = definition_from_store(&store, &vault, &server).unwrap();
+    let first_manager = McpManager::with_transport_factory(vec![first], factory(200));
+    let second_manager = McpManager::with_transport_factory(vec![second], factory(200));
+    let old_reference = store.mcp_server_headers(&id).unwrap().remove(0).secret_ref;
+    (
+        database,
+        vault,
+        id,
+        first_manager,
+        second_manager,
+        old_reference,
+    )
+}
+
+fn spawn_update(
+    database: &Path,
+    vault: &Arc<SecretVault>,
+    manager: &Arc<McpManager>,
+    update: McpServerUpdateInput,
+) -> tokio::task::JoinHandle<Result<(), McpRuntimeError>> {
+    let database_path = database.to_str().unwrap().to_owned();
+    let vault = Arc::clone(vault);
+    let manager = Arc::clone(manager);
+    tokio::spawn(async move {
+        super::update_mcp_server_async(&database_path, &vault, &manager, update).await
+    })
+}
+
+#[tokio::test]
+async fn concurrent_rename_and_rotation_keep_the_rotated_secret() {
+    let dir = tempfile::tempdir().unwrap();
+    let (database, vault, id, first_manager, second_manager, old_reference) =
+        concurrent_fixture(dir.path());
+    let reached = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
+    install_pause(&id, "renamed", Arc::clone(&reached), Arc::clone(&release));
+
+    let rename_task = spawn_update(&database, &vault, &first_manager, update(&id, "renamed"));
+    reached.notified().await;
+    let mut rotate = update(&id, "docs");
+    rotate.headers = Some(vec![McpSecretUpdate {
+        name: "Authorization".into(),
+        value: Some("rotated".into()),
+    }]);
+    let rotate_task = spawn_update(&database, &vault, &second_manager, rotate);
+    let rotation_finished_first = tokio::time::timeout(
+        Duration::from_secs(2),
+        wait_for_new_header(&database, &id, &old_reference),
+    )
+    .await
+    .is_ok();
+    assert!(!rotation_finished_first);
+    release.notify_one();
+
+    let (rename_result, rotate_result) = tokio::join!(rename_task, rotate_task);
+    clear_pause();
+    rename_result.unwrap().unwrap();
+    rotate_result.unwrap().unwrap();
+
+    let row = Store::open(&database)
+        .unwrap()
+        .mcp_server_headers(&id)
+        .unwrap()
+        .remove(0);
+    assert_ne!(row.secret_ref, old_reference);
+    assert_eq!(
+        vault.reveal(&row.secret_ref).unwrap(),
+        Some("rotated".into())
+    );
 }
 
 #[test]

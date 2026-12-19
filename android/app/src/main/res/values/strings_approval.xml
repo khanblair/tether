@@ -12,6 +12,7 @@
     <string name="approval_kind_github_repo_create_private">Create a private repository</string>
     <string name="approval_kind_github_repo_create_public">Create a PUBLIC repository</string>
     <string name="approval_kind_github_api">Call the GitHub API</string>
+    <string name="approval_kind_mcp_add">Add an MCP server</string>
     <string name="approval_kind_other">Use a tool</string>
 
     <!-- Approval bar: the position in the waiting list, the buttons, and the expanded detail. -->
@@ -40,6 +41,12 @@
     </plurals>
     <string name="approval_deny_submit">Deny</string>
     <string name="approval_deny_cancel">Cancel</string>
+
+    <!-- Secret values sheet: shown when the agent adds a local server that needs environment values. -->
+    <string name="approval_mcp_env_title">Values for this server</string>
+    <string name="approval_mcp_env_intro">The agent asked to run this command. Type the value for each name. The values go to the secret store on this phone. The agent never sees them.</string>
+    <string name="approval_mcp_env_submit">Add server</string>
+    <string name="approval_mcp_env_cancel">Cancel</string>
 
     <!-- Shown in the approval screens when a call fails. -->
     <string name="approval_failure_not_found">This approval is no longer waiting. The agent may have moved on.</string>

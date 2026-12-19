@@ -33,6 +33,10 @@ class ApprovalKindTest {
             approvalKind("github_api", "GET https://api.github.com/user/repos"),
         )
         assertEquals(ApprovalKind.Other, approvalKind("mcp__docs__read", "docs: read {}"))
+        assertEquals(
+            ApprovalKind.McpServerAdd,
+            approvalKind("mcp_add_server", "https://mcp.example.test/mcp"),
+        )
     }
 
     @Test

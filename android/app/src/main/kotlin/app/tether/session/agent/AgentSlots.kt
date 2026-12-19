@@ -16,7 +16,9 @@ import app.tether.session.approval.ApprovalScreenState
 import app.tether.session.approval.ApprovalSheet
 import app.tether.session.approval.ApprovalViewModel
 import app.tether.session.approval.DenyReasonSheet
+import app.tether.session.approval.McpEnvSheet
 import app.tether.session.approval.alwaysAllowRule
+import app.tether.session.approval.mcpEnvNames
 import app.tether.session.approval.presentationKind
 import app.tether.session.cards.AskUserCard
 import app.tether.session.cards.ChecklistPin
@@ -244,6 +246,20 @@ private fun ApprovalSheetSlot(
                     busy = state.busy,
                     failure = state.failure,
                     onConfirm = { vm.confirmAlwaysAllow(sheet.toolCallId) },
+                    onCancel = { vm.closeSheet() },
+                )
+            }
+        }
+        is ApprovalSheet.McpEnv -> {
+            val approval = state.approvals.firstOrNull { it.toolCallId == sheet.toolCallId }
+            val names = approval?.let { mcpEnvNames(it.tool, it.target) }.orEmpty()
+            if (approval != null && names.isNotEmpty()) {
+                McpEnvSheet(
+                    command = approval.target,
+                    names = names,
+                    busy = state.busy,
+                    failure = state.failure,
+                    onConfirm = { vm.confirmMcpEnv(sheet.toolCallId, it) },
                     onCancel = { vm.closeSheet() },
                 )
             }

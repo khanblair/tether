@@ -16,11 +16,15 @@ enum class ApprovalKind {
     PullRequest,
     GithubRepoCreate,
     GithubApi,
+    McpServerAdd,
     Other,
 }
 
 internal fun app.tether.session.agent.ApprovalUi.presentationKind(): ApprovalKind =
     if (kind == ApprovalKind.Other) approvalKind(tool, target) else kind
+
+/** The tool the agent calls to add an MCP server. */
+internal const val MCP_ADD_TOOL = "mcp_add_server"
 
 /** The force push prefix the core puts on the target of a forced `git_push`. */
 private const val FORCE_PUSH_PREFIX = "FORCE "
@@ -56,6 +60,7 @@ private val TOOL_KINDS: Map<String, ApprovalKind> =
         "pr_create" to ApprovalKind.PullRequest,
         "github_repo_create" to ApprovalKind.GithubRepoCreate,
         "github_api" to ApprovalKind.GithubApi,
+        MCP_ADD_TOOL to ApprovalKind.McpServerAdd,
     )
 
 /**

@@ -1,5 +1,6 @@
 package app.tether.session.agent
 
+import app.tether.core.generated.McpEnvEntryInput
 import app.tether.core.generated.PermissionModeView
 import app.tether.core.generated.SessionRuntime
 import app.tether.core.generated.SessionRuntimeException
@@ -53,6 +54,19 @@ interface AgentLoopGateway {
         toolCallId: String,
         reason: String?,
     )
+
+    /**
+     * Keeps the secret [values] the person typed for the server of [toolCallId] in the core, in
+     * memory only. The core uses them once, when the allowed call runs, and drops them after.
+     * [values] maps each environment name to its value.
+     */
+    fun stageMcpEnv(
+        toolCallId: String,
+        values: Map<String, String>,
+    )
+
+    /** Drops the staged values of [toolCallId], for example when the allow failed. */
+    fun clearMcpEnv(toolCallId: String)
 
     /** The question waiting for [sessionId], or null when none waits. */
     fun pendingQuestion(sessionId: String): QuestionUi?
@@ -129,6 +143,19 @@ class CoreAgentLoopGateway(
         toolCallId: String,
         reason: String?,
     ) = agentCall { runtime.value.deny(sessionId, toolCallId, reason) }
+
+    override fun stageMcpEnv(
+        toolCallId: String,
+        values: Map<String, String>,
+    ) = agentCall {
+        runtime.value.stageMcpEnv(
+            toolCallId,
+            values.map { (name, value) -> McpEnvEntryInput(name = name, value = value) },
+        )
+    }
+
+    override fun clearMcpEnv(toolCallId: String) =
+        agentCall { runtime.value.clearMcpEnv(toolCallId) }
 
     override fun pendingQuestion(sessionId: String): QuestionUi? =
         agentCall {

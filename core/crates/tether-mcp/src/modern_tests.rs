@@ -15,6 +15,7 @@ use crate::{McpTransport, Secret, TransportFuture};
 #[derive(Clone)]
 enum InitializeReply {
     Fast,
+    FastWithStatus(u16),
     Plain(u16),
     ErrorBody(u16),
     MissingVersion,
@@ -102,6 +103,13 @@ impl ModernMock {
         match &self.initialize {
             InitializeReply::Fast => json_reply(
                 400,
+                &json!({
+                    "jsonrpc":"2.0","id":request.get("id"),
+                    "error":{"code":-32022,"message":"unsupported","data":{"supported":["2026-07-28"]}}
+                }),
+            ),
+            InitializeReply::FastWithStatus(status) => json_reply(
+                *status,
                 &json!({
                     "jsonrpc":"2.0","id":request.get("id"),
                     "error":{"code":-32022,"message":"unsupported","data":{"supported":["2026-07-28"]}}
@@ -426,6 +434,21 @@ async fn unauthorized_with_a_json_rpc_error_body_does_not_probe() {
     for status in [401, 403, 429, 500] {
         let mock = Arc::new(ModernMock::new(
             InitializeReply::ErrorBody(status),
+            DiscoverReply::Supported(vec!["2026-07-28".to_owned()]),
+        ));
+        let result = McpSession::connect(config(), mock.clone(), CancellationToken::new()).await;
+
+        let error = result.err().unwrap();
+        assert!(matches!(error, McpError::Http { status: actual, .. } if actual == status));
+        assert_eq!(methods(&mock), vec!["initialize"]);
+    }
+}
+
+#[tokio::test]
+async fn a_version_hint_on_a_non_protocol_failure_is_not_followed() {
+    for status in [401, 403, 429, 500] {
+        let mock = Arc::new(ModernMock::new(
+            InitializeReply::FastWithStatus(status),
             DiscoverReply::Supported(vec!["2026-07-28".to_owned()]),
         ));
         let result = McpSession::connect(config(), mock.clone(), CancellationToken::new()).await;

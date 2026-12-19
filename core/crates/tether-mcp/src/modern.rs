@@ -80,6 +80,11 @@ async fn initialize_failed(
         server: session.server_name().to_owned(),
         status,
     };
+    // A refusal that is not about the protocol (a wrong key, a rate limit, a server
+    // failure) is never retried, even if its body names a newer version.
+    if !probe_status(status) {
+        return Err(original);
+    }
     let response = read_raw_response(reply, id, session, cancel)
         .await
         .ok()
@@ -87,9 +92,6 @@ async fn initialize_failed(
     if response.as_ref().is_some_and(supports_modern) {
         enable(session);
         return Ok(());
-    }
-    if !probe_status(status) {
-        return Err(original);
     }
     let response = response.as_ref().map_or(&Value::Null, |value| value);
     modern_fallback(session, original, response, cancel).await

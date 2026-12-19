@@ -43,7 +43,7 @@ fun LastCrashSection(messages: AppMessages) {
     LastCrashCard(
         report = text,
         onCopy = {
-            copyToClipboard(context, text)
+            copyToClipboard(context, text, sensitive = true)
             messages.show(copied)
         },
         onClear = model::clear,

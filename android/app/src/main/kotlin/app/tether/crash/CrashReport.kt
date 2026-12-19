@@ -7,7 +7,8 @@ internal const val MESSAGE_LIMIT = 200
 
 /**
  * The text saved for one crash. The first line names the exception and the time, so the About
- * card can show it alone. The stack trace includes every `Caused by` chain.
+ * card can show it alone. The stack trace includes every `Caused by` chain. Secrets in the text
+ * are masked (see [redactCrashText]).
  */
 internal fun formatCrashReport(
     now: Instant,
@@ -15,13 +16,15 @@ internal fun formatCrashReport(
     threadName: String,
     error: Throwable,
 ): String =
-    buildString {
-        append(error.javaClass.name).append(" at ").append(now).append('\n')
-        append("Version: ").append(versionName).append('\n')
-        append("Thread: ").append(threadName).append('\n')
-        append("Message: ").append(cutMessage(error.message)).append("\n\n")
-        append(error.stackTraceToString())
-    }
+    redactCrashText(
+        buildString {
+            append(error.javaClass.name).append(" at ").append(now).append('\n')
+            append("Version: ").append(versionName).append('\n')
+            append("Thread: ").append(threadName).append('\n')
+            append("Message: ").append(cutMessage(error.message)).append("\n\n")
+            append(error.stackTraceToString())
+        },
+    )
 
 /**
  * The message cut to [limit] characters. A cut never leaves half of a surrogate pair, so the

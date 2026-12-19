@@ -86,7 +86,7 @@ fun DeviceCodePanel(
                     if (copied) R.string.github_device_copied else R.string.github_device_copy,
                 ),
             onClick = {
-                copyToClipboard(context, grant.userCode)
+                copyToClipboard(context, grant.userCode, sensitive = true)
                 copied = true
             },
             modifier = Modifier.fillMaxWidth(),

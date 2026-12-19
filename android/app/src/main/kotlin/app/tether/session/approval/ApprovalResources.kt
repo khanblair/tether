@@ -24,6 +24,7 @@ internal fun ApprovalKind.labelRes(): Int =
         ApprovalKind.GithubRepoCreate -> R.string.approval_kind_github_repo_create_private
         ApprovalKind.GithubApi -> R.string.approval_kind_github_api
         ApprovalKind.McpServerAdd -> R.string.approval_kind_mcp_add
+        ApprovalKind.McpServerUpdate -> R.string.approval_kind_mcp_update
         ApprovalKind.Other -> R.string.approval_kind_other
     }
 
@@ -65,7 +66,8 @@ internal fun ApprovalKind.icon(): ImageVector =
         -> TetherIcons.Globe
         ApprovalKind.Push, ApprovalKind.ForcePush, ApprovalKind.GitLogin -> TetherIcons.Upload
         ApprovalKind.PullRequest, ApprovalKind.GithubRepoCreate -> TetherIcons.GitBranch
-        ApprovalKind.McpServerAdd, ApprovalKind.Other -> TetherIcons.Package
+        ApprovalKind.McpServerAdd, ApprovalKind.McpServerUpdate, ApprovalKind.Other ->
+            TetherIcons.Package
     }
 
 /** The message that says what a failed approval call means and what to do. */

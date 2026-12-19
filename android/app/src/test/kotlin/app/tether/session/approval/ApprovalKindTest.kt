@@ -37,6 +37,22 @@ class ApprovalKindTest {
             ApprovalKind.McpServerAdd,
             approvalKind("mcp_add_server", "https://mcp.example.test/mcp"),
         )
+        assertEquals(
+            ApprovalKind.McpServerUpdate,
+            approvalKind("mcp_update_server", "update docs: address unchanged"),
+        )
+    }
+
+    @Test
+    fun an_mcp_update_has_its_own_title() {
+        assertEquals(
+            app.tether.R.string.approval_kind_mcp_update,
+            ApprovalKind.McpServerUpdate.labelRes(),
+        )
+        assertEquals(
+            app.tether.R.string.approval_kind_mcp_add,
+            ApprovalKind.McpServerAdd.labelRes(),
+        )
     }
 
     @Test

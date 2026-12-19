@@ -34,6 +34,23 @@ class ApprovalMcpEnvTest {
                     "mcp_add_server",
                     "API_KEY=<secret> REGION=<secret> npx -y @acme/server",
                 ),
+                ApprovalUi(
+                    "http",
+                    "mcp_add_server",
+                    "https://mcp.example.test/mcp\n" +
+                        "secret API_KEY | in the URL as \${API_KEY}\n" +
+                        "secret X-API-Key | header, sent as: <secret>",
+                ),
+                ApprovalUi(
+                    "update",
+                    "mcp_update_server",
+                    "update docs: address unchanged\nsecret TOKEN | environment variable",
+                ),
+                ApprovalUi(
+                    "update-none",
+                    "mcp_update_server",
+                    "update docs: https://new.example.test/mcp",
+                ),
             ),
         )
     private val resolved = mutableListOf<String>()
@@ -162,4 +179,88 @@ class ApprovalMcpEnvTest {
     fun a_server_that_needs_no_values_has_no_always_allow_rule() {
         assertNull(alwaysAllowRule("mcp_add_server", "https://mcp.example.test/mcp"))
     }
+
+    @Test
+    fun neither_an_add_nor_an_update_offers_always_allow() {
+        assertNull(
+            alwaysAllowRule(
+                "mcp_add_server",
+                "https://mcp.example.test/mcp\nsecret API_KEY | in the URL as \${API_KEY}",
+            ),
+        )
+        assertNull(
+            alwaysAllowRule(
+                "mcp_update_server",
+                "update docs: address unchanged\nsecret TOKEN | environment variable",
+            ),
+        )
+    }
+
+    @Test
+    fun allowing_an_http_add_with_secret_slots_opens_the_values_sheet() =
+        runTest(dispatcher) {
+            val vm = model()
+            vm.allow("http")
+            advanceUntilIdle()
+            assertEquals(ApprovalSheet.McpEnv("http"), vm.state.value.sheet)
+            assertTrue(gateway.log.isEmpty())
+            assertTrue(resolved.isEmpty())
+        }
+
+    @Test
+    fun allowing_an_update_with_one_slot_opens_the_values_sheet() =
+        runTest(dispatcher) {
+            val vm = model()
+            vm.allow("update")
+            advanceUntilIdle()
+            assertEquals(ApprovalSheet.McpEnv("update"), vm.state.value.sheet)
+            assertTrue(gateway.log.isEmpty())
+        }
+
+    @Test
+    fun allowing_an_update_without_slots_approves_at_once() =
+        runTest(dispatcher) {
+            val vm = model()
+            vm.allow("update-none")
+            advanceUntilIdle()
+            assertEquals(listOf("approve:s1,update-none,false"), gateway.log)
+            assertEquals(listOf("update-none"), resolved)
+            assertNull(vm.state.value.sheet)
+        }
+
+    @Test
+    fun confirming_an_http_add_stages_values_under_the_slot_names() =
+        runTest(dispatcher) {
+            val vm = model()
+            vm.allow("http")
+            vm.confirmMcpEnv("http", mapOf("API_KEY" to "k-1", "X-API-Key" to "h-2"))
+            advanceUntilIdle()
+            assertEquals(
+                mapOf("API_KEY" to "k-1", "X-API-Key" to "h-2"),
+                gateway.stagedEnv["http"],
+            )
+            assertEquals(listOf("http"), resolved)
+            assertFalse(gateway.log.any { it.contains("k-1") || it.contains("h-2") })
+        }
+
+    @Test
+    fun an_http_add_with_a_missing_slot_value_does_nothing() =
+        runTest(dispatcher) {
+            val vm = model()
+            vm.confirmMcpEnv("http", mapOf("API_KEY" to "k-1"))
+            vm.confirmMcpEnv("http", mapOf("API_KEY" to "k-1", "X-API-Key" to ""))
+            advanceUntilIdle()
+            assertTrue(gateway.log.isEmpty())
+            assertTrue(resolved.isEmpty())
+        }
+
+    @Test
+    fun confirming_an_update_stages_its_slot_then_approves() =
+        runTest(dispatcher) {
+            val vm = model()
+            vm.confirmMcpEnv("update", mapOf("TOKEN" to "t-9"))
+            advanceUntilIdle()
+            assertEquals(mapOf("TOKEN" to "t-9"), gateway.stagedEnv["update"])
+            assertEquals(listOf("update"), resolved)
+        }
 }

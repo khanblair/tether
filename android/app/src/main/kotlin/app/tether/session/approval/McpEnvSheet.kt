@@ -27,15 +27,15 @@ import app.tether.design.tokens.TetherSpace
 import app.tether.session.agent.AgentLoopFailure
 
 /**
- * The sheet where the person types the secret values for a local MCP server the agent wants to
- * add. [command] is the exact command line the core will run, shown in full. [names] are the
- * environment names from that command. [onConfirm] receives one value per name. The typed values
- * stay in this sheet only: they leave memory when the sheet closes, and the agent never sees them.
+ * The sheet where the person types the secret values for an MCP server the agent wants to add or
+ * change. [target] is the exact text of the call, shown in full. [slots] are the values to type,
+ * one field each. [onConfirm] receives one value per slot name. The typed values stay in this
+ * sheet only: they leave memory when the sheet closes, and the agent never sees them.
  */
 @Composable
-fun McpEnvSheet(
-    command: String,
-    names: List<String>,
+internal fun McpEnvSheet(
+    target: String,
+    slots: List<McpSecretSlot>,
     busy: Boolean,
     failure: AgentLoopFailure?,
     onConfirm: (Map<String, String>) -> Unit,
@@ -43,8 +43,8 @@ fun McpEnvSheet(
 ) {
     TetherSheet(title = stringResource(R.string.approval_mcp_env_title), onDismiss = onCancel) {
         McpEnvContent(
-            command = command,
-            names = names,
+            target = target,
+            slots = slots,
             busy = busy,
             failure = failure,
             onConfirm = onConfirm,
@@ -56,18 +56,19 @@ fun McpEnvSheet(
 /** The body of [McpEnvSheet], without the sheet, so it can be previewed. */
 @Composable
 internal fun McpEnvContent(
-    command: String,
-    names: List<String>,
+    target: String,
+    slots: List<McpSecretSlot>,
     busy: Boolean,
     failure: AgentLoopFailure?,
     onConfirm: (Map<String, String>) -> Unit,
     onCancel: () -> Unit,
 ) {
     // One state per approval, so the values of one call never carry over to the next.
-    key(command) {
+    key(target) {
         val values = remember { mutableStateMapOf<String, String>() }
         val revealed = remember { mutableStateMapOf<String, Boolean>() }
-        val complete = names.all { !values[it].isNullOrEmpty() }
+        val complete = slots.all { !values[it.name].isNullOrEmpty() }
+        val host = mcpTargetHost(target)
         Column(
             modifier = Modifier.padding(horizontal = TetherSpace.space4),
             verticalArrangement = Arrangement.spacedBy(TetherSpace.space3),
@@ -77,8 +78,15 @@ internal fun McpEnvContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = TetherTheme.colors.text2,
             )
+            if (host != null) {
+                Text(
+                    text = stringResource(R.string.approval_mcp_env_host, host),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TetherTheme.colors.text2,
+                )
+            }
             Text(
-                text = command,
+                text = target,
                 style = TetherTheme.mono,
                 color = TetherTheme.colors.text,
                 modifier =
@@ -87,25 +95,34 @@ internal fun McpEnvContent(
                         .background(TetherTheme.colors.codeBg, RoundedCornerShape(TetherRadius.sm))
                         .padding(TetherSpace.space2),
             )
-            names.forEach { name ->
-                SecretField(
-                    value = values[name].orEmpty(),
-                    onValueChange = { values[name] = it },
-                    label = name,
-                    revealed = revealed[name] == true,
-                    onToggleReveal = { revealed[name] = revealed[name] != true },
-                    revealLabel = stringResource(R.string.mcp_add_reveal),
-                    hideLabel = stringResource(R.string.mcp_add_hide),
-                    pasteLabel = stringResource(R.string.mcp_add_paste),
-                    enabled = !busy,
-                )
+            slots.forEach { slot ->
+                Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space1)) {
+                    SecretField(
+                        value = values[slot.name].orEmpty(),
+                        onValueChange = { values[slot.name] = it },
+                        label = slot.name,
+                        revealed = revealed[slot.name] == true,
+                        onToggleReveal = { revealed[slot.name] = revealed[slot.name] != true },
+                        revealLabel = stringResource(R.string.mcp_add_reveal),
+                        hideLabel = stringResource(R.string.mcp_add_hide),
+                        pasteLabel = stringResource(R.string.mcp_add_paste),
+                        enabled = !busy,
+                    )
+                    if (slot.detail.isNotEmpty()) {
+                        Text(
+                            text = slot.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TetherTheme.colors.text3,
+                        )
+                    }
+                }
             }
             if (failure != null) {
                 InlineBanner(text = stringResource(failure.messageRes()), tone = BannerTone.Danger)
             }
             PrimaryButton(
                 label = stringResource(R.string.approval_mcp_env_submit),
-                onClick = { onConfirm(names.associateWith { values[it].orEmpty() }) },
+                onClick = { onConfirm(slots.associate { it.name to values[it.name].orEmpty() }) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = complete && !busy,
                 loading = busy,

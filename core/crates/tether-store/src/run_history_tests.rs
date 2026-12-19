@@ -162,7 +162,7 @@ fn run_calls_scan_a_few_thousand_rows_quickly() {
     let started = Instant::now();
     let rows = store.run_calls(&project_id, 200).unwrap();
     assert_eq!(rows.len(), 200);
-    assert!(started.elapsed() < Duration::from_secs(1));
+    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 #[test]

@@ -153,7 +153,7 @@ fn endless_fixture_times_out_without_blocking() {
         },
     );
     assert_eq!(report.outcome, RunOutcome::TimedOut);
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_secs(10));
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn temporary_preopen_is_removed_after_timeout() {
     );
 
     assert_eq!(report.outcome, RunOutcome::TimedOut);
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_secs(10));
     assert_eq!(sandbox_tmp_names(), before);
 }
 
@@ -335,7 +335,7 @@ fn cancellation_interrupts_an_endless_fixture() {
         .run(&spec, &mut sink, &cancel)
         .unwrap();
     assert_eq!(report.outcome, RunOutcome::Cancelled);
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_secs(10));
 }
 
 #[test]

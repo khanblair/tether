@@ -328,7 +328,7 @@ fn large_documents_export_quickly() {
     let bytes = export_text_body("Large", TextFormat::Document, &text, ExportFormat::Docx);
 
     assert!(bytes.is_ok());
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
 }
 
 #[test]

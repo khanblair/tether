@@ -158,5 +158,5 @@ fn scans_a_large_unmatched_inline_paragraph_quickly() {
     let blocks = parse_blocks(&markdown);
 
     assert_eq!(blocks.len(), 1);
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
 }

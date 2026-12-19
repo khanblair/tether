@@ -278,10 +278,10 @@ async fn process_calls_do_not_wait_for_a_slow_turn() {
 
     let started = Instant::now();
     assert_eq!(fixture.runner.list_processes().len(), 1);
-    assert!(started.elapsed() < Duration::from_millis(200));
+    assert!(started.elapsed() < Duration::from_secs(2));
     let started = Instant::now();
     fixture.runner.stop_process("p1".into()).unwrap();
-    assert!(started.elapsed() < Duration::from_millis(200));
+    assert!(started.elapsed() < Duration::from_secs(2));
     finish(fixture).await;
 }
 

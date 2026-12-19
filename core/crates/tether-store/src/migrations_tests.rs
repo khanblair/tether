@@ -142,8 +142,8 @@ fn migration_twenty_seven_keeps_existing_projects_as_projects() {
              VALUES ('s', 'p', 'openai', 'm', 'ask', 'idle', 1, 1);",
         )
         .unwrap();
-    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 30);
-    assert_eq!(current_version(&connection).unwrap(), 30);
+    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 31);
+    assert_eq!(current_version(&connection).unwrap(), 31);
     let kind: String = connection
         .query_row("SELECT kind FROM projects WHERE id = 'p'", [], |row| {
             row.get(0)
@@ -172,7 +172,7 @@ fn migration_twenty_eight_keeps_existing_sessions_as_user_sessions() {
         )
         .unwrap();
 
-    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 30);
+    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 31);
     let origin: String = connection
         .query_row("SELECT origin FROM sessions WHERE id = 's'", [], |row| {
             row.get(0)
@@ -193,8 +193,8 @@ fn migration_twenty_nine_defaults_existing_sessions_to_no_saved_bypass() {
         )
         .unwrap();
 
-    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 30);
-    assert_eq!(current_version(&connection).unwrap(), 30);
+    assert_eq!(apply(&mut connection, MIGRATIONS).unwrap(), 31);
+    assert_eq!(current_version(&connection).unwrap(), 31);
     let bypass: bool = connection
         .query_row("SELECT bypass FROM sessions WHERE id = 's'", [], |row| {
             row.get(0)

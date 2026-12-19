@@ -23,6 +23,10 @@ mod db;
 mod drawer_preferences;
 mod error;
 mod mcp_servers;
+mod mcp_servers_update;
+#[cfg(test)]
+#[path = "mcp_servers_update_tests.rs"]
+mod mcp_servers_update_tests;
 mod migrations;
 #[cfg(test)]
 mod migrations_tests;
@@ -106,6 +110,7 @@ pub use error::StoreError;
 pub use mcp_servers::{
     McpServerEnvRecord, McpServerHeaderRecord, McpServerRecord, McpToolSettingRecord,
 };
+pub use mcp_servers_update::{McpServerUpdate, McpServerUrlSecretRecord};
 pub use models::{CATALOG_TTL_MS, catalog_is_fresh};
 pub use project_delete::ProjectStorage;
 pub use project_metadata::{GitIdentity, ProjectRemote};

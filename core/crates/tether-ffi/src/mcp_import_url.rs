@@ -60,25 +60,33 @@ pub(super) fn convert_query_keys(
     headers: &[ParsedSlot],
     env: &[ParsedSlot],
     notes: &mut Vec<String>,
-) -> String {
+) -> (String, bool) {
     let Some(query_start) = url.find('?') else {
-        return url.to_owned();
+        return (url.to_owned(), false);
     };
     let query_end = url[query_start + 1..]
         .find('#')
         .map_or(url.len(), |index| query_start + 1 + index);
     let query = &url[query_start + 1..query_end];
     let mut used = used_names(slots, headers, env);
-    let mut converted = false;
+    let mut state = QueryState::default();
     let query = query
         .split('&')
-        .map(|part| convert_query_part(part, slots, &mut used, &mut converted))
+        .map(|part| convert_query_part(part, slots, &mut used, &mut state))
         .collect::<Vec<_>>()
         .join("&");
-    if converted {
+    if state.converted {
         notes.push("key in the URL was saved as a secret".to_owned());
     }
-    format!("{}?{}{}", &url[..query_start], query, &url[query_end..])
+    let url = format!("{}?{}{}", &url[..query_start], query, &url[query_end..]);
+    (url, state.unstored)
+}
+
+/// What the query pass found: a key it moved, and a key it could not move.
+#[derive(Default)]
+struct QueryState {
+    converted: bool,
+    unstored: bool,
 }
 
 fn used_names(slots: &[ParsedSlot], headers: &[ParsedSlot], env: &[ParsedSlot]) -> HashSet<String> {
@@ -94,19 +102,21 @@ fn convert_query_part(
     part: &str,
     slots: &mut Vec<ParsedSlot>,
     used: &mut HashSet<String>,
-    converted: &mut bool,
+    state: &mut QueryState,
 ) -> String {
     let Some((name, value)) = part.split_once('=') else {
         return part.to_owned();
     };
-    if value.is_empty()
-        || value.contains("${")
-        || !crate::mcp_import::looks_like_key(name)
-        || slots.len() >= MAX_URL_SECRETS
-    {
+    if value.is_empty() || value.contains("${") || !crate::mcp_import::looks_like_key(name) {
         return part.to_owned();
     }
-    let Some(value) = decode_literal(value) else {
+    let decoded = if slots.len() >= MAX_URL_SECRETS {
+        None
+    } else {
+        decode_literal(value)
+    };
+    let Some(value) = decoded else {
+        state.unstored = true;
         return part.to_owned();
     };
     let placeholder = unique_name(name, used);
@@ -116,7 +126,7 @@ fn convert_query_part(
         variable: None,
         value: Some(value),
     });
-    *converted = true;
+    state.converted = true;
     format!("{name}=${{{placeholder}}}")
 }
 

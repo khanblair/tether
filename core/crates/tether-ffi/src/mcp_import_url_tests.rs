@@ -12,6 +12,7 @@ fn decodes_a_percent_encoded_url_secret_once() {
 
     assert_eq!(server.url, "https://example.test/mcp?api_key=${API_KEY}");
     assert_eq!(server.url_secrets[0].value.as_deref(), Some("abc/def="));
+    assert!(server.problem.is_none());
 }
 
 #[test]
@@ -40,7 +41,7 @@ fn avoids_a_header_slot_name_when_making_a_url_slot() {
 }
 
 #[test]
-fn leaves_the_ninth_url_key_literal_and_redacted() {
+fn refuses_a_server_with_a_ninth_url_key() {
     let query = (1..=9)
         .map(|index| format!("key{index}=value{index}"))
         .collect::<Vec<_>>()
@@ -54,20 +55,22 @@ fn leaves_the_ninth_url_key_literal_and_redacted() {
     assert!(server.url.contains("key9=value9"));
     assert!(server.address.contains("key9=<redacted>"));
     assert!(server.notes.iter().any(|note| note == "key in the URL"));
+    assert!(server.problem.is_some());
 }
 
 #[test]
-fn leaves_invalid_utf8_url_secret_literal_and_redacts_it() {
+fn refuses_a_server_with_an_invalid_utf8_url_key() {
     let server = parse(r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp?token=%FF"}}}"#);
 
     assert!(server.url_secrets.is_empty());
     assert!(server.url.ends_with("token=%FF"));
     assert!(server.address.ends_with("token=<redacted>"));
     assert!(server.notes.iter().any(|note| note == "key in the URL"));
+    assert!(server.problem.is_some());
 }
 
 #[test]
-fn leaves_control_and_oversized_decoded_values_literal() {
+fn refuses_a_server_with_a_control_or_oversized_url_key() {
     let oversized = "a".repeat(4097);
     let text = format!(
         r#"{{"mcpServers":{{"remote":{{"url":"https://example.test/mcp?token=%0A&api_key={oversized}"}}}}}}"#
@@ -79,6 +82,7 @@ fn leaves_control_and_oversized_decoded_values_literal() {
     assert!(server.url.contains("api_key="));
     assert!(server.address.contains("token=<redacted>"));
     assert!(server.address.contains("api_key=<redacted>"));
+    assert!(server.problem.is_some());
 }
 
 #[test]

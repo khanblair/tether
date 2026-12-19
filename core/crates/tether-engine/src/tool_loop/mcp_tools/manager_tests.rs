@@ -2,9 +2,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use tether_mcp::McpTransport;
+use tether_mcp::Secret;
 use tokio_util::sync::CancellationToken;
 
-use super::tests::{ScriptedTransport, empty_reply, initialize, listing, server};
+use super::tests::{
+    ScriptedTransport, empty_reply, initialize, listing, manager_with_settings, server,
+    stdio_definition, stdio_manager,
+};
 use super::*;
 
 #[tokio::test]
@@ -78,4 +82,159 @@ async fn failed_connection_is_recorded_and_disabling_closes_a_session() {
     manager.set_enabled("server-1", false).await.unwrap();
     assert_eq!(transport.deletes.lock().unwrap().len(), 1);
     assert_eq!(manager.status("server-1"), Some(McpServerStatus::Disabled));
+}
+
+#[tokio::test]
+async fn stdio_tool_setting_upsert_keeps_live_state() {
+    let mut definition = stdio_definition("node");
+    definition.tool_settings = vec![McpToolSetting {
+        tool_name: "echo".into(),
+        enabled: true,
+        approval: McpApproval::Ask,
+    }];
+    let (manager, starts) = stdio_manager(definition);
+    manager
+        .refresh("stdio-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let mut updated = stdio_definition("node");
+    updated.tool_settings = vec![McpToolSetting {
+        tool_name: "echo".into(),
+        enabled: false,
+        approval: McpApproval::Auto,
+    }];
+
+    manager.upsert(updated).await.unwrap();
+
+    assert_eq!(manager.cached_tools("stdio-1").len(), 1);
+    assert_eq!(manager.status("stdio-1"), Some(McpServerStatus::Connected));
+    assert_eq!(starts.load(Ordering::Relaxed), 1);
+    let slot = manager.slot("stdio-1").unwrap();
+    let state = slot.lock().await;
+    assert!(state.session.is_some());
+    assert!(state.cached_at.is_some());
+}
+
+#[tokio::test]
+async fn stdio_command_change_clears_live_state() {
+    let (manager, _) = ready_stdio_manager().await;
+    let changed = stdio_definition("python");
+
+    manager.upsert(changed).await.unwrap();
+
+    assert_stdio_state_reset(&manager).await;
+}
+
+#[tokio::test]
+async fn stdio_environment_change_clears_live_state() {
+    let (manager, _) = ready_stdio_manager().await;
+    let mut changed = stdio_definition("node");
+    changed.stdio.as_mut().unwrap().env[0].1 = Secret::from_text("changed");
+
+    manager.upsert(changed).await.unwrap();
+
+    assert_stdio_state_reset(&manager).await;
+}
+
+#[tokio::test]
+async fn enabled_change_clears_live_state() {
+    let (manager, _) = ready_stdio_manager().await;
+    let mut changed = stdio_definition("node");
+    changed.enabled = false;
+
+    manager.upsert(changed).await.unwrap();
+
+    assert_eq!(manager.cached_tools("stdio-1"), Vec::new());
+    assert_eq!(manager.status("stdio-1"), Some(McpServerStatus::Disabled));
+}
+
+#[tokio::test]
+async fn http_tool_setting_upsert_keeps_live_state() {
+    let manager = manager_with_settings(vec![McpToolSetting {
+        tool_name: "read".into(),
+        enabled: true,
+        approval: McpApproval::Ask,
+    }]);
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let mut updated = server();
+    updated.tool_settings = vec![McpToolSetting {
+        tool_name: "read".into(),
+        enabled: false,
+        approval: McpApproval::Auto,
+    }];
+
+    manager.upsert(updated).await.unwrap();
+
+    assert_eq!(manager.cached_tools("server-1").len(), 1);
+    assert_eq!(manager.status("server-1"), Some(McpServerStatus::Connected));
+    let slot = manager.slot("server-1").unwrap();
+    let state = slot.lock().await;
+    assert!(state.session.is_some());
+    assert!(state.cached_at.is_some());
+}
+
+#[tokio::test]
+async fn http_header_change_clears_live_state() {
+    let manager = manager_with_settings(Vec::new());
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let mut changed = server();
+    changed.headers = vec![("Authorization".into(), Secret::from_text("changed"))];
+
+    manager.upsert(changed).await.unwrap();
+
+    assert_eq!(manager.cached_tools("server-1"), Vec::new());
+    assert_eq!(manager.status("server-1"), Some(McpServerStatus::NotTried));
+}
+
+#[tokio::test]
+async fn stdio_server_lists_calls_and_restarts_once_after_exit() {
+    let (manager, starts) = stdio_manager(stdio_definition("node"));
+    let cancel = CancellationToken::new();
+    assert_eq!(
+        manager.tools("stdio-1", &cancel).await.unwrap().tools[0].name,
+        "echo"
+    );
+    assert!(
+        manager
+            .call("stdio-1", "echo", "{}", &cancel)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        manager
+            .call("stdio-1", "echo", "{}", &cancel)
+            .await
+            .unwrap()
+            .text,
+        "restarted"
+    );
+    assert_eq!(starts.load(Ordering::Relaxed), 2);
+    assert_eq!(
+        manager.approval_target("stdio-1").unwrap().unwrap(),
+        "TOKEN=<secret> node server.js (workspace: /project)"
+    );
+}
+
+async fn ready_stdio_manager() -> (Arc<McpManager>, Arc<AtomicU64>) {
+    let (manager, starts) = stdio_manager(stdio_definition("node"));
+    manager
+        .refresh("stdio-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    (manager, starts)
+}
+
+async fn assert_stdio_state_reset(manager: &McpManager) {
+    assert_eq!(manager.cached_tools("stdio-1"), Vec::new());
+    assert_eq!(manager.status("stdio-1"), Some(McpServerStatus::NotTried));
+    let slot = manager.slot("stdio-1").unwrap();
+    let state = slot.lock().await;
+    assert!(state.session.is_none());
+    assert!(state.cached_at.is_none());
 }

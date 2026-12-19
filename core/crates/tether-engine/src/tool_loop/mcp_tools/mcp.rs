@@ -6,7 +6,7 @@ use serde_json::Value;
 use tether_mcp::namespaced_tool_name;
 use tether_providers::{BoxFuture, ToolSpec};
 
-use super::manager::{McpApproval, McpManager};
+use super::manager::{CONFIG_CHANGED_ERROR, CallOptions, McpApproval, McpManager};
 use crate::permissions::Effect;
 use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler, ToolOutput};
 
@@ -73,6 +73,7 @@ impl ToolHandler for McpToolsHandler {
                     truncate_chars(&compact, MAX_TARGET_CHARS)
                 )
             });
+        let config = self.manager.config_stamp(&server_id)?;
         let auto_approved =
             !self.manager.is_stdio(&server_id)? && matches!(approval, McpApproval::Auto);
         Ok(PreparedCall {
@@ -85,6 +86,7 @@ impl ToolHandler for McpToolsHandler {
                 "tool_name": tool_name,
                 "arguments": value,
                 "approval": auto_approved,
+                "config": config,
             }),
         })
     }
@@ -107,12 +109,24 @@ impl ToolHandler for McpToolsHandler {
                 .get("tool_name")
                 .and_then(Value::as_str)
                 .ok_or("MCP tool name is missing")?;
+            let config = object
+                .get("config")
+                .and_then(Value::as_str)
+                .ok_or(CONFIG_CHANGED_ERROR)?;
             let arguments = object.get("arguments").ok_or("MCP arguments are missing")?;
             let args_json =
                 serde_json::to_string(arguments).map_err(|_| "MCP arguments are not JSON")?;
             let result = self
                 .manager
-                .call(server_id, tool_name, &args_json, &context.cancel)
+                .call_checked(
+                    server_id,
+                    tool_name,
+                    &args_json,
+                    CallOptions {
+                        expected_stamp: Some(config),
+                        cancel: &context.cancel,
+                    },
+                )
                 .await?;
             let server_name = self.manager.server_name(server_id)?;
             Ok(ToolOutput {

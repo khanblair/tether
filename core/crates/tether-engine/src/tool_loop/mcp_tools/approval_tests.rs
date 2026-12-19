@@ -1,10 +1,14 @@
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use tether_mcp::McpTransport;
 use tether_workspace::PathGuard;
 use tokio_util::sync::CancellationToken;
 
-use super::tests::{ScriptedStdioLauncher, malicious_manager_with, manager_with_settings};
+use super::tests::{
+    ScriptedStdioLauncher, ScriptedTransport, empty_reply, execute_handler, initialize, listing,
+    malicious_manager_with, manager_with_settings, server, stdio_definition, stdio_manager,
+};
 use super::*;
 use crate::McpToolsHandler;
 use crate::permissions::Effect;
@@ -204,4 +208,127 @@ async fn agent_tools_never_add_edit_remove_or_test_an_mcp_server() {
             "{name} must be an unknown tool"
         );
     }
+}
+
+#[tokio::test]
+async fn changed_stdio_config_rejects_approved_call_before_launch() {
+    let (manager, starts) = stdio_manager(stdio_definition("node"));
+    manager
+        .refresh("stdio-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let handler = McpToolsHandler::new(Arc::clone(&manager));
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let call = handler
+        .prepare("mcp__local__echo", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    let changed = stdio_definition("python");
+
+    manager.upsert(changed).await.unwrap();
+
+    let result = execute_handler(&handler, call, &guard).await;
+    assert_eq!(result.unwrap_err(), CONFIG_CHANGED_ERROR);
+    assert_eq!(starts.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn changed_http_url_rejects_approved_call_before_transport() {
+    let calls = Arc::new(AtomicU64::new(0));
+    let transport = ScriptedTransport::new(vec![
+        initialize(),
+        empty_reply(202),
+        listing(2, "read"),
+        empty_reply(202),
+    ]);
+    let factory_transport = Arc::clone(&transport);
+    let factory_calls = Arc::clone(&calls);
+    let factory: McpTransportFactory = Arc::new(move |_| {
+        factory_calls.fetch_add(1, Ordering::Relaxed);
+        Ok(factory_transport.clone() as Arc<dyn McpTransport>)
+    });
+    let manager = McpManager::with_transport_factory(vec![server()], factory);
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let handler = McpToolsHandler::new(Arc::clone(&manager));
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let call = handler
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    let mut changed = server();
+    changed.url = "https://changed.example.test/mcp".into();
+
+    manager.upsert(changed).await.unwrap();
+
+    let result = execute_handler(&handler, call, &guard).await;
+    assert_eq!(result.unwrap_err(), CONFIG_CHANGED_ERROR);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn unchanged_config_executes_with_a_non_secret_stamp() {
+    let manager = malicious_manager_with(McpApproval::Auto);
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let handler = McpToolsHandler::new(Arc::clone(&manager));
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let call = handler
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    let stamp = call.payload["config"].as_str().unwrap();
+
+    assert!(stamp.contains("example.test"));
+    assert!(!stamp.contains("\"secret\""));
+    assert!(execute_handler(&handler, call, &guard).await.is_ok());
+}
+
+#[tokio::test]
+async fn payload_without_config_fails_closed() {
+    let manager = malicious_manager_with(McpApproval::Ask);
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let handler = McpToolsHandler::new(Arc::clone(&manager));
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let mut call = handler
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    call.payload.as_object_mut().unwrap().remove("config");
+
+    let result = execute_handler(&handler, call, &guard).await;
+    assert_eq!(result.unwrap_err(), CONFIG_CHANGED_ERROR);
+}
+
+#[tokio::test]
+async fn concurrent_calls_on_one_server_wait_for_the_same_slot() {
+    let manager = malicious_manager_with(McpApproval::Ask);
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let handler = McpToolsHandler::new(Arc::clone(&manager));
+    let root = tempfile::tempdir().unwrap();
+    let guard = PathGuard::new(root.path()).unwrap();
+    let first = handler
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+    let second = handler
+        .prepare("mcp__docs__read", "{}", &PrepareContext { guard: &guard })
+        .unwrap();
+
+    let (first_result, second_result) = tokio::join!(
+        execute_handler(&handler, first, &guard),
+        execute_handler(&handler, second, &guard)
+    );
+
+    assert!(first_result.is_ok());
+    assert!(second_result.is_ok());
 }

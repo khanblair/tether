@@ -34,6 +34,14 @@ mod knowledge;
 mod logging;
 mod mcp;
 mod mcp_add;
+mod mcp_add_secrets;
+mod mcp_add_update;
+mod mcp_import;
+mod mcp_import_parse;
+mod mcp_live;
+#[cfg(test)]
+#[path = "mcp_live_tests.rs"]
+mod mcp_live_tests;
 mod mcp_staged_env;
 mod mcp_stdio;
 mod mcp_types;
@@ -129,9 +137,11 @@ pub use google::{
 };
 pub use highlight::{HighlightKindView, HighlightLineView, HighlightSpanView, highlight_text};
 pub use logging::{LogGuard, LoggingError, init_logging};
-pub use mcp::McpRuntime;
+pub use mcp::{McpRuntime, McpSecretUpdate, McpServerUpdateInput};
+pub use mcp_import::{McpImportPreview, McpImportResult, McpImportServer, McpImportSlot};
 pub use mcp_types::{
     McpEnvEntryInput, McpHeaderInput, McpRuntimeError, McpServerView, McpTestView, McpToolView,
+    McpUrlSecretInput,
 };
 pub use memory::{
     MemoryActionView, MemoryResultView, MemoryRuntime, MemoryRuntimeError, MemoryTargetView,

@@ -78,8 +78,9 @@ pub(crate) fn definition_from_store(
     vault: &SecretVault,
     server: &McpServerRecord,
 ) -> Result<McpServerDefinition, McpRuntimeError> {
-    let headers = load_secret_headers(store, vault, &server.id)?;
-    let env = load_secret_env(store, vault, &server.id)?;
+    let (headers, headers_missing) = load_secret_headers(store, vault, &server.id)?;
+    let (env, env_missing) = load_secret_env(store, vault, &server.id)?;
+    let (url_secrets, url_missing) = load_secret_url_secrets(store, vault, &server.id)?;
     let settings = load_tool_settings(store, &server.id)?;
     Ok(McpServerDefinition {
         id: server.id.clone(),
@@ -98,6 +99,8 @@ pub(crate) fn definition_from_store(
             None
         },
         headers,
+        url_secrets,
+        secrets_missing: headers_missing || env_missing || url_missing,
         tool_settings: settings,
     })
 }
@@ -116,7 +119,15 @@ pub(super) fn server_view(
         .into_iter()
         .map(|entry| entry.env_name)
         .collect();
+    let url_secret_names = store
+        .mcp_server_url_secrets(&server.id)
+        .map_err(map_store_error)?
+        .into_iter()
+        .map(|entry| entry.name)
+        .collect();
     let display_command = display_command(&server, &env_names);
+    let command = server.command.clone();
+    let args = parse_args(server.args_json.as_deref());
     let tools = server_tools(manager, &server.id);
     Ok(McpServerView {
         id: server.id.clone(),
@@ -124,6 +135,8 @@ pub(super) fn server_view(
         url: server.url,
         transport: server.transport,
         display_command,
+        command,
+        args,
         enabled: server.enabled,
         status: manager
             .status(&server.id)
@@ -134,6 +147,7 @@ pub(super) fn server_view(
             .map(|header| header.header_name)
             .collect(),
         env_names,
+        url_secret_names,
         tools,
     })
 }
@@ -142,36 +156,67 @@ fn load_secret_headers(
     store: &Store,
     vault: &SecretVault,
     server_id: &str,
-) -> Result<Vec<(String, Secret)>, McpRuntimeError> {
-    Ok(store
+) -> Result<(Vec<(String, Secret)>, bool), McpRuntimeError> {
+    let mut entries = Vec::new();
+    let mut missing = false;
+    for header in store
         .mcp_server_headers(server_id)
         .map_err(map_store_error)?
-        .into_iter()
-        .filter_map(|header| secret_entry(vault, header.header_name, &header.secret_ref))
-        .collect())
+    {
+        match secret_entry(vault, header.header_name, &header.secret_ref)? {
+            Some(entry) => entries.push(entry),
+            None => missing = true,
+        }
+    }
+    Ok((entries, missing))
 }
 
 fn load_secret_env(
     store: &Store,
     vault: &SecretVault,
     server_id: &str,
-) -> Result<Vec<(String, Secret)>, McpRuntimeError> {
-    Ok(store
-        .mcp_server_env(server_id)
-        .map_err(map_store_error)?
-        .into_iter()
-        .filter_map(|entry| secret_entry(vault, entry.env_name, &entry.secret_ref))
-        .collect())
+) -> Result<(Vec<(String, Secret)>, bool), McpRuntimeError> {
+    let mut entries = Vec::new();
+    let mut missing = false;
+    for entry in store.mcp_server_env(server_id).map_err(map_store_error)? {
+        match secret_entry(vault, entry.env_name, &entry.secret_ref)? {
+            Some(value) => entries.push(value),
+            None => missing = true,
+        }
+    }
+    Ok((entries, missing))
 }
 
-fn secret_entry(vault: &SecretVault, name: String, reference: &str) -> Option<(String, Secret)> {
-    let reference = SecretRef::new(reference).ok()?;
+fn load_secret_url_secrets(
+    store: &Store,
+    vault: &SecretVault,
+    server_id: &str,
+) -> Result<(Vec<(String, Secret)>, bool), McpRuntimeError> {
+    let mut entries = Vec::new();
+    let mut missing = false;
+    for entry in store
+        .mcp_server_url_secrets(server_id)
+        .map_err(map_store_error)?
+    {
+        match secret_entry(vault, entry.name, &entry.secret_ref)? {
+            Some(value) => entries.push(value),
+            None => missing = true,
+        }
+    }
+    Ok((entries, missing))
+}
+
+fn secret_entry(
+    vault: &SecretVault,
+    name: String,
+    reference: &str,
+) -> Result<Option<(String, Secret)>, McpRuntimeError> {
+    let reference = SecretRef::new(reference).map_err(|_| McpRuntimeError::Unavailable)?;
     vault
         .store
         .get(&reference)
-        .ok()
-        .flatten()
-        .map(|secret| (name, secret))
+        .map(|secret| secret.map(|value| (name, value)))
+        .map_err(|_| McpRuntimeError::Unavailable)
 }
 
 fn load_tool_settings(

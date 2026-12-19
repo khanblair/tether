@@ -3,36 +3,43 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tether_engine::{McpManager, McpServerStatus, McpToolSetting};
+use tether_engine::{McpManager, McpToolSetting};
 use tether_linux::NetworkPolicy;
-use tether_secrets::SecretRef;
 use tether_store::Store;
 use tokio_util::sync::CancellationToken;
 
 use crate::SecretVault;
-use crate::app_paths::files_root;
 use crate::mcp_types::{
     McpEnvEntryInput, McpHeaderInput, McpRuntimeError, McpServerView, McpTestView,
+    McpUrlSecretInput,
 };
 
 #[path = "mcp_helpers.rs"]
 mod helpers;
 #[path = "mcp_ops.rs"]
 mod ops;
+#[path = "mcp_secrets.rs"]
+pub(crate) mod secrets;
 #[path = "mcp_support.rs"]
 mod support;
-pub(crate) use helpers::now_ms;
+#[path = "mcp_update.rs"]
+mod update;
+pub(crate) use helpers::{now_ms, status_text};
 #[cfg(test)]
 use ops::{MAX_HEADER_VALUE_BYTES, MAX_HEADERS};
 pub(crate) use ops::{
-    map_manager_error, map_store_error, parse_approval, put_env, put_headers, validate_args,
-    validate_command, validate_env, validate_headers, validate_name, validate_url,
+    map_manager_error, map_store_error, parse_approval, put_env, put_headers, put_url_secrets,
+    validate_args, validate_command, validate_env, validate_headers, validate_name, validate_url,
+    validate_url_secrets,
 };
+pub(crate) use secrets::{delete_reference, delete_references, secret_reference};
 pub(crate) use support::definition_from_store;
 use support::server_view;
 pub(crate) use support::{
     default_http_factory, manager_from_store, manager_from_store_for_workspace_with_factory,
 };
+pub(crate) use update::update_mcp_server_async;
+pub use update::{McpSecretUpdate, McpServerUpdateInput};
 
 /// Owns saved MCP servers, their manager, and the secret store.
 #[derive(uniffi::Object)]
@@ -86,80 +93,20 @@ impl McpRuntime {
     }
 }
 
-impl McpRuntime {
-    fn new_with_manager(
-        database_path: &str,
-        vault: Arc<SecretVault>,
-        workspace: Option<&Path>,
-        network: NetworkPolicy,
-    ) -> Result<Arc<Self>, McpRuntimeError> {
-        let store =
-            Store::open(Path::new(database_path)).map_err(|_| McpRuntimeError::Unavailable)?;
-        let manager = workspace.map_or_else(
-            || manager_from_store(&store, &vault),
-            |workspace| {
-                support::manager_from_store_for_workspace(
-                    &store,
-                    &vault,
-                    &files_root(Path::new(database_path)),
-                    workspace,
-                    network,
-                )
-            },
-        )?;
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()
-            .map_err(|_| McpRuntimeError::Unavailable)?;
-        Ok(Arc::new(Self {
-            database_path: database_path.to_owned(),
-            vault,
-            manager,
-            runtime,
-        }))
-    }
-}
-
 #[uniffi::export]
 impl McpRuntime {
     /// Adds an MCP server and stores header values in the secret store.
     ///
     /// # Errors
     /// Returns a typed validation or storage error.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "UniFFI passes owned values for record lists"
-    )]
     pub fn add_mcp_server(
         &self,
         name: &str,
         url: &str,
         headers: Vec<McpHeaderInput>,
+        url_secrets: Vec<McpUrlSecretInput>,
     ) -> Result<String, McpRuntimeError> {
-        validate_name(name)?;
-        validate_url(url)?;
-        validate_headers(&headers)?;
-        let mut store = self.store()?;
-        let server = store
-            .create_mcp_server(name, url, true, now_ms())
-            .map_err(map_store_error)?;
-        let references = headers
-            .iter()
-            .enumerate()
-            .map(|(index, header)| (header.name.clone(), format!("mcp-{}-{index}", server.id)))
-            .collect::<Vec<_>>();
-        if let Err(error) = put_headers(&self.vault.store, &references, &headers) {
-            drop(store.delete_mcp_server(&server.id));
-            return Err(error);
-        }
-        store
-            .replace_mcp_server_headers(&server.id, &references)
-            .map_err(map_store_error)?;
-        let definition = definition_from_store(&store, &self.vault, &server)?;
-        self.runtime
-            .block_on(self.manager.upsert(definition))
-            .map_err(|_| McpRuntimeError::Unavailable)?;
-        Ok(server.id)
+        self.add_mcp_server_impl(name, url, headers, url_secrets, true)
     }
 
     /// Adds a stdio MCP server and stores environment values in the secret store.
@@ -168,10 +115,6 @@ impl McpRuntime {
     ///
     /// # Errors
     /// Returns a typed validation or storage error.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "UniFFI passes owned values for record lists"
-    )]
     pub fn add_stdio_mcp_server(
         &self,
         name: &str,
@@ -179,70 +122,7 @@ impl McpRuntime {
         args: Vec<String>,
         env: Vec<McpEnvEntryInput>,
     ) -> Result<String, McpRuntimeError> {
-        validate_name(name)?;
-        validate_command(command)?;
-        validate_args(&args)?;
-        validate_env(&env)?;
-        let mut store = self.store()?;
-        let args_json = serde_json::to_string(&args).map_err(|_| McpRuntimeError::Unavailable)?;
-        let server = store
-            .create_stdio_mcp_server(name, command, &args_json, true, now_ms())
-            .map_err(map_store_error)?;
-        let references = env
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| (entry.name.clone(), format!("mcp-{}-env-{index}", server.id)))
-            .collect::<Vec<_>>();
-        if let Err(error) = put_env(&self.vault.store, &references, &env) {
-            drop(store.delete_mcp_server(&server.id));
-            return Err(error);
-        }
-        store
-            .replace_mcp_server_env(&server.id, &references)
-            .map_err(map_store_error)?;
-        let definition = definition_from_store(&store, &self.vault, &server)?;
-        self.runtime
-            .block_on(self.manager.upsert(definition))
-            .map_err(|error| map_manager_error(&error))?;
-        Ok(server.id)
-    }
-
-    /// Removes an MCP server and its secret-backed headers.
-    ///
-    /// # Errors
-    /// Returns `NotFound` or a storage error.
-    pub fn remove_mcp_server(&self, id: &str) -> Result<(), McpRuntimeError> {
-        let store = self.store()?;
-        let headers = store.mcp_server_headers(id).map_err(map_store_error)?;
-        let env = store.mcp_server_env(id).map_err(map_store_error)?;
-        if store
-            .load_mcp_server(id)
-            .map_err(map_store_error)?
-            .is_none()
-        {
-            return Err(McpRuntimeError::NotFound);
-        }
-        self.runtime
-            .block_on(self.manager.remove(id))
-            .map_err(|_| McpRuntimeError::Unavailable)?;
-        for header in headers {
-            self.vault
-                .store
-                .delete(
-                    &SecretRef::new(&header.secret_ref)
-                        .map_err(|_| McpRuntimeError::Unavailable)?,
-                )
-                .map_err(|_| McpRuntimeError::Unavailable)?;
-        }
-        for entry in env {
-            self.vault
-                .store
-                .delete(
-                    &SecretRef::new(&entry.secret_ref).map_err(|_| McpRuntimeError::Unavailable)?,
-                )
-                .map_err(|_| McpRuntimeError::Unavailable)?;
-        }
-        store.delete_mcp_server(id).map_err(map_store_error)
+        self.add_stdio_mcp_server_impl(name, command, args, env, true)
     }
 
     /// Lists MCP servers without returning header values.
@@ -319,7 +199,9 @@ impl McpRuntime {
             .map_err(map_store_error)?;
         self.runtime
             .block_on(self.manager.set_enabled(id, enabled))
-            .map_err(|_| McpRuntimeError::Unavailable)
+            .map_err(|_| McpRuntimeError::Unavailable)?;
+        self.sync_live(id);
+        Ok(())
     }
 
     /// Saves one MCP tool's enabled and approval settings.
@@ -346,7 +228,9 @@ impl McpRuntime {
                     approval: parsed,
                 },
             ))
-            .map_err(|_| McpRuntimeError::Unavailable)
+            .map_err(|_| McpRuntimeError::Unavailable)?;
+        self.sync_live(server_id);
+        Ok(())
     }
 
     /// Refreshes one server's cached tools.
@@ -368,22 +252,43 @@ impl McpRuntime {
         self.runtime
             .block_on(self.manager.refresh(id, &CancellationToken::new()))
             .map(|_| ())
-            .map_err(|reason| McpRuntimeError::TestFailed { reason })
+            .map_err(|reason| map_manager_error(&reason))
     }
 }
 
 impl McpRuntime {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The private add bridge mirrors the UniFFI record inputs."
+    )]
+    pub(crate) fn add_mcp_server_impl(
+        &self,
+        name: &str,
+        url: &str,
+        headers: Vec<McpHeaderInput>,
+        url_secrets: Vec<McpUrlSecretInput>,
+        sync: bool,
+    ) -> Result<String, McpRuntimeError> {
+        helpers::add_mcp_server_impl(self, name, url, headers, url_secrets, sync)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The private add bridge mirrors the UniFFI record inputs."
+    )]
+    pub(crate) fn add_stdio_mcp_server_impl(
+        &self,
+        name: &str,
+        command: &str,
+        args: Vec<String>,
+        env: Vec<McpEnvEntryInput>,
+        sync: bool,
+    ) -> Result<String, McpRuntimeError> {
+        helpers::add_stdio_mcp_server_impl(self, name, command, args, env, sync)
+    }
+
     fn store(&self) -> Result<Store, McpRuntimeError> {
         Store::open(Path::new(&self.database_path)).map_err(|_| McpRuntimeError::Unavailable)
-    }
-}
-
-pub(crate) fn status_text(status: &McpServerStatus) -> String {
-    match status {
-        McpServerStatus::Connected => "connected".to_owned(),
-        McpServerStatus::Failed(_) => "failed".to_owned(),
-        McpServerStatus::Disabled => "disabled".to_owned(),
-        McpServerStatus::NotTried => "not_tried".to_owned(),
     }
 }
 
@@ -392,5 +297,14 @@ pub(crate) fn status_text(status: &McpServerStatus) -> String {
 mod confirm_tests;
 
 #[cfg(test)]
+#[path = "mcp_secret_rules_tests.rs"]
+mod secret_rules_tests;
+#[cfg(test)]
+#[path = "mcp_settings_tests.rs"]
+mod settings_tests;
+#[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "mcp_update_tests.rs"]
+pub(crate) mod update_tests;

@@ -1,6 +1,7 @@
 //! Unit tests for MCP input validation and status text.
 
 use super::*;
+use tether_engine::McpServerStatus;
 
 #[test]
 fn add_validation_accepts_the_documented_boundary_values() {

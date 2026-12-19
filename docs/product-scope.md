@@ -312,7 +312,7 @@ Background runs use the same Linux-mode approval as other host runs. The approva
 
 **What.** Add tools from Model Context Protocol servers.
 
-**How.** v1 supports remote servers over Streamable HTTP, added by URL with optional auth header or OAuth. In Linux mode, stdio servers can run inside the Linux environment. Each server's tools appear in Settings with per-tool enable toggles and default approval. In a project session, the agent can add a server when the person asks. An approval card shows the exact URL or command in every mode, and the person types any secret value on that card, so the agent never sees it. A server with headers is added from Settings.
+**How.** v1 supports remote servers over Streamable HTTP, added by URL with optional auth header or OAuth. In Linux mode, stdio servers can run inside the Linux environment. Each server's tools appear in Settings with per-tool enable toggles and default approval. In a project session, the agent can add a server when the person asks. An approval card shows the exact URL or command in every mode, and the person types any secret value on that card, so the agent never sees it. The agent can also add a server that needs an API key: it works out the header or variable from the server's docs, and the person pastes only the key on the card. A key can sit in the URL as a `${NAME}` placeholder. The person can edit a saved server in Settings and import a pasted config, where keys go straight to the secret store.
 
 **Why.** MCP is how users already extend desktop harnesses. Remote servers need no PC.
 

@@ -344,7 +344,19 @@ Gap: the reveal gate is UI only and has no test of the prompt.
 
 ## Row 12: Malicious MCP server
 
-**Control (doc):** A server is added by the user in Settings, or by the agent only through `mcp_add_server` after an approval card. Each tool is approval-gated by default. Server output is treated as data.
+**Control (doc):** A server is added or edited by the user in Settings, or by the agent only through `mcp_add_server` and `mcp_update_server` after an approval card. Each tool is approval-gated by default. Server output is treated as data.
+
+**Keys for an added or updated server: Met (D99).**
+- The agent sends names only. `add.rs` and `update.rs` refuse `headers`, `env`, `value`, and any other key inside a `secret_headers` item. Header names on a deny list (Host, Content-Length, Transfer-Encoding, Connection, Accept, Content-Type, Mcp-Session-Id, MCP-Protocol-Version) are refused on every path. Secret names are unique across headers, variables, and URL placeholders.
+- The card lists each key as a `secret NAME | detail` line, and the sheet shows the host that receives the keys (`McpEnvNames.kt`, `McpEnvSheet.kt`). An update that changes a local command must send `command` and `args` together, so the card always shows what will run.
+- A key in a URL is a `${NAME}` placeholder. The filled-in URL exists only inside `tether-mcp` (`url.rs`), each value is percent-encoded, and a placeholder in the scheme, host, or port is refused. Debug output of the config shows scheme, host, and port only. Tests: `url_tests.rs`.
+- A literal key in the query of an imported URL (a parameter named like key, token, secret, password, or auth) is saved as a URL secret and shown as a `${NAME}` placeholder in the preview. The value is decoded once, so the request builder does not encode it twice. A key in a path segment or a fragment is kept as typed, which is a known limit. Tests: `mcp_import_url_tests.rs`, `mcp_import_tests.rs`.
+- A change to a saved server reaches the other open managers through `mcp_live.rs`. The save never waits for a busy session, and a manager that was dropped is skipped. Tests: `mcp_live_tests.rs`.
+- The protocol switch (D100) sends one extra `server/discover` request only after a 400, 404, 405, 415, or 422 reply to `initialize`, or a JSON-RPC error reply. It never probes after a 401, 403, 429, 5xx, timeout, or cancel, so a wrong key is not sent twice. The errors it returns are fixed texts with no URL, header, or server text. Tests: `modern_tests.rs`, `modern_stdio_tests.rs`.
+- `update_mcp_server_async` writes new secrets before the swap and deletes old ones after it. Tests: `mcp_update_tests.rs` (failed write keeps the old config and old secrets, old vault entries are deleted).
+- A missing saved key fails that server with a safe text, and a 401 or 403 gives a distinct safe text. Neither includes a response body or the URL.
+- The Settings add of a server with a header or variable used an uppercase secret name that the vault rejects, so it always failed. A single helper now builds every secret name in lowercase (`mcp_secrets.rs`). Tests: `mcp_settings_tests.rs`.
+- Known limit: a key typed into a pasted config in Settings is not sent to the agent, but a key pasted into the chat stays in the chat history. The agent is told to say so and to suggest a new key.
 
 **Agent adds a server only with a card: Met (D97).**
 - `core/crates/tether-engine/src/permissions/mod.rs`: `Effect::McpAdd` blocks in Plan and asks in every other mode, including Bypass. `rule_for` never offers a rule for it. Tests: `adding_an_mcp_server_blocks_only_in_plan`, `rules_never_allow_adding_an_mcp_server` (`permissions/effect_tests.rs`), and the table in `permissions/tests.rs`.

@@ -43,7 +43,7 @@ pub(crate) fn fill_url(
         .map_or(template.len(), |index| authority_start + index);
     let mut output = String::with_capacity(template.len());
     let mut cursor = 0;
-    let mut count = 0;
+    let mut names: Vec<&str> = Vec::new();
     while let Some(relative) = template[cursor..].find("${") {
         let start = cursor + relative;
         output.push_str(&template[cursor..start]);
@@ -57,14 +57,16 @@ pub(crate) fn fill_url(
         if !valid_placeholder_name(name)
             || start < scheme_end
             || (authority_start..authority_end).contains(&start)
-            || count == 8
+            || (names.len() == 8 && !names.contains(&name))
         {
             return Err(invalid(server, "URL"));
         }
         let value = values.get(name).ok_or_else(|| invalid(server, "URL"))?;
         output.push_str(&percent_encode(value.as_bytes()));
         cursor = close + 1;
-        count += 1;
+        if !names.contains(&name) {
+            names.push(name);
+        }
     }
     output.push_str(&template[cursor..]);
     Ok(output)

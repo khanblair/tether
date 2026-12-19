@@ -128,6 +128,31 @@ fn nine_distinct_url_secret_names_are_rejected() {
 }
 
 #[test]
+fn eight_distinct_names_with_a_repeat_are_accepted() {
+    let names = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    let mut url = String::new();
+    for name in names {
+        url.push_str("/${");
+        url.push_str(name);
+        url.push('}');
+    }
+    url.push_str("?again=${A}");
+    let secrets = names
+        .iter()
+        .map(|name| ((*name).into(), Secret::from_text("value")))
+        .collect();
+    let config = McpServerConfig {
+        name: "docs".into(),
+        url: format!("https://example.test{url}"),
+        headers: Vec::new(),
+        url_secrets: secrets,
+    };
+
+    assert!(config.validate().is_ok());
+    assert!(config.request_url().is_ok());
+}
+
+#[test]
 fn one_url_secret_name_can_fill_more_than_one_placeholder() {
     let config = config("https://example.test/${TOKEN}/${TOKEN}", "value");
 

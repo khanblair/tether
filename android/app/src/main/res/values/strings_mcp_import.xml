@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Import config: paste a full MCP config, preview it, then add its servers. -->
+    <string name="mcp_import_config">Import config</string>
+    <string name="mcp_import_title">Import MCP config</string>
+    <string name="mcp_import_intro">Paste a full MCP config, such as a .mcp.json file. Tether reads it on this phone and shows what it will add.</string>
+    <string name="mcp_import_secret_note">Keys in your config go straight to the secret store. They are not sent to the agent.</string>
+    <string name="mcp_import_paste_label">MCP config</string>
+    <string name="mcp_import_paste_placeholder">{ "mcpServers": { … } }</string>
+    <string name="mcp_import_preview">Preview</string>
+    <string name="mcp_import_previewing">Reading the config.</string>
+    <string name="mcp_import_preview_failed">That text is not a valid MCP config. Check the JSON and try again.</string>
+    <string name="mcp_import_failed">The config did not import. Paste it again and try once more.</string>
+    <string name="mcp_import_no_servers">No servers found. Check that the config has an mcpServers or servers object.</string>
+    <string name="mcp_import_transport">Transport: %1$s</string>
+    <string name="mcp_import_transport_http">HTTP</string>
+    <string name="mcp_import_transport_stdio">Local program (stdio)</string>
+    <string name="mcp_import_skipped">Skipped. %1$s</string>
+    <string name="mcp_import_values_title">Values</string>
+    <string name="mcp_import_values_body">The config names these values but does not hold them. Type each one. It is saved on this phone and not shown again.</string>
+    <string name="mcp_import_value_hint">Needed. Saved on this phone and not shown again.</string>
+    <plurals name="mcp_import_button">
+        <item quantity="one">Import %d server</item>
+        <item quantity="other">Import %d servers</item>
+    </plurals>
+    <string name="mcp_import_edit_config">Edit config</string>
+    <string name="mcp_import_importing">Saving the servers and testing the connections.</string>
+    <string name="mcp_import_result_failed">Saved, but the connection test failed. Check the address and headers, then test it again from the list.</string>
+    <string name="mcp_import_result_saved">Saved. Confirm the command in the server\'s page to test it.</string>
+    <string name="mcp_import_result_skipped">Not saved.</string>
+    <string name="mcp_import_done">Done</string>
+</resources>

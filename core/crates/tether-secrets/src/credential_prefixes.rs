@@ -9,3 +9,5 @@ pub(crate) const PREFIXES: &[&str] = &[
     "AKIA",
     "ASIA",
 ];
+
+pub(crate) const OAUTH_PREFIXES: &[&str] = &["ya29.", "1//"];

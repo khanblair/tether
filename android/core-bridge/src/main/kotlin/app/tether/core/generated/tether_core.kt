@@ -1155,8 +1155,6 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_mcpruntime_refresh_mcp_tools(
     ): Int
-    external fun uniffi_tether_core_checksum_method_mcpruntime_remove_mcp_server(
-    ): Int
     external fun uniffi_tether_core_checksum_method_mcpruntime_set_mcp_server_enabled(
     ): Int
     external fun uniffi_tether_core_checksum_method_mcpruntime_set_mcp_tool(
@@ -1164,6 +1162,14 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_tether_core_checksum_method_mcpruntime_test_mcp_server(
     ): Int
     external fun uniffi_tether_core_checksum_method_mcpruntime_test_mcp_server_details(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_remove_mcp_server(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_update_mcp_server(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_import_mcp_config(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_preview_mcp_config(
     ): Int
     external fun uniffi_tether_core_checksum_method_memoryruntime_apply(
     ): Int
@@ -1989,15 +1995,13 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_tether_core_fn_constructor_mcpruntime_with_workspace(`databasePath`: RustBuffer.ByValue,`vault`: Long,`workspace`: RustBuffer.ByValue,`networkAllowed`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
-    external fun uniffi_tether_core_fn_method_mcpruntime_add_mcp_server(`ptr`: Long,`name`: RustBuffer.ByValue,`url`: RustBuffer.ByValue,`headers`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_tether_core_fn_method_mcpruntime_add_mcp_server(`ptr`: Long,`name`: RustBuffer.ByValue,`url`: RustBuffer.ByValue,`headers`: RustBuffer.ByValue,`urlSecrets`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_mcpruntime_add_stdio_mcp_server(`ptr`: Long,`name`: RustBuffer.ByValue,`command`: RustBuffer.ByValue,`args`: RustBuffer.ByValue,`env`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_mcpruntime_list_mcp_servers(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_mcpruntime_refresh_mcp_tools(`ptr`: Long,`id`: RustBuffer.ByValue,`confirmedCommand`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    external fun uniffi_tether_core_fn_method_mcpruntime_remove_mcp_server(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_method_mcpruntime_set_mcp_server_enabled(`ptr`: Long,`id`: RustBuffer.ByValue,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -2006,6 +2010,14 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_mcpruntime_test_mcp_server(`ptr`: Long,`id`: RustBuffer.ByValue,`confirmedCommand`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
     external fun uniffi_tether_core_fn_method_mcpruntime_test_mcp_server_details(`ptr`: Long,`id`: RustBuffer.ByValue,`confirmedCommand`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_mcpruntime_remove_mcp_server(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_mcpruntime_update_mcp_server(`ptr`: Long,`update`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_mcpruntime_import_mcp_config(`ptr`: Long,`text`: RustBuffer.ByValue,`values`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_mcpruntime_preview_mcp_config(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_clone_memoryruntime(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -3003,7 +3015,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_logguard_write_line() and 0xFFFF) != 5937) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_add_mcp_server() and 0xFFFF) != 56387) {
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_add_mcp_server() and 0xFFFF) != 63226) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_mcpruntime_add_stdio_mcp_server() and 0xFFFF) != 53500) {
@@ -3013,9 +3025,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_mcpruntime_refresh_mcp_tools() and 0xFFFF) != 5815) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_remove_mcp_server() and 0xFFFF) != 49405) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_mcpruntime_set_mcp_server_enabled() and 0xFFFF) != 59044) {
@@ -3028,6 +3037,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_mcpruntime_test_mcp_server_details() and 0xFFFF) != 49641) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_remove_mcp_server() and 0xFFFF) != 6744) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_update_mcp_server() and 0xFFFF) != 22723) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_import_mcp_config() and 0xFFFF) != 18173) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_preview_mcp_config() and 0xFFFF) != 24753) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_memoryruntime_apply() and 0xFFFF) != 51060) {
@@ -3432,7 +3453,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_clear_mcp_env() and 0xFFFF) != 4807) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_stage_mcp_env() and 0xFFFF) != 58712) {
+    if ((lib.uniffi_tether_core_checksum_method_sessionruntime_stage_mcp_env() and 0xFFFF) != 35480) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_sessionruntime_move_session_to_project() and 0xFFFF) != 31868) {
@@ -10754,7 +10775,7 @@ public interface McpRuntimeInterface {
      * # Errors
      * Returns a typed validation or storage error.
      */
-    fun `addMcpServer`(`name`: kotlin.String, `url`: kotlin.String, `headers`: List<McpHeaderInput>): kotlin.String
+    fun `addMcpServer`(`name`: kotlin.String, `url`: kotlin.String, `headers`: List<McpHeaderInput>, `urlSecrets`: List<McpUrlSecretInput>): kotlin.String
     
     /**
      * Adds a stdio MCP server and stores environment values in the secret store.
@@ -10783,14 +10804,6 @@ public interface McpRuntimeInterface {
      * Returns `NotFound`, `ConfirmationRequired`, connection, or protocol failure.
      */
     fun `refreshMcpTools`(`id`: kotlin.String, `confirmedCommand`: kotlin.String)
-    
-    /**
-     * Removes an MCP server and its secret-backed headers.
-     *
-     * # Errors
-     * Returns `NotFound` or a storage error.
-     */
-    fun `removeMcpServer`(`id`: kotlin.String)
     
     /**
      * Enables or disables one MCP server.
@@ -10828,6 +10841,38 @@ public interface McpRuntimeInterface {
      * Returns `ConfirmationRequired`, a typed connection, Linux mode, or storage error.
      */
     fun `testMcpServerDetails`(`id`: kotlin.String, `confirmedCommand`: kotlin.String): McpTestView
+    
+    /**
+     * Removes an MCP server and its secret-backed values.
+     *
+     * # Errors
+     * Returns `NotFound` or a storage error.
+     */
+    fun `removeMcpServer`(`id`: kotlin.String)
+    
+    /**
+     * Updates one saved MCP server and its secret slots.
+     *
+     * # Errors
+     * Returns a validation, storage, or manager error.
+     */
+    fun `updateMcpServer`(`update`: McpServerUpdateInput)
+    
+    /**
+     * Imports every valid server in a pasted MCP config.
+     *
+     * # Errors
+     * Returns an error for invalid JSON or an unsupported top-level config.
+     */
+    fun `importMcpConfig`(`text`: kotlin.String, `values`: List<McpEnvEntryInput>): List<McpImportResult>
+    
+    /**
+     * Previews a pasted MCP config without storing its values.
+     *
+     * # Errors
+     * Returns an error for invalid JSON or an unsupported top-level config.
+     */
+    fun `previewMcpConfig`(`text`: kotlin.String): McpImportPreview
     
     companion object
 }
@@ -10959,7 +11004,7 @@ open class McpRuntime: Disposable, AutoCloseable, McpRuntimeInterface
      * # Errors
      * Returns a typed validation or storage error.
      */
-    @Throws(McpRuntimeException::class)override fun `addMcpServer`(`name`: kotlin.String, `url`: kotlin.String, `headers`: List<McpHeaderInput>): kotlin.String {
+    @Throws(McpRuntimeException::class)override fun `addMcpServer`(`name`: kotlin.String, `url`: kotlin.String, `headers`: List<McpHeaderInput>, `urlSecrets`: List<McpUrlSecretInput>): kotlin.String {
             return FfiConverterString.lift(
     callWithHandle {
     uniffiRustCallWithError(McpRuntimeException) { _status ->
@@ -10968,7 +11013,8 @@ open class McpRuntime: Disposable, AutoCloseable, McpRuntimeInterface
         
         FfiConverterString.lower(`name`),
         FfiConverterString.lower(`url`),
-        FfiConverterSequenceTypeMcpHeaderInput.lower(`headers`),_status)
+        FfiConverterSequenceTypeMcpHeaderInput.lower(`headers`),
+        FfiConverterSequenceTypeMcpUrlSecretInput.lower(`urlSecrets`),_status)
 }
     }
     )
@@ -11039,26 +11085,6 @@ open class McpRuntime: Disposable, AutoCloseable, McpRuntimeInterface
         
         FfiConverterString.lower(`id`),
         FfiConverterString.lower(`confirmedCommand`),_status)
-}
-    }
-    
-    
-
-    
-    /**
-     * Removes an MCP server and its secret-backed headers.
-     *
-     * # Errors
-     * Returns `NotFound` or a storage error.
-     */
-    @Throws(McpRuntimeException::class)override fun `removeMcpServer`(`id`: kotlin.String)
-        = 
-    callWithHandle {
-    uniffiRustCallWithError(McpRuntimeException) { _status ->
-    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_remove_mcp_server(
-        it,
-        
-        FfiConverterString.lower(`id`),_status)
 }
     }
     
@@ -11151,6 +11177,89 @@ open class McpRuntime: Disposable, AutoCloseable, McpRuntimeInterface
         
         FfiConverterString.lower(`id`),
         FfiConverterString.lower(`confirmedCommand`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Removes an MCP server and its secret-backed values.
+     *
+     * # Errors
+     * Returns `NotFound` or a storage error.
+     */
+    @Throws(McpRuntimeException::class)override fun `removeMcpServer`(`id`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(McpRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_remove_mcp_server(
+        it,
+        
+        FfiConverterString.lower(`id`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Updates one saved MCP server and its secret slots.
+     *
+     * # Errors
+     * Returns a validation, storage, or manager error.
+     */
+    @Throws(McpRuntimeException::class)override fun `updateMcpServer`(`update`: McpServerUpdateInput)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(McpRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_update_mcp_server(
+        it,
+        
+        FfiConverterTypeMcpServerUpdateInput.lower(`update`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Imports every valid server in a pasted MCP config.
+     *
+     * # Errors
+     * Returns an error for invalid JSON or an unsupported top-level config.
+     */
+    @Throws(McpRuntimeException::class)override fun `importMcpConfig`(`text`: kotlin.String, `values`: List<McpEnvEntryInput>): List<McpImportResult> {
+            return FfiConverterSequenceTypeMcpImportResult.lift(
+    callWithHandle {
+    uniffiRustCallWithError(McpRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_import_mcp_config(
+        it,
+        
+        FfiConverterString.lower(`text`),
+        FfiConverterSequenceTypeMcpEnvEntryInput.lower(`values`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Previews a pasted MCP config without storing its values.
+     *
+     * # Errors
+     * Returns an error for invalid JSON or an unsupported top-level config.
+     */
+    @Throws(McpRuntimeException::class)override fun `previewMcpConfig`(`text`: kotlin.String): McpImportPreview {
+            return FfiConverterTypeMcpImportPreview.lift(
+    callWithHandle {
+    uniffiRustCallWithError(McpRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_preview_mcp_config(
+        it,
+        
+        FfiConverterString.lower(`text`),_status)
 }
     }
     )
@@ -17338,7 +17447,7 @@ public interface SessionRuntimeInterface {
     fun `clearMcpEnv`(`toolCallId`: kotlin.String)
     
     /**
-     * Stages secret environment values for one approved MCP add call.
+     * Stages secret values for one approved MCP add or update call.
      *
      * # Errors
      * Returns `EmptyInput` when the call id, names, count, or values are invalid.
@@ -19094,7 +19203,7 @@ open class SessionRuntime: Disposable, AutoCloseable, SessionRuntimeInterface
 
     
     /**
-     * Stages secret environment values for one approved MCP add call.
+     * Stages secret values for one approved MCP add or update call.
      *
      * # Errors
      * Returns `EmptyInput` when the call id, names, count, or values are invalid.
@@ -27332,6 +27441,400 @@ public object FfiConverterTypeMcpHeaderInput: FfiConverterRustBuffer<McpHeaderIn
 
 
 /**
+ * The safe preview of a pasted MCP config.
+ */
+data class McpImportPreview (
+    /**
+     * Servers found in the config.
+     */
+    var `servers`: List<McpImportServer>
+    , 
+    /**
+     * Distinct placeholder names that need values.
+     */
+    var `variables`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpImportPreview: FfiConverterRustBuffer<McpImportPreview> {
+    override fun read(buf: ByteBuffer): McpImportPreview {
+        return McpImportPreview(
+            FfiConverterSequenceTypeMcpImportServer.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: McpImportPreview) = (
+            FfiConverterSequenceTypeMcpImportServer.allocationSize(value.`servers`) +
+            FfiConverterSequenceString.allocationSize(value.`variables`)
+    )
+
+    override fun write(value: McpImportPreview, buf: ByteBuffer) {
+            FfiConverterSequenceTypeMcpImportServer.write(value.`servers`, buf)
+            FfiConverterSequenceString.write(value.`variables`, buf)
+    }
+}
+
+
+
+/**
+ * The result for one imported MCP server.
+ */
+data class McpImportResult (
+    /**
+     * Normalised server name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * Saved server id, when the server was imported.
+     */
+    var `serverId`: kotlin.String?
+    , 
+    /**
+     * A safe per-server problem.
+     */
+    var `problem`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpImportResult: FfiConverterRustBuffer<McpImportResult> {
+    override fun read(buf: ByteBuffer): McpImportResult {
+        return McpImportResult(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: McpImportResult) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`serverId`) +
+            FfiConverterOptionalString.allocationSize(value.`problem`)
+    )
+
+    override fun write(value: McpImportResult, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`serverId`, buf)
+            FfiConverterOptionalString.write(value.`problem`, buf)
+    }
+}
+
+
+
+/**
+ * One server in an MCP import preview.
+ */
+data class McpImportServer (
+    /**
+     * Normalised server name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * http or stdio.
+     */
+    var `transport`: kotlin.String
+    , 
+    /**
+     * URL template or masked command.
+     */
+    var `address`: kotlin.String
+    , 
+    /**
+     * Header slots without values.
+     */
+    var `headers`: List<McpImportSlot>
+    , 
+    /**
+     * Environment slots without values.
+     */
+    var `env`: List<McpImportSlot>
+    , 
+    /**
+     * URL secret slots without values.
+     */
+    var `urlSecrets`: List<McpImportSlot>
+    , 
+    /**
+     * Non-fatal import notes.
+     */
+    var `notes`: List<kotlin.String>
+    , 
+    /**
+     * A problem that keeps this server from importing.
+     */
+    var `problem`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpImportServer: FfiConverterRustBuffer<McpImportServer> {
+    override fun read(buf: ByteBuffer): McpImportServer {
+        return McpImportServer(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeMcpImportSlot.read(buf),
+            FfiConverterSequenceTypeMcpImportSlot.read(buf),
+            FfiConverterSequenceTypeMcpImportSlot.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: McpImportServer) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`transport`) +
+            FfiConverterString.allocationSize(value.`address`) +
+            FfiConverterSequenceTypeMcpImportSlot.allocationSize(value.`headers`) +
+            FfiConverterSequenceTypeMcpImportSlot.allocationSize(value.`env`) +
+            FfiConverterSequenceTypeMcpImportSlot.allocationSize(value.`urlSecrets`) +
+            FfiConverterSequenceString.allocationSize(value.`notes`) +
+            FfiConverterOptionalString.allocationSize(value.`problem`)
+    )
+
+    override fun write(value: McpImportServer, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`transport`, buf)
+            FfiConverterString.write(value.`address`, buf)
+            FfiConverterSequenceTypeMcpImportSlot.write(value.`headers`, buf)
+            FfiConverterSequenceTypeMcpImportSlot.write(value.`env`, buf)
+            FfiConverterSequenceTypeMcpImportSlot.write(value.`urlSecrets`, buf)
+            FfiConverterSequenceString.write(value.`notes`, buf)
+            FfiConverterOptionalString.write(value.`problem`, buf)
+    }
+}
+
+
+
+/**
+ * One secret slot shown in an MCP import preview.
+ */
+data class McpImportSlot (
+    /**
+     * Header, environment, or URL slot name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * Literal text before a secret value.
+     */
+    var `prefix`: kotlin.String
+    , 
+    /**
+     * Whether the person must type a value.
+     */
+    var `needsValue`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpImportSlot: FfiConverterRustBuffer<McpImportSlot> {
+    override fun read(buf: ByteBuffer): McpImportSlot {
+        return McpImportSlot(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: McpImportSlot) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`prefix`) +
+            FfiConverterBoolean.allocationSize(value.`needsValue`)
+    )
+
+    override fun write(value: McpImportSlot, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`prefix`, buf)
+            FfiConverterBoolean.write(value.`needsValue`, buf)
+    }
+}
+
+
+
+/**
+ * One saved secret slot update. `None` keeps the saved value.
+ */
+data class McpSecretUpdate (
+    /**
+     * Slot name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * New value, or `None` to keep the saved value.
+     */
+    var `value`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpSecretUpdate: FfiConverterRustBuffer<McpSecretUpdate> {
+    override fun read(buf: ByteBuffer): McpSecretUpdate {
+        return McpSecretUpdate(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: McpSecretUpdate) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`value`)
+    )
+
+    override fun write(value: McpSecretUpdate, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`value`, buf)
+    }
+}
+
+
+
+/**
+ * An update to one saved MCP server.
+ */
+data class McpServerUpdateInput (
+    /**
+     * Server id.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * New server name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * New HTTP URL template.
+     */
+    var `url`: kotlin.String?
+    , 
+    /**
+     * New stdio command.
+     */
+    var `command`: kotlin.String?
+    , 
+    /**
+     * New stdio arguments.
+     */
+    var `args`: List<kotlin.String>?
+    , 
+    /**
+     * Replacement header group.
+     */
+    var `headers`: List<McpSecretUpdate>?
+    , 
+    /**
+     * Replacement environment group.
+     */
+    var `env`: List<McpSecretUpdate>?
+    , 
+    /**
+     * Replacement URL secret group.
+     */
+    var `urlSecrets`: List<McpSecretUpdate>?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpServerUpdateInput: FfiConverterRustBuffer<McpServerUpdateInput> {
+    override fun read(buf: ByteBuffer): McpServerUpdateInput {
+        return McpServerUpdateInput(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalSequenceString.read(buf),
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.read(buf),
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.read(buf),
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: McpServerUpdateInput) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`url`) +
+            FfiConverterOptionalString.allocationSize(value.`command`) +
+            FfiConverterOptionalSequenceString.allocationSize(value.`args`) +
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.allocationSize(value.`headers`) +
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.allocationSize(value.`env`) +
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.allocationSize(value.`urlSecrets`)
+    )
+
+    override fun write(value: McpServerUpdateInput, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`url`, buf)
+            FfiConverterOptionalString.write(value.`command`, buf)
+            FfiConverterOptionalSequenceString.write(value.`args`, buf)
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.write(value.`headers`, buf)
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.write(value.`env`, buf)
+            FfiConverterOptionalSequenceTypeMcpSecretUpdate.write(value.`urlSecrets`, buf)
+    }
+}
+
+
+
+/**
  * One MCP server shown in settings. Header values are never included.
  */
 data class McpServerView (
@@ -27361,6 +27864,16 @@ data class McpServerView (
     var `displayCommand`: kotlin.String?
     , 
     /**
+     * Saved stdio command without secret values.
+     */
+    var `command`: kotlin.String?
+    , 
+    /**
+     * Saved stdio arguments.
+     */
+    var `args`: List<kotlin.String>
+    , 
+    /**
      * Whether the server is enabled.
      */
     var `enabled`: kotlin.Boolean
@@ -27379,6 +27892,11 @@ data class McpServerView (
      * Saved stdio environment names only.
      */
     var `envNames`: List<kotlin.String>
+    , 
+    /**
+     * Saved URL placeholder names only.
+     */
+    var `urlSecretNames`: List<kotlin.String>
     , 
     /**
      * Cached server tools and their local settings.
@@ -27405,8 +27923,11 @@ public object FfiConverterTypeMcpServerView: FfiConverterRustBuffer<McpServerVie
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceTypeMcpToolView.read(buf),
@@ -27419,10 +27940,13 @@ public object FfiConverterTypeMcpServerView: FfiConverterRustBuffer<McpServerVie
             FfiConverterString.allocationSize(value.`url`) +
             FfiConverterString.allocationSize(value.`transport`) +
             FfiConverterOptionalString.allocationSize(value.`displayCommand`) +
+            FfiConverterOptionalString.allocationSize(value.`command`) +
+            FfiConverterSequenceString.allocationSize(value.`args`) +
             FfiConverterBoolean.allocationSize(value.`enabled`) +
             FfiConverterString.allocationSize(value.`status`) +
             FfiConverterSequenceString.allocationSize(value.`headerNames`) +
             FfiConverterSequenceString.allocationSize(value.`envNames`) +
+            FfiConverterSequenceString.allocationSize(value.`urlSecretNames`) +
             FfiConverterSequenceTypeMcpToolView.allocationSize(value.`tools`)
     )
 
@@ -27432,10 +27956,13 @@ public object FfiConverterTypeMcpServerView: FfiConverterRustBuffer<McpServerVie
             FfiConverterString.write(value.`url`, buf)
             FfiConverterString.write(value.`transport`, buf)
             FfiConverterOptionalString.write(value.`displayCommand`, buf)
+            FfiConverterOptionalString.write(value.`command`, buf)
+            FfiConverterSequenceString.write(value.`args`, buf)
             FfiConverterBoolean.write(value.`enabled`, buf)
             FfiConverterString.write(value.`status`, buf)
             FfiConverterSequenceString.write(value.`headerNames`, buf)
             FfiConverterSequenceString.write(value.`envNames`, buf)
+            FfiConverterSequenceString.write(value.`urlSecretNames`, buf)
             FfiConverterSequenceTypeMcpToolView.write(value.`tools`, buf)
     }
 }
@@ -27547,6 +28074,53 @@ public object FfiConverterTypeMcpToolView: FfiConverterRustBuffer<McpToolView> {
             FfiConverterString.write(value.`description`, buf)
             FfiConverterBoolean.write(value.`enabled`, buf)
             FfiConverterString.write(value.`approval`, buf)
+    }
+}
+
+
+
+/**
+ * A URL placeholder and its secret value.
+ */
+data class McpUrlSecretInput (
+    /**
+     * Placeholder name.
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * Secret value. It is written only to the secret store.
+     */
+    var `value`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpUrlSecretInput: FfiConverterRustBuffer<McpUrlSecretInput> {
+    override fun read(buf: ByteBuffer): McpUrlSecretInput {
+        return McpUrlSecretInput(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: McpUrlSecretInput) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`value`)
+    )
+
+    override fun write(value: McpUrlSecretInput, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`value`, buf)
     }
 }
 
@@ -36750,6 +37324,15 @@ public object FfiConverterTypeLoggingError : FfiConverterRustBuffer<LoggingExcep
 sealed class McpRuntimeException: kotlin.Exception() {
     
     /**
+     * The pasted MCP config is not a supported JSON config.
+     */
+    class InvalidConfig(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
      * The server name is outside the supported form.
      */
     class InvalidName(
@@ -36786,7 +37369,7 @@ sealed class McpRuntimeException: kotlin.Exception() {
     }
     
     /**
-     * More than eight stdio environment entries were supplied.
+     * More than sixteen stdio environment entries were supplied.
      */
     class TooManyEnvironmentEntries(
         ) : McpRuntimeException() {
@@ -36834,6 +37417,87 @@ sealed class McpRuntimeException: kotlin.Exception() {
      * A header value is too large.
      */
     class HeaderTooLong(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A header is reserved for MCP protocol use.
+     */
+    class HeaderDenied(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A URL secret name is invalid.
+     */
+    class InvalidUrlSecretName(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A URL secret value is invalid.
+     */
+    class InvalidUrlSecretValue(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A secret name is used in more than one group.
+     */
+    class DuplicateSecretName(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * URL placeholders and URL secret names differ.
+     */
+    class UrlSecretMismatch(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * A saved secret is absent from the vault.
+     */
+    class SecretMissing(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The server rejected its credentials.
+     */
+    class Unauthorized(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * An edit attempted to change the server transport.
+     */
+    class TransportChange(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * The requested name is already used by another server.
+     */
+    class NameTaken(
         ) : McpRuntimeException() {
         override val message
             get() = ""
@@ -36922,24 +37586,34 @@ public object FfiConverterTypeMcpRuntimeError : FfiConverterRustBuffer<McpRuntim
         
 
         return when(buf.getInt()) {
-            1 -> McpRuntimeException.InvalidName()
-            2 -> McpRuntimeException.InvalidUrl()
-            3 -> McpRuntimeException.InvalidCommand()
-            4 -> McpRuntimeException.ArgumentsTooLong()
-            5 -> McpRuntimeException.TooManyEnvironmentEntries()
-            6 -> McpRuntimeException.InvalidEnvironmentName()
-            7 -> McpRuntimeException.EnvironmentValueTooLong()
-            8 -> McpRuntimeException.InvalidHeaderName()
-            9 -> McpRuntimeException.TooManyHeaders()
-            10 -> McpRuntimeException.HeaderTooLong()
-            11 -> McpRuntimeException.NotFound()
-            12 -> McpRuntimeException.InvalidApproval()
-            13 -> McpRuntimeException.Unavailable()
-            14 -> McpRuntimeException.TestFailed(
+            1 -> McpRuntimeException.InvalidConfig()
+            2 -> McpRuntimeException.InvalidName()
+            3 -> McpRuntimeException.InvalidUrl()
+            4 -> McpRuntimeException.InvalidCommand()
+            5 -> McpRuntimeException.ArgumentsTooLong()
+            6 -> McpRuntimeException.TooManyEnvironmentEntries()
+            7 -> McpRuntimeException.InvalidEnvironmentName()
+            8 -> McpRuntimeException.EnvironmentValueTooLong()
+            9 -> McpRuntimeException.InvalidHeaderName()
+            10 -> McpRuntimeException.TooManyHeaders()
+            11 -> McpRuntimeException.HeaderTooLong()
+            12 -> McpRuntimeException.HeaderDenied()
+            13 -> McpRuntimeException.InvalidUrlSecretName()
+            14 -> McpRuntimeException.InvalidUrlSecretValue()
+            15 -> McpRuntimeException.DuplicateSecretName()
+            16 -> McpRuntimeException.UrlSecretMismatch()
+            17 -> McpRuntimeException.SecretMissing()
+            18 -> McpRuntimeException.Unauthorized()
+            19 -> McpRuntimeException.TransportChange()
+            20 -> McpRuntimeException.NameTaken()
+            21 -> McpRuntimeException.NotFound()
+            22 -> McpRuntimeException.InvalidApproval()
+            23 -> McpRuntimeException.Unavailable()
+            24 -> McpRuntimeException.TestFailed(
                 FfiConverterString.read(buf),
                 )
-            15 -> McpRuntimeException.LinuxModeRequired()
-            16 -> McpRuntimeException.ConfirmationRequired(
+            25 -> McpRuntimeException.LinuxModeRequired()
+            26 -> McpRuntimeException.ConfirmationRequired(
                 FfiConverterString.read(buf),
                 )
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
@@ -36948,6 +37622,10 @@ public object FfiConverterTypeMcpRuntimeError : FfiConverterRustBuffer<McpRuntim
 
     override fun allocationSize(value: McpRuntimeException): ULong {
         return when(value) {
+            is McpRuntimeException.InvalidConfig -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
             is McpRuntimeException.InvalidName -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
@@ -36988,6 +37666,42 @@ public object FfiConverterTypeMcpRuntimeError : FfiConverterRustBuffer<McpRuntim
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is McpRuntimeException.HeaderDenied -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.InvalidUrlSecretName -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.InvalidUrlSecretValue -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.DuplicateSecretName -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.UrlSecretMismatch -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.SecretMissing -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.Unauthorized -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.TransportChange -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.NameTaken -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
             is McpRuntimeException.NotFound -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
@@ -37019,69 +37733,109 @@ public object FfiConverterTypeMcpRuntimeError : FfiConverterRustBuffer<McpRuntim
 
     override fun write(value: McpRuntimeException, buf: ByteBuffer) {
         when(value) {
-            is McpRuntimeException.InvalidName -> {
+            is McpRuntimeException.InvalidConfig -> {
                 buf.putInt(1)
                 Unit
             }
-            is McpRuntimeException.InvalidUrl -> {
+            is McpRuntimeException.InvalidName -> {
                 buf.putInt(2)
                 Unit
             }
-            is McpRuntimeException.InvalidCommand -> {
+            is McpRuntimeException.InvalidUrl -> {
                 buf.putInt(3)
                 Unit
             }
-            is McpRuntimeException.ArgumentsTooLong -> {
+            is McpRuntimeException.InvalidCommand -> {
                 buf.putInt(4)
                 Unit
             }
-            is McpRuntimeException.TooManyEnvironmentEntries -> {
+            is McpRuntimeException.ArgumentsTooLong -> {
                 buf.putInt(5)
                 Unit
             }
-            is McpRuntimeException.InvalidEnvironmentName -> {
+            is McpRuntimeException.TooManyEnvironmentEntries -> {
                 buf.putInt(6)
                 Unit
             }
-            is McpRuntimeException.EnvironmentValueTooLong -> {
+            is McpRuntimeException.InvalidEnvironmentName -> {
                 buf.putInt(7)
                 Unit
             }
-            is McpRuntimeException.InvalidHeaderName -> {
+            is McpRuntimeException.EnvironmentValueTooLong -> {
                 buf.putInt(8)
                 Unit
             }
-            is McpRuntimeException.TooManyHeaders -> {
+            is McpRuntimeException.InvalidHeaderName -> {
                 buf.putInt(9)
                 Unit
             }
-            is McpRuntimeException.HeaderTooLong -> {
+            is McpRuntimeException.TooManyHeaders -> {
                 buf.putInt(10)
                 Unit
             }
-            is McpRuntimeException.NotFound -> {
+            is McpRuntimeException.HeaderTooLong -> {
                 buf.putInt(11)
                 Unit
             }
-            is McpRuntimeException.InvalidApproval -> {
+            is McpRuntimeException.HeaderDenied -> {
                 buf.putInt(12)
                 Unit
             }
-            is McpRuntimeException.Unavailable -> {
+            is McpRuntimeException.InvalidUrlSecretName -> {
                 buf.putInt(13)
                 Unit
             }
-            is McpRuntimeException.TestFailed -> {
+            is McpRuntimeException.InvalidUrlSecretValue -> {
                 buf.putInt(14)
+                Unit
+            }
+            is McpRuntimeException.DuplicateSecretName -> {
+                buf.putInt(15)
+                Unit
+            }
+            is McpRuntimeException.UrlSecretMismatch -> {
+                buf.putInt(16)
+                Unit
+            }
+            is McpRuntimeException.SecretMissing -> {
+                buf.putInt(17)
+                Unit
+            }
+            is McpRuntimeException.Unauthorized -> {
+                buf.putInt(18)
+                Unit
+            }
+            is McpRuntimeException.TransportChange -> {
+                buf.putInt(19)
+                Unit
+            }
+            is McpRuntimeException.NameTaken -> {
+                buf.putInt(20)
+                Unit
+            }
+            is McpRuntimeException.NotFound -> {
+                buf.putInt(21)
+                Unit
+            }
+            is McpRuntimeException.InvalidApproval -> {
+                buf.putInt(22)
+                Unit
+            }
+            is McpRuntimeException.Unavailable -> {
+                buf.putInt(23)
+                Unit
+            }
+            is McpRuntimeException.TestFailed -> {
+                buf.putInt(24)
                 FfiConverterString.write(value.`reason`, buf)
                 Unit
             }
             is McpRuntimeException.LinuxModeRequired -> {
-                buf.putInt(15)
+                buf.putInt(25)
                 Unit
             }
             is McpRuntimeException.ConfirmationRequired -> {
-                buf.putInt(16)
+                buf.putInt(26)
                 FfiConverterString.write(value.`command`, buf)
                 Unit
             }
@@ -42290,6 +43044,38 @@ public object FfiConverterOptionalSequenceString: FfiConverterRustBuffer<List<ko
 /**
  * @suppress
  */
+public object FfiConverterOptionalSequenceTypeMcpSecretUpdate: FfiConverterRustBuffer<List<McpSecretUpdate>?> {
+    override fun read(buf: ByteBuffer): List<McpSecretUpdate>? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterSequenceTypeMcpSecretUpdate.read(buf)
+    }
+
+    override fun allocationSize(value: List<McpSecretUpdate>?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterSequenceTypeMcpSecretUpdate.allocationSize(value)
+        }
+    }
+
+    override fun write(value: List<McpSecretUpdate>?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterSequenceTypeMcpSecretUpdate.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
@@ -43102,6 +43888,118 @@ public object FfiConverterSequenceTypeMcpHeaderInput: FfiConverterRustBuffer<Lis
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeMcpImportResult: FfiConverterRustBuffer<List<McpImportResult>> {
+    override fun read(buf: ByteBuffer): List<McpImportResult> {
+        val len = buf.getInt()
+        return List<McpImportResult>(len) {
+            FfiConverterTypeMcpImportResult.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<McpImportResult>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMcpImportResult.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<McpImportResult>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMcpImportResult.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMcpImportServer: FfiConverterRustBuffer<List<McpImportServer>> {
+    override fun read(buf: ByteBuffer): List<McpImportServer> {
+        val len = buf.getInt()
+        return List<McpImportServer>(len) {
+            FfiConverterTypeMcpImportServer.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<McpImportServer>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMcpImportServer.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<McpImportServer>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMcpImportServer.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMcpImportSlot: FfiConverterRustBuffer<List<McpImportSlot>> {
+    override fun read(buf: ByteBuffer): List<McpImportSlot> {
+        val len = buf.getInt()
+        return List<McpImportSlot>(len) {
+            FfiConverterTypeMcpImportSlot.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<McpImportSlot>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMcpImportSlot.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<McpImportSlot>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMcpImportSlot.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMcpSecretUpdate: FfiConverterRustBuffer<List<McpSecretUpdate>> {
+    override fun read(buf: ByteBuffer): List<McpSecretUpdate> {
+        val len = buf.getInt()
+        return List<McpSecretUpdate>(len) {
+            FfiConverterTypeMcpSecretUpdate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<McpSecretUpdate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMcpSecretUpdate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<McpSecretUpdate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMcpSecretUpdate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeMcpServerView: FfiConverterRustBuffer<List<McpServerView>> {
     override fun read(buf: ByteBuffer): List<McpServerView> {
         val len = buf.getInt()
@@ -43148,6 +44046,34 @@ public object FfiConverterSequenceTypeMcpToolView: FfiConverterRustBuffer<List<M
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeMcpToolView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMcpUrlSecretInput: FfiConverterRustBuffer<List<McpUrlSecretInput>> {
+    override fun read(buf: ByteBuffer): List<McpUrlSecretInput> {
+        val len = buf.getInt()
+        return List<McpUrlSecretInput>(len) {
+            FfiConverterTypeMcpUrlSecretInput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<McpUrlSecretInput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMcpUrlSecretInput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<McpUrlSecretInput>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMcpUrlSecretInput.write(it, buf)
         }
     }
 }

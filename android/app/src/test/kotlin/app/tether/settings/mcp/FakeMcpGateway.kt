@@ -8,11 +8,15 @@ data class ToolCall(
     val approval: String,
 )
 
-/** One call to [FakeMcpGateway.add]. The header values are kept to prove they reach the gateway. */
+/**
+ * One call to [FakeMcpGateway.add]. The header and placeholder values are kept to prove they reach
+ * the gateway. They never go into [FakeMcpGateway.calls].
+ */
 data class AddRequest(
     val name: String,
     val url: String,
     val headers: List<Pair<String, String>>,
+    val urlSecrets: List<Pair<String, String>> = emptyList(),
 )
 
 /** One stdio add request. Environment values use a redacting entry type. */
@@ -22,6 +26,17 @@ data class AddStdioRequest(
     val args: List<String>,
     val environment: List<McpEnvironmentEntry>,
 )
+
+/**
+ * One call to [FakeMcpGateway.importConfig]. The pasted text and the typed values are kept to
+ * prove they reach the gateway. [toString] never shows them.
+ */
+class ConfigImportRequest(
+    val text: String,
+    val values: List<McpEnvironmentEntry>,
+) {
+    override fun toString(): String = "ConfigImportRequest(text=<hidden>, values=<hidden>)"
+}
 
 /** A gateway for unit tests. It keeps servers in memory and records every call. */
 class FakeMcpGateway : McpGateway {
@@ -40,6 +55,9 @@ class FakeMcpGateway : McpGateway {
     /** Every stdio server add request. */
     val addStdioRequests = mutableListOf<AddStdioRequest>()
 
+    /** Every update, in order. [McpServerUpdate] hides its values in toString. */
+    val updateRequests = mutableListOf<McpServerUpdate>()
+
     /** Throws this from the next call of any kind, then clears itself. */
     var failNext: Exception? = null
 
@@ -51,6 +69,18 @@ class FakeMcpGateway : McpGateway {
 
     /** The id [add] returns. */
     var nextId: String = DEFAULT_ID
+
+    /** Every config import, in order. */
+    val importRequests = mutableListOf<ConfigImportRequest>()
+
+    /** The preview [previewConfig] returns. */
+    var previewResult: McpImportPreview = McpImportPreview(emptyList(), emptyList())
+
+    /** The rows [importConfig] returns. */
+    var importResults: List<McpImportResult> = emptyList()
+
+    /** Server ids whose [test] call fails. Other ids still connect. */
+    val failingTestIds = mutableSetOf<String>()
 
     /** The count returned by the next stdio or HTTPS test. */
     var confirmationCommand: String? = null
@@ -72,10 +102,25 @@ class FakeMcpGateway : McpGateway {
         name: String,
         url: String,
         headers: List<McpHeader>,
+        urlSecrets: List<McpUrlSecret>,
     ): String {
         record("add")
-        addRequests += AddRequest(name, url, headers.map { it.name to it.value })
+        addRequests +=
+            AddRequest(
+                name,
+                url,
+                headers.map { it.name to it.value },
+                urlSecrets.map { it.name to it.value },
+            )
         return nextId
+    }
+
+    override fun update(update: McpServerUpdate) {
+        record("update:${update.id}")
+        updateRequests += update
+        serverList.replaceAll {
+            if (it.id == update.id) it.copy(name = update.name, url = update.url ?: it.url) else it
+        }
     }
 
     override fun addStdio(
@@ -146,10 +191,25 @@ class FakeMcpGateway : McpGateway {
             failTest = null
             throw it
         }
+        if (id in failingTestIds) throw McpFailure(McpProblem.TestFailed)
         this.confirmationCommand?.let { command ->
             if (confirmedCommand != command) throw McpConfirmationRequired(command)
         }
         return testToolCount
+    }
+
+    override fun previewConfig(text: String): McpImportPreview {
+        record("previewConfig")
+        return previewResult
+    }
+
+    override fun importConfig(
+        text: String,
+        values: List<McpEnvironmentEntry>,
+    ): List<McpImportResult> {
+        record("importConfig")
+        importRequests += ConfigImportRequest(text, values)
+        return importResults
     }
 
     companion object {

@@ -131,3 +131,16 @@ fn a_percent_encoded_key_name_is_redacted_when_it_cannot_be_stored() {
     assert!(!server.address.contains("ninth"));
     assert!(server.problem.is_some());
 }
+
+#[test]
+fn a_placeholder_that_cannot_be_used_blocks_the_server_and_stays_in_the_url() {
+    for placeholder in ["${API-KEY}", "${config:apiKey}"] {
+        let text = format!(
+            r#"{{"mcpServers":{{"remote":{{"url":"https://example.test/{placeholder}/mcp"}}}}}}"#
+        );
+        let server = parse(&text);
+
+        assert!(server.problem.is_some());
+        assert!(server.url.contains(placeholder));
+    }
+}

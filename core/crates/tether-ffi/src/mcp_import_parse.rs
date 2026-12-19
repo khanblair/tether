@@ -159,7 +159,13 @@ fn parse_http(object: &Map<String, Value>, server: &mut ParsedServer, variables:
         set_problem(&mut server.problem, "MCP server URL must be a string");
         return;
     };
-    server.url = url::parse_url(url, &mut server.url_secrets, &mut server.notes, variables);
+    server.url = url::parse_url(
+        url,
+        &mut server.url_secrets,
+        &mut server.notes,
+        &mut server.problem,
+        variables,
+    );
     let (headers, problem) = read_slots(
         object.get("headers"),
         "header",

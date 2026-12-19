@@ -118,9 +118,16 @@ private fun PasteStep(
     onPaste: () -> Unit,
 ) {
     IntroText()
-    state.previewProblem?.let {
+    // A failed import returns to this step, so both problems show here.
+    val problem =
+        when {
+            state.previewProblem != null -> R.string.mcp_import_preview_failed
+            state.importProblem != null -> R.string.mcp_import_failed
+            else -> null
+        }
+    problem?.let {
         InlineBanner(
-            text = stringResource(R.string.mcp_import_preview_failed),
+            text = stringResource(it),
             tone = BannerTone.Danger,
             actionLabel = stringResource(R.string.mcp_dismiss),
             onAction = callbacks.onDismissProblem,
@@ -178,14 +185,6 @@ private fun PreviewStep(
     callbacks: ImportMcpConfigCallbacks,
     onPasteValue: (String) -> Unit,
 ) {
-    state.importProblem?.let {
-        InlineBanner(
-            text = stringResource(R.string.mcp_import_failed),
-            tone = BannerTone.Danger,
-            actionLabel = stringResource(R.string.mcp_dismiss),
-            onAction = callbacks.onDismissProblem,
-        )
-    }
     if (preview.servers.isEmpty()) {
         InlineBanner(
             text = stringResource(R.string.mcp_import_no_servers),

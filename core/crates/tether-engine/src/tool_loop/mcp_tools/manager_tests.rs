@@ -238,3 +238,27 @@ async fn assert_stdio_state_reset(manager: &McpManager) {
     assert!(state.session.is_none());
     assert!(state.cached_at.is_none());
 }
+
+#[tokio::test]
+async fn upsert_installs_the_new_definition_when_closing_the_old_session_fails() {
+    let transport =
+        ScriptedTransport::new(vec![initialize(), empty_reply(202), listing(2, "read")]);
+    let manager = McpManager::with_transport_factory(
+        vec![server()],
+        Arc::new({
+            let transport = Arc::clone(&transport);
+            move |_| Ok(transport.clone() as Arc<dyn McpTransport>)
+        }),
+    );
+    manager
+        .refresh("server-1", &CancellationToken::new())
+        .await
+        .unwrap();
+    let mut changed = server();
+    changed.url = "https://new.example.test/mcp".into();
+
+    manager.upsert(changed).await.unwrap();
+
+    assert_eq!(manager.status("server-1"), Some(McpServerStatus::NotTried));
+    assert_eq!(manager.cached_tools("server-1"), Vec::new());
+}

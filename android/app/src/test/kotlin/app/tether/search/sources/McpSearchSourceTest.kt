@@ -10,9 +10,13 @@ import app.tether.settings.mcp.McpApproval
 import app.tether.settings.mcp.McpEnvironmentEntry
 import app.tether.settings.mcp.McpGateway
 import app.tether.settings.mcp.McpHeader
+import app.tether.settings.mcp.McpImportPreview
+import app.tether.settings.mcp.McpImportResult
 import app.tether.settings.mcp.McpServer
+import app.tether.settings.mcp.McpServerUpdate
 import app.tether.settings.mcp.McpStatus
 import app.tether.settings.mcp.McpTool
+import app.tether.settings.mcp.McpUrlSecret
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -178,7 +182,10 @@ private class ListingMcpGateway(
         name: String,
         url: String,
         headers: List<McpHeader>,
+        urlSecrets: List<McpUrlSecret>,
     ): String = error("not used")
+
+    override fun update(update: McpServerUpdate) = error("not used")
 
     override fun addStdio(
         name: String,
@@ -210,4 +217,11 @@ private class ListingMcpGateway(
         id: String,
         confirmedCommand: String,
     ): Int = error("not used")
+
+    override fun previewConfig(text: String): McpImportPreview = error("not used")
+
+    override fun importConfig(
+        text: String,
+        values: List<McpEnvironmentEntry>,
+    ): List<McpImportResult> = error("not used")
 }

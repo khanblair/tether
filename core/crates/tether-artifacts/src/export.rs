@@ -3,7 +3,7 @@ use crate::export_docx::docx;
 use crate::export_image::{png, svg};
 use crate::export_pdf::pdf;
 use crate::export_pptx::pptx;
-use crate::export_sheet::{csv, xlsx};
+use crate::export_sheet::{csv, csv_text, xlsx};
 use crate::export_table_xlsx::xlsx_table;
 use crate::model::Artifact;
 use crate::payload::{ArtifactPayload, DocBlock, TextFormat, TextPayload};
@@ -95,6 +95,9 @@ fn export_text(
     payload: &TextPayload,
     format: ExportFormat,
 ) -> Result<Vec<u8>, ArtifactError> {
+    if payload.format == TextFormat::Table && format == ExportFormat::Csv {
+        return Ok(csv_text(&payload.text));
+    }
     let matches = matches!(
         (payload.format, format),
         (

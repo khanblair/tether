@@ -12,6 +12,8 @@ data class AddMcpServerCallbacks(
     val onToggleReveal: (Int) -> Unit,
     val onAddHeader: () -> Unit,
     val onRemoveHeader: (Int) -> Unit,
+    val onUrlSecretValueChange: (Int, String) -> Unit,
+    val onToggleUrlSecretReveal: (Int) -> Unit,
     val onAdd: () -> Unit,
     val onDismissProblem: () -> Unit,
 )

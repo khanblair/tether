@@ -50,6 +50,8 @@ fun AddMcpServerRoute(
                 onToggleReveal = viewModel::toggleReveal,
                 onAddHeader = viewModel::addHeader,
                 onRemoveHeader = viewModel::removeHeader,
+                onUrlSecretValueChange = viewModel::onUrlSecretValueChange,
+                onToggleUrlSecretReveal = viewModel::toggleUrlSecretReveal,
                 onAdd = viewModel::add,
                 onDismissProblem = viewModel::dismissProblem,
             )
@@ -64,7 +66,8 @@ fun AddMcpServerSheet(
     callbacks: AddMcpServerCallbacks,
     onDone: () -> Unit,
 ) {
-    TetherSheet(title = stringResource(R.string.mcp_add_title), onDismiss = onDone) {
+    val title = if (state.editing) R.string.mcp_edit_title else R.string.mcp_add_title
+    TetherSheet(title = stringResource(title), onDismiss = onDone) {
         AddMcpServerForm(state = state, callbacks = callbacks, onDone = onDone)
     }
 }
@@ -94,6 +97,7 @@ internal fun AddMcpServerForm(
             )
         }
         NameAndAddress(state = state, callbacks = callbacks, editable = editable)
+        UrlSecretFields(state = state, callbacks = callbacks, editable = editable)
         Text(
             text = stringResource(R.string.mcp_add_headers_title),
             style = MaterialTheme.typography.labelLarge,
@@ -106,7 +110,13 @@ internal fun AddMcpServerForm(
             color = TetherTheme.colors.text2,
         )
         state.headers.forEachIndexed { index, draft ->
-            HeaderFields(index = index, draft = draft, editable = editable, callbacks = callbacks)
+            HeaderFields(
+                index = index,
+                draft = draft,
+                savedNames = state.savedHeaderNames,
+                editable = editable,
+                callbacks = callbacks,
+            )
         }
         if (editable && state.canAddHeader) {
             TetherTextButton(
@@ -117,7 +127,10 @@ internal fun AddMcpServerForm(
         }
         if (state.addedId == null) {
             PrimaryButton(
-                label = stringResource(R.string.mcp_add_server),
+                label =
+                    stringResource(
+                        if (state.editing) R.string.mcp_edit_save else R.string.mcp_add_server,
+                    ),
                 onClick = callbacks.onAdd,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = state.canAdd,
@@ -170,16 +183,65 @@ private fun NameAndAddress(
     )
 }
 
+/**
+ * One field per `${NAME}` placeholder in the address, labelled with the name. A saved name in
+ * edit mode may stay empty.
+ */
+@Composable
+private fun UrlSecretFields(
+    state: AddMcpServerUiState,
+    callbacks: AddMcpServerCallbacks,
+    editable: Boolean,
+) {
+    state.urlSecrets.forEachIndexed { index, draft ->
+        val broken = draft.value.isNotEmpty() && !isValidHeaderValue(draft.value)
+        val keepable = draft.name in state.savedUrlSecretNames
+        SecretField(
+            value = draft.value,
+            onValueChange = { callbacks.onUrlSecretValueChange(index, it) },
+            label = draft.name,
+            revealed = draft.revealed,
+            onToggleReveal = if (editable) ({ callbacks.onToggleUrlSecretReveal(index) }) else null,
+            revealLabel = stringResource(R.string.mcp_add_reveal),
+            hideLabel = stringResource(R.string.mcp_add_hide),
+            pasteLabel = stringResource(R.string.mcp_add_paste),
+            hint =
+                if (broken) {
+                    null
+                } else {
+                    keepOrRule(draft.value, keepable, R.string.mcp_add_url_secret_hint)
+                },
+            error = if (broken) stringResource(R.string.mcp_add_header_value_rule) else null,
+            enabled = editable,
+        )
+    }
+}
+
+/** The support line of a secret field: the keep hint for a saved name, else [ruleRes]. */
+@Composable
+private fun keepOrRule(
+    value: String,
+    keepable: Boolean,
+    ruleRes: Int,
+): String =
+    if (value.isEmpty() && keepable) {
+        stringResource(R.string.mcp_edit_keep_hint)
+    } else {
+        stringResource(ruleRes)
+    }
+
 /** One header row: its name, its value in a [SecretField], and a remove button. */
 @Composable
 private fun HeaderFields(
     index: Int,
     draft: HeaderDraft,
+    savedNames: List<String>,
     editable: Boolean,
     callbacks: AddMcpServerCallbacks,
 ) {
     val nameBroken = draft.name.isNotEmpty() && !isValidHeaderName(draft.name)
     val valueBroken = draft.value.isNotEmpty() && !isValidHeaderValue(draft.value)
+    val keepable = savedNames.any { it.equals(draft.name, ignoreCase = true) }
     val toggle = { callbacks.onToggleReveal(index) }
     Column(verticalArrangement = Arrangement.spacedBy(TetherSpace.space2)) {
         TetherTextField(
@@ -203,7 +265,12 @@ private fun HeaderFields(
             revealLabel = stringResource(R.string.mcp_add_reveal),
             hideLabel = stringResource(R.string.mcp_add_hide),
             pasteLabel = stringResource(R.string.mcp_add_paste),
-            hint = if (valueBroken) null else stringResource(R.string.mcp_add_header_value_rule),
+            hint =
+                if (valueBroken) {
+                    null
+                } else {
+                    keepOrRule(draft.value, keepable, R.string.mcp_add_header_value_rule)
+                },
             error = if (valueBroken) stringResource(R.string.mcp_add_header_value_rule) else null,
             enabled = editable,
         )
@@ -224,7 +291,8 @@ private fun AddedResult(
     state: AddMcpServerUiState,
     onDone: () -> Unit,
 ) {
-    InlineBanner(text = stringResource(R.string.mcp_add_saved), tone = BannerTone.Success)
+    val saved = if (state.editing) R.string.mcp_edit_saved else R.string.mcp_add_saved
+    InlineBanner(text = stringResource(saved), tone = BannerTone.Success)
     when (val result = state.testResult) {
         null ->
             Text(

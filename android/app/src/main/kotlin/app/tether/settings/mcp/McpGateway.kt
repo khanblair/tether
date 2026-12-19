@@ -4,6 +4,7 @@ import app.tether.core.generated.McpEnvEntryInput
 import app.tether.core.generated.McpHeaderInput
 import app.tether.core.generated.McpRuntime
 import app.tether.core.generated.McpRuntimeException
+import app.tether.core.generated.McpUrlSecretInput
 
 /**
  * What the MCP screens need from the Rust core. Every call blocks, so callers run it off the main
@@ -13,12 +14,22 @@ interface McpGateway {
     /** Every saved server, with its cached tools. Header values are never included. */
     fun servers(): List<McpServer>
 
-    /** Saves a server and its headers, and returns the new server's id. */
+    /**
+     * Saves a server, its headers, and its address placeholder values, and returns the new
+     * server's id.
+     */
     fun add(
         name: String,
         url: String,
         headers: List<McpHeader>,
+        urlSecrets: List<McpUrlSecret>,
     ): String
+
+    /**
+     * Saves changes to a saved server. A null group in [update] is left alone. Values that are
+     * null keep the saved value.
+     */
+    fun update(update: McpServerUpdate)
 
     /** Saves a stdio server and its secret environment values, returning its id. */
     fun addStdio(
@@ -56,6 +67,21 @@ interface McpGateway {
         id: String,
         confirmedCommand: String,
     ): Int
+
+    /**
+     * Parses a pasted MCP config on the device and returns what it would import. A literal key
+     * in [text] is never part of the result.
+     */
+    fun previewConfig(text: String): McpImportPreview
+
+    /**
+     * Imports every valid server in [text]. [values] holds one typed value per placeholder name.
+     * A literal key in [text] goes straight to the secret store.
+     */
+    fun importConfig(
+        text: String,
+        values: List<McpEnvironmentEntry>,
+    ): List<McpImportResult>
 }
 
 /**
@@ -74,13 +100,30 @@ class CoreMcpGateway(
         name: String,
         url: String,
         headers: List<McpHeader>,
+        urlSecrets: List<McpUrlSecret>,
     ): String =
         guard {
             core.addMcpServer(
                 name,
                 url,
                 headers.map { McpHeaderInput(it.name, it.value) },
+                urlSecrets.map { McpUrlSecretInput(it.name, it.value) },
             )
+        }
+
+    override fun update(update: McpServerUpdate) = guard { core.updateMcpServer(update.toCore()) }
+
+    override fun previewConfig(text: String): McpImportPreview =
+        guard { core.previewMcpConfig(text).toModel() }
+
+    override fun importConfig(
+        text: String,
+        values: List<McpEnvironmentEntry>,
+    ): List<McpImportResult> =
+        guard {
+            core
+                .importMcpConfig(text, values.map { McpEnvEntryInput(it.name, it.value) })
+                .map { it.toModel() }
         }
 
     override fun addStdio(

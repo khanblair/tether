@@ -3,6 +3,7 @@ package app.tether.nav
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -17,10 +18,14 @@ import app.tether.settings.mcp.AddMcpServerRoute
 import app.tether.settings.mcp.AddMcpServerViewModel
 import app.tether.settings.mcp.AddStdioMcpServerRoute
 import app.tether.settings.mcp.AddStdioMcpServerViewModel
+import app.tether.settings.mcp.ImportMcpConfigRoute
+import app.tether.settings.mcp.ImportMcpConfigViewModel
+import app.tether.settings.mcp.McpServer
 import app.tether.settings.mcp.McpServerDetailScreen
 import app.tether.settings.mcp.McpServerDetailViewModel
 import app.tether.settings.mcp.McpServersScreen
 import app.tether.settings.mcp.McpServersViewModel
+import app.tether.settings.mcp.McpTransport
 
 private const val MCP_SERVER_ROUTE = "settings/mcp/{serverId}"
 
@@ -36,15 +41,74 @@ internal fun NavGraphBuilder.mcpRoutes(
         MCP_SERVER_ROUTE,
         arguments = listOf(navArgument("serverId") { type = NavType.StringType }),
     ) { entry ->
-        val serverId = entry.arguments?.getString("serverId").orEmpty()
-        McpServerDetailScreen(
+        McpServerDetailRoute(module, nav, entry.arguments?.getString("serverId").orEmpty())
+    }
+}
+
+/**
+ * One server's detail screen, with its edit sheet. The sheet opens over the detail screen, and a
+ * save reloads the server. Each open gets a new view model, so a second edit starts clean.
+ */
+@Composable
+private fun McpServerDetailRoute(
+    module: AppModule,
+    nav: TetherNav,
+    serverId: String,
+) {
+    val detail: McpServerDetailViewModel =
+        viewModel(
+            key = serverId,
+            factory = McpServerDetailViewModel.factory(serverId, module.mcpGateway),
+        )
+    var editing by remember { mutableStateOf<McpServer?>(null) }
+    var editSession by remember { mutableIntStateOf(0) }
+    McpServerDetailScreen(
+        viewModel = detail,
+        onBack = nav::back,
+        onRemoved = nav::back,
+        onEdit = { server ->
+            editSession += 1
+            editing = server
+        },
+    )
+    editing?.let { server ->
+        McpEditSheet(
+            module = module,
+            server = server,
+            key = "edit-$serverId-$editSession",
+            onDone = {
+                editing = null
+                detail.reload()
+            },
+        )
+    }
+}
+
+/** The edit sheet for [server]: the stdio form for a stdio server, the HTTPS form otherwise. */
+@Composable
+private fun McpEditSheet(
+    module: AppModule,
+    server: McpServer,
+    key: String,
+    onDone: () -> Unit,
+) {
+    if (server.transport == McpTransport.Stdio) {
+        AddStdioMcpServerRoute(
             viewModel =
                 viewModel(
-                    key = serverId,
-                    factory = McpServerDetailViewModel.factory(serverId, module.mcpGateway),
+                    key = key,
+                    factory = AddStdioMcpServerViewModel.factory(module.mcpGateway, server),
                 ),
-            onBack = nav::back,
-            onRemoved = nav::back,
+            onDone = onDone,
+        )
+    } else {
+        AddMcpServerRoute(
+            viewModel =
+                viewModel(
+                    key = key,
+                    factory = AddMcpServerViewModel.factory(module.mcpGateway, server),
+                ),
+            onDone = onDone,
         )
     }
 }
@@ -59,6 +123,8 @@ private fun McpListRoute(
         viewModel(factory = McpServersViewModel.factory(module.mcpGateway))
     var adding by remember { mutableStateOf(false) }
     var addingStdio by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
+    var importSession by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(list) {
         list.reload()
         onPauseOrDispose {}
@@ -69,12 +135,29 @@ private fun McpListRoute(
         onOpenServer = { nav.open(mcpServerPath(it)) },
         onAddServer = { adding = true },
         onAddStdioServer = { addingStdio = true },
+        onImportConfig = {
+            importSession += 1
+            importing = true
+        },
     )
     if (adding) {
         AddMcpServerRoute(
             viewModel = viewModel(factory = AddMcpServerViewModel.factory(module.mcpGateway)),
             onDone = {
                 adding = false
+                list.reload()
+            },
+        )
+    }
+    if (importing) {
+        ImportMcpConfigRoute(
+            viewModel =
+                viewModel(
+                    key = "import-$importSession",
+                    factory = ImportMcpConfigViewModel.factory(module.mcpGateway),
+                ),
+            onDone = {
+                importing = false
                 list.reload()
             },
         )

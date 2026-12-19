@@ -33,8 +33,8 @@ fn port_scanner_scans_only_a_bounded_carry_for_a_long_line() {
 
     for chunk in line.chunks(4 * 1024) {
         let text = std::str::from_utf8(chunk).expect("ASCII chunk");
-        let (_, scanned) = scanner.scan_chunk(text);
-        maximum_scan = maximum_scan.max(scanned);
+        let (_, work) = scanner.scan_chunk(text);
+        maximum_scan = maximum_scan.max(work);
     }
 
     assert!(maximum_scan <= 4 * 1024 + PORT_SCAN_CARRY_CAP);

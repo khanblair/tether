@@ -20,7 +20,7 @@ fn fixture(text: &str) -> TempDir {
     let dir = std::env::temp_dir().join(format!(
         "tether-workspace-edit-{}-{}",
         std::process::id(),
-        ulid::Ulid::new()
+        ulid::Ulid::generate()
     ));
     fs::create_dir(&dir).unwrap();
     fs::write(dir.join("file.txt"), text).unwrap();

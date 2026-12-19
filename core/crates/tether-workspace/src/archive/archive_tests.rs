@@ -14,7 +14,7 @@ struct Dir(PathBuf);
 
 impl Dir {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("tether-archive-{}", ulid::Ulid::new()));
+        let path = std::env::temp_dir().join(format!("tether-archive-{}", ulid::Ulid::generate()));
         fs::create_dir_all(&path).unwrap();
         Self(fs::canonicalize(path).unwrap())
     }
@@ -234,7 +234,7 @@ fn an_entry_written_through_a_symlink_entry_rejects_the_whole_archive() {
     ] {
         let zip = dir.0.join("links.zip");
         build_zip(&zip, &items);
-        let dest = dir.sub(&format!("d{}", ulid::Ulid::new()));
+        let dest = dir.sub(&format!("d{}", ulid::Ulid::generate()));
         assert!(matches!(
             extract(&zip, &dest),
             Err(ArchiveError::InvalidEntryName)
@@ -288,7 +288,7 @@ fn entry_count_total_size_and_file_size_limits_apply() {
         ],
     );
     let run = |limits: ExtractLimits| {
-        let dest = dir.sub(&format!("d{}", ulid::Ulid::new()));
+        let dest = dir.sub(&format!("d{}", ulid::Ulid::generate()));
         let result = extract_zip(&zip, &dest, &limits, &|| false, false);
         assert!(listing(&dest).is_empty() || result.is_ok());
         result
@@ -385,7 +385,7 @@ fn strip_single_top_level_only_drops_a_shared_folder() {
     let strip = |items: &[Item<'_>]| {
         let zip = dir.0.join("s.zip");
         build_zip(&zip, items);
-        let dest = dir.sub(&format!("d{}", ulid::Ulid::new()));
+        let dest = dir.sub(&format!("d{}", ulid::Ulid::generate()));
         extract_zip(&zip, &dest, &ExtractLimits::default(), &|| false, true).unwrap();
         listing(&dest)
     };

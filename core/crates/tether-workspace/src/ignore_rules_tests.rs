@@ -11,7 +11,7 @@ struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!("tether-ignore-{}", ulid::Ulid::new()));
+        let root = std::env::temp_dir().join(format!("tether-ignore-{}", ulid::Ulid::generate()));
         fs::create_dir_all(&root).unwrap();
         Self(root)
     }

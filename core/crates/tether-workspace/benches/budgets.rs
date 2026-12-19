@@ -46,7 +46,7 @@ fn run() -> Result<(), String> {
 }
 
 fn create_fixture() -> Result<WorkspaceFixture, String> {
-    let path = std::env::temp_dir().join(format!("tether-workspace-bench-{}", Ulid::new()));
+    let path = std::env::temp_dir().join(format!("tether-workspace-bench-{}", Ulid::generate()));
     fs::create_dir(&path).map_err(|error| format!("create fixture: {error}"))?;
     for number in 0..FILE_COUNT {
         let name = format!("file-{number:05}.txt");

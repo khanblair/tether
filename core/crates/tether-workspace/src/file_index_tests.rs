@@ -13,7 +13,7 @@ const NEEDLE: &str = "needle";
 
 #[test]
 fn scan_glob_and_grep_respect_root_ignore() {
-    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::new()));
+    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::generate()));
     fs::create_dir_all(root.join("src")).unwrap();
     fs::create_dir_all(root.join(".git")).unwrap();
     fs::write(root.join(".gitignore"), "*.log\n").unwrap();
@@ -34,7 +34,7 @@ fn scan_glob_and_grep_respect_root_ignore() {
 
 #[test]
 fn scan_excludes_git_metadata_inside_nested_checkouts() {
-    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::new()));
+    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::generate()));
     fs::create_dir_all(root.join("vendor/repo/.git")).unwrap();
     fs::write(root.join("vendor/repo/.git/config"), "needle\n").unwrap();
     fs::write(root.join("vendor/repo/source.rs"), "needle\n").unwrap();
@@ -53,7 +53,7 @@ fn scan_excludes_git_metadata_inside_nested_checkouts() {
 fn scan_ignores_external_gitignore_symlink() {
     use std::os::unix::fs::symlink;
 
-    let fixture = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::new()));
+    let fixture = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::generate()));
     let root = fixture.join("workspace");
     fs::create_dir(&fixture).unwrap();
     fs::create_dir(&root).unwrap();
@@ -85,7 +85,7 @@ fn scan_ignores_external_gitignore_symlink() {
 
 #[test]
 fn grep_skips_binary_and_keeps_later_text_hits() {
-    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::new()));
+    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::generate()));
     fs::create_dir(&root).unwrap();
     fs::write(root.join("a.bin"), [0xff, 0xfe, 0x00]).unwrap();
     fs::write(root.join("b.txt"), "first\nneedle\n").unwrap();
@@ -103,7 +103,7 @@ fn grep_skips_binary_and_keeps_later_text_hits() {
 
 #[test]
 fn is_ignored_resolves_folders_against_the_project_root() {
-    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::new()));
+    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::generate()));
     fs::create_dir_all(root.join("src/nested")).unwrap();
     fs::create_dir_all(root.join("out/deep")).unwrap();
     fs::create_dir_all(root.join("empty")).unwrap();
@@ -124,7 +124,7 @@ fn is_ignored_resolves_folders_against_the_project_root() {
 
 /// Creates an empty workspace folder under the system temp folder.
 fn fixture_root() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::new()));
+    let root = std::env::temp_dir().join(format!("tether-index-{}", ulid::Ulid::generate()));
     fs::create_dir_all(&root).unwrap();
     root
 }

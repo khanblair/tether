@@ -4,7 +4,7 @@ use std::path::Path;
 use crate::PathGuard;
 
 fn fixture() -> (std::path::PathBuf, PathGuard) {
-    let root = std::env::temp_dir().join(format!("tether-guard-{}", ulid::Ulid::new()));
+    let root = std::env::temp_dir().join(format!("tether-guard-{}", ulid::Ulid::generate()));
     fs::create_dir_all(root.join("nested")).unwrap();
     fs::write(root.join("nested/file.txt"), b"text").unwrap();
     let guard = PathGuard::new(&root).unwrap();

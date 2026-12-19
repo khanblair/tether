@@ -374,6 +374,33 @@ fn update_prepare_formats_exact_cards_and_keeps_groups_optional() {
     let parsed: McpUpdateRequest = serde_json::from_value(header.payload).unwrap();
     assert!(parsed.secret_headers.is_some());
     assert!(parsed.env_names.is_none());
+    assert_eq!(
+        parsed.approved_address,
+        Some("https://saved.example/mcp".into())
+    );
+}
+
+#[test]
+fn update_payload_round_trips_the_approved_address() {
+    let handler = McpAddHandler::new(fake(true));
+    let call = prepare_update_call(&handler, r#"{"name":"docs","rename_to":"manuals"}"#).unwrap();
+    let request: McpUpdateRequest = serde_json::from_value(call.payload).unwrap();
+    let round_trip: McpUpdateRequest =
+        serde_json::from_value(serde_json::to_value(&request).unwrap()).unwrap();
+
+    assert_eq!(round_trip, request);
+}
+
+#[test]
+fn update_rejects_a_model_supplied_approved_address() {
+    let handler = McpAddHandler::new(fake(true));
+    let error = prepare_update_call(
+        &handler,
+        r#"{"name":"docs","rename_to":"manuals","approved_address":"https://saved.example/mcp"}"#,
+    )
+    .unwrap_err();
+
+    assert!(error.contains("unknown field"));
 }
 
 #[test]

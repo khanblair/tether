@@ -22,6 +22,9 @@ const UPDATE_SCHEMA: &str = r#"{"type":"object","properties":{"name":{"type":"st
 pub struct McpUpdateRequest {
     /// The saved server name.
     pub name: String,
+    /// The safe saved address shown on the approval card.
+    #[serde(default)]
+    pub approved_address: Option<String>,
     /// A replacement saved name.
     pub rename_to: Option<String>,
     /// A replacement HTTP URL template.
@@ -62,11 +65,12 @@ pub(super) fn prepare_update(
     adder: &Arc<dyn McpServerAdder>,
     args_json: &str,
 ) -> Result<PreparedCall, String> {
-    let request = parse_request(&parse_object(args_json)?)?;
+    let mut request = parse_request(&parse_object(args_json)?)?;
     let saved = adder
         .saved_address(&request.name)
         .ok_or_else(|| "No MCP server with that name is saved".to_owned())?;
     let target = update_target(&request, &saved);
+    request.approved_address = Some(saved);
     Ok(PreparedCall {
         tool: UPDATE_TOOL.to_owned(),
         effect: Effect::McpAdd,
@@ -107,6 +111,7 @@ fn parse_request(object: &Map<String, Value>) -> Result<McpUpdateRequest, String
     ensure_update_changes(&raw, headers_present)?;
     Ok(McpUpdateRequest {
         name: raw.name,
+        approved_address: None,
         rename_to: raw.rename_to,
         url: raw.url,
         command: raw.command,

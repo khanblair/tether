@@ -69,7 +69,10 @@ impl McpManager {
             state.definition.tool_settings = definition.tool_settings;
             return Ok(());
         }
-        close_session(&mut state).await?;
+        // The new definition is already saved. A failed close of the old connection
+        // (for example a revoked key) must not stop it from being installed.
+        drop(close_session(&mut state).await);
+        state.session = None;
         state.definition = definition;
         state.status = if state.definition.enabled {
             McpServerStatus::NotTried

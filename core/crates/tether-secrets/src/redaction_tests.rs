@@ -40,6 +40,216 @@ fn ordinary_text_is_kept() {
 }
 
 #[test]
+fn midline_authorization_headers_are_hidden_in_both_quote_styles() {
+    let redactor = Redactor::default();
+    for quote in ['\'', '"'] {
+        let input = format!("curl -H {quote}Authorization: Bearer abc123{quote} https://x");
+        let expected = format!("curl -H {quote}[REDACTED]{quote} https://x");
+        assert_eq!(redactor.redact(&input), expected);
+    }
+}
+
+#[test]
+fn proxy_authorization_headers_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("curl -H 'Proxy-Authorization: Basic proxy123' https://x"),
+        "curl -H '[REDACTED]' https://x"
+    );
+}
+
+#[test]
+fn x_api_key_headers_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("curl -H 'x-api-key: api123' https://x"),
+        "curl -H '[REDACTED]' https://x"
+    );
+}
+
+#[test]
+fn cookie_headers_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("curl -H 'Cookie: session=abc123' https://x"),
+        "curl -H '[REDACTED]' https://x"
+    );
+}
+
+#[test]
+fn set_cookie_headers_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("curl -H 'Set-Cookie: session=abc123' https://x"),
+        "curl -H '[REDACTED]' https://x"
+    );
+}
+
+#[test]
+fn header_words_without_values_are_kept() {
+    let redactor = Redactor::default();
+    let input = concat!(
+        "Bearer and Cookie are ordinary words. ",
+        "Authorization: Bearer\n",
+        "Proxy-Authorization: Basic\n",
+        "x-api-key: \n",
+        "Cookie: \n",
+        "Set-Cookie: "
+    );
+    assert_eq!(redactor.redact(input), input);
+}
+
+#[test]
+fn bare_url_credentials_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("https://url-token-made-up@host.invalid/path"),
+        "https://[REDACTED]@host.invalid/path"
+    );
+}
+
+#[test]
+fn ordinary_urls_without_credentials_are_kept() {
+    let redactor = Redactor::default();
+    let input = "https://host.invalid/path?a=b";
+    assert_eq!(redactor.redact(input), input);
+}
+
+#[test]
+fn google_access_tokens_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("ya29.made-up-google-access-token_12345"),
+        "[REDACTED]"
+    );
+}
+
+#[test]
+fn google_access_prefix_without_a_value_is_kept() {
+    let redactor = Redactor::default();
+    assert_eq!(redactor.redact("ya29."), "ya29.");
+}
+
+#[test]
+fn google_refresh_tokens_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("1//made-up-google-refresh-token_12345"),
+        "[REDACTED]"
+    );
+}
+
+#[test]
+fn google_refresh_prefix_without_a_value_is_kept() {
+    let redactor = Redactor::default();
+    assert_eq!(redactor.redact("1//"), "1//");
+}
+
+#[test]
+fn telegram_bot_tokens_are_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi"),
+        "[REDACTED]"
+    );
+}
+
+#[test]
+fn short_telegram_bot_tokens_are_kept() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh"),
+        "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh"
+    );
+}
+
+#[test]
+fn discord_bot_tokens_are_hidden() {
+    let redactor = Redactor::default();
+    let token = "M12345678901234567890.abcDEF_1234567890.XyZ_1234567890";
+    assert_eq!(redactor.redact(token), "[REDACTED]");
+}
+
+#[test]
+fn discord_tokens_with_the_wrong_first_character_are_kept() {
+    let redactor = Redactor::default();
+    let token = "P12345678901234567890.abcDEF_1234567890.XyZ_1234567890";
+    assert_eq!(redactor.redact(token), token);
+}
+
+#[test]
+fn registered_values_of_four_and_seven_characters_are_hidden() {
+    for value in ["four", "seven77"] {
+        let mut redactor = Redactor::default();
+        redactor.register(&Secret::from_text(value));
+        assert_eq!(
+            redactor.redact(&format!("value={value}")),
+            "value=[REDACTED]"
+        );
+    }
+}
+
+#[test]
+fn registered_values_shorter_than_four_characters_are_kept() {
+    let mut redactor = Redactor::default();
+    redactor.register(&Secret::from_text("abc"));
+    assert_eq!(redactor.redact("value=abc"), "value=abc");
+}
+
+#[test]
+fn stream_redaction_keeps_a_midline_header_whole() {
+    let prefix = "P".repeat(300);
+    let value = "a".repeat(500);
+    let input = format!("{prefix}curl -H 'Authorization: Bearer {value}' https://x");
+    let split = prefix.len() + 30;
+    let expected = format!("{prefix}curl -H '***' https://x");
+    assert_stream_shape_split(&input, split, &expected);
+}
+
+#[test]
+fn stream_redaction_covers_a_split_google_access_token() {
+    let token = "ya29.made-up-google-access-token_12345";
+    let input = format!("{}{}", "P".repeat(400), token);
+    assert_stream_shape_split(&input, input.len() - 7, &format!("{}***", "P".repeat(400)));
+}
+
+#[test]
+fn stream_redaction_covers_a_split_discord_token() {
+    let token = "M12345678901234567890.abcDEF_1234567890.XyZ_1234567890";
+    let prefix = "P".repeat(400);
+    let input = format!("{prefix} {token}");
+    assert_stream_shape_split(&input, input.len() - 9, &format!("{prefix} ***"));
+}
+
+#[test]
+fn stream_redaction_covers_a_split_url_credential() {
+    // The held tail ends inside the user and password, which sit before 300 more characters.
+    let prefix = "P".repeat(400);
+    let user = format!("{}:{}", "u".repeat(100), "q".repeat(100));
+    let after = format!("host.invalid/{}", "z".repeat(300));
+    let input = format!("{prefix}https://{user}@{after}");
+    let expected = format!("{prefix}https://***@{after}");
+    assert_stream_shape_split(&input, input.len() - 5, &expected);
+}
+
+#[test]
+fn stream_redaction_covers_a_split_telegram_token() {
+    let token = format!("123456789:{}", "A".repeat(35));
+    let prefix = "P".repeat(400);
+    let input = format!("{prefix} {token}");
+    assert_stream_shape_split(&input, input.len() - 20, &format!("{prefix} ***"));
+}
+
+#[test]
+fn stream_redaction_keeps_an_unquoted_midline_header_whole() {
+    let prefix = "P".repeat(300);
+    let value = "a".repeat(500);
+    let input = format!("{prefix}failed Authorization: Bearer {value} end");
+    let split = prefix.len() + "failed Authorization: Bearer ".len() + 40;
+    assert_stream_shape_split(&input, split, &format!("{prefix}failed ***"));
+}
+
+#[test]
 fn multibyte_lines_are_kept_without_panicking() {
     let redactor = Redactor::default();
     for line in [
@@ -247,5 +457,71 @@ fn assert_three_chunk_split(case: &StreamCase<'_>, first: usize, second: usize) 
             &case.input[first..second],
             &case.input[second..],
         ],
+    );
+}
+
+fn assert_stream_shape_split(input: &str, split: usize, expected: &str) {
+    let redactor = std::sync::Arc::new(Redactor::default());
+    let mut stream = redactor.stream();
+    let mut output = stream.push(&input[..split]);
+    output.push_str(&stream.push(&input[split..]));
+    output.push_str(&stream.finish());
+    assert_eq!(output, expected);
+}
+
+#[test]
+fn an_unquoted_midline_header_is_hidden_to_the_end_of_the_line() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("request failed Authorization: Bearer abc123def456 and more"),
+        "request failed [REDACTED]"
+    );
+    assert_eq!(
+        redactor.redact("x Authorization: Basic dXNlcjpwYXNz tail\nnext line"),
+        "x [REDACTED]\nnext line"
+    );
+    assert_eq!(
+        redactor.redact("see Cookie: sid=abc; other=xyz end"),
+        "see [REDACTED]"
+    );
+    assert_eq!(
+        redactor.redact("sent x-api-key: abc123def456 then more"),
+        "sent [REDACTED] then more"
+    );
+}
+
+#[test]
+fn a_url_with_credentials_after_a_clean_url_is_still_hidden() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("first https://example.com/ok then https://user:pass@host.test/x"),
+        "first https://example.com/ok then https://[REDACTED]@host.test/x"
+    );
+    assert_eq!(
+        redactor.redact("first https://example.com/ok then https://tok123456789@host.test/x"),
+        "first https://example.com/ok then https://[REDACTED]@host.test/x"
+    );
+}
+
+#[test]
+fn an_at_sign_in_a_url_path_or_query_is_not_a_credential() {
+    let redactor = Redactor::default();
+    for input in [
+        "https://registry.npmjs.org/@types/node/-/node.tgz",
+        "http://localhost:3000/@vite/client",
+        "https://example.org/x?email=a@b.com",
+        "https://cdn.example/npm/@scope/pkg#a@b",
+        "clone ssh://git@github.com/owner/repo.git",
+    ] {
+        assert_eq!(redactor.redact(input), input);
+    }
+}
+
+#[test]
+fn only_the_authority_is_masked_when_the_path_also_has_an_at_sign() {
+    let redactor = Redactor::default();
+    assert_eq!(
+        redactor.redact("https://user:pass@host.test/@scope/pkg"),
+        "https://[REDACTED]@host.test/@scope/pkg"
     );
 }

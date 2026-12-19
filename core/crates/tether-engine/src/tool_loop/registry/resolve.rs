@@ -23,6 +23,16 @@ pub(super) fn tool_name<'a>(owners: &HashMap<String, usize>, name: &'a str) -> O
     }
 }
 
+impl ToolRegistry {
+    pub(super) fn owner_of(&self, tool: &str) -> Option<usize> {
+        self.owners.get(tool).copied().or_else(|| {
+            self.handlers
+                .iter()
+                .position(|handler| handler.serves(tool))
+        })
+    }
+}
+
 pub(super) fn unknown_tool() -> BoxFuture<'static, Result<ToolOutput, String>> {
     Box::pin(std::future::ready(Err("unknown tool".to_owned())))
 }

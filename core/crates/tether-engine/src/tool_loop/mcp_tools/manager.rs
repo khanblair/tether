@@ -54,6 +54,10 @@ pub struct McpServerDefinition {
     pub enabled: bool,
     /// Sensitive request headers.
     pub headers: Vec<(String, Secret)>,
+    /// Sensitive URL placeholder values.
+    pub url_secrets: Vec<(String, Secret)>,
+    /// Whether one or more saved values are missing.
+    pub secrets_missing: bool,
     /// Local stdio configuration, when this is not an HTTP server.
     pub stdio: Option<StdioServerConfig>,
     /// Per-tool settings.
@@ -135,6 +139,11 @@ pub(super) fn server_config(definition: &McpServerDefinition) -> McpServerConfig
             .iter()
             .map(|(name, secret)| (name.clone(), Secret::new(secret.expose().to_vec())))
             .collect(),
+        url_secrets: definition
+            .url_secrets
+            .iter()
+            .map(|(name, secret)| (name.clone(), Secret::new(secret.expose().to_vec())))
+            .collect(),
     }
 }
 
@@ -196,6 +205,9 @@ pub(super) fn now_ms() -> u64 {
 #[cfg(test)]
 #[path = "approval_tests.rs"]
 mod approval_tests;
+#[cfg(test)]
+#[path = "definition_tests.rs"]
+mod definition_tests;
 #[cfg(test)]
 #[path = "manager_tests.rs"]
 mod manager_tests;

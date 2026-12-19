@@ -49,6 +49,8 @@ mod late_tools_tests;
 #[cfg(test)]
 mod mcp_add_loop_tests;
 #[cfg(test)]
+mod mcp_update_loop_tests;
+#[cfg(test)]
 mod network_tests;
 #[cfg(test)]
 mod offload_tests;

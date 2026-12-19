@@ -103,6 +103,8 @@ fn stdio_auto_definition() -> McpServerDefinition {
         url: String::new(),
         enabled: true,
         headers: Vec::new(),
+        url_secrets: Vec::new(),
+        secrets_missing: false,
         stdio: Some(StdioServerConfig {
             name: "local".into(),
             command: "node".into(),

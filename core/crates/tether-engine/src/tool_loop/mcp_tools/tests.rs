@@ -82,6 +82,8 @@ pub(super) fn server() -> McpServerDefinition {
         url: "https://example.test/mcp".into(),
         enabled: true,
         headers: vec![("Authorization".into(), Secret::from_text("secret"))],
+        url_secrets: Vec::new(),
+        secrets_missing: false,
         stdio: None,
         tool_settings: Vec::new(),
     }
@@ -343,6 +345,8 @@ async fn stdio_server_lists_calls_and_restarts_once_after_exit() {
         url: String::new(),
         enabled: true,
         headers: Vec::new(),
+        url_secrets: Vec::new(),
+        secrets_missing: false,
         stdio: Some(StdioServerConfig {
             name: "local".into(),
             command: "node".into(),

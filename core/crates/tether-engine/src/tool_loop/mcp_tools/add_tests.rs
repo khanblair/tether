@@ -39,6 +39,24 @@ impl McpServerAdder for FakeAdder {
         let outcome = self.outcome.lock().unwrap().clone();
         Box::pin(async move { outcome })
     }
+
+    fn update_server<'a>(
+        &'a self,
+        _request: McpUpdateRequest,
+        _tool_call_id: &'a ToolCallId,
+        _cancel: CancellationToken,
+    ) -> crate::BoxFuture<'a, Result<McpAddOutcome, String>> {
+        let outcome = self.outcome.lock().unwrap().clone();
+        Box::pin(async move { outcome })
+    }
+
+    fn saved_address(&self, name: &str) -> Option<String> {
+        match name {
+            "docs" => Some("https://saved.example/mcp".to_owned()),
+            "local" => Some("TOKEN=<secret> node server.js".to_owned()),
+            _ => None,
+        }
+    }
 }
 
 fn fake(available: bool) -> Arc<FakeAdder> {
@@ -56,9 +74,17 @@ fn fake(available: bool) -> Arc<FakeAdder> {
 }
 
 fn prepare_call(handler: &McpAddHandler, args: &str) -> Result<PreparedCall, String> {
+    prepare_tool(handler, "mcp_add_server", args)
+}
+
+fn prepare_update_call(handler: &McpAddHandler, args: &str) -> Result<PreparedCall, String> {
+    prepare_tool(handler, "mcp_update_server", args)
+}
+
+fn prepare_tool(handler: &McpAddHandler, name: &str, args: &str) -> Result<PreparedCall, String> {
     let root = tempfile::tempdir().unwrap();
     let guard = PathGuard::new(root.path()).unwrap();
-    handler.prepare("mcp_add_server", args, &PrepareContext { guard: &guard })
+    handler.prepare(name, args, &PrepareContext { guard: &guard })
 }
 
 fn rejects(args: &str, message: &str) {
@@ -221,6 +247,136 @@ fn prepare_rejects_secret_and_unknown_fields() {
 }
 
 #[test]
+fn prepare_accepts_secret_headers_and_url_placeholders() {
+    let handler = McpAddHandler::new(fake(true));
+    let call = prepare_call(
+        &handler,
+        r#"{"name":"docs","url":"https://example.test/mcp/${TOKEN}","secret_headers":[{"name":"Authorization","prefix":"Bearer "}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        call.target,
+        "https://example.test/mcp/${TOKEN}\nsecret Authorization | header, sent as: Bearer <secret>\nsecret TOKEN | in the URL as ${TOKEN}"
+    );
+}
+
+#[test]
+fn prepare_rejects_secret_header_values_and_unknown_item_keys() {
+    for item in [
+        r#"{"name":"Authorization","value":"key"}"#,
+        r#"{"name":"Authorization","scheme":"Bearer "}"#,
+    ] {
+        rejects(
+            &format!(r#"{{"name":"docs","url":"https://example.test","secret_headers":[{item}]}}"#),
+            "Secrets are never passed to this tool.",
+        );
+    }
+}
+
+#[test]
+fn prepare_rejects_reserved_headers_in_mixed_case() {
+    rejects(
+        r#"{"name":"docs","url":"https://example.test","secret_headers":[{"name":"CoNtEnT-TyPe"}]}"#,
+        "reserved",
+    );
+}
+
+#[test]
+fn prepare_rejects_duplicate_secret_names_across_groups() {
+    rejects(
+        r#"{"name":"docs","url":"https://example.test/mcp/${TOKEN}","secret_headers":[{"name":"token"}]}"#,
+        "unique",
+    );
+}
+
+#[test]
+fn prepare_rejects_url_placeholders_in_the_host_or_scheme() {
+    rejects(
+        r#"{"name":"docs","url":"https://${HOST}/mcp"}"#,
+        "outside the host",
+    );
+    rejects(
+        r#"{"name":"docs","url":"https${SCHEME}://example.test/mcp"}"#,
+        "outside the host",
+    );
+    rejects(
+        r#"{"name":"docs","url":"https://example.test/mcp/${TOKEN"}"#,
+        "stray",
+    );
+}
+
+#[test]
+fn prepare_rejects_bad_prefixes_and_too_many_headers() {
+    rejects(
+        r#"{"name":"docs","url":"https://example.test","secret_headers":[{"name":"X-Key","prefix":"Bearer\u0001"}]}"#,
+        "printable",
+    );
+    let headers = (0..9)
+        .map(|index| serde_json::json!({"name": format!("X-Key-{index}")}))
+        .collect::<Vec<_>>();
+    rejects(
+        &serde_json::json!({"name":"docs","url":"https://example.test","secret_headers":headers})
+            .to_string(),
+        "at most 8",
+    );
+}
+
+#[test]
+fn prepare_rejects_headers_on_a_stdio_add() {
+    rejects(
+        r#"{"name":"local","command":"node","secret_headers":[{"name":"Authorization"}]}"#,
+        "only valid for HTTP",
+    );
+}
+
+#[test]
+fn update_prepare_rejects_no_change_and_two_addresses() {
+    let handler = McpAddHandler::new(fake(true));
+    assert!(
+        prepare_update_call(&handler, r#"{"name":"docs"}"#)
+            .unwrap_err()
+            .contains("changes nothing")
+    );
+    assert!(
+        prepare_update_call(
+            &handler,
+            r#"{"name":"docs","url":"https://new.test","command":"node"}"#,
+        )
+        .unwrap_err()
+        .contains("not both")
+    );
+}
+
+#[test]
+fn update_prepare_formats_exact_cards_and_keeps_groups_optional() {
+    let handler = McpAddHandler::new(fake(true));
+    let header = prepare_update_call(
+        &handler,
+        r#"{"name":"docs","secret_headers":[{"name":"Authorization","prefix":"Bearer "}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        header.target,
+        "update docs: address unchanged, https://saved.example/mcp\nsecret Authorization | header, sent as: Bearer <secret>"
+    );
+    let stdio = prepare_update_call(
+        &handler,
+        r#"{"name":"local","command":"node","args":["server.js"],"env_names":["TOKEN"]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        stdio.target,
+        "update local: node server.js\nsecret TOKEN | environment variable"
+    );
+    let no_slots =
+        prepare_update_call(&handler, r#"{"name":"docs","url":"https://new.test/mcp"}"#).unwrap();
+    assert_eq!(no_slots.target, "update docs: https://new.test/mcp");
+    let parsed: McpUpdateRequest = serde_json::from_value(header.payload).unwrap();
+    assert!(parsed.secret_headers.is_some());
+    assert!(parsed.env_names.is_none());
+}
+
+#[test]
 fn stdio_is_refused_without_linux_but_http_still_works() {
     let handler = McpAddHandler::new(fake(false));
     assert!(
@@ -282,6 +438,7 @@ async fn execute_adds_once_with_the_request_and_tool_call_id() {
             name: "docs".into(),
             target: McpAddTarget::Http {
                 url: "https://example.test".into(),
+                headers: Vec::new(),
             },
         }
     );
@@ -393,5 +550,57 @@ fn mcp_add_rules_stay_ask_even_with_matching_rules() {
             }
         ),
         Decision::Ask
+    );
+}
+
+#[test]
+fn update_needs_command_and_args_together() {
+    let handler = McpAddHandler::new(fake(true));
+    for args in [
+        r#"{"name":"local","command":"node"}"#,
+        r#"{"name":"local","args":["--flag"]}"#,
+    ] {
+        assert!(
+            prepare_update_call(&handler, args)
+                .unwrap_err()
+                .contains("command and args together"),
+            "{args}"
+        );
+    }
+    let both =
+        prepare_update_call(&handler, r#"{"name":"local","command":"node","args":[]}"#).unwrap();
+    assert_eq!(both.target, "update local: node");
+}
+
+#[test]
+fn update_card_names_a_rename() {
+    let handler = McpAddHandler::new(fake(true));
+    let call = prepare_update_call(&handler, r#"{"name":"docs","rename_to":"manuals"}"#).unwrap();
+    assert_eq!(
+        call.target,
+        "update docs (rename to manuals): address unchanged, https://saved.example/mcp"
+    );
+}
+
+#[tokio::test]
+async fn update_reports_why_the_test_failed() {
+    let adder = fake(true);
+    *adder.outcome.lock().unwrap() = Ok(McpAddOutcome {
+        server_id: "server-1".into(),
+        name: "docs".into(),
+        tool_names: Vec::new(),
+        test: McpTestOutcome::Failed("The server refused the credentials. Check the key.".into()),
+    });
+    let handler = McpAddHandler::new(adder);
+    let call = prepare_update_call(
+        &handler,
+        r#"{"name":"docs","secret_headers":[{"name":"Authorization","prefix":"Bearer "}]}"#,
+    )
+    .unwrap();
+    let output = execute_one(&handler, call).await.unwrap();
+    assert!(
+        output
+            .text
+            .contains("test failed: The server refused the credentials")
     );
 }

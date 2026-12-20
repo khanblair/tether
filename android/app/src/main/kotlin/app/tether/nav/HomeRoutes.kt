@@ -297,7 +297,6 @@ private fun SessionsRoute(
         )
     val state by model.state.collectAsStateWithLifecycle()
     val rename = sessionRenameViewModel(module.sessionGateway)
-    val newSession = rememberNewSessionLauncher(module, nav)
     LifecycleResumeEffect(model) {
         model.refresh()
         onPauseOrDispose {}
@@ -315,12 +314,11 @@ private fun SessionsRoute(
                 onOpenMenu = nav::openDrawer,
                 onOpenSession = { nav.open("session/${Uri.encode(it)}") },
                 onOpenAbout = { nav.go(Route.About) },
-                onNewSession = newSession::start,
+                onNewSession = nav::newChat,
                 onRename = { rename.start(it.id, it.title) },
             ),
     )
     SessionRenameHost(rename = rename, onRenamed = model::refresh)
-    NewSessionPicker(newSession)
 }
 
 /** The route for each new-project choice. */

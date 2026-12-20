@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.core.generated.DrawerVisibilityView
 import app.tether.design.Clock
@@ -48,6 +50,7 @@ import app.tether.design.components.ListRow
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.SessionRow
 import app.tether.design.components.ShowMoreRow
+import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.hiddenBeyond
 import app.tether.design.components.limitedTo
@@ -69,7 +72,6 @@ private data class Destination(
 private val DESTINATIONS =
     listOf(
         Destination(Route.Projects, R.string.drawer_projects, TetherIcons.Folder),
-        Destination(Route.Sessions, R.string.drawer_sessions_destination, TetherIcons.Activity),
         Destination(Route.Runs, R.string.drawer_runs, TetherIcons.Terminal),
         Destination(Route.Cost, R.string.drawer_usage, TetherIcons.ChartColumn),
         Destination(Route.Artifacts, R.string.drawer_artifacts, TetherIcons.FileText),
@@ -205,16 +207,22 @@ private fun DrawerList(
     var pinnedOpen by rememberSaveable { mutableStateOf(true) }
     var recentsOpen by rememberSaveable { mutableStateOf(false) }
     LazyColumn(modifier = modifier.fillMaxWidth()) {
-        destinationItems(currentRoute, attentionCount, visibility, links)
+        destinationItems(currentRoute, visibility, links)
+        item {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = TetherSpace.space2),
+                thickness = TetherBorder.hairline,
+                color = TetherTheme.colors.line,
+            )
+        }
         if (visibility.sessions) {
-            item {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = TetherSpace.space2),
-                    thickness = TetherBorder.hairline,
-                    color = TetherTheme.colors.line,
-                )
-            }
             pinnedItems(lists.pinned, pinnedOpen, { pinnedOpen = !pinnedOpen }, now, actions)
+        }
+        // The one way into the Sessions screen, so it stays when the lists below are hidden.
+        sessionsHeader(if (visibility.attention) attentionCount else 0) {
+            links.onDestination(Route.Sessions)
+        }
+        if (visibility.sessions) {
             val recentsToggle = ListToggle(recentsOpen) { recentsOpen = !recentsOpen }
             recentItems(lists, recentsToggle, now, links, actions)
         }
@@ -223,7 +231,6 @@ private fun DrawerList(
 
 private fun LazyListScope.destinationItems(
     currentRoute: String?,
-    attentionCount: Int,
     visibility: DrawerVisibilityView,
     links: DrawerLinks,
 ) {
@@ -233,7 +240,6 @@ private fun LazyListScope.destinationItems(
             icon = destination.icon,
             selected = currentRoute == destination.route.path,
             onClick = { links.onDestination(destination.route) },
-            badge = destination.badgeFor(attentionCount),
         )
     }
     if (visibility.skills) {
@@ -277,7 +283,6 @@ private fun LazyListScope.recentItems(
     links: DrawerLinks,
     actions: DrawerSessionActions,
 ) {
-    item(key = "recents-title") { SectionTitle(text = stringResource(R.string.drawer_recents)) }
     if (lists.recent.isEmpty()) {
         item(key = "recents-empty") {
             Text(
@@ -362,7 +367,6 @@ private fun DrawerSessionRow(
 private fun Destination.visible(visibility: DrawerVisibilityView): Boolean =
     when (route) {
         Route.Projects -> visibility.projects
-        Route.Sessions -> visibility.attention
         Route.Cost -> visibility.cost
         Route.Runs -> visibility.runs
         Route.Artifacts -> visibility.artifacts
@@ -370,6 +374,42 @@ private fun Destination.visible(visibility: DrawerVisibilityView): Boolean =
         else -> true
     }
 
-/** The count shown beside Sessions, when any session needs the user. */
-private fun Destination.badgeFor(attentionCount: Int): String? =
-    if (route == Route.Sessions && attentionCount > 0) attentionCount.toString() else null
+/**
+ * The Sessions header: the one way into the Sessions screen. It shows how many sessions need the
+ * person, when any do, and a chevron that says it opens a screen.
+ */
+private fun LazyListScope.sessionsHeader(
+    attentionCount: Int,
+    onOpen: () -> Unit,
+) {
+    item(key = "sessions-header") {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = TetherSize.touchMin)
+                    .clickable(role = Role.Button, onClick = onOpen)
+                    .semantics(mergeDescendants = true) {}
+                    .padding(end = TetherSpace.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionTitle(
+                text = stringResource(R.string.drawer_sessions_destination),
+                modifier = Modifier.weight(1f),
+            )
+            if (attentionCount > 0) {
+                Text(
+                    text = attentionCount.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TetherTheme.colors.text2,
+                )
+                Spacer(Modifier.width(TetherSpace.space2))
+            }
+            TetherIcon(
+                icon = TetherIcons.ChevronRight,
+                contentDescription = null,
+                tint = TetherTheme.colors.text3,
+            )
+        }
+    }
+}

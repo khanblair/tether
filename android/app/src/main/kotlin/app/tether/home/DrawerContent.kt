@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -38,7 +37,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import app.tether.R
 import app.tether.core.generated.DrawerVisibilityView
 import app.tether.design.Clock
@@ -50,7 +48,6 @@ import app.tether.design.components.ListRow
 import app.tether.design.components.SectionTitle
 import app.tether.design.components.SessionRow
 import app.tether.design.components.ShowMoreRow
-import app.tether.design.components.TetherIcon
 import app.tether.design.components.TetherIconButton
 import app.tether.design.components.hiddenBeyond
 import app.tether.design.components.limitedTo
@@ -373,43 +370,3 @@ private fun Destination.visible(visibility: DrawerVisibilityView): Boolean =
         Route.Schedules -> visibility.schedules
         else -> true
     }
-
-/**
- * The Sessions header: the one way into the Sessions screen. It shows how many sessions need the
- * person, when any do, and a chevron that says it opens a screen.
- */
-private fun LazyListScope.sessionsHeader(
-    attentionCount: Int,
-    onOpen: () -> Unit,
-) {
-    item(key = "sessions-header") {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = TetherSize.touchMin)
-                    .clickable(role = Role.Button, onClick = onOpen)
-                    .semantics(mergeDescendants = true) {}
-                    .padding(end = TetherSpace.space4),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionTitle(
-                text = stringResource(R.string.drawer_sessions_destination),
-                modifier = Modifier.weight(1f),
-            )
-            if (attentionCount > 0) {
-                Text(
-                    text = attentionCount.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TetherTheme.colors.text2,
-                )
-                Spacer(Modifier.width(TetherSpace.space2))
-            }
-            TetherIcon(
-                icon = TetherIcons.ChevronRight,
-                contentDescription = null,
-                tint = TetherTheme.colors.text3,
-            )
-        }
-    }
-}

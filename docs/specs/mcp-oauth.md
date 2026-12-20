@@ -72,7 +72,7 @@ Every file stays at 400 lines or fewer. The Android app opens the URL with `Inte
 
 - The server detail screen shows a Needs sign in row with a Sign in button, and Sign out on a connected one.
 - The client ID sheet has two fields (client ID, secret) and says which host asks for them and which redirect address to register (`http://127.0.0.1/callback`).
-- While the browser is open the row reads Waiting for sign in, with Cancel.
+- While the browser is open the row reads Waiting for you to finish in your browser, with Cancel.
 - Strings go in `strings.xml` (sentence case, no em-dashes).
 
 ## 8. Agent rules

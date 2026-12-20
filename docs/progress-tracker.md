@@ -775,6 +775,7 @@ Full list with defaults in product-scope.md section 11 and mobile.md section 15.
 
 | Date | Doc | Change |
 |---|---|---|
+| 2026-12-20 | architecture, security-review, project-structure | P13-44: the legacy HTTP+SSE transport, its fallback order, and the endpoint origin rule. |
 | 2026-12-20 | architecture, security-review, project-structure | P13-42 and P13-43: keys in URL paths and fragments, the rule for unusable placeholders, and the in-memory protocol era cache. |
 | 2026-12-20 | specs/mcp-oauth (new), build-plan, progress-tracker | Decisions D101 (legacy SSE, era cache in memory) and D102 (MCP OAuth). Tasks P13-42 to P13-45 and the OAuth spec. |
 | 2026-12-20 | progress-tracker | Tasks P13-33 to P13-35, P13-40, and P13-41 marked Done after their pull requests merged (#286, #308, #311). Device check rows added for P13-40 and P13-41. |

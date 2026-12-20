@@ -141,7 +141,7 @@ fn a_bad_server_does_not_stop_other_servers() {
 #[test]
 fn imports_a_valid_server_without_values_for_a_skipped_server() {
     let (runtime, _, _) = runtime(Path::new("/tmp"));
-    let text = r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"sse","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#;
+    let text = r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"ws","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#;
     let values = vec![McpEnvEntryInput {
         name: "A".into(),
         value: "value-a".into(),
@@ -156,7 +156,7 @@ fn imports_a_valid_server_without_values_for_a_skipped_server() {
     );
     assert_eq!(
         result_problem(&results, "old"),
-        "legacy SSE and WebSocket servers are not supported"
+        "WebSocket servers are not supported"
     );
     assert_eq!(runtime.list_mcp_servers().unwrap().len(), 1);
 }

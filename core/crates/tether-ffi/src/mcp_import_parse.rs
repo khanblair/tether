@@ -146,12 +146,9 @@ fn transport_kind(object: &Map<String, Value>) -> (&'static str, Option<&'static
         .or_else(|| object.get("transport"))
         .and_then(Value::as_str);
     match raw {
-        Some("http" | "streamable-http") => ("http", None),
+        Some("http" | "streamable-http" | "sse") => ("http", None),
         Some("stdio") => ("stdio", None),
-        Some("sse" | "ws") => (
-            "http",
-            Some("legacy SSE and WebSocket servers are not supported"),
-        ),
+        Some("ws") => ("http", Some("WebSocket servers are not supported")),
         Some(_) => ("stdio", Some("MCP transport is not supported")),
         None if object.contains_key("command") => ("stdio", None),
         None if object.contains_key("url") || object.contains_key("serverUrl") => ("http", None),

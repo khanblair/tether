@@ -56,7 +56,7 @@ struct RawUpdate {
 pub(super) fn update_spec() -> ToolSpec {
     ToolSpec {
         name: UPDATE_TOOL.to_owned(),
-        description: "Update a saved MCP server by name. For a local server send command and args together. Read the official docs for the exact header name and scheme. Prefer a header or environment variable over a key in the URL. OAuth-only and legacy SSE-only servers are not supported. Send secret names only, never pasted keys. A pasted key is in the chat history, so the person may want to rotate it. Map Authorization: \"Bearer ${API_KEY}\" to header Authorization with prefix \"Bearer \".".to_owned(),
+        description: "Update a saved MCP server by name. For a local server send command and args together. Read the official docs for the exact header name and scheme. Prefer a header or environment variable over a key in the URL. OAuth-only servers are not supported. Send secret names only, never pasted keys. A pasted key is in the chat history, so the person may want to rotate it. Map Authorization: \"Bearer ${API_KEY}\" to header Authorization with prefix \"Bearer \".".to_owned(),
         input_schema_json: UPDATE_SCHEMA.to_owned(),
     }
 }

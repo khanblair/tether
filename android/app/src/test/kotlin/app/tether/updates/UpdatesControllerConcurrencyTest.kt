@@ -54,7 +54,10 @@ class UpdatesControllerConcurrencyTest {
         }
     }
 
-    private fun checkCalls() = gateway.calls.count { it.startsWith("check") }
+    // A synchronized list guards single calls only. Iterating it needs the lock, because the
+    // controller thread appends while the test thread counts.
+    private fun checkCalls() =
+        synchronized(gateway.calls) { gateway.calls.count { it.startsWith("check") } }
 
     @Test
     fun a_cancel_lost_while_the_download_starts_is_asked_again_until_the_call_returns() {

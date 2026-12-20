@@ -116,6 +116,7 @@ fn stdio_auto_definition() -> McpServerDefinition {
             env: Vec::new(),
             cwd: None,
         }),
+        bearer: None,
         tool_settings: vec![McpToolSetting {
             tool_name: "echo".into(),
             enabled: true,

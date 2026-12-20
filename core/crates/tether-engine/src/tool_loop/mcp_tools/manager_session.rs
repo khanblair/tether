@@ -5,7 +5,7 @@ use super::{
     server_config, stdio_config,
 };
 use std::sync::Arc;
-use tether_mcp::{McpConnection, McpSession, McpTool, McpToolList};
+use tether_mcp::{McpConnection, McpError, McpSession, McpTool, McpToolList, OAuthTransport};
 use tokio_util::sync::CancellationToken;
 
 #[expect(
@@ -66,7 +66,7 @@ impl McpManager {
             Err(error) => {
                 let text = error.to_string();
                 drop(close_session(state).await);
-                state.status = McpServerStatus::Failed(text.clone());
+                state.status = status_for_error(&error, text.clone());
                 Err(Self::stdio_failure(state, text))
             }
         }
@@ -87,6 +87,14 @@ impl McpManager {
             let transport = (self.factory)(&config).inspect_err(|error| {
                 state.status = McpServerStatus::Failed(error.clone());
             })?;
+            let transport = if let Some(bearer) = state.definition.bearer.as_ref() {
+                let origin = tether_mcp::origin_for_url(&state.definition.url)
+                    .ok_or_else(|| "MCP server URL is invalid".to_owned())?;
+                Arc::new(OAuthTransport::new(transport, Arc::clone(bearer), origin))
+                    as Arc<dyn tether_mcp::McpTransport>
+            } else {
+                transport
+            };
             (
                 tether_mcp::McpServer::Http(config),
                 McpConnection::Http(transport),
@@ -102,7 +110,13 @@ impl McpManager {
             |result| result.map_err(|error| error.to_string()),
         );
         connected.map_err(|error| {
-            state.status = McpServerStatus::Failed(error.clone());
+            let needs_sign_in = error.starts_with("MCP server ")
+                && error.contains(tether_mcp::MCP_SIGN_IN_REQUIRED);
+            state.status = if needs_sign_in {
+                McpServerStatus::NeedsSignIn
+            } else {
+                McpServerStatus::Failed(error.clone())
+            };
             Self::stdio_failure(state, error)
         })
     }
@@ -117,5 +131,13 @@ impl McpManager {
         } else {
             error
         }
+    }
+}
+
+fn status_for_error(error: &McpError, text: String) -> McpServerStatus {
+    if matches!(error, McpError::AuthRequired { .. }) {
+        McpServerStatus::NeedsSignIn
+    } else {
+        McpServerStatus::Failed(text)
     }
 }

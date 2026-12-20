@@ -16,6 +16,7 @@ use crate::tool_loop::{ExecuteContext, PrepareContext, PreparedCall, ToolHandler
 
 const ADD_TOOL: &str = "mcp_add_server";
 const LIST_TOOL: &str = "mcp_list_servers";
+pub(super) const SAVED_NEEDS_SIGN_IN_TEXT: &str = "Saved. This server needs sign in. Ask the person to open Settings, MCP servers, and tap Sign in. Do not ask for a token.";
 pub(crate) const SECRET_ERROR: &str = "Secrets are never passed to this tool. Pass names only and the person types the values on the approval card. Use a header or environment variable when the server supports it. Never copy a pasted key into a tool call. A pasted key is in the chat history, so the person may want to rotate it.";
 
 /// A request to add one MCP server.
@@ -72,6 +73,8 @@ pub struct McpAddOutcome {
 pub enum McpTestOutcome {
     /// The server responded with its tool list.
     Passed,
+    /// The server needs person-led OAuth sign-in.
+    NeedsSignIn,
     /// The server did not pass its test.
     Failed(String),
 }
@@ -170,7 +173,7 @@ impl ToolHandler for McpAddHandler {
         vec![
             ToolSpec {
                 name: ADD_TOOL.to_owned(),
-                description: "Add a Streamable HTTP or stdio MCP server. The person approves a card with the exact URL or command and types each secret on it. Use secret_headers (name and prefix) for a key sent in a header, env_names for a local server's environment variables, and ${NAME} inside url when the server takes the key in the URL. Read the server's official docs for the exact header name and scheme. Prefer a header or environment variable over a key in the URL. Refuse OAuth-only servers because this tool cannot configure them. Servers that offer only the old HTTP+SSE transport work with the normal URL. Send secret names only. Never copy a pasted key into a call. A pasted key is in the chat history, so the person may want to rotate it. Map Authorization: \"Bearer ${API_KEY}\" to header Authorization with prefix \"Bearer \".".to_owned(),
+                description: "Add a Streamable HTTP or stdio MCP server. The person approves a card with the exact URL or command and types each secret on it. Use secret_headers (name and prefix) for a key sent in a header, env_names for a local server's environment variables, and ${NAME} inside url when the server takes the key in the URL. Read the server's official docs for the exact header name and scheme. Prefer a header or environment variable over a key in the URL. A server that needs sign in is added without a key, and the person signs in from Settings. Servers that offer only the old HTTP+SSE transport work with the normal URL. Send secret names only. Never copy a pasted key into a call. A pasted key is in the chat history, so the person may want to rotate it. Map Authorization: \"Bearer ${API_KEY}\" to header Authorization with prefix \"Bearer \".".to_owned(),
                 input_schema_json: ADD_SCHEMA.to_owned(),
             },
             update_spec(),
@@ -307,6 +310,7 @@ fn request_payload(request: &McpAddRequest) -> Result<Value, String> {
 fn format_outcome(outcome: &McpAddOutcome) -> String {
     let test = match &outcome.test {
         McpTestOutcome::Passed => "test passed".to_owned(),
+        McpTestOutcome::NeedsSignIn => return SAVED_NEEDS_SIGN_IN_TEXT.to_owned(),
         McpTestOutcome::Failed(reason) => format!("test failed: {reason}"),
     };
     format!(

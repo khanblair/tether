@@ -146,6 +146,7 @@ fn same_connection_config(left: &McpServerDefinition, right: &McpServerDefinitio
         && left.url == right.url
         && left.enabled == right.enabled
         && left.secrets_missing == right.secrets_missing
+        && left.bearer.is_some() == right.bearer.is_some()
         && same_secrets(&left.headers, &right.headers)
         && same_secrets(&left.url_secrets, &right.url_secrets)
         && same_stdio_config(left.stdio.as_ref(), right.stdio.as_ref())

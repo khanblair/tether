@@ -8,7 +8,8 @@ use tether_mcp::StdioServerConfig;
 use tether_providers::ToolSpec;
 
 use super::add::{
-    McpHeaderSpec, McpServerAdder, McpTestOutcome, SECRET_ERROR, format_card, parse_object,
+    McpHeaderSpec, McpServerAdder, McpTestOutcome, SAVED_NEEDS_SIGN_IN_TEXT, SECRET_ERROR,
+    format_card, parse_object,
 };
 use super::add_validate::{validate_args, validate_command, validate_name};
 use crate::permissions::Effect;
@@ -56,7 +57,7 @@ struct RawUpdate {
 pub(super) fn update_spec() -> ToolSpec {
     ToolSpec {
         name: UPDATE_TOOL.to_owned(),
-        description: "Update a saved MCP server by name. For a local server send command and args together. Read the official docs for the exact header name and scheme. Prefer a header or environment variable over a key in the URL. OAuth-only servers are not supported. Send secret names only, never pasted keys. A pasted key is in the chat history, so the person may want to rotate it. Map Authorization: \"Bearer ${API_KEY}\" to header Authorization with prefix \"Bearer \".".to_owned(),
+        description: "Update a saved MCP server by name. For a local server send command and args together. Read the official docs for the exact header name and scheme. Prefer a header or environment variable over a key in the URL. A server that needs sign in is added without a key, and the person signs in from Settings. Send secret names only, never pasted keys. A pasted key is in the chat history, so the person may want to rotate it. Map Authorization: \"Bearer ${API_KEY}\" to header Authorization with prefix \"Bearer \".".to_owned(),
         input_schema_json: UPDATE_SCHEMA.to_owned(),
     }
 }
@@ -93,6 +94,11 @@ pub(super) async fn run_update(
         .await?;
     let test = match &outcome.test {
         McpTestOutcome::Passed => "test passed".to_owned(),
+        McpTestOutcome::NeedsSignIn => {
+            return Ok(ToolOutput {
+                text: SAVED_NEEDS_SIGN_IN_TEXT.to_owned(),
+            });
+        }
         McpTestOutcome::Failed(reason) => format!("test failed: {reason}"),
     };
     Ok(ToolOutput {

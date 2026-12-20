@@ -1,8 +1,9 @@
 //! MCP manager operations.
 use super::{
     CALL_TIMEOUT, CONFIG_CHANGED_ERROR, CallOptions, McpApproval, McpManager, McpServerDefinition,
-    McpServerSnapshot, McpServerStatus, McpTool, McpTransportFactory, ServerState, cache_is_fresh,
-    close_session, default_factory, default_stdio_launcher, now_ms, snapshot,
+    McpServerSnapshot, McpServerStatus, McpTool, McpTransportFactory, SIGN_IN_REQUIRED_TEXT,
+    ServerState, cache_is_fresh, close_session, default_factory, default_stdio_launcher, now_ms,
+    snapshot,
 };
 use std::sync::{Arc, RwLock};
 use tether_mcp::{McpToolList, McpToolResult, StdioLauncher};
@@ -310,7 +311,10 @@ impl McpManager {
         let listed = if state.session.is_some() && cache_is_fresh(state.cached_at, (self.clock)()) {
             state.tools.clone()
         } else {
-            self.refresh_locked(&mut state, options.cancel).await?.tools
+            self.refresh_locked(&mut state, options.cancel)
+                .await
+                .map_err(safe_error_text)?
+                .tools
         };
         if !listed.iter().any(|tool| tool.name == tool_name) {
             let refreshed = self.refresh_locked(&mut state, options.cancel).await?;
@@ -331,12 +335,7 @@ impl McpManager {
                 state.stdio_failures = 0;
                 Ok(result)
             }
-            Err(error) => {
-                drop(close_session(&mut state).await);
-                state.cached_at = None;
-                state.status = McpServerStatus::Failed(error.clone());
-                Err(Self::stdio_failure(&mut state, error))
-            }
+            Err(error) => Err(self.handle_call_failure(&mut state, error).await),
         }
     }
 
@@ -345,6 +344,23 @@ impl McpManager {
             || "/workspace".to_owned(),
             |path| path.display().to_string(),
         )
+    }
+
+    async fn handle_call_failure(&self, state: &mut ServerState, error: String) -> String {
+        let auth_required = error.contains(tether_mcp::MCP_SIGN_IN_REQUIRED);
+        let text = if auth_required {
+            SIGN_IN_REQUIRED_TEXT.to_owned()
+        } else {
+            error
+        };
+        drop(close_session(state).await);
+        state.cached_at = None;
+        state.status = if auth_required {
+            McpServerStatus::NeedsSignIn
+        } else {
+            McpServerStatus::Failed(text.clone())
+        };
+        Self::stdio_failure(state, text)
     }
 
     fn config_stamp_for(&self, definition: &McpServerDefinition) -> String {
@@ -365,10 +381,19 @@ impl McpManager {
                 "enabled": definition.enabled,
                 "secrets_missing": definition.secrets_missing,
                 "url": definition.url,
+                "bearer": definition.bearer.is_some(),
                 "header_names": definition.headers.iter().map(|(name, _)| name).collect::<Vec<_>>(),
                 "url_secret_names": definition.url_secrets.iter().map(|(name, _)| name).collect::<Vec<_>>(),
             })
         };
         stamp.to_string()
+    }
+}
+
+fn safe_error_text(error: String) -> String {
+    if error.contains(tether_mcp::MCP_SIGN_IN_REQUIRED) {
+        SIGN_IN_REQUIRED_TEXT.to_owned()
+    } else {
+        error
     }
 }

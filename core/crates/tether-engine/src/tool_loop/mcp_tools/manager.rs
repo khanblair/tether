@@ -5,8 +5,8 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use tether_mcp::{
-    McpServerConfig, McpSession, McpTool, McpTransport, ReqwestMcpTransport, Secret, StdioLauncher,
-    StdioServerConfig, TokioStdioLauncher,
+    BearerProvider, McpServerConfig, McpSession, McpTool, McpTransport, ReqwestMcpTransport,
+    Secret, StdioLauncher, StdioServerConfig, TokioStdioLauncher,
 };
 
 #[path = "manager_impl.rs"]
@@ -23,6 +23,8 @@ pub(super) const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 pub(super) const TOOL_CACHE_MS: u64 = 5 * 60 * 1_000;
 pub(super) const CONFIG_CHANGED_ERROR: &str =
     "The MCP server changed after you approved this call. Ask again.";
+pub(super) const SIGN_IN_REQUIRED_TEXT: &str =
+    "The MCP server needs sign in. Open Settings, MCP servers, and tap Sign in.";
 
 /// Whether an MCP tool needs an approval prompt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +64,8 @@ pub struct McpServerDefinition {
     pub secrets_missing: bool,
     /// Local stdio configuration, when this is not an HTTP server.
     pub stdio: Option<StdioServerConfig>,
+    /// OAuth bearer provider for this server, when signed in.
+    pub bearer: Option<Arc<dyn BearerProvider>>,
     /// Per-tool settings.
     pub tool_settings: Vec<McpToolSetting>,
 }
@@ -73,6 +77,8 @@ pub enum McpServerStatus {
     Connected,
     /// The last connection or request failed.
     Failed(String),
+    /// The server requires OAuth sign-in.
+    NeedsSignIn,
     /// The server is disabled.
     Disabled,
     /// No connection has been attempted.
@@ -218,6 +224,9 @@ mod definition_tests;
 #[cfg(test)]
 #[path = "manager_tests.rs"]
 mod manager_tests;
+#[cfg(test)]
+#[path = "oauth_tests.rs"]
+mod oauth_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

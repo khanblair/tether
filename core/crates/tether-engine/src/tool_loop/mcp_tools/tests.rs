@@ -85,6 +85,7 @@ pub(super) fn server() -> McpServerDefinition {
         url_secrets: Vec::new(),
         secrets_missing: false,
         stdio: None,
+        bearer: None,
         tool_settings: Vec::new(),
     }
 }
@@ -105,6 +106,7 @@ pub(super) fn stdio_definition(command: &str) -> McpServerDefinition {
             env: vec![("TOKEN".into(), Secret::from_text("hidden"))],
             cwd: Some("/workspace".into()),
         }),
+        bearer: None,
         tool_settings: Vec::new(),
     }
 }

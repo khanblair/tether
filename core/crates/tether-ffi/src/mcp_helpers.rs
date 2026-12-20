@@ -6,9 +6,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tether_engine::McpServerStatus;
 use tether_linux::NetworkPolicy;
+use tether_mcp::CredentialStore;
 use tether_secrets::SecretRef;
 use tether_store::Store;
 
+use super::oauth_store::McpOAuthStore;
 use super::{
     McpRuntime, definition_from_store, delete_reference, delete_references, manager_from_store,
     map_manager_error, map_store_error, put_env, put_headers, put_url_secrets, secret_reference,
@@ -32,6 +34,7 @@ pub(crate) fn status_text(status: &McpServerStatus) -> String {
     match status {
         McpServerStatus::Connected => "connected".to_owned(),
         McpServerStatus::Failed(_) => "failed".to_owned(),
+        McpServerStatus::NeedsSignIn => "needs_sign_in".to_owned(),
         McpServerStatus::Disabled => "disabled".to_owned(),
         McpServerStatus::NotTried => "not_tried".to_owned(),
     }
@@ -72,6 +75,10 @@ impl McpRuntime {
         for entry in url_secrets {
             delete_reference(&self.vault.store, &entry.secret_ref)?;
         }
+        McpOAuthStore::new(&self.vault, id)
+            .map_err(|_| McpRuntimeError::Unavailable)?
+            .clear()
+            .map_err(|_| McpRuntimeError::Unavailable)?;
         store.delete_mcp_server(id).map_err(map_store_error)?;
         self.sync_live(id);
         Ok(())
@@ -248,11 +255,17 @@ impl McpRuntime {
             .enable_all()
             .build()
             .map_err(|_| McpRuntimeError::Unavailable)?;
+        let oauth_http = tether_mcp::ReqwestOAuthHttp::new()
+            .map(|http| Arc::new(http) as Arc<dyn tether_mcp::OAuthHttp>)
+            .map_err(|_| McpRuntimeError::Unavailable)?;
         Ok(Arc::new(Self {
             database_path: database_path.to_owned(),
             vault,
             manager,
             runtime,
+            oauth_registry: Arc::new(crate::mcp::oauth_registry::OAuthRegistry::new()),
+            oauth_http,
+            oauth_factory: super::support::default_http_factory(),
         }))
     }
 }

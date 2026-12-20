@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tether_engine::McpManager;
+use tether_mcp::{CredentialStore, origin_for_url};
 use tether_store::{
     McpServerEnvRecord, McpServerHeaderRecord, McpServerRecord, McpServerUpdate,
     McpServerUrlSecretRecord, Store,
@@ -120,6 +121,8 @@ pub(crate) async fn update_mcp_server_async(
     validate_name(&update.name)?;
     name_is_available(&store, &update.name, &update.id)?;
     let (url, command, args_json) = server_fields(&current, &update)?;
+    let origin_changed =
+        current.transport == "http" && origin_for_url(&current.url) != origin_for_url(&url);
     let old_headers = store
         .mcp_server_headers(&update.id)
         .map_err(map_store_error)?;
@@ -190,6 +193,12 @@ pub(crate) async fn update_mcp_server_async(
         &old_url_secrets,
         &replacement,
     );
+    if origin_changed {
+        super::oauth_store::McpOAuthStore::new(vault, &update.id)
+            .map_err(|_| McpRuntimeError::Unavailable)?
+            .clear()
+            .map_err(|_| McpRuntimeError::Unavailable)?;
+    }
     let saved = store
         .load_mcp_server(&update.id)
         .map_err(map_store_error)?

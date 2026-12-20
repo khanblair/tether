@@ -103,7 +103,7 @@ impl From<SecretsError> for SecretVaultError {
 /// a biometric check, to reveal it. Providers read keys inside the core, not through this.
 #[derive(uniffi::Object)]
 pub struct SecretVault {
-    pub(crate) store: SecretStore,
+    pub(crate) store: Arc<SecretStore>,
 }
 
 #[uniffi::export]
@@ -112,7 +112,7 @@ impl SecretVault {
     #[uniffi::constructor]
     pub fn new(dir: String, platform: Arc<dyn SecretsPlatform>) -> Arc<Self> {
         Arc::new(Self {
-            store: SecretStore::new(dir, Arc::new(PlatformAdapter(platform))),
+            store: Arc::new(SecretStore::new(dir, Arc::new(PlatformAdapter(platform)))),
         })
     }
 

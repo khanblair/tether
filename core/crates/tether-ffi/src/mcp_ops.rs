@@ -248,7 +248,12 @@ fn placeholder_names(url: &str) -> Result<HashSet<String>, McpRuntimeError> {
 }
 
 pub(crate) fn map_manager_error(error: &str) -> McpRuntimeError {
-    if error.contains("HTTP status 401") || error.contains("HTTP status 403") {
+    if error.contains(tether_mcp::MCP_SIGN_IN_REQUIRED) || error.contains("needs sign in") {
+        McpRuntimeError::TestFailed {
+            reason: "The MCP server needs sign in. Open Settings, MCP servers, and tap Sign in."
+                .to_owned(),
+        }
+    } else if error.contains("HTTP status 401") || error.contains("HTTP status 403") {
         McpRuntimeError::Unauthorized
     } else if error.contains("A saved key is missing") {
         McpRuntimeError::SecretMissing

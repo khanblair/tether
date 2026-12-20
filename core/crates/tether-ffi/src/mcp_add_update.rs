@@ -248,7 +248,11 @@ async fn finish_update(
             server_id: server.id.clone(),
             name: name.to_owned(),
             tool_names: Vec::new(),
-            test: McpTestOutcome::Failed(map_manager_error(error.as_str()).to_string()),
+            test: if error.contains(tether_mcp::MCP_SIGN_IN_REQUIRED) {
+                McpTestOutcome::NeedsSignIn
+            } else {
+                McpTestOutcome::Failed(map_manager_error(error.as_str()).to_string())
+            },
         }),
     }
 }

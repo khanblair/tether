@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::era_cache;
 use crate::protocol::{protocol, read_modern_response_with_id, read_raw_response, read_response};
 use crate::session::{Era, McpSession};
 use crate::session_support::with_server;
@@ -135,7 +136,37 @@ pub(crate) async fn request(
 ) -> Result<Value, McpError> {
     let id = session.next_id();
     let request_id = Value::from(id);
-    let body = request_body(&request_id, method, params);
+    let body = request_body(&request_id, method, params.clone());
+    let result = request_once(session, body.clone(), method, id, cancel).await;
+    if let Err(McpError::Http { status, .. }) = &result
+        && session.from_era_cache
+        && probe_status(*status)
+    {
+        let request = RetryRequest {
+            method: method.to_owned(),
+            params,
+            id,
+            body,
+        };
+        return retry_after_cache_rejection(session, request, cancel).await;
+    }
+    result
+}
+
+struct RetryRequest {
+    method: String,
+    params: Value,
+    id: u64,
+    body: Value,
+}
+
+async fn request_once(
+    session: &McpSession,
+    body: Value,
+    method: &str,
+    id: u64,
+    cancel: &CancellationToken,
+) -> Result<Value, McpError> {
     let reply = send(session, body, method, cancel).await?;
     if !(200..300).contains(&reply.status) {
         return Err(McpError::Http {
@@ -146,6 +177,27 @@ pub(crate) async fn request(
     let result = read_response(reply, id, session, cancel).await?.0;
     check_result_type(&result, session.server_name())?;
     Ok(result)
+}
+
+async fn retry_after_cache_rejection(
+    session: &mut McpSession,
+    request: RetryRequest,
+    cancel: &CancellationToken,
+) -> Result<Value, McpError> {
+    let url = session.http_config()?.url.clone();
+    era_cache::remove_url(&url);
+    session.from_era_cache = false;
+    session.era = Era::Legacy;
+    LEGACY_VERSION.clone_into(&mut session.protocol_version);
+    session.session_id = None;
+    session.initialize(cancel).await?;
+    if session.era == Era::Modern {
+        request_once(session, request.body, &request.method, request.id, cancel).await
+    } else {
+        session
+            .request_legacy(&request.method, request.params, cancel)
+            .await
+    }
 }
 
 pub(crate) async fn discover(
@@ -210,6 +262,11 @@ pub(crate) fn enable(session: &mut McpSession) {
     session.era = Era::Modern;
     MODERN_VERSION.clone_into(&mut session.protocol_version);
     session.session_id = None;
+    if !session.from_era_cache
+        && let Ok(config) = session.http_config()
+    {
+        era_cache::insert_url(&config.url);
+    }
 }
 
 fn metadata() -> Value {

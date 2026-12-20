@@ -1,11 +1,13 @@
 //! MCP client for Streamable HTTP servers.
 
+mod era_cache;
 mod modern;
 mod modern_stdio;
 mod names;
 mod protocol;
 mod render;
 mod session;
+mod session_legacy;
 mod session_support;
 mod stdio;
 mod stdio_session;

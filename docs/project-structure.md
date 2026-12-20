@@ -312,6 +312,7 @@ core/
     │       ├── mcp_add.rs     App side of the `mcp_add_server` tool: save, test, enable, roll back, list
     │       ├── mcp_add_secrets.rs, mcp_add_update.rs, mcp_add_update_tests.rs  Agent add with keys, and agent update of a saved server (bound to the approved address)
     │       ├── mcp_import.rs, mcp_import_name.rs, mcp_import_parse.rs, mcp_import_url.rs  Settings import of a pasted MCP config (mcp_import_url.rs moves a literal key in a URL query into a URL secret)
+    │       ├── mcp_import_path.rs, mcp_import_placeholders.rs, mcp_import_stdio.rs  The same import: keys in a URL path, the rule that blocks a placeholder nothing fills, and the stdio server parser
     │       ├── mcp_live.rs    Registry of open MCP managers; a saved change reaches every manager on the same database
     │       ├── mcp_secrets.rs Secret names and cleanup helpers shared by add and update
     │       ├── mcp_staged_env.rs In-memory secret values typed on the add-server card, single use, expiring
@@ -567,6 +568,8 @@ core/
     │       ├── protocol.rs    JSON-RPC and SSE response handling
     │       ├── session.rs     MCP initialization and tool operations
     │       ├── modern.rs, modern_stdio.rs  The 2026-07-28 protocol form over HTTP and stdio (discover probe, request metadata, headers, result types)
+    │       ├── era_cache.rs   In-memory set of server URLs that need the 2026-07-28 form (one app run)
+    │       ├── session_legacy.rs  The old-form request path with its one session-expiry retry
     │       ├── versions.rs    Protocol version constants
     │       ├── url.rs         Fills `${NAME}` placeholders in an MCP URL with percent-encoded secrets and hides the URL in Debug output
     │       ├── names.rs       Stable names for tools exposed by remote servers

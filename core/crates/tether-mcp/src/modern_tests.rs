@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ use crate::{
 use crate::{McpTransport, Secret, TransportFuture};
 
 #[derive(Clone)]
-enum InitializeReply {
+pub(crate) enum InitializeReply {
     Fast,
     FastWithStatus(u16),
     Plain(u16),
@@ -23,12 +24,12 @@ enum InitializeReply {
 }
 
 #[derive(Clone)]
-enum DiscoverReply {
+pub(crate) enum DiscoverReply {
     Supported(Vec<String>),
     Failed(u16),
 }
 
-struct ModernMock {
+pub(crate) struct ModernMock {
     initialize: InitializeReply,
     discover: DiscoverReply,
     result_type: Option<String>,
@@ -36,10 +37,11 @@ struct ModernMock {
     posts: Mutex<Vec<HttpPost>>,
     deletes: Mutex<Vec<HttpDelete>>,
     call_started: Notify,
+    modern_statuses: Mutex<Vec<u16>>,
 }
 
 impl ModernMock {
-    fn new(initialize: InitializeReply, discover: DiscoverReply) -> Self {
+    pub(crate) fn new(initialize: InitializeReply, discover: DiscoverReply) -> Self {
         Self {
             initialize,
             discover,
@@ -48,7 +50,12 @@ impl ModernMock {
             posts: Mutex::new(Vec::new()),
             deletes: Mutex::new(Vec::new()),
             call_started: Notify::new(),
+            modern_statuses: Mutex::new(Vec::new()),
         }
+    }
+
+    pub(crate) fn add_modern_status(&self, status: u16) {
+        self.modern_statuses.lock().unwrap().push(status);
     }
 
     fn reply_for(&self, request: &Value, request_headers: &[(String, String)]) -> HttpReply {
@@ -61,6 +68,9 @@ impl ModernMock {
         }
         if method == "notifications/initialized" {
             return empty_reply(202);
+        }
+        if let Some(status) = self.modern_statuses.lock().unwrap().pop() {
+            return empty_reply(status);
         }
         if let Err(message) = validate_modern(request, request_headers) {
             return json_reply(
@@ -188,10 +198,17 @@ impl McpTransport for ModernMock {
     }
 }
 
+static CONFIG_ID: AtomicUsize = AtomicUsize::new(1);
+
 fn config() -> McpServerConfig {
+    let id = CONFIG_ID.fetch_add(1, Ordering::Relaxed);
+    config_with_url(&format!("https://example.test/mcp/{id}"))
+}
+
+pub(crate) fn config_with_url(url: &str) -> McpServerConfig {
     McpServerConfig {
         name: "Modern Test Server".to_owned(),
-        url: "https://example.test/mcp".to_owned(),
+        url: url.to_owned(),
         headers: vec![("Authorization".to_owned(), Secret::from_text("secret"))],
         url_secrets: Vec::new(),
     }
@@ -252,7 +269,7 @@ fn validate_modern(request: &Value, headers: &[(String, String)]) -> Result<(), 
     Ok(())
 }
 
-fn methods(mock: &ModernMock) -> Vec<String> {
+pub(crate) fn methods(mock: &ModernMock) -> Vec<String> {
     mock.posts
         .lock()
         .unwrap()

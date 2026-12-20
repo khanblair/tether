@@ -19,6 +19,12 @@ data class AddRequest(
     val urlSecrets: List<Pair<String, String>> = emptyList(),
 )
 
+/** One call to [FakeMcpGateway.signInBegin]. The client secret is never kept. */
+data class SignInBeginRequest(
+    val serverId: String,
+    val clientId: String?,
+)
+
 /** One stdio add request. Environment values use a redacting entry type. */
 data class AddStdioRequest(
     val name: String,
@@ -84,6 +90,34 @@ class FakeMcpGateway : McpGateway {
 
     /** The count returned by the next stdio or HTTPS test. */
     var confirmationCommand: String? = null
+
+    /** Every sign-in start, in order. Only the server id and the client id are kept. */
+    val signInBegins = mutableListOf<SignInBeginRequest>()
+
+    /** Every sign-in id passed to [signInWait], in order. */
+    val signInWaits = mutableListOf<String>()
+
+    /** Every sign-in id passed to [signInCancel], in order. */
+    val signInCancels = mutableListOf<String>()
+
+    /** Every server id passed to [signOut], in order. */
+    val signOuts = mutableListOf<String>()
+
+    /** The result [signInBegin] returns. */
+    var signInStart: McpSignInStart =
+        McpSignInStart.Ready("sign-in-1", "https://login.example.test/authorize")
+
+    /** Thrown by [signInBegin] when set. */
+    var signInBeginFailure: McpFailure? = null
+
+    /** Thrown by [signInWait] when set, after any wait on [waitGate]. */
+    var signInWaitFailure: McpFailure? = null
+
+    /** When true, [signInWait] blocks on [waitGate] until [signInCancel] or a release. */
+    var blockSignInWait: Boolean = false
+
+    /** The gate a blocked [signInWait] waits on. [signInCancel] releases one permit. */
+    val waitGate = java.util.concurrent.Semaphore(0)
 
     private fun record(call: String) {
         calls += call
@@ -210,6 +244,38 @@ class FakeMcpGateway : McpGateway {
         record("importConfig")
         importRequests += ConfigImportRequest(text, values)
         return importResults
+    }
+
+    override fun signInBegin(
+        serverId: String,
+        clientId: String?,
+        clientSecret: String?,
+    ): McpSignInStart {
+        record("signInBegin:$serverId")
+        signInBegins += SignInBeginRequest(serverId, clientId)
+        signInBeginFailure?.let { throw it }
+        return signInStart
+    }
+
+    override fun signInWait(signInId: String) {
+        record("signInWait:$signInId")
+        signInWaits += signInId
+        if (blockSignInWait) {
+            waitGate.acquire()
+            throw McpFailure(McpProblem.SignInCancelled)
+        }
+        signInWaitFailure?.let { throw it }
+    }
+
+    override fun signInCancel(signInId: String) {
+        record("signInCancel:$signInId")
+        signInCancels += signInId
+        waitGate.release()
+    }
+
+    override fun signOut(serverId: String) {
+        record("signOut:$serverId")
+        signOuts += serverId
     }
 
     companion object {

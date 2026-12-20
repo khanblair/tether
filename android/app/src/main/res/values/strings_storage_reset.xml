@@ -9,9 +9,18 @@
     <string name="storage_reset_detail_size">About %1$s will be deleted from this phone.</string>
     <string name="storage_reset_detail_removes">This removes: your projects in the app, chat history, Rewind data, memory, vault notes, skills, settings, and saved keys.</string>
     <string name="storage_reset_detail_keeps">This stays: projects in a folder you chose, your GitHub repositories, and any backup or zip you saved.</string>
+    <string name="storage_reset_detail_keeps_folders">This stays: your GitHub repositories and any backup or zip you saved.</string>
+    <plurals name="storage_reset_folders_title">
+        <item quantity="one">Also delete the project folder outside the app</item>
+        <item quantity="other">Also delete %1$d project folders outside the app</item>
+    </plurals>
+    <string name="storage_reset_folders_subtitle">%1$s. About %2$s will be deleted.</string>
+    <string name="storage_reset_folders_more">%1$s and %2$d more</string>
+    <string name="storage_reset_uninstall_note">Uninstalling Tether removes its private files from this phone. It keeps the backups and zip files you saved, the project folders outside the app, and your keys at providers, GitHub, and MCP servers. Those keys stay valid until you revoke them there.</string>
     <string name="storage_reset_required_word">delete</string>
     <string name="storage_reset_confirm">Delete everything</string>
     <string name="storage_reset_cancel">Cancel</string>
     <string name="storage_reset_failed">Nothing was deleted. Try again.</string>
+    <string name="storage_reset_failed_folders">The reset stopped. A project folder could not be deleted, or a session is still running in one. Some folders may already be gone. Try again.</string>
     <string name="storage_reset_closing">Everything is deleted. Tether is closing.</string>
 </resources>

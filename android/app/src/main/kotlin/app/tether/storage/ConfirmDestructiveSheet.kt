@@ -51,7 +51,8 @@ fun isConfirmed(
  * what goes and what stays. With [requiredText] the user must type it before Confirm enables.
  * [failureText] shows in a danger banner and the sheet stays open for another try.
  * [confirmBlocked] turns the confirm button off for a reason the user cannot fix by typing, while
- * Cancel keeps working; [failureText] should say why.
+ * Cancel keeps working; [failureText] should say why. [extra] is a choice the sheet shows under the
+ * details, such as a switch that widens what the action deletes.
  */
 @Composable
 fun ConfirmDestructiveSheet(
@@ -66,6 +67,7 @@ fun ConfirmDestructiveSheet(
     onDismiss: () -> Unit,
     requiredText: String? = null,
     confirmBlocked: Boolean = false,
+    extra: (@Composable () -> Unit)? = null,
 ) {
     var typed by rememberSaveable { mutableStateOf("") }
     val confirmEnabled = confirmEnabledFor(busy, confirmBlocked, typed, requiredText)
@@ -86,6 +88,7 @@ fun ConfirmDestructiveSheet(
                     color = TetherTheme.colors.text2,
                 )
             }
+            extra?.invoke()
             if (requiredText != null) {
                 TypedConfirmation(
                     required = requiredText,

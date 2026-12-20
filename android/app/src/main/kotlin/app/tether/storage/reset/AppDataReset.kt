@@ -1,5 +1,7 @@
 package app.tether.storage.reset
 
+import app.tether.storage.DeleteFiles
+import app.tether.storage.ProjectStorage
 import app.tether.storage.StorageFailure
 import app.tether.storage.StorageFailureException
 import app.tether.storage.StorageGateway
@@ -31,6 +33,16 @@ sealed interface ResetResult {
     data object AlreadyRunning : ResetResult
 }
 
+/**
+ * A project whose files sit outside the app's private storage. Delete all app data keeps these
+ * unless the person asks to delete them too.
+ */
+data class OutsideFolder(
+    val projectId: String,
+    val name: String,
+    val bytes: Long,
+)
+
 /** Deletes the app's cache files. Returns the bytes freed. */
 fun interface CacheCleaner {
     fun clear(): Long
@@ -57,10 +69,11 @@ fun interface ProcessExit {
 }
 
 /**
- * Returns the app to a fresh install without uninstalling it. Order: stop Linux, delete the core
- * data, clear the caches, delete the preferences, delete the Keystore entries, then end the
- * process after [RESET_EXIT_DELAY_MS]. A core failure stops the reset before anything else is
- * touched. The process end runs on [scope], so it still happens if the screen goes away.
+ * Returns the app to a fresh install without uninstalling it. Order: stop Linux, delete the chosen
+ * outside project folders, delete the core data, clear the caches, delete the preferences, delete
+ * the Keystore entries, then end the process after [RESET_EXIT_DELAY_MS]. A failure stops the
+ * reset before the steps after it are touched. The process end runs on [scope], so it still
+ * happens if the screen goes away.
  */
 @Suppress("LongParameterList") // Six pieces plus the scope. Each one is faked in the tests.
 class AppDataReset(
@@ -74,17 +87,38 @@ class AppDataReset(
 ) {
     private val started = AtomicBoolean(false)
 
-    /** Runs the reset once. A second call while it runs returns [ResetResult.AlreadyRunning]. */
-    suspend fun reset(): ResetResult {
+    /** The projects whose files sit outside the private storage, for the sheet to offer. */
+    fun outsideFolders(): List<OutsideFolder> =
+        gateway
+            .projects()
+            .filterNot(ProjectStorage::inPrivateStorage)
+            .map { OutsideFolder(it.projectId, it.name, it.filesBytes) }
+
+    /**
+     * Runs the reset once. The project folders named in [outsideFolderIds] are deleted first, one
+     * by one through the same project delete that guards each folder, so a folder that is too
+     * broad or still in use stops the reset before the app data is touched. A second call while
+     * it runs returns [ResetResult.AlreadyRunning].
+     */
+    suspend fun reset(outsideFolderIds: List<String> = emptyList()): ResetResult {
         if (!started.compareAndSet(false, true)) return ResetResult.AlreadyRunning
         linux.stop()
         return try {
-            finishAfterCore(gateway.resetAllData().bytesFreed)
+            val foldersFreed = outsideFolderIds.sumOf(::deleteFolder)
+            finishAfterCore(foldersFreed + gateway.resetAllData().bytesFreed)
         } catch (error: StorageFailureException) {
             started.set(false)
             ResetResult.Failed(error.failure)
         }
     }
+
+    /** Deletes one project with its files. A project that is already gone counts as done. */
+    private fun deleteFolder(projectId: String): Long =
+        try {
+            gateway.deleteProject(projectId, DeleteFiles.Delete).totalFreed
+        } catch (error: StorageFailureException) {
+            if (error.failure == StorageFailure.NotFound) 0L else throw error
+        }
 
     /** The steps after the core delete. None of them can stop the process end. */
     private fun finishAfterCore(coreFreed: Long): ResetResult {

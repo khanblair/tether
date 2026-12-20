@@ -5,6 +5,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -291,15 +292,7 @@ private fun NavGraphBuilder.dataRoutes(
     composable(SETTINGS_DATA_ROUTE) {
         val appContext = LocalContext.current.applicationContext
         val deps = settingsDepsOf(appContext)
-        val resetViewModel: ResetViewModel =
-            viewModel(
-                factory =
-                    viewModelFactory {
-                        initializer {
-                            ResetViewModel(appDataResetFor(appContext, module.storageGateway))
-                        }
-                    },
-            )
+        val resetViewModel = resetViewModelFor(appContext, module)
         val resetState by resetViewModel.state.collectAsStateWithLifecycle()
         val resourceViewModel: ResourceUsageViewModel =
             viewModel(factory = resourceUsageFactory(appContext))
@@ -330,6 +323,8 @@ private fun NavGraphBuilder.dataRoutes(
             onOpenUpdates = { nav.go(Route.About) },
             resetState = resetState,
             onReset = resetViewModel::confirm,
+            onResetSheetOpened = resetViewModel::loadFolders,
+            onDeleteFoldersChange = resetViewModel::setDeleteFolders,
             onOpenBackup = { nav.open(SETTINGS_BACKUP_ROUTE) },
             resourceCard = { ResourceUsageCard(resourceViewModel) },
             logGateway = (appContext as TetherApp).logging,
@@ -355,3 +350,16 @@ private fun channelSettingsIntent(
 private fun appNotificationSettingsIntent(context: Context): Intent =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+/** The view model behind Delete all app data, built once for the Storage screen. */
+@Composable
+private fun resetViewModelFor(
+    appContext: Context,
+    module: AppModule,
+): ResetViewModel =
+    viewModel(
+        factory =
+            viewModelFactory {
+                initializer { ResetViewModel(appDataResetFor(appContext, module.storageGateway)) }
+            },
+    )

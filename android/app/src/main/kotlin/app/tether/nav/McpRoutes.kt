@@ -25,6 +25,7 @@ import app.tether.settings.mcp.McpServerDetailScreen
 import app.tether.settings.mcp.McpServerDetailViewModel
 import app.tether.settings.mcp.McpServersScreen
 import app.tether.settings.mcp.McpServersViewModel
+import app.tether.settings.mcp.McpSignInViewModel
 import app.tether.settings.mcp.McpTransport
 
 private const val MCP_SERVER_ROUTE = "settings/mcp/{serverId}"
@@ -60,10 +61,13 @@ private fun McpServerDetailRoute(
             key = serverId,
             factory = McpServerDetailViewModel.factory(serverId, module.mcpGateway),
         )
+    val signIn: McpSignInViewModel =
+        viewModel(key = serverId, factory = McpSignInViewModel.factory(module.mcpGateway))
     var editing by remember { mutableStateOf<McpServer?>(null) }
     var editSession by remember { mutableIntStateOf(0) }
     McpServerDetailScreen(
         viewModel = detail,
+        signIn = signIn,
         onBack = nav::back,
         onRemoved = nav::back,
         onEdit = { server ->

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MCP sign-in row on the server detail screen. -->
+    <string name="mcp_signin_needs_title">Needs sign in</string>
+    <string name="mcp_signin_needs_body">This server wants you to sign in on its own login page.</string>
+    <string name="mcp_signin_sign_in">Sign in</string>
+    <string name="mcp_signin_starting">Opening the login page</string>
+    <string name="mcp_signin_waiting">Waiting for sign in in your browser</string>
+    <string name="mcp_signin_cancel">Cancel</string>
+    <string name="mcp_signin_try_again">Try again</string>
+    <string name="mcp_signin_signed_in">Signed in</string>
+    <string name="mcp_signin_sign_out">Sign out</string>
+    <string name="mcp_signin_sign_in_failed">The sign-in did not finish. Try again.</string>
+
+    <!-- MCP client ID sheet, shown when the login service needs a client ID from the person. -->
+    <string name="mcp_signin_client_title">Client ID needed</string>
+    <string name="mcp_signin_client_body">%1$s does not register apps by itself. Create an app there, register this redirect address, and paste its client ID.</string>
+    <string name="mcp_signin_redirect_label">Redirect address</string>
+    <string name="mcp_signin_copy">Copy</string>
+    <string name="mcp_signin_copied">Copied</string>
+    <string name="mcp_signin_client_id_label">Client ID</string>
+    <string name="mcp_signin_client_id_rule">Paste the client ID from the login service.</string>
+    <string name="mcp_signin_secret_label">Client secret (optional)</string>
+    <string name="mcp_signin_secret_hint">Only needed when the login service gave you a secret.</string>
+    <string name="mcp_signin_continue">Continue</string>
+</resources>

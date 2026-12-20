@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MCP sign-in: the status badge and the fixed problem sentences. -->
+    <string name="mcp_status_needs_sign_in">Needs sign in</string>
+    <string name="mcp_problem_sign_in_failed">Sign-in did not finish. Try again.</string>
+    <string name="mcp_problem_sign_in_cancelled">Sign-in was cancelled.</string>
+    <string name="mcp_problem_sign_in_timed_out">Sign-in took too long. Try again.</string>
+    <string name="mcp_problem_sign_in_denied">The login page refused the sign-in.</string>
+</resources>

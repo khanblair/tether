@@ -1,7 +1,5 @@
 package app.tether.settings.mcp
 
-import androidx.annotation.StringRes
-import app.tether.R
 import app.tether.core.generated.McpRuntimeException
 import app.tether.core.generated.McpServerView
 import app.tether.core.generated.McpToolView
@@ -12,6 +10,7 @@ enum class McpStatus {
     Failed,
     Disabled,
     NotTried,
+    NeedsSignIn,
     ;
 
     companion object {
@@ -21,6 +20,7 @@ enum class McpStatus {
                 "connected" -> Connected
                 "failed" -> Failed
                 "disabled" -> Disabled
+                "needs_sign_in" -> NeedsSignIn
                 else -> NotTried
             }
     }
@@ -79,6 +79,7 @@ data class McpServer(
     val envNames: List<String> = emptyList(),
     val urlSecretNames: List<String> = emptyList(),
     val tools: List<McpTool>,
+    val signedIn: Boolean = false,
 )
 
 /** The kind of a saved key. Only the name of a key is ever saved in the UI type. */
@@ -144,6 +145,10 @@ enum class McpProblem {
     Unauthorized,
     TransportChange,
     NameTaken,
+    SignInFailed,
+    SignInCancelled,
+    SignInTimedOut,
+    SignInDenied,
 }
 
 /**
@@ -217,6 +222,7 @@ fun McpServerView.toMcpServer(): McpServer =
         args = args,
         enabled = enabled,
         status = McpStatus.fromCore(status),
+        signedIn = signedIn,
         headerNames = headerNames,
         envNames = envNames,
         urlSecretNames = urlSecretNames,
@@ -265,6 +271,11 @@ internal fun McpRuntimeException.problem(): McpProblem =
         is McpRuntimeException.TransportChange,
         is McpRuntimeException.NameTaken,
         -> serverProblem()
+        is McpRuntimeException.SignInFailed,
+        is McpRuntimeException.SignInCancelled,
+        is McpRuntimeException.SignInTimedOut,
+        is McpRuntimeException.SignInDenied,
+        -> signInProblem()
     }
 
 private fun McpRuntimeException.stdioProblem(): McpProblem =
@@ -297,6 +308,15 @@ private fun McpRuntimeException.secretProblem(): McpProblem =
         else -> error("Expected a secret error")
     }
 
+private fun McpRuntimeException.signInProblem(): McpProblem =
+    when (this) {
+        is McpRuntimeException.SignInFailed -> McpProblem.SignInFailed
+        is McpRuntimeException.SignInCancelled -> McpProblem.SignInCancelled
+        is McpRuntimeException.SignInTimedOut -> McpProblem.SignInTimedOut
+        is McpRuntimeException.SignInDenied -> McpProblem.SignInDenied
+        else -> error("Expected a sign-in error")
+    }
+
 private fun McpRuntimeException.serverProblem(): McpProblem =
     when (this) {
         is McpRuntimeException.NotFound -> McpProblem.NotFound
@@ -315,81 +335,3 @@ private fun McpRuntimeException.serverProblem(): McpProblem =
 /** The problem behind a failed call. Any other failure counts as [McpProblem.Unavailable]. */
 internal fun Throwable.mcpProblem(): McpProblem =
     (this as? McpFailure)?.problem ?: McpProblem.Unavailable
-
-/** The message for [problem]. Each one is a fixed string, so no core text reaches the screen. */
-@StringRes
-internal fun McpProblem.messageRes(): Int =
-    when (this) {
-        McpProblem.InvalidName -> R.string.mcp_error_invalid_name
-        McpProblem.InvalidUrl -> R.string.mcp_error_invalid_url
-        McpProblem.InvalidCommand,
-        McpProblem.ArgumentsTooLong,
-        McpProblem.TooManyEnvironmentEntries,
-        McpProblem.InvalidEnvironmentName,
-        McpProblem.EnvironmentValueTooLong,
-        -> stdioMessageRes()
-        McpProblem.InvalidHeaderName,
-        McpProblem.TooManyHeaders,
-        McpProblem.HeaderTooLong,
-        McpProblem.HeaderDenied,
-        -> headerMessageRes()
-        McpProblem.InvalidUrlSecret,
-        McpProblem.DuplicateSecretName,
-        McpProblem.SecretMissing,
-        -> secretMessageRes()
-        McpProblem.NotFound,
-        McpProblem.InvalidApproval,
-        McpProblem.Unavailable,
-        McpProblem.TestFailed,
-        McpProblem.LinuxModeRequired,
-        McpProblem.InvalidConfig,
-        McpProblem.Unauthorized,
-        McpProblem.TransportChange,
-        McpProblem.NameTaken,
-        -> serverMessageRes()
-    }
-
-@StringRes
-private fun McpProblem.headerMessageRes(): Int =
-    when (this) {
-        McpProblem.InvalidHeaderName -> R.string.mcp_error_invalid_header_name
-        McpProblem.TooManyHeaders -> R.string.mcp_error_too_many_headers
-        McpProblem.HeaderTooLong -> R.string.mcp_error_header_too_long
-        McpProblem.HeaderDenied -> R.string.mcp_error_header_denied
-        else -> error("Expected a header problem")
-    }
-
-@StringRes
-private fun McpProblem.secretMessageRes(): Int =
-    when (this) {
-        McpProblem.InvalidUrlSecret -> R.string.mcp_error_invalid_url_secret
-        McpProblem.DuplicateSecretName -> R.string.mcp_error_duplicate_secret_name
-        McpProblem.SecretMissing -> R.string.mcp_error_secret_missing
-        else -> error("Expected a secret problem")
-    }
-
-@StringRes
-private fun McpProblem.serverMessageRes(): Int =
-    when (this) {
-        McpProblem.NotFound -> R.string.mcp_error_not_found
-        McpProblem.InvalidApproval -> R.string.mcp_error_invalid_approval
-        McpProblem.Unavailable -> R.string.mcp_error_unavailable
-        McpProblem.TestFailed -> R.string.mcp_error_test_failed
-        McpProblem.LinuxModeRequired -> R.string.mcp_stdio_error_linux_required
-        McpProblem.InvalidConfig -> R.string.mcp_error_invalid_config
-        McpProblem.Unauthorized -> R.string.mcp_error_unauthorized
-        McpProblem.TransportChange -> R.string.mcp_error_transport_change
-        McpProblem.NameTaken -> R.string.mcp_error_name_taken
-        else -> error("Expected a server problem")
-    }
-
-@StringRes
-private fun McpProblem.stdioMessageRes(): Int =
-    when (this) {
-        McpProblem.InvalidCommand -> R.string.mcp_stdio_error_invalid_command
-        McpProblem.ArgumentsTooLong -> R.string.mcp_stdio_error_arguments_too_long
-        McpProblem.TooManyEnvironmentEntries -> R.string.mcp_stdio_error_too_many_environment
-        McpProblem.InvalidEnvironmentName -> R.string.mcp_stdio_error_invalid_environment_name
-        McpProblem.EnvironmentValueTooLong -> R.string.mcp_stdio_error_environment_value_too_long
-        else -> error("Expected a stdio validation problem")
-    }

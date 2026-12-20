@@ -177,6 +177,7 @@ internal fun McpStatus.labelRes(): Int =
         McpStatus.Failed -> R.string.mcp_status_failed
         McpStatus.Disabled -> R.string.mcp_status_disabled
         McpStatus.NotTried -> R.string.mcp_status_not_tried
+        McpStatus.NeedsSignIn -> R.string.mcp_status_needs_sign_in
     }
 
 /** The badge tone of a status. Color is never the only signal: the badge has text and an icon. */
@@ -185,6 +186,7 @@ internal fun McpStatus.tone(): BadgeTone =
         McpStatus.Connected -> BadgeTone.Success
         McpStatus.Failed -> BadgeTone.Danger
         McpStatus.Disabled, McpStatus.NotTried -> BadgeTone.Neutral
+        McpStatus.NeedsSignIn -> BadgeTone.Warning
     }
 
 /** The badge icon of a status. */
@@ -194,4 +196,5 @@ internal fun McpStatus.icon(): ImageVector =
         McpStatus.Failed -> TetherIcons.CircleX
         McpStatus.Disabled -> TetherIcons.CirclePause
         McpStatus.NotTried -> TetherIcons.CircleDot
+        McpStatus.NeedsSignIn -> TetherIcons.KeyRound
     }

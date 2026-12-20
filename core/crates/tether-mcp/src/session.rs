@@ -6,14 +6,14 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use crate::protocol::{protocol, read_response};
+use crate::protocol::protocol;
 use crate::render::render_result;
 use crate::session_support::{launch_stdio, validate_stdio, with_server};
 use crate::stdio::{McpServer, StdioChild, StdioLauncher};
 use crate::tool_parsing::{add_tools, list_params};
 use crate::transport::{HttpDelete, McpError, McpServerConfig, McpTransport};
 use crate::versions::LEGACY_VERSION;
-use crate::{modern, modern_stdio};
+use crate::{era_cache, modern, modern_stdio};
 
 #[path = "session_types.rs"]
 mod session_types;
@@ -36,6 +36,7 @@ pub struct McpSession {
     pub(crate) session_id: Option<String>,
     pub(crate) protocol_version: String,
     pub(crate) era: Era,
+    pub(crate) from_era_cache: bool,
     pub(crate) next_id: u64,
     pub(crate) timeout: Duration,
 }
@@ -132,6 +133,7 @@ impl McpSession {
             session_id: None,
             protocol_version: LEGACY_VERSION.to_owned(),
             era: Era::Legacy,
+            from_era_cache: false,
             next_id: 1,
             timeout,
         };
@@ -144,7 +146,7 @@ impl McpSession {
             };
             session.stdio = Some(child);
         }
-        session.initialize(&cancel).await?;
+        initialize_or_use_era_cache(&mut session, &cancel).await?;
         Ok(session)
     }
 
@@ -268,7 +270,7 @@ impl McpSession {
         Ok(())
     }
 
-    async fn initialize(&mut self, cancel: &CancellationToken) -> Result<(), McpError> {
+    pub(crate) async fn initialize(&mut self, cancel: &CancellationToken) -> Result<(), McpError> {
         let result = if self.stdio.is_some() {
             tokio::time::timeout(self.timeout, self.initialize_stdio(cancel)).await
         } else {
@@ -284,7 +286,7 @@ impl McpSession {
         clippy::excessive_nesting,
         reason = "The bounded stdio timeout maps cancellation and timeout state."
     )]
-    async fn request(
+    pub(crate) async fn request(
         &mut self,
         method: &str,
         params: Value,
@@ -316,28 +318,7 @@ impl McpSession {
             .await
             .map_err(|_| self.timeout_error())?;
         }
-        let id = self.next_id();
-        let body = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});
-        let first =
-            tokio::time::timeout(self.timeout, self.request_once(body.clone(), id, cancel)).await;
-        let Ok(first) = first else {
-            return Err(McpError::Timeout {
-                server: self.server_name().to_owned(),
-            });
-        };
-        if matches!(first, Err(McpError::Http { status: 404, .. })) && self.session_id.is_some() {
-            self.session_id = None;
-            self.initialize(cancel).await?;
-            let retry =
-                tokio::time::timeout(self.timeout, self.request_once(body, id, cancel)).await;
-            return match retry {
-                Ok(result) => result,
-                Err(_) => Err(McpError::Timeout {
-                    server: self.server_name().to_owned(),
-                }),
-            };
-        }
-        first
+        self.request_legacy(method, params, cancel).await
     }
 
     async fn stdio_request_for_era(
@@ -353,31 +334,6 @@ impl McpSession {
         }
     }
 
-    async fn request_once(
-        &self,
-        body: Value,
-        id: u64,
-        cancel: &CancellationToken,
-    ) -> Result<Value, McpError> {
-        if cancel.is_cancelled() {
-            return Err(self.cancelled(id).await);
-        }
-        let reply = tokio::select! { biased; () = cancel.cancelled() => return Err(self.cancelled(id).await), result = self.post(body, true, cancel) => result? };
-        if reply.status == 404 {
-            return Err(McpError::Http {
-                server: self.server_name().to_owned(),
-                status: 404,
-            });
-        }
-        if !(200..300).contains(&reply.status) {
-            return Err(McpError::Http {
-                server: self.server_name().to_owned(),
-                status: reply.status,
-            });
-        }
-        Ok(read_response(reply, id, self, cancel).await?.0)
-    }
-
     pub(crate) fn discard_stale_stdio_line(&mut self) {
         if let Some(child) = self.stdio.as_mut() {
             child.discard_partial_line();
@@ -389,4 +345,19 @@ impl McpSession {
             server: self.server_name().to_owned(),
         }
     }
+}
+
+async fn initialize_or_use_era_cache(
+    session: &mut McpSession,
+    cancel: &CancellationToken,
+) -> Result<(), McpError> {
+    let cached =
+        matches!(&session.server, McpServer::Http(config) if era_cache::contains_url(&config.url));
+    if cached {
+        session.from_era_cache = true;
+        modern::enable(session);
+    } else {
+        session.initialize(cancel).await?;
+    }
+    Ok(())
 }

@@ -6,7 +6,6 @@
     <string name="drawer_home_action">Go to Home</string>
     <string name="drawer_sessions_destination">Sessions</string>
     <string name="drawer_pinned">Pinned</string>
-    <string name="drawer_recents">Recents</string>
     <string name="drawer_recents_empty">No recent chats or sessions</string>
     <string name="drawer_pinned_collapse">Hide pinned sessions</string>
     <string name="drawer_pinned_expand">Show pinned sessions</string>
@@ -49,7 +48,7 @@
     <string name="sessions_archive">Archive</string>
     <string name="sessions_unarchive">Restore</string>
     <string name="sessions_select">Select</string>
-    <string name="sessions_new">New session</string>
+    <string name="sessions_new">New chat</string>
     <plurals name="sessions_selected">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>

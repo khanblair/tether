@@ -258,7 +258,7 @@
     <string name="drawer_search_placeholder">Search sessions</string>
     <string name="drawer_search_empty">No session matches \"%1$s\"</string>
     <string name="drawer_projects">Projects</string>
-    <string name="drawer_attention">Needs attention</string>
+    <string name="drawer_attention">Count of sessions that need you</string>
     <string name="drawer_usage">Usage and cost</string>
     <string name="drawer_runs">Runs</string>
     <string name="drawer_artifacts">Artifacts</string>

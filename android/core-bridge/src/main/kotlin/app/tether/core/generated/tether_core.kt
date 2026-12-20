@@ -1165,6 +1165,14 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_tether_core_checksum_method_mcpruntime_remove_mcp_server(
     ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_begin_mcp_sign_in(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_cancel_mcp_sign_in(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_sign_out_mcp_server(
+    ): Int
+    external fun uniffi_tether_core_checksum_method_mcpruntime_wait_mcp_sign_in(
+    ): Int
     external fun uniffi_tether_core_checksum_method_mcpruntime_update_mcp_server(
     ): Int
     external fun uniffi_tether_core_checksum_method_mcpruntime_import_mcp_config(
@@ -2012,6 +2020,14 @@ internal object UniffiLib {
     external fun uniffi_tether_core_fn_method_mcpruntime_test_mcp_server_details(`ptr`: Long,`id`: RustBuffer.ByValue,`confirmedCommand`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_tether_core_fn_method_mcpruntime_remove_mcp_server(`ptr`: Long,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_mcpruntime_begin_mcp_sign_in(`ptr`: Long,`serverId`: RustBuffer.ByValue,`clientId`: RustBuffer.ByValue,`clientSecret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_tether_core_fn_method_mcpruntime_cancel_mcp_sign_in(`ptr`: Long,`signInId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_mcpruntime_sign_out_mcp_server(`ptr`: Long,`serverId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_tether_core_fn_method_mcpruntime_wait_mcp_sign_in(`ptr`: Long,`signInId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_tether_core_fn_method_mcpruntime_update_mcp_server(`ptr`: Long,`update`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -3040,6 +3056,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_mcpruntime_remove_mcp_server() and 0xFFFF) != 6744) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_begin_mcp_sign_in() and 0xFFFF) != 7600) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_cancel_mcp_sign_in() and 0xFFFF) != 31627) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_sign_out_mcp_server() and 0xFFFF) != 45476) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_tether_core_checksum_method_mcpruntime_wait_mcp_sign_in() and 0xFFFF) != 38611) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_tether_core_checksum_method_mcpruntime_update_mcp_server() and 0xFFFF) != 22723) {
@@ -10851,6 +10879,35 @@ public interface McpRuntimeInterface {
     fun `removeMcpServer`(`id`: kotlin.String)
     
     /**
+     * Starts an OAuth sign-in for one HTTP MCP server.
+     *
+     * # Errors
+     * Returns a fixed error when the server or OAuth setup is invalid.
+     */
+    fun `beginMcpSignIn`(`serverId`: kotlin.String, `clientId`: kotlin.String?, `clientSecret`: kotlin.String?): McpSignInStart
+    
+    /**
+     * Cancels a pending or waiting OAuth sign-in.
+     */
+    fun `cancelMcpSignIn`(`signInId`: kotlin.String)
+    
+    /**
+     * Signs out one HTTP MCP server.
+     *
+     * # Errors
+     * Returns a fixed error when the server or credential store cannot be read or cleared.
+     */
+    fun `signOutMcpServer`(`serverId`: kotlin.String)
+    
+    /**
+     * Waits for the browser redirect and completes one OAuth sign-in.
+     *
+     * # Errors
+     * Returns a fixed sign-in or storage error.
+     */
+    fun `waitMcpSignIn`(`signInId`: kotlin.String)
+    
+    /**
      * Updates one saved MCP server and its secret slots.
      *
      * # Errors
@@ -11198,6 +11255,85 @@ open class McpRuntime: Disposable, AutoCloseable, McpRuntimeInterface
         it,
         
         FfiConverterString.lower(`id`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Starts an OAuth sign-in for one HTTP MCP server.
+     *
+     * # Errors
+     * Returns a fixed error when the server or OAuth setup is invalid.
+     */
+    @Throws(McpRuntimeException::class)override fun `beginMcpSignIn`(`serverId`: kotlin.String, `clientId`: kotlin.String?, `clientSecret`: kotlin.String?): McpSignInStart {
+            return FfiConverterTypeMcpSignInStart.lift(
+    callWithHandle {
+    uniffiRustCallWithError(McpRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_begin_mcp_sign_in(
+        it,
+        
+        FfiConverterString.lower(`serverId`),
+        FfiConverterOptionalString.lower(`clientId`),
+        FfiConverterOptionalString.lower(`clientSecret`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Cancels a pending or waiting OAuth sign-in.
+     */override fun `cancelMcpSignIn`(`signInId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_cancel_mcp_sign_in(
+        it,
+        
+        FfiConverterString.lower(`signInId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Signs out one HTTP MCP server.
+     *
+     * # Errors
+     * Returns a fixed error when the server or credential store cannot be read or cleared.
+     */
+    @Throws(McpRuntimeException::class)override fun `signOutMcpServer`(`serverId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(McpRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_sign_out_mcp_server(
+        it,
+        
+        FfiConverterString.lower(`serverId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Waits for the browser redirect and completes one OAuth sign-in.
+     *
+     * # Errors
+     * Returns a fixed sign-in or storage error.
+     */
+    @Throws(McpRuntimeException::class)override fun `waitMcpSignIn`(`signInId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(McpRuntimeException) { _status ->
+    UniffiLib.uniffi_tether_core_fn_method_mcpruntime_wait_mcp_sign_in(
+        it,
+        
+        FfiConverterString.lower(`signInId`),_status)
 }
     }
     
@@ -27879,9 +28015,14 @@ data class McpServerView (
     var `enabled`: kotlin.Boolean
     , 
     /**
-     * `connected`, `failed`, `disabled`, or `not_tried`.
+     * `connected`, `failed`, `needs_sign_in`, `disabled`, or `not_tried`.
      */
     var `status`: kotlin.String
+    , 
+    /**
+     * Whether an OAuth credential exists.
+     */
+    var `signedIn`: kotlin.Boolean
     , 
     /**
      * Saved header names only.
@@ -27927,6 +28068,7 @@ public object FfiConverterTypeMcpServerView: FfiConverterRustBuffer<McpServerVie
             FfiConverterSequenceString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
@@ -27944,6 +28086,7 @@ public object FfiConverterTypeMcpServerView: FfiConverterRustBuffer<McpServerVie
             FfiConverterSequenceString.allocationSize(value.`args`) +
             FfiConverterBoolean.allocationSize(value.`enabled`) +
             FfiConverterString.allocationSize(value.`status`) +
+            FfiConverterBoolean.allocationSize(value.`signedIn`) +
             FfiConverterSequenceString.allocationSize(value.`headerNames`) +
             FfiConverterSequenceString.allocationSize(value.`envNames`) +
             FfiConverterSequenceString.allocationSize(value.`urlSecretNames`) +
@@ -27960,6 +28103,7 @@ public object FfiConverterTypeMcpServerView: FfiConverterRustBuffer<McpServerVie
             FfiConverterSequenceString.write(value.`args`, buf)
             FfiConverterBoolean.write(value.`enabled`, buf)
             FfiConverterString.write(value.`status`, buf)
+            FfiConverterBoolean.write(value.`signedIn`, buf)
             FfiConverterSequenceString.write(value.`headerNames`, buf)
             FfiConverterSequenceString.write(value.`envNames`, buf)
             FfiConverterSequenceString.write(value.`urlSecretNames`, buf)
@@ -37567,6 +37711,42 @@ sealed class McpRuntimeException: kotlin.Exception() {
             get() = "command=${ `command` }"
     }
     
+    /**
+     * OAuth sign-in failed.
+     */
+    class SignInFailed(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * OAuth sign-in was cancelled.
+     */
+    class SignInCancelled(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * OAuth sign-in timed out.
+     */
+    class SignInTimedOut(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * OAuth sign-in was denied.
+     */
+    class SignInDenied(
+        ) : McpRuntimeException() {
+        override val message
+            get() = ""
+    }
+    
 
     
 
@@ -37616,6 +37796,10 @@ public object FfiConverterTypeMcpRuntimeError : FfiConverterRustBuffer<McpRuntim
             26 -> McpRuntimeException.ConfirmationRequired(
                 FfiConverterString.read(buf),
                 )
+            27 -> McpRuntimeException.SignInFailed()
+            28 -> McpRuntimeException.SignInCancelled()
+            29 -> McpRuntimeException.SignInTimedOut()
+            30 -> McpRuntimeException.SignInDenied()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -37728,6 +37912,22 @@ public object FfiConverterTypeMcpRuntimeError : FfiConverterRustBuffer<McpRuntim
                 4UL
                 + FfiConverterString.allocationSize(value.`command`)
             )
+            is McpRuntimeException.SignInFailed -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.SignInCancelled -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.SignInTimedOut -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is McpRuntimeException.SignInDenied -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -37839,10 +38039,131 @@ public object FfiConverterTypeMcpRuntimeError : FfiConverterRustBuffer<McpRuntim
                 FfiConverterString.write(value.`command`, buf)
                 Unit
             }
+            is McpRuntimeException.SignInFailed -> {
+                buf.putInt(27)
+                Unit
+            }
+            is McpRuntimeException.SignInCancelled -> {
+                buf.putInt(28)
+                Unit
+            }
+            is McpRuntimeException.SignInTimedOut -> {
+                buf.putInt(29)
+                Unit
+            }
+            is McpRuntimeException.SignInDenied -> {
+                buf.putInt(30)
+                Unit
+            }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
 }
+
+
+
+/**
+ * The result of starting an MCP OAuth sign-in.
+ */
+sealed class McpSignInStart {
+    
+    /**
+     * The app can open the authorization URL.
+     */
+    data class Ready(
+        /**
+         * The pending sign-in id.
+         */
+        val `signInId`: kotlin.String, 
+        /**
+         * The URL to open in the browser.
+         */
+        val `authorizeUrl`: kotlin.String) : McpSignInStart()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * The login service needs a pasted client id.
+     */
+    data class NeedsClientId(
+        /**
+         * The authorization host.
+         */
+        val `host`: kotlin.String) : McpSignInStart()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMcpSignInStart : FfiConverterRustBuffer<McpSignInStart>{
+    override fun read(buf: ByteBuffer): McpSignInStart {
+        return when(buf.getInt()) {
+            1 -> McpSignInStart.Ready(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            2 -> McpSignInStart.NeedsClientId(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: McpSignInStart): ULong = when(value) {
+        is McpSignInStart.Ready -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`signInId`)
+                + FfiConverterString.allocationSize(value.`authorizeUrl`)
+            )
+        }
+        is McpSignInStart.NeedsClientId -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`host`)
+            )
+        }
+    }
+
+    override fun write(value: McpSignInStart, buf: ByteBuffer) {
+        when(value) {
+            is McpSignInStart.Ready -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`signInId`, buf)
+                FfiConverterString.write(value.`authorizeUrl`, buf)
+                Unit
+            }
+            is McpSignInStart.NeedsClientId -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`host`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
 
 
 

@@ -16,6 +16,12 @@ use crate::mcp_types::{
 
 #[path = "mcp_helpers.rs"]
 mod helpers;
+#[path = "mcp_oauth.rs"]
+mod oauth;
+#[path = "mcp_oauth_registry.rs"]
+pub(crate) mod oauth_registry;
+#[path = "mcp_oauth_store.rs"]
+pub(crate) mod oauth_store;
 #[path = "mcp_ops.rs"]
 mod ops;
 #[path = "mcp_secrets.rs"]
@@ -50,6 +56,9 @@ pub struct McpRuntime {
     vault: Arc<SecretVault>,
     manager: Arc<McpManager>,
     runtime: tokio::runtime::Runtime,
+    oauth_registry: Arc<oauth_registry::OAuthRegistry>,
+    pub(crate) oauth_http: Arc<dyn tether_mcp::OAuthHttp>,
+    pub(crate) oauth_factory: tether_engine::McpTransportFactory,
 }
 
 impl Drop for McpRuntime {
@@ -137,7 +146,7 @@ impl McpRuntime {
             .list_mcp_servers()
             .map_err(map_store_error)?
             .into_iter()
-            .map(|server| server_view(&store, &self.manager, server))
+            .map(|server| server_view(&store, &self.manager, &self.vault, server))
             .collect()
     }
 
@@ -299,6 +308,9 @@ impl McpRuntime {
 mod confirm_tests;
 
 #[cfg(test)]
+#[path = "mcp_oauth_tests.rs"]
+mod oauth_tests;
+#[cfg(test)]
 #[path = "mcp_secret_rules_tests.rs"]
 mod secret_rules_tests;
 #[cfg(test)]
@@ -307,6 +319,9 @@ mod settings_tests;
 #[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "mcp_update_oauth_tests.rs"]
+mod update_oauth_tests;
 #[cfg(test)]
 #[path = "mcp_update_tests.rs"]
 pub(crate) mod update_tests;

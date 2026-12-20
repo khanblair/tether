@@ -344,6 +344,7 @@ mod tests {
             url_secrets: Vec::new(),
             secrets_missing: false,
             stdio: None,
+            bearer: None,
             tool_settings: Vec::new(),
         }
     }

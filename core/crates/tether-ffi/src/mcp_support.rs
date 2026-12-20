@@ -4,12 +4,16 @@ use std::sync::Arc;
 
 use tether_engine::{McpApproval, McpManager, McpServerDefinition, McpToolSetting};
 use tether_linux::NetworkPolicy;
-use tether_mcp::{Secret, StdioServerConfig};
+use tether_mcp::{
+    BearerProvider, CredentialStore, OAuthHttp, ReqwestOAuthHttp, Secret, StdioServerConfig,
+    StoredBearer, origin_for_url,
+};
 use tether_secrets::SecretRef;
 use tether_store::{McpServerRecord, Store};
 
-use super::{map_store_error, parse_approval, status_text};
+use super::{map_store_error, now_ms, parse_approval, status_text};
 use crate::SecretVault;
+use crate::mcp::oauth_store::McpOAuthStore;
 use crate::mcp_stdio::ProotStdioLauncher;
 use crate::mcp_types::{McpRuntimeError, McpServerView, McpToolView};
 
@@ -82,6 +86,7 @@ pub(crate) fn definition_from_store(
     let (env, env_missing) = load_secret_env(store, vault, &server.id)?;
     let (url_secrets, url_missing) = load_secret_url_secrets(store, vault, &server.id)?;
     let settings = load_tool_settings(store, &server.id)?;
+    let bearer = bearer_for_server(vault, server)?;
     Ok(McpServerDefinition {
         id: server.id.clone(),
         name: server.name.clone(),
@@ -101,13 +106,43 @@ pub(crate) fn definition_from_store(
         headers,
         url_secrets,
         secrets_missing: headers_missing || env_missing || url_missing,
+        bearer,
         tool_settings: settings,
     })
+}
+
+fn bearer_for_server(
+    vault: &SecretVault,
+    server: &McpServerRecord,
+) -> Result<Option<Arc<dyn BearerProvider>>, McpRuntimeError> {
+    if server.transport != "http" {
+        return Ok(None);
+    }
+    let store =
+        Arc::new(McpOAuthStore::new(vault, &server.id).map_err(|_| McpRuntimeError::Unavailable)?);
+    if store
+        .load()
+        .map_err(|_| McpRuntimeError::Unavailable)?
+        .is_none()
+    {
+        return Ok(None);
+    }
+    let origin = origin_for_url(&server.url).ok_or(McpRuntimeError::InvalidUrl)?;
+    let http: Arc<dyn OAuthHttp> =
+        Arc::new(ReqwestOAuthHttp::new().map_err(|_| McpRuntimeError::Unavailable)?);
+    Ok(Some(Arc::new(StoredBearer::new(
+        store as Arc<dyn CredentialStore>,
+        http,
+        Arc::new(now_ms),
+        server.name.clone(),
+        origin,
+    ))))
 }
 
 pub(super) fn server_view(
     store: &Store,
     manager: &McpManager,
+    vault: &SecretVault,
     server: McpServerRecord,
 ) -> Result<McpServerView, McpRuntimeError> {
     let headers = store
@@ -129,6 +164,11 @@ pub(super) fn server_view(
     let command = server.command.clone();
     let args = parse_args(server.args_json.as_deref());
     let tools = server_tools(manager, &server.id);
+    let oauth_store =
+        McpOAuthStore::new(vault, &server.id).map_err(|_| McpRuntimeError::Unavailable)?;
+    let signed_in = oauth_store
+        .exists()
+        .map_err(|_| McpRuntimeError::Unavailable)?;
     Ok(McpServerView {
         id: server.id.clone(),
         name: server.name,
@@ -142,6 +182,7 @@ pub(super) fn server_view(
             .status(&server.id)
             .as_ref()
             .map_or_else(|| "not_tried".to_owned(), status_text),
+        signed_in,
         header_names: headers
             .into_iter()
             .map(|header| header.header_name)

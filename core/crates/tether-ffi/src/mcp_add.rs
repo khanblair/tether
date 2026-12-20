@@ -54,6 +54,12 @@ impl FfiMcpAdder {
                 tool_names: listing.tools.into_iter().map(|tool| tool.name).collect(),
                 test: McpTestOutcome::Passed,
             }),
+            Err(error) if error.contains(tether_mcp::MCP_SIGN_IN_REQUIRED) => Ok(McpAddOutcome {
+                server_id: server.id,
+                name: server.name,
+                tool_names: Vec::new(),
+                test: McpTestOutcome::NeedsSignIn,
+            }),
             Err(error) => {
                 let safe = map_manager_error(&error).to_string();
                 let store = self.store()?;

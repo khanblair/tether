@@ -98,8 +98,10 @@ pub struct McpServerView {
     pub args: Vec<String>,
     /// Whether the server is enabled.
     pub enabled: bool,
-    /// `connected`, `failed`, `disabled`, or `not_tried`.
+    /// `connected`, `failed`, `needs_sign_in`, `disabled`, or `not_tried`.
     pub status: String,
+    /// Whether an OAuth credential exists.
+    pub signed_in: bool,
     /// Saved header names only.
     pub header_names: Vec<String>,
     /// Saved stdio environment names only.
@@ -197,4 +199,42 @@ pub enum McpRuntimeError {
         /// The exact command text to show the user, with secret values masked.
         command: String,
     },
+    /// OAuth sign-in failed.
+    #[error("MCP sign-in failed")]
+    SignInFailed,
+    /// OAuth sign-in was cancelled.
+    #[error("MCP sign-in was cancelled")]
+    SignInCancelled,
+    /// OAuth sign-in timed out.
+    #[error("MCP sign-in timed out")]
+    SignInTimedOut,
+    /// OAuth sign-in was denied.
+    #[error("MCP sign-in was denied")]
+    SignInDenied,
+}
+
+/// The result of starting an MCP OAuth sign-in.
+#[derive(Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum McpSignInStart {
+    /// The app can open the authorization URL.
+    Ready {
+        /// The pending sign-in id.
+        sign_in_id: String,
+        /// The URL to open in the browser.
+        authorize_url: String,
+    },
+    /// The login service needs a pasted client id.
+    NeedsClientId {
+        /// The authorization host.
+        host: String,
+    },
+}
+
+impl std::fmt::Debug for McpSignInStart {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Ready { .. } => "Ready",
+            Self::NeedsClientId { .. } => "NeedsClientId",
+        })
+    }
 }

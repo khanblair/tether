@@ -67,6 +67,8 @@ fun DataScreen(
     onOpenUpdates: () -> Unit,
     resetState: ResetUiState,
     onReset: () -> Unit,
+    onResetSheetOpened: () -> Unit,
+    onDeleteFoldersChange: (Boolean) -> Unit,
     onOpenBackup: () -> Unit,
     resourceCard: @Composable () -> Unit,
     logGateway: LogGateway?,
@@ -108,6 +110,8 @@ fun DataScreen(
                 state = resetState,
                 sizeBytes = usage.appData + usage.linux + usage.runtimes,
                 onConfirm = onReset,
+                onSheetOpened = onResetSheetOpened,
+                onDeleteFoldersChange = onDeleteFoldersChange,
             )
         }
     }

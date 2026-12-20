@@ -15,7 +15,10 @@
         <item quantity="other">Also delete %1$d project folders outside the app</item>
     </plurals>
     <string name="storage_reset_folders_subtitle">%1$s. About %2$s will be deleted.</string>
-    <string name="storage_reset_folders_more">%1$s and %2$d more</string>
+    <plurals name="storage_reset_folders_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
     <string name="storage_reset_uninstall_note">Uninstalling Tether removes its private files from this phone. It keeps the backups and zip files you saved, the project folders outside the app, and your keys at providers, GitHub, and MCP servers. Those keys stay valid until you revoke them there.</string>
     <string name="storage_reset_required_word">delete</string>
     <string name="storage_reset_confirm">Delete everything</string>

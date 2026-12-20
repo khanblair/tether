@@ -37,7 +37,7 @@ Many hosted MCP servers accept only an OAuth access token. Today Tether refuses 
 - A server with a credential record sends `Authorization: Bearer <access token>` on every request, over HTTP and SSE. The token is never put in a URL.
 - Before a connect, a token that expires within 60 seconds is refreshed. A 401 in a session triggers one refresh (one refresh at a time per server) and one retry of the request.
 - A new refresh token from the service replaces the old one in the secret store before the new access token is used.
-- A refresh that fails with `invalid_grant`, or a second 401 after a refresh, deletes the tokens and sets the server to Needs sign in. A network failure leaves the tokens alone.
+- A refresh that fails with `invalid_grant`, `invalid_client`, or `unauthorized_client` deletes the tokens, unless another refresh already saved newer ones. A second 401 after a refresh sets the server to Needs sign in and keeps the record, so Sign in replaces it. A network failure leaves the tokens alone.
 - A 403 with `insufficient_scope` shows "The server wants more permission. Sign in again." The next sign-in asks for the union of the old scope and the challenge scope.
 - The record is bound to the resource origin. An edit that changes the scheme, host, or port of the saved URL deletes the record. A token is never sent to another origin, and the SSE `endpoint` rule from D101 applies on top.
 
@@ -51,19 +51,22 @@ Many hosted MCP servers accept only an OAuth access token. Today Tether refuses 
 | Registration, token exchange, refresh | `tether-mcp/src/oauth/{registration,token}.rs` |
 | Loopback listener | `tether-mcp/src/oauth/listener.rs` (needs the tokio `net` feature) |
 | Credential record | `tether-mcp/src/oauth/credential.rs` |
-| Flow, sign-in ids, cancel | `tether-mcp/src/oauth/flow.rs` |
-| Secret store and status wiring | `tether-engine` MCP manager, `tether-ffi` (`mcp_oauth.rs`) |
+| Flow, sign-in, sign-out | `tether-mcp/src/oauth/{flow,flow_helpers}.rs` |
+| Token provider and the Bearer transport | `tether-mcp/src/oauth/transport.rs` |
+| Secret store and status wiring | `tether-engine` MCP manager, `tether-ffi` (`mcp_oauth.rs`, `mcp_oauth_registry.rs`, `mcp_oauth_store.rs`) |
 | Android screens | `app/tether/settings/mcp/` (sign-in row, client ID sheet) |
 
 Every file stays at 400 lines or fewer. The Android app opens the URL with `Intent.ACTION_VIEW`, so no new library is added.
 
 ## 6. App calls
 
-- `mcp_oauth_begin(server_id, client_id, client_secret)` returns `Ready { sign_in_id, authorize_url }` or `NeedsClientId { host }`.
-- `mcp_oauth_wait(sign_in_id)` waits (up to 10 minutes) for the redirect, exchanges the code, stores the record, and returns Connected or a safe error.
-- `mcp_oauth_cancel(sign_in_id)` stops the listener.
-- `mcp_oauth_sign_out(server_id)`.
-- The server list shows `needs_sign_in` for a server that answered 401 with a challenge and has no record.
+- `begin_mcp_sign_in(server_id, client_id, client_secret)` returns `Ready { sign_in_id, authorize_url }` or `NeedsClientId { host }`. It first connects once without a token to read the Bearer challenge (10 second limit). It refuses a stdio server and a saved URL that still holds a `${` placeholder.
+- `wait_mcp_sign_in(sign_in_id)` waits (up to 10 minutes) for the redirect, exchanges the code, stores the record, and reconnects the open sessions. A second wait on the same id is `NotFound`.
+- `cancel_mcp_sign_in(sign_in_id)` stops the listener and the wait. An unknown id is not an error.
+- `sign_out_mcp_server(server_id)` revokes the token when the login service offers an endpoint, then always deletes the record.
+- At most 4 sign-ins are pending at once. A fifth `begin` drops the oldest.
+- The server list shows `needs_sign_in` for a server that answered 401 with a challenge, and `signed_in` is true while a record exists.
+- New errors: `SignInFailed`, `SignInCancelled`, `SignInTimedOut`, `SignInDenied`. Each has a fixed text.
 
 ## 7. UI
 
@@ -74,7 +77,7 @@ Every file stays at 400 lines or fewer. The Android app opens the URL with `Inte
 
 ## 8. Agent rules
 
-- `mcp_add_server` and `mcp_update_server` return "This server needs sign in. Ask the person to open Settings, MCP servers, and tap Sign in." and save the server as needing sign in. They never start a sign-in and never see a token.
+- `mcp_add_server` and `mcp_update_server` return "Saved. This server needs sign in. Ask the person to open Settings, MCP servers, and tap Sign in. Do not ask for a token." and keep the server saved and enabled. They never start a sign-in and never see a token.
 - The tool texts stop saying that OAuth-only servers are refused.
 
 ## 9. Threats

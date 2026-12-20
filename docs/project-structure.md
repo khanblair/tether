@@ -163,7 +163,7 @@ tether/
 │   │           ├── connectorplatform/   Foreground service, poll loop, action runner, and relay of approvals and results for chat connectors
 │   │           ├── settings/            Settings and privacy screens (including the screenshot protection switch), data, permissions, notifications, profile, model defaults, app lock, logs export
 │   │           ├── settings/github/     GitHub account, clone, and Git identity screens, device code panel
-│   │           ├── settings/mcp/        MCP server list, server detail, HTTP and stdio add and edit sheets, config import sheet, command confirmation, tool rows, MCP gateway
+│   │           ├── settings/mcp/        MCP server list, server detail, HTTP and stdio add and edit sheets, config import sheet, command confirmation, tool rows, OAuth sign-in row, sheet and view model, MCP gateway
 │   │           ├── settings/executors/  Executors screen, Linux setup card, runtime packs, CI runs screen
 │   │           ├── settings/budgets/    Budgets and cost screens, budget editor, cost chart, money formatting
 │   │           ├── storage/             Storage gateway over the core, app and free space reads, size bar, typed confirmation sheet
@@ -314,6 +314,7 @@ core/
     │       ├── mcp_import.rs, mcp_import_name.rs, mcp_import_parse.rs, mcp_import_url.rs  Settings import of a pasted MCP config (mcp_import_url.rs moves a literal key in a URL query into a URL secret)
     │       ├── mcp_import_path.rs, mcp_import_placeholders.rs, mcp_import_stdio.rs  The same import: keys in a URL path, the rule that blocks a placeholder nothing fills, and the stdio server parser
     │       ├── mcp_live.rs    Registry of open MCP managers; a saved change reaches every manager on the same database
+    │       ├── mcp_oauth.rs, mcp_oauth_registry.rs, mcp_oauth_store.rs  MCP OAuth sign-in calls (`begin_mcp_sign_in`, `wait_mcp_sign_in`, `cancel_mcp_sign_in`, `sign_out_mcp_server`), the table of pending sign-ins (at most 4), and the credential record in the secret store
     │       ├── mcp_secrets.rs Secret names and cleanup helpers shared by add and update
     │       ├── mcp_staged_env.rs In-memory secret values typed on the add-server card, single use, expiring
     │       ├── mcp_update.rs  `update_mcp_server` and its shared async update
@@ -567,6 +568,7 @@ core/
     │       ├── transport.rs   Transport contracts and the production HTTP transport
     │       ├── error.rs       `McpError`
     │       ├── sse_transport.rs, sse_transport/reader.rs, sse_session.rs  The legacy HTTP+SSE transport: endpoint check, reader task, id matching, and the fallback after the other forms fail
+    │       ├── oauth/         MCP OAuth sign-in (D102): `challenge`, `discovery`, `pkce`, `authorize`, `registration`, `token`, `credential`, `http` (the https-only OAuth HTTP seam), `listener` (the loopback redirect listener), `flow` and `flow_helpers` (begin, complete, sign out), and `transport` (`StoredBearer` and `OAuthTransport`)
     │       ├── protocol.rs    JSON-RPC and SSE response handling
     │       ├── session.rs     MCP initialization and tool operations
     │       ├── modern.rs, modern_stdio.rs  The 2026-07-28 protocol form over HTTP and stdio (discover probe, request metadata, headers, result types)

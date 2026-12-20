@@ -24,7 +24,7 @@ Versions come from the workspace `[workspace.dependencies]` table in `core/Cargo
 
 | Library | Version | Use | Reason |
 |---|---|---|---|
-| `tokio` | 1.x, features `sync`, `time`, `rt`, `macros`, `fs`, `io-util`, `process` | Async runtime, channels, timers, blocking pool, child processes for stdio MCP servers | Standard; needed by reqwest and our actors |
+| `tokio` | 1.x, features `sync`, `time`, `rt`, `macros`, `fs`, `io-util`, `process`, `net` | Async runtime, channels, timers, blocking pool, child processes for stdio MCP servers, the loopback listener for MCP OAuth sign-in | Standard; needed by reqwest and our actors |
 | `tokio-util` | 0.7.x | Cancellation tokens, codecs | Clean turn interruption |
 | `tokio-tungstenite` | 0.30, features `connect` and `rustls-tls-webpki-roots`, default features off, in `tether-connectors` only | The Discord Gateway WebSocket | Discord has no polling for new direct messages (D78). It uses the same bundled root certificates as `reqwest`, so it needs no Android trust store call |
 | `futures-util` | 0.3, features `std` and `sink`, default features off, in `tether-connectors` only | Splits and drives the Discord WebSocket stream and sink | Needed by `tokio-tungstenite`'s stream API |
@@ -82,10 +82,10 @@ GitHub REST and GraphQL calls use `reqwest` directly with typed request and resp
 | `tar` | 0.4.x | Extract root filesystem and packs | Standard |
 | `flate2` | 1.x | Gzip for the Alpine tarball | Standard |
 | `ed25519-dalek` | 3, default features off | Verify manifest signatures | Audited, pure Rust |
-| `sha2` | 0.11 | Verify download hashes | Matches published Alpine checksums |
+| `sha2` | 0.11 | Verify download hashes; the PKCE S256 challenge for MCP OAuth in `tether-mcp` | Matches published Alpine checksums |
 | `portable-pty` | 0.9 | Pseudo-terminal for the Linux shell in `tether-linux` | Runs the shell on a real PTY |
 | `rustix` | 1.1, default features off, features `std` and `process` | Kill the process group of a cancelled or timed-out Linux command (`kill_process_group`) in `tether-linux` | A safe wrapper over the syscall, so `unsafe_code = "forbid"` still holds. Android has no `/bin/kill`, so spawning it left the children running. Already in the build through `tempfile` and `wasmtime`, so it adds no new package |
-| `getrandom` | 0.4 | Pairing codes and approval tokens in `tether-connectors` (`random_string`) | The operating system random source. A call that fails returns `None`, so no code or token is ever made from a weak source. Already in the build through `rand`, `zip`, and `gix-utils`, so it adds no new package |
+| `getrandom` | 0.4 | Pairing codes and approval tokens in `tether-connectors` (`random_string`); the PKCE verifier, the `state` value, and sign-in ids for MCP OAuth | The operating system random source. A call that fails returns `None`, so no code or token is ever made from a weak source. Already in the build through `rand`, `zip`, and `gix-utils`, so it adds no new package |
 | `vt100` | Not used yet | Parse terminal output for the `/linux` shell | Rendering stays portable to iOS. Today the Android app uses its own Kotlin terminal emulator |
 
 ### Quality and text

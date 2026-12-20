@@ -6,6 +6,7 @@ import app.tether.core.generated.McpImportResult as CoreImportResult
 import app.tether.core.generated.McpImportServer as CoreImportServer
 import app.tether.core.generated.McpImportSlot as CoreImportSlot
 import app.tether.core.generated.McpSecretUpdate as CoreSecretUpdate
+import app.tether.core.generated.McpSignInStart as CoreSignInStart
 
 /** Turns the UI update into the core record. A null value keeps the saved secret. */
 internal fun McpServerUpdate.toCore(): McpServerUpdateInput =
@@ -41,3 +42,10 @@ private fun CoreImportSlot.toModel(): McpImportSlot = McpImportSlot(name, prefix
 
 internal fun CoreImportResult.toModel(): McpImportResult =
     McpImportResult(name = name, serverId = serverId, problem = problem)
+
+/** Turns the core's sign-in start into the UI type. */
+internal fun CoreSignInStart.toModel(): McpSignInStart =
+    when (this) {
+        is CoreSignInStart.Ready -> McpSignInStart.Ready(signInId, authorizeUrl)
+        is CoreSignInStart.NeedsClientId -> McpSignInStart.NeedsClientId(host)
+    }

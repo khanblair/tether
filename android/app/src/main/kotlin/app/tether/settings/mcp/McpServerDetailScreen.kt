@@ -1,5 +1,9 @@
 package app.tether.settings.mcp
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tether.R
 import app.tether.design.TetherTheme
@@ -34,14 +40,17 @@ import app.tether.settings.SettingsPage
 @Composable
 fun McpServerDetailScreen(
     viewModel: McpServerDetailViewModel,
+    signIn: McpSignInViewModel,
     onBack: () -> Unit,
     onRemoved: () -> Unit,
     onEdit: (McpServer) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val signInState by signIn.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.removed) {
         if (state.removed) onRemoved()
     }
+    McpSignInEffects(signIn = signIn, viewModel = viewModel)
     McpServerDetailContent(
         state = state,
         onBack = onBack,
@@ -56,8 +65,58 @@ fun McpServerDetailScreen(
         onConfirmRemove = viewModel::confirmRemove,
         onCancelRemove = viewModel::cancelRemove,
         onDismissProblem = viewModel::dismissProblem,
+        signIn = signInState,
+        signInHandlers = signInHandlers(signIn, state.server?.id),
     )
 }
+
+/**
+ * Opens the login page that the sign-in asks for, and reloads the server when a sign-in finishes.
+ * A link that no app can open cancels the sign-in, so it does not wait for a page.
+ */
+@Composable
+private fun McpSignInEffects(
+    signIn: McpSignInViewModel,
+    viewModel: McpServerDetailViewModel,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(signIn) {
+        signIn.openUrl.collect { url -> openSignInPage(context, url) { signIn.cancel() } }
+    }
+    LaunchedEffect(signIn, viewModel) {
+        signIn.finished.collect { viewModel.reload() }
+    }
+}
+
+/** Opens [url] in a browser. Outside an activity the browser needs a new task. */
+private fun openSignInPage(
+    context: Context,
+    url: String,
+    onNoApp: () -> Unit,
+) {
+    val intent = Intent(Intent.ACTION_VIEW, url.toUri())
+    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (ignored: ActivityNotFoundException) {
+        onNoApp()
+    }
+}
+
+/** The sign-in actions for the server on screen. They do nothing until the server has loaded. */
+private fun signInHandlers(
+    signIn: McpSignInViewModel,
+    serverId: String?,
+): McpSignInHandlers =
+    McpSignInHandlers(
+        onSignIn = { serverId?.let(signIn::start) },
+        onCancel = signIn::cancel,
+        onSignOut = { serverId?.let(signIn::signOut) },
+        onDismissProblem = signIn::dismissProblem,
+        onSubmitClientId = { clientId, secret ->
+            serverId?.let { signIn.submitClientId(it, clientId, secret) }
+        },
+    )
 
 /** The detail screen without a view model, so previews can show each state. */
 @Composable
@@ -75,6 +134,8 @@ internal fun McpServerDetailContent(
     onConfirmRemove: () -> Unit,
     onCancelRemove: () -> Unit,
     onDismissProblem: () -> Unit,
+    signIn: McpSignInState = McpSignInState(),
+    signInHandlers: McpSignInHandlers = McpSignInHandlers(),
 ) {
     val server = state.server
     SettingsPage(title = server?.name ?: stringResource(R.string.mcp_title), onBack = onBack) {
@@ -92,9 +153,12 @@ internal fun McpServerDetailContent(
                     onRefresh = onRefresh,
                     onAskRemove = onAskRemove,
                     onDismissProblem = onDismissProblem,
+                    signIn = signIn,
+                    signInHandlers = signInHandlers,
                 )
         }
     }
+    McpSignInSheet(signIn = signIn, handlers = signInHandlers)
     if (server != null && state.confirmingRemove) {
         RemoveServerSheet(
             name = server.name,
@@ -103,12 +167,18 @@ internal fun McpServerDetailContent(
             onCancel = onCancelRemove,
         )
     }
+    CommandConfirmation(state = state, onConfirm = onConfirmCommand, onCancel = onCancelCommand)
+}
+
+/** The confirmation dialog for a command the server needs to run, when there is one. */
+@Composable
+private fun CommandConfirmation(
+    state: McpServerDetailUiState,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
     state.confirmationCommand?.let { command ->
-        McpCommandConfirmationDialog(
-            command = command,
-            onConfirm = onConfirmCommand,
-            onCancel = onCancelCommand,
-        )
+        McpCommandConfirmationDialog(command = command, onConfirm = onConfirm, onCancel = onCancel)
     }
 }
 
@@ -124,6 +194,8 @@ private fun ServerBody(
     onRefresh: () -> Unit,
     onAskRemove: () -> Unit,
     onDismissProblem: () -> Unit,
+    signIn: McpSignInState,
+    signInHandlers: McpSignInHandlers,
 ) {
     SectionTitle(text = stringResource(R.string.mcp_detail_address))
     Text(
@@ -141,6 +213,14 @@ private fun ServerBody(
         style = TetherTheme.mono,
         color = TetherTheme.colors.text,
         modifier = Modifier.fillMaxWidth(),
+    )
+    McpSignInRow(
+        server = server,
+        state = signIn,
+        onSignIn = signInHandlers.onSignIn,
+        onCancel = signInHandlers.onCancel,
+        onSignOut = signInHandlers.onSignOut,
+        onDismissProblem = signInHandlers.onDismissProblem,
     )
     val keys = server.savedKeys()
     if (keys.isNotEmpty()) SavedKeys(keys)
@@ -220,6 +300,20 @@ private fun ServerBody(
         onClick = onAskRemove,
         enabled = !state.busy,
         modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** The client ID sheet, shown while the login service waits for a client ID from the person. */
+@Composable
+private fun McpSignInSheet(
+    signIn: McpSignInState,
+    handlers: McpSignInHandlers,
+) {
+    if (signIn.phase != McpSignInPhase.NeedsClientId) return
+    McpClientIdSheet(
+        host = signIn.clientIdHost.orEmpty(),
+        onSubmit = handlers.onSubmitClientId,
+        onDismiss = handlers.onCancel,
     )
 }
 

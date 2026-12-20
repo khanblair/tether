@@ -69,6 +69,29 @@ interface McpGateway {
     ): Int
 
     /**
+     * Starts an OAuth sign-in for a saved server. [clientId] and [clientSecret] are set only
+     * after the core asked for them with [McpSignInStart.NeedsClientId].
+     */
+    fun signInBegin(
+        serverId: String,
+        clientId: String?,
+        clientSecret: String?,
+    ): McpSignInStart
+
+    /**
+     * Waits for the browser to return, exchanges the code, and saves the tokens. It blocks for up
+     * to ten minutes and returns when the sign-in ends. A failed or cancelled sign-in throws
+     * [McpFailure].
+     */
+    fun signInWait(signInId: String)
+
+    /** Stops a sign-in that is waiting. [signInWait] then throws. */
+    fun signInCancel(signInId: String)
+
+    /** Removes the saved tokens of a server and revokes them when the service allows it. */
+    fun signOut(serverId: String)
+
+    /**
      * Parses a pasted MCP config on the device and returns what it would import. A literal key
      * in [text] is never part of the result.
      */
@@ -112,6 +135,18 @@ class CoreMcpGateway(
         }
 
     override fun update(update: McpServerUpdate) = guard { core.updateMcpServer(update.toCore()) }
+
+    override fun signInBegin(
+        serverId: String,
+        clientId: String?,
+        clientSecret: String?,
+    ): McpSignInStart = guard { core.beginMcpSignIn(serverId, clientId, clientSecret).toModel() }
+
+    override fun signInWait(signInId: String) = guard { core.waitMcpSignIn(signInId) }
+
+    override fun signInCancel(signInId: String) = guard { core.cancelMcpSignIn(signInId) }
+
+    override fun signOut(serverId: String) = guard { core.signOutMcpServer(serverId) }
 
     override fun previewConfig(text: String): McpImportPreview =
         guard { core.previewMcpConfig(text).toModel() }

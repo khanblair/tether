@@ -200,7 +200,58 @@ fn reports_a_middle_header_placeholder_as_a_problem() {
 
     assert_eq!(
         server.problem.as_deref(),
-        Some("too complex to import, add it by hand")
+        Some("A placeholder in a header cannot be used by Tether.")
+    );
+}
+
+#[test]
+fn unusable_placeholders_block_each_non_url_field() {
+    let cases = [
+        (
+            r#"{"mcpServers":{"bad":{"command":"run-${COMMAND}"}}}"#,
+            "A placeholder in the command cannot be used by Tether.",
+        ),
+        (
+            r#"{"mcpServers":{"bad":{"command":"run","args":["--key=${ARG}"]}}}"#,
+            "A placeholder in an argument cannot be used by Tether.",
+        ),
+        (
+            r#"{"mcpServers":{"bad":{"command":"run","env":{"KEY":"${ENV}-suffix"}}}}"#,
+            "A placeholder in an environment value cannot be used by Tether.",
+        ),
+        (
+            r#"{"mcpServers":{"bad":{"url":"https://example.test","headers":{"Authorization":"${HEADER}-suffix"}}}}"#,
+            "A placeholder in a header cannot be used by Tether.",
+        ),
+        (
+            r#"{"mcpServers":{"bad":{"url":"https://example.test","headers":{"X-${HEADER}":"value"}}}}"#,
+            "A placeholder in a header cannot be used by Tether.",
+        ),
+    ];
+
+    for (text, problem) in cases {
+        let config = parse_mcp_config(text, &[]).unwrap();
+        assert_eq!(config.servers[0].problem.as_deref(), Some(problem));
+        assert_eq!(config.variables, Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_skipped_placeholder_server_does_not_add_variables() {
+    let config = parse_mcp_config(
+        r#"{"mcpServers":{"bad":{"command":"run-${BAD}"},"good":{"url":"https://example.test/${GOOD}"}}}"#,
+        &[],
+    )
+    .unwrap();
+
+    assert_eq!(config.variables, ["GOOD"]);
+    assert_eq!(
+        config
+            .servers
+            .iter()
+            .find(|server| server.name == "bad")
+            .and_then(|server| server.problem.as_deref()),
+        Some("A placeholder in the command cannot be used by Tether.")
     );
 }
 

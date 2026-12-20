@@ -196,6 +196,35 @@ fn failed_secret_validation_leaves_no_vault_entry() {
     assert_eq!(vault.store.references().unwrap().len(), 0);
 }
 
+#[test]
+fn unusable_placeholders_skip_servers_without_adding_variables_or_rows() {
+    let (runtime, _, _) = runtime(Path::new("/tmp"));
+    let text = r#"{
+        "mcpServers": {
+            "command-bad": {"command": "run-${COMMAND}"},
+            "argument-bad": {"command": "run", "args": ["${ARG}-suffix"]},
+            "environment-bad": {"command": "run", "env": {"KEY": "${ENV}-suffix"}},
+            "header-bad": {"url": "https://example.test", "headers": {"Authorization": "${HEADER}-suffix"}},
+            "header-name-bad": {"url": "https://example.test", "headers": {"X-${HEADER}": "value"}}
+        }
+    }"#;
+
+    let preview = runtime.preview_mcp_config(text.to_owned()).unwrap();
+    assert_eq!(preview.variables, Vec::<String>::new());
+    assert!(
+        preview
+            .servers
+            .iter()
+            .all(|server| server.problem.is_some())
+    );
+
+    let results = runtime
+        .import_mcp_config(text.to_owned(), Vec::new())
+        .unwrap();
+    assert!(results.iter().all(|result| result.server_id.is_none()));
+    assert_eq!(runtime.list_mcp_servers().unwrap(), Vec::new());
+}
+
 struct RecordingTransport {
     urls: Mutex<Vec<String>>,
 }

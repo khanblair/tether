@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::era_cache;
+use crate::error::http_error;
 use crate::protocol::{protocol, read_modern_response_with_id, read_raw_response, read_response};
 use crate::session::{Era, McpSession};
 use crate::session_support::with_server;
@@ -62,10 +63,12 @@ async fn finish_initialize(
         )
         .await?;
     if !(200..300).contains(&reply.status) {
-        return Err(McpError::Http {
-            server: session.server_name().to_owned(),
-            status: reply.status,
-        });
+        return Err(http_error(
+            session.server_name(),
+            reply.status,
+            &reply.headers,
+            session.http_config().ok(),
+        ));
     }
     Ok(())
 }
@@ -77,10 +80,12 @@ async fn initialize_failed(
     cancel: &CancellationToken,
 ) -> Result<(), McpError> {
     let status = reply.status;
-    let original = McpError::Http {
-        server: session.server_name().to_owned(),
+    let original = http_error(
+        session.server_name(),
         status,
-    };
+        &reply.headers,
+        session.http_config().ok(),
+    );
     // A refusal that is not about the protocol (a wrong key, a rate limit, a server
     // failure) is never retried, even if its body names a newer version.
     if !probe_status(status) {
@@ -169,10 +174,12 @@ async fn request_once(
 ) -> Result<Value, McpError> {
     let reply = send(session, body, method, cancel).await?;
     if !(200..300).contains(&reply.status) {
-        return Err(McpError::Http {
-            server: session.server_name().to_owned(),
-            status: reply.status,
-        });
+        return Err(http_error(
+            session.server_name(),
+            reply.status,
+            &reply.headers,
+            session.http_config().ok(),
+        ));
     }
     let result = read_response(reply, id, session, cancel).await?.0;
     check_result_type(&result, session.server_name())?;
@@ -208,10 +215,12 @@ pub(crate) async fn discover(
     let body = request_body(&request_id, "server/discover", json!({}));
     let reply = send(session, body, "server/discover", cancel).await?;
     if !(200..300).contains(&reply.status) {
-        return Err(McpError::Http {
-            server: session.server_name().to_owned(),
-            status: reply.status,
-        });
+        return Err(http_error(
+            session.server_name(),
+            reply.status,
+            &reply.headers,
+            session.http_config().ok(),
+        ));
     }
     let result = read_modern_response_with_id(reply, request_id, session, cancel)
         .await?

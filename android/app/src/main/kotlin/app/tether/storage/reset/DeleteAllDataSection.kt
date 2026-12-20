@@ -147,8 +147,9 @@ private fun OutsideFoldersChoice(
     val shown = folders.take(SHOWN_FOLDER_NAMES).joinToString(", ") { it.name }
     val names =
         if (folders.size > SHOWN_FOLDER_NAMES) {
-            stringResource(
-                R.string.storage_reset_folders_more,
+            pluralStringResource(
+                R.plurals.storage_reset_folders_more,
+                folders.size - SHOWN_FOLDER_NAMES,
                 shown,
                 folders.size - SHOWN_FOLDER_NAMES,
             )

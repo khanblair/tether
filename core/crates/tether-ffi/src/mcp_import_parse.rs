@@ -9,6 +9,12 @@ use crate::mcp_types::McpRuntimeError;
 pub(crate) const MAX_IMPORT_BYTES: usize = 256 * 1024;
 const MAX_IMPORT_SERVERS: usize = 32;
 
+#[path = "mcp_import_path.rs"]
+mod path;
+#[path = "mcp_import_placeholders.rs"]
+mod placeholders;
+#[path = "mcp_import_stdio.rs"]
+mod stdio;
 #[path = "mcp_import_url.rs"]
 mod url;
 
@@ -106,7 +112,10 @@ fn parse_server(
     if transport == "http" {
         parse_http(object, &mut server, variables);
     } else {
-        parse_stdio(object, &mut server, variables);
+        stdio::parse_stdio(object, &mut server, variables);
+    }
+    if let Some(problem) = placeholders::saved_field_problem(&server) {
+        set_problem(&mut server.problem, &problem);
     }
     crate::mcp_import::validate_server(&mut server);
     let mut address_notes = Vec::new();
@@ -176,58 +185,19 @@ fn parse_http(object: &Map<String, Value>, server: &mut ParsedServer, variables:
     if let Some(problem) = problem {
         set_problem(&mut server.problem, &problem);
     }
-    let (converted, unstored) = url::convert_query_keys(
+    let (url, unstored) = path::harden_url(
         &server.url,
         &mut server.url_secrets,
         &server.headers,
         &server.env,
         &mut server.notes,
     );
-    server.url = converted;
+    server.url = url;
     if unstored {
         set_problem(
             &mut server.problem,
             "A key in the URL cannot be stored safely (more than 8 keys, or a value that is too long or not text). Add this server by hand.",
         );
-    }
-}
-
-fn parse_stdio(
-    object: &Map<String, Value>,
-    server: &mut ParsedServer,
-    variables: &mut Vec<String>,
-) {
-    match object.get("command").and_then(Value::as_str) {
-        Some(command) => server.command = Some(command.to_owned()),
-        None if object.contains_key("command") => {
-            set_problem(&mut server.problem, "MCP stdio command must be a string");
-        }
-        None => {}
-    }
-    if let Some(args) = object.get("args") {
-        let Some(args) = args.as_array() else {
-            set_problem(&mut server.problem, "MCP stdio args must be an array");
-            return;
-        };
-        if args.iter().all(Value::is_string) {
-            server.args = args
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect();
-        } else {
-            set_problem(&mut server.problem, "MCP stdio args must be strings");
-        }
-    }
-    let (env, problem) = read_slots(
-        object.get("env"),
-        "environment",
-        variables,
-        &mut server.notes,
-    );
-    server.env = env;
-    if let Some(problem) = problem {
-        set_problem(&mut server.problem, &problem);
     }
 }
 
@@ -248,6 +218,11 @@ fn read_slots(
     let slots = object
         .iter()
         .filter_map(|(name, value)| {
+            if name.contains("${") {
+                let reason = placeholders::problem_for_kind(kind);
+                set_problem(&mut problem, &reason);
+                return None;
+            }
             let Some(value) = value.as_str() else {
                 notes.push(format!("{kind} {name} ignored: value is not a string"));
                 return None;
@@ -256,6 +231,7 @@ fn read_slots(
                 Ok(slot) => Some(slot),
                 Err(reason) => {
                     notes.push(format!("{kind} {name} ignored: {reason}"));
+                    let reason = placeholders::reason_for_value(kind, value, reason);
                     problem.get_or_insert(reason);
                     None
                 }

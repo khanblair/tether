@@ -12,6 +12,7 @@ mod reference;
 mod secret;
 mod store;
 
+pub use credential_prefixes::starts_with_credential_prefix;
 pub use error::SecretsError;
 pub use platform::{PlatformError, SecretsPlatform};
 pub use redaction::{RedactingWriter, Redactor, StreamingRedactor, redact_text_for_export};

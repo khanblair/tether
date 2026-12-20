@@ -144,3 +144,90 @@ fn a_placeholder_that_cannot_be_used_blocks_the_server_and_stays_in_the_url() {
         assert!(server.url.contains(placeholder));
     }
 }
+
+#[test]
+fn credential_prefixes_in_path_segments_become_url_secrets() {
+    for (index, key) in [
+        "sk-ant-aaaaaaaaaaaaaa",
+        "ghp_aaaaaaaaaaaaaaaa",
+        "AIzaaaaaaaaaaaaaaaaa",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let text = format!(
+            r#"{{"mcpServers":{{"remote{index}":{{"url":"https://example.test/mcp/{key}/tools"}}}}}}"#
+        );
+        let server = parse(&text);
+
+        assert!(server.url.contains("/mcp/${path_key}/tools"));
+        assert_eq!(server.url_secrets[0].value.as_deref(), Some(key));
+        assert!(
+            server
+                .notes
+                .iter()
+                .any(|note| note == "key in the URL path was saved as a secret")
+        );
+    }
+}
+
+#[test]
+fn short_or_non_key_path_segments_stay_unchanged() {
+    for (index, segment) in ["sk-learn", "v1", "sk-aaaaaaaaaaaaaaaa"]
+        .into_iter()
+        .enumerate()
+    {
+        let text = format!(
+            r#"{{"mcpServers":{{"remote{index}":{{"url":"https://example.test/mcp/{segment}"}}}}}}"#
+        );
+        let server = parse(&text);
+
+        assert!(server.url.ends_with(&format!("/mcp/{segment}")));
+        assert!(server.url_secrets.is_empty());
+    }
+}
+
+#[test]
+fn percent_encoded_path_segments_are_decoded_before_the_check() {
+    let server = parse(
+        r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp/%73k-ant-aaaaaaaaaaaaaa/tools"}}}"#,
+    );
+
+    assert_eq!(server.url, "https://example.test/mcp/${path_key}/tools");
+    assert_eq!(
+        server.url_secrets[0].value.as_deref(),
+        Some("sk-ant-aaaaaaaaaaaaaa")
+    );
+}
+
+#[test]
+fn a_path_key_counts_towards_the_eight_url_secret_limit() {
+    let query = (1..=8)
+        .map(|index| format!("key{index}=value{index}"))
+        .collect::<Vec<_>>()
+        .join("&");
+    let text = format!(
+        r#"{{"mcpServers":{{"remote":{{"url":"https://example.test/mcp/sk-ant-aaaaaaaaaaaaaa?{query}"}}}}}}"#
+    );
+    let server = parse(&text);
+
+    assert_eq!(server.url_secrets.len(), 8);
+    assert!(server.url.contains("sk-ant-aaaaaaaaaaaaaa"));
+    assert!(server.problem.is_some());
+}
+
+#[test]
+fn a_url_fragment_is_removed_before_the_query_pass() {
+    let server = parse(
+        r#"{"mcpServers":{"remote":{"url":"https://example.test/mcp#fragment?token=literal"}}}"#,
+    );
+
+    assert_eq!(server.url, "https://example.test/mcp");
+    assert!(server.url_secrets.is_empty());
+    assert!(
+        server
+            .notes
+            .iter()
+            .any(|note| note == "a part after # was removed because it is never sent")
+    );
+}

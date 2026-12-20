@@ -14,6 +14,12 @@ pub(super) fn parse_url(
     problem: &mut Option<String>,
     variables: &mut Vec<String>,
 ) -> String {
+    let (value, has_fragment) = value
+        .split_once('#')
+        .map_or((value, false), |(before, _)| (before, true));
+    if has_fragment {
+        notes.push("a part after # was removed because it is never sent".to_owned());
+    }
     let mut result = String::new();
     let mut offset = 0;
     while let Some(relative) = value[offset..].find("${") {
@@ -136,7 +142,7 @@ fn convert_query_part(
     format!("{name}=${{{placeholder}}}")
 }
 
-fn decode_literal(value: &str) -> Option<String> {
+pub(super) fn decode_literal(value: &str) -> Option<String> {
     let mut bytes = Vec::with_capacity(value.len());
     let input = value.as_bytes();
     let mut index = 0;

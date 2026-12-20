@@ -51,6 +51,9 @@ fn runtime(dir: &std::path::Path, platform: Arc<dyn SecretsPlatform>) -> Arc<Mcp
         vault,
         manager,
         runtime,
+        oauth_registry: Arc::new(crate::mcp::oauth_registry::OAuthRegistry::new()),
+        oauth_http: Arc::new(tether_mcp::ReqwestOAuthHttp::new().unwrap()),
+        oauth_factory: default_http_factory(),
     })
 }
 

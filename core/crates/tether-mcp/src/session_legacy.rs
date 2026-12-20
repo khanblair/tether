@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::error::http_error;
 use crate::protocol::read_response;
 use crate::session::McpSession;
 use crate::transport::McpError;
@@ -51,16 +52,20 @@ impl McpSession {
             result = self.post(body, true, cancel) => result?,
         };
         if reply.status == 404 {
-            return Err(McpError::Http {
-                server: self.server_name().to_owned(),
-                status: 404,
-            });
+            return Err(http_error(
+                self.server_name(),
+                404,
+                &reply.headers,
+                self.http_config().ok(),
+            ));
         }
         if !(200..300).contains(&reply.status) {
-            return Err(McpError::Http {
-                server: self.server_name().to_owned(),
-                status: reply.status,
-            });
+            return Err(http_error(
+                self.server_name(),
+                reply.status,
+                &reply.headers,
+                self.http_config().ok(),
+            ));
         }
         Ok(read_response(reply, id, self, cancel).await?.0)
     }

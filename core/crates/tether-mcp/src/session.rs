@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::error::http_error;
 use crate::protocol::protocol;
 use crate::render::render_result;
 use crate::session_support::{launch_stdio, validate_stdio, with_server};
@@ -275,10 +276,12 @@ impl McpSession {
             .await
             .map_err(|error| with_server(error, self.server_name()))?;
         if reply.status != 405 && !(200..300).contains(&reply.status) {
-            return Err(McpError::Http {
-                server: self.server_name().to_owned(),
-                status: reply.status,
-            });
+            return Err(http_error(
+                self.server_name(),
+                reply.status,
+                &reply.headers,
+                self.http_config().ok(),
+            ));
         }
         self.session_id = None;
         Ok(())

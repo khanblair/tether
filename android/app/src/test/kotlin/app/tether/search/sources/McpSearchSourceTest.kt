@@ -14,6 +14,7 @@ import app.tether.settings.mcp.McpImportPreview
 import app.tether.settings.mcp.McpImportResult
 import app.tether.settings.mcp.McpServer
 import app.tether.settings.mcp.McpServerUpdate
+import app.tether.settings.mcp.McpSignInStart
 import app.tether.settings.mcp.McpStatus
 import app.tether.settings.mcp.McpTool
 import app.tether.settings.mcp.McpUrlSecret
@@ -193,6 +194,18 @@ private class ListingMcpGateway(
         args: List<String>,
         environment: List<McpEnvironmentEntry>,
     ): String = error("not used")
+
+    override fun signInBegin(
+        serverId: String,
+        clientId: String?,
+        clientSecret: String?,
+    ): McpSignInStart = error("not used")
+
+    override fun signInWait(signInId: String) = error("not used")
+
+    override fun signInCancel(signInId: String) = error("not used")
+
+    override fun signOut(serverId: String) = error("not used")
 
     override fun remove(id: String) = error("not used")
 

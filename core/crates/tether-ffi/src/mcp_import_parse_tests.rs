@@ -67,19 +67,28 @@ fn parses_url_placeholder_and_stores_literal_query_key() {
 }
 
 #[test]
-fn reports_legacy_sse_as_a_server_problem() {
-    let server = parse(r#"{"mcpServers":{"old":{"type":"sse","url":"https://example.test"}}}"#);
+fn reports_websocket_as_a_server_problem() {
+    let server = parse(r#"{"mcpServers":{"old":{"type":"ws","url":"https://example.test"}}}"#);
 
     assert_eq!(
         server.problem.as_deref(),
-        Some("legacy SSE and WebSocket servers are not supported")
+        Some("WebSocket servers are not supported")
     );
+}
+
+#[test]
+fn imports_a_legacy_sse_server_as_an_http_server() {
+    let server = parse(r#"{"mcpServers":{"old":{"type":"sse","url":"https://example.test/sse"}}}"#);
+
+    assert_eq!(server.problem, None);
+    assert_eq!(server.transport, "http");
+    assert_eq!(server.url, "https://example.test/sse");
 }
 
 #[test]
 fn skips_variables_from_an_unsupported_server() {
     let config = parse_mcp_config(
-        r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"sse","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#,
+        r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"ws","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#,
         &[],
     )
     .unwrap();
@@ -91,14 +100,14 @@ fn skips_variables_from_an_unsupported_server() {
             .iter()
             .find(|server| server.name == "old")
             .and_then(|server| server.problem.as_deref()),
-        Some("legacy SSE and WebSocket servers are not supported")
+        Some("WebSocket servers are not supported")
     );
 }
 
 #[test]
 fn keeps_a_variable_used_by_a_valid_and_skipped_server() {
     let config = parse_mcp_config(
-        r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"sse","url":"https://example.test","headers":{"X-One":"${A}","X-Two":"${B}"}}}}"#,
+        r#"{"mcpServers":{"good":{"url":"https://example.test/${A}"},"old":{"type":"ws","url":"https://example.test","headers":{"X-One":"${A}","X-Two":"${B}"}}}}"#,
         &[],
     )
     .unwrap();
@@ -109,7 +118,7 @@ fn keeps_a_variable_used_by_a_valid_and_skipped_server() {
 #[test]
 fn only_skipped_servers_need_no_variables() {
     let config = parse_mcp_config(
-        r#"{"mcpServers":{"old":{"type":"sse","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#,
+        r#"{"mcpServers":{"old":{"type":"ws","url":"https://example.test","headers":{"X-Key":"${B}"}}}}"#,
         &[],
     )
     .unwrap();

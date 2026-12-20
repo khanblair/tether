@@ -78,6 +78,7 @@ fn fixture_manager(root: &Path, server_id: &str, launches: &Arc<AtomicUsize>) ->
                 cwd: Some("/workspace".into()),
             }),
             tool_settings: Vec::new(),
+            bearer: None,
         }],
         default_http_factory(),
         Arc::new(CountingLauncher {
@@ -109,6 +110,9 @@ fn fixture() -> Fixture {
         vault,
         manager,
         runtime,
+        oauth_registry: Arc::new(crate::mcp::oauth_registry::OAuthRegistry::new()),
+        oauth_http: Arc::new(tether_mcp::ReqwestOAuthHttp::new().unwrap()),
+        oauth_factory: default_http_factory(),
     };
     let command = store_display_command(&runtime);
     Fixture {

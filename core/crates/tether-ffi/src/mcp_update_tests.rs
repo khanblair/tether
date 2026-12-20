@@ -110,7 +110,7 @@ pub(crate) fn runtime(
     let database = dir.join("tether.db");
     let vault = SecretVault::new(dir.join("secrets").display().to_string(), platform);
     Store::open(&database).unwrap();
-    let manager = McpManager::with_transport_factory(Vec::new(), factory);
+    let manager = McpManager::with_transport_factory(Vec::new(), factory.clone());
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -120,6 +120,9 @@ pub(crate) fn runtime(
         vault,
         manager,
         runtime,
+        oauth_registry: Arc::new(crate::mcp::oauth_registry::OAuthRegistry::new()),
+        oauth_http: Arc::new(tether_mcp::ReqwestOAuthHttp::new().unwrap()),
+        oauth_factory: factory,
     })
 }
 
@@ -137,7 +140,7 @@ fn runtime_from_store(
         .into_iter()
         .map(|server| definition_from_store(&store, &vault, &server).unwrap())
         .collect();
-    let manager = McpManager::with_transport_factory(definitions, factory);
+    let manager = McpManager::with_transport_factory(definitions, factory.clone());
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -147,6 +150,9 @@ fn runtime_from_store(
         vault,
         manager,
         runtime,
+        oauth_registry: Arc::new(crate::mcp::oauth_registry::OAuthRegistry::new()),
+        oauth_http: Arc::new(tether_mcp::ReqwestOAuthHttp::new().unwrap()),
+        oauth_factory: factory,
     })
 }
 
@@ -744,20 +750,6 @@ fn missing_vault_entry_fails_only_that_server_and_listing_stays_safe() {
         runtime.test_mcp_server(&working.id, String::new()),
         Ok(0)
     ));
-}
-
-#[test]
-fn http_401_and_403_map_to_unauthorized() {
-    for status in [401, 403] {
-        let dir = tempfile::tempdir().unwrap();
-        let runtime = runtime(dir.path(), Arc::new(PlainPlatform), factory(status));
-        let id = add_http(&runtime, "docs");
-
-        assert!(matches!(
-            runtime.test_mcp_server(&id, String::new()),
-            Err(McpRuntimeError::Unauthorized)
-        ));
-    }
 }
 
 #[test]

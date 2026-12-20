@@ -5,7 +5,7 @@
     <string name="mcp_signin_needs_body">This server wants you to sign in on its own login page.</string>
     <string name="mcp_signin_sign_in">Sign in</string>
     <string name="mcp_signin_starting">Opening the login page</string>
-    <string name="mcp_signin_waiting">Waiting for sign in in your browser</string>
+    <string name="mcp_signin_waiting">Waiting for you to finish in your browser</string>
     <string name="mcp_signin_cancel">Cancel</string>
     <string name="mcp_signin_try_again">Try again</string>
     <string name="mcp_signin_signed_in">Signed in</string>

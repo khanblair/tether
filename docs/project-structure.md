@@ -565,6 +565,8 @@ core/
     │   └── src/
     │       ├── lib.rs         MCP client for Streamable HTTP servers
     │       ├── transport.rs   Transport contracts and the production HTTP transport
+    │       ├── error.rs       `McpError`
+    │       ├── sse_transport.rs, sse_transport/reader.rs, sse_session.rs  The legacy HTTP+SSE transport: endpoint check, reader task, id matching, and the fallback after the other forms fail
     │       ├── protocol.rs    JSON-RPC and SSE response handling
     │       ├── session.rs     MCP initialization and tool operations
     │       ├── modern.rs, modern_stdio.rs  The 2026-07-28 protocol form over HTTP and stdio (discover probe, request metadata, headers, result types)

@@ -1,6 +1,7 @@
 //! MCP client for Streamable HTTP servers.
 
 mod era_cache;
+mod error;
 mod modern;
 mod modern_stdio;
 mod names;
@@ -9,6 +10,8 @@ mod render;
 mod session;
 mod session_legacy;
 mod session_support;
+mod sse_session;
+mod sse_transport;
 mod stdio;
 mod stdio_session;
 mod tool_parsing;
@@ -24,7 +27,7 @@ pub use stdio::{
 };
 pub use tether_secrets::Secret;
 pub use transport::{
-    BodyStream, HttpDelete, HttpPost, HttpReply, McpError, McpServerConfig, McpTransport,
+    BodyStream, HttpDelete, HttpGet, HttpPost, HttpReply, McpError, McpServerConfig, McpTransport,
     ReqwestMcpTransport, TransportFuture,
 };
 
@@ -46,3 +49,6 @@ mod modern_stdio_tests;
 
 #[cfg(test)]
 mod modern_tests;
+
+#[cfg(test)]
+mod sse_transport_tests;

@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::fmt;
 use tether_providers::http_client;
 use tether_secrets::Secret;
-use thiserror::Error;
 use tokio::sync::mpsc;
 
+pub use crate::error::McpError;
 use crate::url::{fill_url, redact_url};
 
 /// A stream of response byte chunks.
@@ -32,6 +32,12 @@ impl BodyStream {
         }
         drop(sender);
         Self { receiver }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn channel() -> (Self, mpsc::Sender<Result<Vec<u8>, String>>) {
+        let (sender, receiver) = mpsc::channel(8);
+        (Self { receiver }, sender)
     }
 
     #[cfg(test)]
@@ -93,6 +99,15 @@ pub struct HttpPost {
     pub body: Vec<u8>,
 }
 
+/// An HTTP GET request handed to an MCP transport.
+#[derive(Clone, Debug)]
+pub struct HttpGet {
+    /// The request URL.
+    pub url: String,
+    /// Request headers.
+    pub headers: Vec<(String, String)>,
+}
+
 /// An HTTP DELETE request handed to an MCP transport.
 #[derive(Clone, Debug)]
 pub struct HttpDelete {
@@ -111,77 +126,6 @@ pub struct HttpReply {
     pub headers: Vec<(String, String)>,
     /// Response body chunks.
     pub body: BodyStream,
-}
-
-/// Errors produced by an MCP client.
-#[derive(Debug, Error)]
-pub enum McpError {
-    /// The server configuration or request was invalid.
-    #[error("MCP server {server}: invalid configuration: {message}")]
-    InvalidConfig {
-        /// Server display name.
-        server: String,
-        /// Safe error detail.
-        message: String,
-    },
-    /// The server returned an HTTP failure.
-    #[error("MCP server {server}: HTTP status {status}")]
-    Http {
-        /// Server display name.
-        server: String,
-        /// HTTP status code.
-        status: u16,
-    },
-    /// The server returned a malformed protocol message.
-    #[error("MCP server {server}: protocol error: {message}")]
-    Protocol {
-        /// Server display name.
-        server: String,
-        /// Safe protocol detail.
-        message: String,
-    },
-    /// The request could not be sent or read.
-    #[error("MCP server {server}: network error: {message}")]
-    Network {
-        /// Server display name.
-        server: String,
-        /// Safe network detail.
-        message: String,
-    },
-    /// The local stdio server could not be launched or used.
-    #[error("MCP server {server}: stdio error: {message}")]
-    Stdio {
-        /// Server display name.
-        server: String,
-        /// Safe process detail.
-        message: String,
-    },
-    /// The local stdio server exited before answering.
-    #[error("MCP server {server} exited: {stderr}")]
-    ServerExited {
-        /// Server display name.
-        server: String,
-        /// Bounded stderr tail.
-        stderr: String,
-    },
-    /// The request deadline elapsed.
-    #[error("MCP server {server}: request timed out")]
-    Timeout {
-        /// Server display name.
-        server: String,
-    },
-    /// The server response exceeded the local size limit.
-    #[error("MCP server {server}: response is too large")]
-    ResponseTooLarge {
-        /// Server display name.
-        server: String,
-    },
-    /// The caller cancelled the request.
-    #[error("MCP server {server}: cancelled")]
-    Cancelled {
-        /// Server display name.
-        server: String,
-    },
 }
 
 /// A remote MCP server and its sensitive headers.
@@ -261,10 +205,21 @@ pub(crate) fn invalid(server: &str, thing: &str) -> McpError {
 
 /// An async transport for MCP HTTP requests.
 pub trait McpTransport: Send + Sync {
+    /// Sends a streaming GET request.
+    fn get(&self, _request: HttpGet) -> TransportFuture {
+        Box::pin(async {
+            Err(McpError::Network {
+                server: "unknown".to_owned(),
+                message: "stream requests are not supported".to_owned(),
+            })
+        })
+    }
     /// Sends a POST request.
     fn post(&self, request: HttpPost) -> TransportFuture;
     /// Sends a DELETE request.
     fn delete(&self, request: HttpDelete) -> TransportFuture;
+    /// Closes any transport-owned stream.
+    fn close(&self) {}
 }
 
 /// The boxed future returned by [`McpTransport`].
@@ -292,6 +247,11 @@ impl ReqwestMcpTransport {
 }
 
 impl McpTransport for ReqwestMcpTransport {
+    fn get(&self, request: HttpGet) -> TransportFuture {
+        let client = self.client.clone();
+        Box::pin(async move { send_get(client, request).await })
+    }
+
     fn post(&self, request: HttpPost) -> TransportFuture {
         let client = self.client.clone();
         Box::pin(async move { send_post(client, request).await })
@@ -301,6 +261,12 @@ impl McpTransport for ReqwestMcpTransport {
         let client = self.client.clone();
         Box::pin(async move { send_delete(client, request).await })
     }
+}
+
+async fn send_get(client: Client, request: HttpGet) -> Result<HttpReply, McpError> {
+    let request_builder = apply_headers(client.get(&request.url), &request.headers)?;
+    let response = request_builder.send().await.map_err(network_error)?;
+    Ok(reply(response))
 }
 
 async fn send_post(client: Client, request: HttpPost) -> Result<HttpReply, McpError> {

@@ -263,6 +263,7 @@ pub(crate) fn enable(session: &mut McpSession) {
     MODERN_VERSION.clone_into(&mut session.protocol_version);
     session.session_id = None;
     if !session.from_era_cache
+        && !session.is_sse
         && let Ok(config) = session.http_config()
     {
         era_cache::insert_url(&config.url);

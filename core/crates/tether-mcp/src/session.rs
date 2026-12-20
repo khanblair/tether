@@ -13,7 +13,7 @@ use crate::stdio::{McpServer, StdioChild, StdioLauncher};
 use crate::tool_parsing::{add_tools, list_params};
 use crate::transport::{HttpDelete, McpError, McpServerConfig, McpTransport};
 use crate::versions::LEGACY_VERSION;
-use crate::{era_cache, modern, modern_stdio};
+use crate::{modern, modern_stdio, sse_session};
 
 #[path = "session_types.rs"]
 mod session_types;
@@ -37,6 +37,7 @@ pub struct McpSession {
     pub(crate) protocol_version: String,
     pub(crate) era: Era,
     pub(crate) from_era_cache: bool,
+    pub(crate) is_sse: bool,
     pub(crate) next_id: u64,
     pub(crate) timeout: Duration,
 }
@@ -134,6 +135,7 @@ impl McpSession {
             protocol_version: LEGACY_VERSION.to_owned(),
             era: Era::Legacy,
             from_era_cache: false,
+            is_sse: false,
             next_id: 1,
             timeout,
         };
@@ -146,7 +148,7 @@ impl McpSession {
             };
             session.stdio = Some(child);
         }
-        initialize_or_use_era_cache(&mut session, &cancel).await?;
+        sse_session::initialize_or_use_era_cache(&mut session, &cancel).await?;
         Ok(session)
     }
 
@@ -239,9 +241,21 @@ impl McpSession {
     ///
     /// # Errors
     /// Returns a transport or HTTP error other than 405.
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "Closing an SSE session handles its transport before normal HTTP cleanup."
+    )]
     pub async fn close(&mut self) -> Result<(), McpError> {
         if self.stdio.is_some() {
             return self.close_stdio().await;
+        }
+        if self.is_sse {
+            if let Some(transport) = self.transport.take() {
+                transport.close();
+            }
+            self.is_sse = false;
+            self.session_id = None;
+            return Ok(());
         }
         if self.era == Era::Modern {
             return Ok(());
@@ -345,19 +359,4 @@ impl McpSession {
             server: self.server_name().to_owned(),
         }
     }
-}
-
-async fn initialize_or_use_era_cache(
-    session: &mut McpSession,
-    cancel: &CancellationToken,
-) -> Result<(), McpError> {
-    let cached =
-        matches!(&session.server, McpServer::Http(config) if era_cache::contains_url(&config.url));
-    if cached {
-        session.from_era_cache = true;
-        modern::enable(session);
-    } else {
-        session.initialize(cancel).await?;
-    }
-    Ok(())
 }

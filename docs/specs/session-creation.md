@@ -16,8 +16,8 @@ The separate screen (1) was a stripped-down copy of the session screen. Its mode
 
 ## 2. What was built (option A)
 
-- Every way to start a session creates the session and opens the real session screen: the drawer's New session, New session on a project home, and `/new`.
-- The drawer starts in the only project, opens a project picker first when there are several, and opens New project when there are none (`nav/NewSessionLauncher.kt`).
+- Every way to start a session creates the session and opens the real session screen: the drawer's New chat, New session on a project home, and `/new`.
+- This list first had the drawer start in the only project, open a project picker when there were several, and open New project when there were none (`nav/NewSessionLauncher.kt`). Chats (D81) made that ask for a project for nothing, and the launcher is gone (P13-46). The drawer's New chat and the Sessions screen's button now open Home as an empty chat.
 - One failure path for the drawer and `/new` (`startNewSession`): no key and no models show a message with an action to Providers, and any other failure says so. Project home keeps its own inline banners with Test connection.
 - The empty transcript of a new session shows no card of what it loads. That moved to the session menu, **What is loaded**, which opens the Context screen (P13-33). The card (`SessionLoadsCard`) and its gateway are gone.
 - A session opened and left with no message is deleted when its screen closes (`nav/DiscardEmptySession.kt`), so a session nobody used leaves nothing in the lists.

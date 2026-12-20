@@ -108,7 +108,7 @@ Tether has no camera permission. The system camera app takes a photo that you at
 
 Open Storage, then the Danger zone, then Delete all app data. Type `delete` when asked, then tap Delete everything. Tether deletes its private data on the phone, including projects in the app, chat history, rewind data, memory, vault notes, skills, settings, and saved keys. Then the app closes.
 
-It does not remove projects in a folder you chose, your GitHub repositories, or any backup or ZIP file you saved. Uninstalling the app removes its private files.
+It does not remove your GitHub repositories, or any backup or ZIP file you saved. It keeps projects in a folder you chose unless you turn on the switch in the same sheet that also deletes those folders. Uninstalling the app removes its private files and keeps the project folders you chose, your backups and ZIP files, and your keys at the services that issued them, so revoke those keys there.
 
 Data held by a model provider, GitHub, Telegram, Discord, or Google is deleted through that service.
 

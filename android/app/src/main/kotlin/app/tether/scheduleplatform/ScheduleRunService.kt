@@ -37,7 +37,13 @@ class ScheduleRunService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<String, Job>()
     private val connections = ConcurrentHashMap<String, SessionConnection>()
-    private val notices = ScheduleRunNotices(this)
+    private lateinit var notices: ScheduleRunNotices
+
+    // The base context is attached after construction, so the notices wait for onCreate.
+    override fun onCreate() {
+        super.onCreate()
+        notices = ScheduleRunNotices(this)
+    }
 
     override fun onStartCommand(
         intent: Intent?,
